@@ -1,0 +1,78 @@
+/* Reserve PetBot's launcher slot in every phase; neither panel participates in dock layout. */
+.zoovio-floating-actions:has(.direct-chat-launcher) .petbot-root[data-petbot-transition] {
+  position: static;
+  inset: auto;
+}
+@media (min-width: 961px), (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  .zoovio-floating-actions:has(.direct-chat-launcher):has(.petbot-launcher-slot) {
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+.zoovio-floating-actions > .clinic-chat-launcher { order: -1; }
+
+/* The invisible slot must not eat input intended for the page below it. */
+.petbot-root[data-petbot-transition] { pointer-events: none; }
+.petbot-launcher-slot > .petbot-launcher-btn:not([inert]),
+.petbot-launcher-slot > .petbot-minimized-bar,
+.petbot-root[data-petbot-transition] > .petbot-window:not([inert]) { pointer-events: auto; }
+
+.petbot-launcher-slot {
+  display: grid;
+  grid-template: 'launcher' / max-content;
+}
+.petbot-launcher-slot > * { grid-area: launcher; }
+.petbot-launcher-slot > .petbot-launcher-btn[inert] { visibility: hidden; }
+.petbot-launcher-slot > .petbot-minimized-bar {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+}
+.petbot-launcher-slot .petbot-minimized-restore,
+.petbot-launcher-slot .petbot-minimized-bar > .petbot-icon-btn {
+  display: grid;
+  place-items: center;
+  inline-size: auto;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+:is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase] {
+  position: fixed;
+  inset: auto;
+  right: var(--zv-floating-right, 12px);
+  bottom: var(--zv-floating-bottom, 72px);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: right bottom;
+  transition: opacity var(--zv-motion-panel, 300ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform var(--zv-motion-panel, 300ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.owner-floating-chat[data-chat-panel-phase] {
+  max-inline-size: var(--zv-floating-max-width, calc(100vw - 24px));
+  max-block-size: min(680px, var(--zv-floating-max-height, calc(100dvh - 156px)));
+}
+.petbot-root[data-petbot-transition] > .petbot-window[data-chat-panel-phase] {
+  max-inline-size: var(--zv-floating-max-width, calc(100vw - 24px));
+  max-block-size: var(--zv-floating-max-height, calc(100dvh - 112px));
+}
+:is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase="entering"],
+:is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase="closing"] {
+  opacity: 0;
+  transform: translate3d(var(--zv-floating-anchor-x, 0px), var(--zv-floating-anchor-y, 14px), 0) scale(.96);
+}
+:is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase="closing"] { pointer-events: none; }
+:is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase][hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase] {
+    transition: none;
+    transform: none;
+  }
+}

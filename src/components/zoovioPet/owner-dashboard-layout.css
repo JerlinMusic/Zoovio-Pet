@@ -1,0 +1,766 @@
+/* Asymmetric 3-panel structural layout inspired by the reference dashboard:
+   full-height left sidebar (handled by ModuleDrawer) + wide main column + right summary rail.
+   Preserves all Zoovio Pet animations, hover lifts, dark mode, and mobile stacking. */
+
+.zp-ref-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+
+.zp-ref-topbar-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.zp-ref-topbar-title h2 {
+  margin: 0;
+  font-size: clamp(1.55rem, 2.6vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.zp-ref-topbar-title p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.zp-ref-topbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.zp-ref-pet-select-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 36px 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-hero);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.zp-ref-pet-select-pill select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 8px 0;
+  padding-right: 6px;
+  cursor: pointer;
+  min-width: 92px;
+}
+
+.zp-ref-pet-select-pill select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.zp-ref-pet-select-pill svg {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+  color: var(--accent-text);
+}
+
+.zp-ref-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(272px, 320px);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+
+.zp-ref-main {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.zp-ref-rail {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Hero Pet Identity Card */
+.zp-ref-hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 24px !important;
+  border-radius: 24px !important;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--zp-shadow);
+}
+
+.zws-owner-dashboard .zp-ref-hero-identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0;
+  min-width: 0;
+}
+
+.zws-owner-dashboard .zp-ref-hero-identity > :is(img, .zp-pet-mini-fallback) {
+  flex: 0 0 96px;
+  inline-size: 96px;
+  block-size: 96px;
+  border-radius: 999px;
+  border: 4px solid var(--bg-card);
+  box-shadow: 0 0 0 3px var(--bg-hero), 0 8px 22px rgba(0, 110, 101, 0.12);
+  object-fit: cover;
+  font-size: 2rem;
+}
+
+.zp-ref-hero-copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.zp-ref-hero-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zp-ref-hero-name-row h3,
+.zp-ref-hero-name-row strong.zp-ref-pet-name {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.6rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.zp-ref-species-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.zp-ref-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.zp-ref-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-top: 4px;
+}
+
+.zp-ref-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.zp-ref-stat-icon {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+}
+
+.zp-ref-stat-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.zp-ref-stat-copy strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.zp-ref-stat-copy small {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+/* Semicircular completeness gauge inside Hero Card */
+.zp-ref-gauge-card {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 158px;
+  padding: 14px 16px 12px;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  text-align: center;
+}
+
+.zp-ref-gauge-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.zp-ref-gauge-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 122px;
+  height: 68px;
+}
+
+.zp-ref-gauge-svg {
+  width: 122px;
+  height: 68px;
+  overflow: visible;
+}
+
+.zp-ref-gauge-track {
+  stroke: var(--border-card);
+}
+
+.zp-ref-gauge-arc {
+  stroke: #10a37f;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 0.68, 0.28, 1);
+}
+
+.dark .zp-ref-gauge-arc {
+  stroke: #4fd6b1;
+}
+
+.zp-ref-gauge-value {
+  position: absolute;
+  bottom: 2px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  font-size: 1.42rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.zp-ref-gauge-value small {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.zp-ref-gauge-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #10a37f 14%, var(--bg-card));
+  color: var(--zds-success);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+/* Quick Access Tiles: centered vertical card row matching screenshot */
+.zws-owner-dashboard .zp-ref-quick-card {
+  padding: 16px 18px !important;
+  border-radius: 22px !important;
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-hub {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-height: 108px;
+  padding: 14px 12px;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  position: relative;
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile > svg:first-child {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--accent-text);
+  box-shadow: 0 2px 8px rgba(0, 110, 101, 0.09);
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile-copy {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile-copy strong {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile-copy span {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile-arrow {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  opacity: 0.45;
+}
+
+@media (min-width: 1480px) {
+  .zws-owner-dashboard .zp-ref-quick-card .zp-quick-hub {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Lower 2-column Bento split: Upcoming + Health Timeline */
+.zp-ref-lower-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.zp-ref-lower-grid > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 22px;
+  min-width: 0;
+}
+
+.zp-ref-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.zp-ref-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.zp-ref-text-link {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.zp-ref-text-link:hover {
+  text-decoration: underline;
+}
+
+.zp-ref-text-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Vertical Dotted Timeline (mirroring Health Timeline in screenshot) */
+.zp-ref-timeline {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.zp-ref-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.zp-ref-timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.zp-ref-timeline-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 18px;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--border-card);
+}
+
+.zp-ref-timeline-node {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  margin-top: 2px;
+  background: var(--bg-card);
+  border: 3px solid var(--accent-text);
+  box-shadow: 0 0 0 3px var(--bg-hero);
+  z-index: 1;
+}
+
+.zp-ref-timeline-node.is-emerald {
+  border-color: #10a37f;
+}
+
+.zp-ref-timeline-node.is-amber {
+  border-color: #d98218;
+}
+
+.zp-ref-timeline-node.is-rose {
+  border-color: #d6455a;
+}
+
+.zp-ref-timeline-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.zp-ref-timeline-copy time {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zp-ref-timeline-copy strong {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.zp-ref-timeline-copy small {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Right Rail Cards */
+.zp-ref-rail-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px !important;
+  border-radius: 22px !important;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--zp-shadow);
+}
+
+.zp-ref-glance-list {
+  display: grid;
+  gap: 2px;
+}
+
+.zp-ref-glance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 8px;
+  margin-inline: -8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.zp-ref-glance-row:hover {
+  background: var(--bg-subtle);
+}
+
+.zp-ref-glance-row:active {
+  transform: scale(0.988);
+}
+
+.zp-ref-glance-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.zp-ref-glance-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.zp-ref-glance-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+  font-size: 0.84rem;
+  color: var(--zds-success);
+  white-space: nowrap;
+}
+
+.zp-ref-glance-value.is-accent {
+  color: var(--accent-text);
+}
+
+.zp-ref-glance-value.is-warning {
+  color: var(--zds-warning);
+}
+
+.zp-ref-glance-value.is-danger {
+  color: var(--zds-danger);
+}
+
+.zp-ref-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.zp-ref-rail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-row);
+}
+
+.zp-ref-arrow-btn {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 0;
+  display: inline-grid;
+  place-items: center;
+  background: var(--btn-primary-bg);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), filter var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.zp-ref-arrow-btn:hover {
+  filter: brightness(1.06);
+  transform: translate3d(2px, 0, 0);
+}
+
+.zp-ref-arrow-btn:active {
+  transform: scale(0.95);
+}
+
+.zp-ref-arrow-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.zp-ref-weight-badge {
+  display: grid;
+  justify-items: center;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  line-height: 1.15;
+}
+
+.zp-ref-weight-badge strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.zp-ref-weight-badge small {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+}
+
+.zp-ref-reminder-list {
+  display: grid;
+  gap: 8px;
+}
+
+.zp-ref-reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.zp-ref-reminder-row:hover {
+  background: var(--bg-hero);
+  border-color: var(--border-card);
+  transform: translate3d(0, -1px, 0);
+}
+
+.zp-ref-reminder-row:active {
+  transform: scale(0.985);
+}
+
+.zp-ref-reminder-icon {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--bg-card);
+  color: var(--accent-text);
+}
+
+.zp-ref-reminder-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.zp-ref-reminder-copy strong {
+  font-size: 0.83rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zp-ref-reminder-copy small {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.zp-ref-reminder-copy small.is-priority {
+  color: var(--zds-danger);
+  font-weight: 600;
+}
+
+.zp-ref-reminder-copy small.is-due {
+  color: var(--zds-warning);
+  font-weight: 600;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1220px) {
+  .zp-ref-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zp-ref-rail {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .zp-ref-hero-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zp-ref-gauge-card {
+    justify-self: stretch;
+  }
+
+  .zp-ref-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .zp-ref-hero-identity {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .zws-owner-dashboard .zp-ref-quick-card .zp-quick-hub {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .zp-ref-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zp-ref-topbar-controls {
+    width: 100%;
+  }
+
+  .zp-ref-pet-select-pill {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zp-ref-gauge-arc,
+  .zp-ref-arrow-btn,
+  .zp-ref-glance-row,
+  .zp-ref-reminder-row {
+    transition: none;
+    transform: none;
+  }
+}

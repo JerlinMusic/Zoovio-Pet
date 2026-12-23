@@ -1,0 +1,497 @@
+.direct-chat-shell .direct-chat-conversation-tools,
+.direct-chat-shell .direct-chat-composer-options {
+  display: grid;
+  gap: inherit;
+  min-inline-size: 0;
+}
+
+.direct-chat-shell .direct-chat-main > .direct-chat-stream {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.direct-chat-shell .direct-chat-main > .direct-chat-composer {
+  flex: 0 0 auto;
+}
+
+/* The floating panel is the bounded frame; the chat log gets the scroll, not the panel or its composer. */
+.owner-floating-chat:has(.direct-chat-shell.is-floating-docked.has-active-conversation) {
+  block-size: var(--owner-floating-chat-height, min(680px, calc(100dvh - 156px - env(safe-area-inset-top, 0px))));
+}
+
+.owner-floating-chat > .owner-floating-chat-body:has(> .direct-chat-shell.is-floating-docked.has-active-conversation) {
+  display: flex;
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow: clip;
+  scrollbar-gutter: auto;
+}
+
+.owner-floating-chat .direct-chat-shell.is-floating-docked.has-active-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+
+.owner-floating-chat .direct-chat-shell.is-floating-docked:is(.has-owner-inbox, .has-active-conversation) > .bar {
+  /* Keep the chat region's accessible heading without repeating the dialog title visually. */
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.owner-floating-chat .is-floating-docked.has-active-conversation > .direct-chat-grid {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 5px;
+  min-block-size: 0;
+  margin-block-start: 5px;
+}
+
+.owner-floating-chat .is-floating-docked .direct-chat-grid > .direct-chat-sidebar {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: min(160px, 21dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-grid > .direct-chat-main {
+  align-self: stretch;
+  flex: 1 1 0;
+  gap: 6px;
+  min-block-size: 0;
+}
+
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-main > .direct-chat-conversation-tools {
+  flex: 0 1 auto;
+  gap: 5px;
+  min-block-size: 0;
+  max-block-size: min(155px, 20dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-main > .direct-chat-stream {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  padding: clamp(6px, 2vw, 14px);
+}
+
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-main > .direct-chat-composer {
+  margin: 0;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--border-card);
+  gap: 4px;
+}
+
+/* Expanded optional tools and attachment previews may scroll on a short viewport;
+   the text input, file/mic/camera actions and send button never join that overflow. */
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-composer-options {
+  max-block-size: min(150px, 18dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.owner-floating-chat .is-floating-docked .direct-chat-send-actions > .pp-btn {
+  min-inline-size: 44px;
+}
+
+/* Secondary tools stay grouped without competing with the fixed text field. */
+.direct-chat-shell .direct-chat-composer .direct-chat-mode-row > .pp-btn {
+  min-block-size: 30px;
+  padding: 3px 8px;
+  font-size: .75rem;
+  border-radius: 999px;
+}
+
+@media (pointer: coarse) {
+  .direct-chat-shell .direct-chat-composer .direct-chat-mode-row > .pp-btn {
+    min-block-size: 44px;
+  }
+}
+
+.direct-chat-shell .direct-chat-notice-hint {
+  margin: 0;
+  font-size: .75rem;
+  line-height: 1.35;
+}
+
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-composer-options[data-composer-tool="aviso_cita"] {
+  max-block-size: min(174px, 28dvh);
+}
+
+/* Keep the native follow-up menu, with breathing room beside the chat edges. */
+.direct-chat-shell .direct-chat-follow-up-field {
+  box-sizing: border-box;
+  inline-size: min(15rem, calc(100% - 16px));
+  justify-self: start;
+  min-inline-size: 0;
+  margin-inline: 8px;
+  gap: 3px;
+  font-size: .75rem;
+}
+
+.direct-chat-shell .direct-chat-follow-up-field > .pp-select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding-block: 4px;
+  font-size: .79rem;
+  line-height: 1.25;
+}
+
+@media (pointer: coarse) {
+  .direct-chat-shell .direct-chat-follow-up-field > .pp-select {
+    min-block-size: 44px;
+  }
+}
+
+@media (min-width: 601px) {
+  .owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-composer-options[data-composer-tool="seguimiento"] {
+    max-block-size: min(174px, 28dvh);
+  }
+}
+
+.direct-chat-shell :is(.chat-header-actions, .chat-thread-search-row) > .chat-message-search-toggle {
+  flex: 0 0 auto;
+  inline-size: 34px;
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (pointer: coarse) {
+  .direct-chat-shell :is(.chat-header-actions, .chat-thread-search-row) > .chat-message-search-toggle {
+    inline-size: 44px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+.direct-chat-shell .chat-thread-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
+}
+
+/* Owner inbox: one row per authorized thread, with the history on its own screen. */
+.direct-chat-shell :is(.direct-chat-sidebar, .direct-chat-main, .direct-chat-inbox-options)[hidden] {
+  display: none;
+}
+.direct-chat-shell :is(.direct-chat-inbox-options, .direct-chat-sidebar-controls) {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.owner-floating-chat .is-floating-docked.has-owner-inbox:not(.has-active-conversation) .direct-chat-sidebar {
+  max-block-size: none;
+  overflow: visible;
+}
+.direct-chat-inbox-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.direct-chat-shell.has-owner-inbox :is(.direct-chat-inbox-tools, .direct-chat-inbox-back) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-thread-list {
+  gap: 0;
+  max-block-size: none;
+  overflow: visible;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-thread-row {
+  border: 0;
+  border-block-end: 1px solid var(--zv-chat-divider, var(--border-card));
+  border-radius: 0;
+  background: transparent;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-thread-btn {
+  grid-template-columns: 40px minmax(0, 1fr);
+  min-block-size: 64px;
+  padding: 7px 5px;
+  border-radius: 8px;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-thread-btn:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .direct-chat-shell.has-owner-inbox .direct-chat-thread-btn:hover { background: var(--btn-alt-bg); }
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-thread-btn .direct-chat-contact-icon {
+  grid-row: auto;
+  inline-size: 40px;
+  block-size: 40px;
+}
+.direct-chat-inbox-copy {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.direct-chat-inbox-line strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .93rem;
+}
+.direct-chat-inbox-line :is(time, .chat-unread-count-badge, svg) { flex: none; }
+.direct-chat-inbox-line time { font-size: .75rem; color: var(--text-muted); }
+.direct-chat-shell.has-owner-inbox .direct-chat-contact:has(.direct-chat-inbox-back) .direct-chat-contact-icon {
+  display: none;
+}
+.owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-main > .has-message-search {
+  max-block-size: min(250px, 40dvh);
+}
+@media (max-height: 600px) {
+  /* Make room for search results without moving the composer. */
+  .owner-floating-chat .direct-chat-conversation-tools.has-message-search > .direct-chat-conv-header,
+  .owner-floating-chat .direct-chat-main:has(> .has-message-search.can-compact-search) .direct-chat-composer-options {
+    display: none;
+  }
+}
+
+/* Keep the recipient beside Back and the lightweight actions, leaving room for messages. */
+.direct-chat-shell.has-owner-inbox.is-compact .direct-chat-conv-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 4px;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-contact-copy :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.direct-chat-shell.has-owner-inbox .chat-header-actions {
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+.direct-chat-shell.has-owner-inbox.is-compact .chat-header-actions > .pp-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 36px;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding: 0;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-header-detail { display: none; }
+
+@media (pointer: coarse) {
+  .direct-chat-shell.has-owner-inbox.is-compact .chat-header-actions > .pp-btn {
+    inline-size: 44px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+@media (max-height: 600px) {
+  .owner-floating-chat .direct-chat-shell.has-owner-inbox .has-message-search > .direct-chat-conv-header {
+    display: none;
+  }
+}
+
+.direct-chat-inbox-toolbar {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+.direct-chat-inbox-heading {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.direct-chat-inbox-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-inbox-search-row > :only-child { grid-column: 1 / -1; }
+.owner-floating-chat .is-floating-docked.has-owner-inbox .direct-chat-thread-list {
+  max-block-size: clamp(86px, calc(100dvh - 335px), 390px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 3px;
+}
+/* The expanded field matches the conversation header; the close action sits inside. */
+.direct-chat-shell.has-owner-inbox .chat-thread-search-bar {
+  box-sizing: border-box;
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: 4px;
+}
+.direct-chat-shell.has-owner-inbox .chat-thread-search-row {
+  position: relative;
+  display: block;
+}
+.direct-chat-shell.has-owner-inbox .chat-thread-search-row .pp-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 32px;
+  min-block-size: 32px;
+  padding-block: 2px;
+  padding-inline-end: 42px;
+}
+.direct-chat-shell.has-owner-inbox .chat-thread-search-row .pp-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.direct-chat-shell.has-owner-inbox .chat-thread-search-row > .chat-message-search-toggle {
+  position: absolute;
+  inset-inline-end: 1px;
+  inset-block-start: 0;
+  inline-size: 34px;
+  min-inline-size: 34px;
+  block-size: 32px;
+  min-block-size: 32px;
+  border-color: transparent;
+  background: transparent;
+}
+@media (pointer: coarse) {
+  .direct-chat-shell.has-owner-inbox .chat-thread-search-row .pp-input,
+  .direct-chat-shell.has-owner-inbox .chat-thread-search-row > .chat-message-search-toggle,
+  .direct-chat-shell.has-owner-inbox .direct-chat-inbox-toolbar .chat-quick-filter-btn {
+    block-size: auto;
+    min-block-size: 44px;
+  }
+  .direct-chat-shell.has-owner-inbox .chat-thread-search-row .pp-input { padding-inline-end: 52px; }
+  .direct-chat-shell.has-owner-inbox .chat-thread-search-row > .chat-message-search-toggle {
+    inline-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+
+/* The clinic inbox shares the compact rows, but an embedded wide canvas keeps the list and conversation side by side. */
+.direct-chat-shell.has-clinic-split.has-active-conversation .direct-chat-sidebar,
+.direct-chat-shell.has-clinic-split:not(.has-active-conversation) .direct-chat-main {
+  display: none;
+}
+.direct-chat-inbox-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+}
+.direct-chat-inbox-filter-row > .chat-quick-filters { flex: 1 1 auto; }
+.direct-chat-inbox-filter-row > .direct-chat-inbox-archive {
+  min-block-size: 34px;
+  padding: 4px 8px;
+  font-size: .76rem;
+}
+.direct-chat-inbox-archive.active {
+  background: var(--btn-alt-bg);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+@media (pointer: coarse) {
+  .direct-chat-inbox-filter-row > .direct-chat-inbox-archive { min-block-size: 44px; }
+}
+@container (min-width: 720px) {
+  .direct-chat-shell.has-owner-inbox.has-clinic-split .direct-chat-grid {
+    grid-template-columns: minmax(250px, 31%) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .direct-chat-shell.has-clinic-split .direct-chat-sidebar,
+  .direct-chat-shell.has-clinic-split.has-active-conversation .direct-chat-sidebar,
+  .direct-chat-shell.has-clinic-split:not(.has-active-conversation) .direct-chat-main {
+    display: grid;
+  }
+  .direct-chat-shell.has-clinic-split .direct-chat-sidebar {
+    border-inline-end: 1px solid var(--zv-chat-divider, var(--border-card));
+    padding-inline-end: 12px;
+    align-self: stretch;
+    align-content: start;
+  }
+  .direct-chat-shell.has-clinic-split .direct-chat-thread-list {
+    max-block-size: min(510px, 56dvh);
+    overflow: auto;
+    overscroll-behavior-y: contain;
+  }
+  .direct-chat-shell.has-clinic-split .direct-chat-thread-btn[aria-current="true"] {
+    background: var(--btn-alt-bg);
+    box-shadow: inset 3px 0 0 var(--accent-text);
+  }
+  .direct-chat-shell.has-owner-inbox.has-clinic-split .direct-chat-inbox-back { display: none; }
+  .direct-chat-shell.has-owner-inbox.has-clinic-split .direct-chat-contact:has(.direct-chat-inbox-back) .direct-chat-contact-icon { display: grid; }
+}
+
+/* Keep veterinary reading cues in the inbox, rather than another header action. */
+.direct-chat-shell.is-clinic-chat.has-owner-inbox .direct-chat-thread-btn {
+  min-block-size: 58px;
+  padding-block: 9px;
+}
+.direct-chat-shell.is-clinic-chat.has-owner-inbox .direct-chat-thread-row.has-unread .direct-chat-thread-btn {
+  background: var(--btn-alt-bg);
+}
+.direct-chat-shell.is-clinic-chat.has-owner-inbox .direct-chat-contact-copy strong {
+  line-height: 1.25;
+}
+.direct-chat-shell.is-clinic-chat.has-owner-inbox .direct-chat-conversation-tools {
+  border-block-end: 1px solid var(--zv-chat-divider, var(--border-card));
+}
+
+/* Only the list scrolls; the reserved search/filter band stays above it. */
+.direct-chat-shell.has-owner-inbox .direct-chat-sidebar > .direct-chat-thread-list {
+  max-block-size: min(510px, 56dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 3px;
+}
+.owner-floating-chat .is-floating-docked.has-owner-inbox .direct-chat-sidebar > .direct-chat-thread-list {
+  max-block-size: clamp(86px, calc(100dvh - 335px), 390px);
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-inbox-toolbar .chat-quick-filter-btn {
+  font-variant-numeric: tabular-nums;
+}
+.direct-chat-shell.has-owner-inbox .direct-chat-thread-row.has-unread .direct-chat-thread-btn {
+  background: var(--btn-alt-bg);
+  box-shadow: inset 2px 0 0 var(--accent-text);
+}
+.direct-chat-shell.has-owner-inbox .chat-msg-model {
+  outline: 0 solid transparent;
+  outline-offset: -2px;
+}
+.direct-chat-shell.has-owner-inbox .chat-quick-filter-count {
+  flex: none;
+  box-sizing: content-box;
+  min-inline-size: 2.2ch;
+  text-align: center;
+}
+
+@media (max-height: 600px) {
+  /* A short window must never shrink the header below its touch actions. */
+  .owner-floating-chat .is-floating-docked.has-owner-inbox.has-active-conversation
+    .direct-chat-main > .direct-chat-conversation-tools:not(.has-message-search) {
+    min-block-size: 56px;
+  }
+  .owner-floating-chat .is-floating-docked.has-owner-inbox.has-active-conversation
+    .direct-chat-main:has(.chat-archived-banner) .direct-chat-composer-options:not([data-composer-tool]) {
+    max-block-size: min(68px, 14dvh);
+  }
+}

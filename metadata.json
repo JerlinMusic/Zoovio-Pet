@@ -1,0 +1,6 @@
+{
+  "name": "Zoovio Pet",
+  "description": "Historial médico, documentos clínicos, chat y citas veterinarias en un solo lugar para dueños de mascotas y clínicas veterinarias.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

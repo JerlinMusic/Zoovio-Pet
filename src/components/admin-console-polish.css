@@ -1,0 +1,172 @@
+/* Keep the verified admin workspace visually distinct without implying new permissions. */
+.zoovio-admin-console .zoovio-admin-hero {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.125rem, 2.6vw, 1.75rem);
+  padding: clamp(1.125rem, 2.5vw, 1.875rem);
+  border: 1px solid var(--border-card);
+  border-radius: 24px;
+  background: var(--bg-card);
+  box-shadow: var(--zp-shadow);
+}
+
+.zoovio-admin-console .zoovio-admin-intro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .875rem 1.5rem;
+}
+
+.zoovio-admin-console .zoovio-admin-copy {
+  display: grid;
+  flex: 1 1 24rem;
+  gap: .625rem;
+  min-width: 0;
+}
+
+.zoovio-admin-console .zoovio-admin-kicker {
+  display: block;
+  margin: 0;
+  color: var(--accent-text);
+  font-size: .75rem;
+  letter-spacing: .055em;
+  line-height: 1.4;
+}
+
+.zoovio-admin-console .zoovio-admin-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: .625rem;
+  margin: 0 !important; /* Override the legacy heading margin. */
+  color: var(--text-primary);
+  font-size: clamp(1.2rem, 2.2vw, 1.625rem);
+  font-weight: 750;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.zoovio-admin-console .zoovio-admin-heading svg {
+  flex: none;
+  margin-top: .125rem;
+  color: var(--accent-text);
+}
+
+.zoovio-admin-console .zoovio-admin-description {
+  margin: 0;
+  max-inline-size: 80ch;
+  color: var(--text-muted);
+  font-size: .875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.zoovio-admin-console .zoovio-admin-email {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+.zoovio-admin-console .zoovio-admin-security-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  max-inline-size: 100%;
+  padding: .5rem .85rem;
+  border: 1px solid var(--zpw-identity-border, var(--border-card));
+  border-radius: 14px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  font-size: .82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.zoovio-admin-console .zoovio-admin-security-tag svg,
+.zoovio-admin-console .zoovio-admin-tab svg {
+  flex: none;
+}
+
+.zoovio-admin-console .zoovio-admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .625rem;
+  margin: 0;
+  padding: clamp(.875rem, 2vw, 1.125rem) 0 0;
+  border-top: 1px solid var(--border-card);
+}
+
+.zoovio-admin-console .zoovio-admin-tab {
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: .625rem .95rem;
+  border-radius: 14px;
+  text-align: start;
+  white-space: normal;
+  transition: background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.zoovio-admin-console .zoovio-admin-tab:not(:disabled):active {
+  transform: scale(0.978);
+}
+
+.zoovio-admin-console .zoovio-admin-tab[aria-selected="false"] {
+  background: var(--bg-subtle);
+  color: var(--btn-alt-text);
+  border: 1px solid var(--border-card);
+}
+
+.zoovio-admin-console .zoovio-admin-tab[aria-selected="true"] {
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  border: 1px solid var(--zpw-identity-border, var(--border-card));
+  box-shadow: none;
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .zoovio-admin-console .zoovio-admin-tab[aria-selected="false"]:hover {
+    border-color: var(--focus-ring);
+    background: var(--btn-alt-bg);
+    transform: translate3d(0, -1px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoovio-admin-console .zoovio-admin-tab {
+    transition: none;
+    transform: none;
+  }
+}
+
+.zoovio-admin-console .zoovio-admin-tab:focus-visible,
+.zoovio-admin-console .zoovio-admin-content:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+@media (max-width: 680px) {
+  .zoovio-admin-console .zoovio-admin-copy {
+    flex-basis: 100%;
+  }
+
+  .zoovio-admin-console .zoovio-admin-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .zoovio-admin-console .zoovio-admin-tab {
+    padding-inline: .625rem;
+  }
+
+  .zoovio-admin-console .zoovio-admin-tab span {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 340px) {
+  .zoovio-admin-console .zoovio-admin-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,100 @@
+/* Clinic-specific presentation. Use theme tokens so dark mode preserves contrast. */
+.zoovio-main .zvp-patient-context {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 20px;
+  padding:14px 16px;
+  margin:4px 0 14px;
+  background:var(--bg-subtle);
+  border:1px solid var(--border-card);
+  border-radius:18px;
+  overflow-wrap:anywhere;
+}
+.zoovio-main .zvp-patient-identity {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-inline-size:0;
+}
+.zoovio-main .zvp-patient-identity > div {
+  display:grid;
+  gap:2px;
+  min-inline-size:0;
+}
+.zoovio-main .zvp-patient-avatar {
+  display:grid;
+  place-items:center;
+  inline-size:44px;
+  block-size:44px;
+  flex:none;
+  color:var(--accent-text);
+  background:var(--bg-card);
+  border:2px solid var(--bg-card);
+  box-shadow:0 0 0 2px var(--bg-hero), 0 4px 12px rgba(0, 110, 101, 0.1);
+  border-radius:999px;
+}
+.zoovio-main .zvp-patient-state {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-weight:700;
+  color:var(--accent-text);
+}
+.zoovio-main .zvp-patient-context .zvp-patient-consult {
+  margin:0;
+  min-inline-size:0;
+}
+.zoovio-main .zvp-clinic-overview .zvp-clinic-primary > .pp-btn {
+  min-block-size:44px;
+}
+.zoovio-main .zvp-agenda-block-line {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:5px 10px;
+}
+.zoovio-main .zvp-agenda-empty {
+  display:grid;
+  gap:6px;
+}
+.zoovio-main .zvp-agenda-empty :is(p,.controls) {
+  margin:0;
+}
+.zoovio-main .zvp-agenda-empty-actions:empty {
+  display:none;
+}
+.zoovio-main .zvp-agenda-empty-actions {
+  padding-block-start:6px;
+}
+
+.zoovio-main .zvp-agenda-status-summary {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  list-style:none;
+  padding:0;
+  margin:0 0 12px;
+}
+.zoovio-main .zvp-agenda-status-summary > li {
+  display:inline-flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  max-inline-size:100%;
+  border:1px solid var(--border-card);
+  background:var(--bg-card);
+  color:var(--text-primary);
+  padding:3px 7px 3px 3px;
+  border-radius:12px;
+}
+.zoovio-main .zvp-agenda-empty-title {
+  display:flex;
+  align-items:flex-start;
+  gap:7px;
+}
+.zoovio-main .zvp-agenda-empty-title > svg {
+  flex:none;
+  color:var(--accent-text);
+}

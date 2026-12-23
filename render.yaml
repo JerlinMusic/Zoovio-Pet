@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: zoovio-pet
+    runtime: node
+    plan: free
+    region: ohio
+    buildCommand: bun install --frozen-lockfile && bun run build
+    startCommand: node --import tsx server.ts
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: APP_URL
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIRESTORE_DATABASE_ID
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_SERVER_API_KEY
+        sync: false
+      - key: VITE_GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: VITE_AZURE_AD_CLIENT_ID
+        sync: false
+      - key: VITE_AZURE_AD_TENANT_ID
+        value: common
+      - key: VITE_FIREBASE_VAPID_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: SQL_SSL
+        value: "true"
+      - key: FIREBASE_SESSION_REVOCATION_MODE
+        sync: false
+      - key: DISABLE_HMR
+        value: "true"

@@ -1,0 +1,49 @@
+import fs from 'node:fs';
+import { defineConfig } from '@playwright/test';
+
+const PREINSTALLED_HEADLESS_SHELL =
+  '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell';
+
+const launchOptions = fs.existsSync(PREINSTALLED_HEADLESS_SHELL)
+  ? { executablePath: PREINSTALLED_HEADLESS_SHELL }
+  : undefined;
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  timeout: 45_000,
+  expect: {
+    timeout: 10_000,
+  },
+  reporter: [['list']],
+  use: {
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    launchOptions,
+  },
+  projects: [
+    {
+      name: 'desktop-chromium',
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'mobile-chromium',
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+      },
+    },
+  ],
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://127.0.0.1:3000/api/health',
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
+});

@@ -1,0 +1,82 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global Safety Net: Default-deny catch-all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null
+        && (
+          request.auth.token.email_verified == true
+          || (
+            'firebase' in request.auth.token
+            && 'sign_in_provider' in request.auth.token.firebase
+            && request.auth.token.firebase.sign_in_provider == 'phone'
+            && 'phone_number' in request.auth.token
+            && request.auth.token.phone_number is string
+            && request.auth.token.phone_number.size() >= 8
+          )
+        );
+    }
+
+    function isValidUpload(fileName) {
+      return request.resource != null
+        && fileName is string
+        && fileName.size() >= 1
+        && fileName.size() <= 160
+        && !fileName.matches('.*\\.\\..*')
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('^(image/(jpeg|png|webp)|application/pdf)$');
+    }
+
+    function isValidClinicImagingUpload(fileName) {
+      return request.resource != null
+        && fileName is string
+        && fileName.size() >= 1
+        && fileName.size() <= 160
+        && !fileName.matches('.*\\.\\..*')
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('^(image/(jpeg|png|webp)|application/pdf)$');
+    }
+
+    // Pet clinical documents & profile photos: strictly verified owner-isolated
+    match /pets/{userId}/{petId}/{fileName} {
+      allow read: if isVerifiedUser() && request.auth.uid == userId;
+      allow write: if isVerifiedUser() && request.auth.uid == userId && isValidUpload(fileName);
+    }
+
+    // Zoovio Vet diagnostic imaging & clinical attachments (<= 10 MB, verified clinic owner-isolated, create-only)
+    match /clinicImaging/{clinicOwnerId}/{petId}/{fileName} {
+      allow read: if isVerifiedUser() && request.auth.uid == clinicOwnerId;
+      allow create: if isVerifiedUser() && request.auth.uid == clinicOwnerId && isValidClinicImagingUpload(fileName);
+      allow update, delete: if false;
+    }
+
+    // Veterinary clinic supporting verification documents: strictly uploader-isolated in Storage
+    match /vetRegistrations/{userId}/{fileName} {
+      allow read: if isVerifiedUser() && request.auth.uid == userId;
+      allow write: if isVerifiedUser() && request.auth.uid == userId && isValidUpload(fileName);
+    }
+
+    // Direct chat attachments are stored in Firestore (named DB `ai-studio-d9fde5aa-286d-4c98-a54a-01c4bbbef94d`),
+    // where chatThreads/{threadId}/attachments enforces live sender/recipient participation and revocation.
+    // Cloud Storage Rules cannot query a named Firestore database, so direct Storage access is denied.
+    match /chatAttachments/{threadId}/{userId}/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Centralized clinical file vault & security quarantine managed exclusively via Express + Firebase Admin SDK.
+    // Client SDK direct reads/writes are forbidden; authorization is enforced server-side against the named Firestore DB.
+    match /clinicalFiles/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /quarantine/{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

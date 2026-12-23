@@ -1,0 +1,3153 @@
+/* Zoovio PET visual system — shared by all six modules.
+   Institutional brand teal and purple; neutral airy rounded surfaces; semantic clinical states.
+   Loaded after legacy styles, without changing data, permissions or routes. */
+:root {
+  --bg-page: #f5f7f8;
+  --bg-card: #ffffff;
+  --bg-subtle: #f4f7f7;
+  --bg-hero: #e7f5f1;
+  --border-card: #dfe6e7;
+  --border-row: #e5eaeb;
+  --border-input: #aebfc1;
+  --text-primary: #172c31;
+  --text-muted: #52676c;
+  --btn-primary-bg: #006e65;
+  --btn-primary-text: #ffffff;
+  --btn-alt-bg: #edf3f2;
+  --btn-alt-text: #245c58;
+  --focus-ring: #007b71;
+  --accent-text: #006b61;
+  --zp-shell-bg: #ffffff;
+  --zp-shell-text: #173b3b;
+  --zp-shell-line: #dde6e5;
+  --zp-brand-purple: #520077;
+  --zp-brand-green: #00cbb5;
+  --zp-radius: 22px;
+  --zp-shadow: 0 2px 6px rgba(22, 61, 60, 0.03), 0 12px 32px rgba(22, 61, 60, 0.055);
+  --zp-float-shadow: 0 18px 46px rgba(20, 43, 59, 0.16);
+  --zp-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --zv-action-card-fill: linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 6%, var(--bg-card)), var(--bg-card));
+  --zv-action-card-hover: linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 12%, var(--bg-card)), var(--bg-card));
+  --zv-action-card-edge: color-mix(in srgb, var(--zv-qr-control-edge) 46%, var(--border-card));
+  --zv-info-card-fill: var(--bg-card);
+}
+.dark {
+  --bg-page: #10191e;
+  --bg-card: #18252b;
+  --bg-subtle: #202f35;
+  --bg-hero: #193c39;
+  --border-card: #34464c;
+  --border-row: #304047;
+  --border-input: #52676d;
+  --text-primary: #edf4f4;
+  --text-muted: #b4c5c8;
+  --btn-primary-bg: #087a71;
+  --btn-alt-bg: #263e40;
+  --btn-alt-text: #d8f1ed;
+  --accent-text: #80dfd0;
+  --focus-ring: #80dfd0;
+  --zp-shell-bg: #18252b;
+  --zp-shell-text: #edf4f4;
+  --zp-shell-line: #34464c;
+  --zp-brand-purple: #dbc7fa;
+  --zp-brand-green: #00cbb5;
+  --zp-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  --zp-float-shadow: 0 20px 52px rgba(0, 0, 0, 0.55);
+}
+body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
+.zoovio-main h2, dialog.pp-dialog h2 { font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 650; letter-spacing: -.025em; margin-bottom: .55em; }
+.zoovio-main h3, .zoovio-main h4 { letter-spacing: -.015em; }
+.zoovio-main p, dialog.pp-dialog p { line-height: 1.65; }
+.zoovio-main .tag { font-size: .72rem; letter-spacing: .075em; font-weight: 650; }
+.zoovio-main .hero { border: 1px solid var(--border-card); border-radius: 24px; background: linear-gradient(120deg,var(--bg-card),var(--bg-hero)); }
+.zoovio-main .hero h1 { font-family: 'Fredoka', ui-rounded, 'Nunito', system-ui, sans-serif; font-weight: 700; letter-spacing: -.015em; line-height: 1.14; font-size: clamp(1.85rem,3.5vw,2.65rem); }
+.hero-compact-session { font-size: .8rem; }
+.hero-compact-desc { color: var(--text-muted); }
+.zoovio-workspace-main { padding-block: 24px 96px; padding-inline: clamp(18px,3vw,48px); }
+.zoovio-workspace-main .card, .auth-gate-card, .zh-panel-card, .zh-patient-header,
+.zp-form-panel, .zv-vet-form-card, .zv-vet-subpanel, .pilot-legal-card, .pilot-admin-row-card {
+  border-radius: var(--zp-radius);
+  box-shadow: var(--zp-shadow);
+  min-width: 0;
+}
+.zoovio-workspace-main .card { padding: clamp(16px,2.4vw,28px); }
+.zoovio-workspace-main .zp-stack, .zh-workspace, .zh-section-stack, .vet-workspace-stack, .zv-vet-stack { gap: 24px; min-width: 0; }
+.institutional-header { --text-header: var(--zp-shell-text); background: var(--zp-shell-bg); color: var(--text-header); box-shadow: 0 1px 0 var(--zp-shell-line); padding-block: 10px; }
+.institutional-header-inner { gap: 18px; }
+.institutional-header .zoovio-brand-logo { height: 40px; }
+.institutional-header .zoovio-brand { font-size: 27px; }
+.institutional-header .zoovio-brand-pet { color: var(--zp-brand-purple); }
+.institutional-header .zoovio-brand-pass { color: var(--zp-brand-green); }
+.institutional-header :is(.header-icon-btn,.header-alerts-btn,.header-user-menu-btn) { border: 1px solid var(--zp-shell-line); background: var(--bg-card); color: var(--zp-shell-text); border-radius: 12px; font-weight: 550; }
+.institutional-header :is(.header-icon-btn,.header-alerts-btn,.header-user-menu-btn):hover { background: var(--bg-subtle); border-color: var(--border-input); }
+.institutional-header :is(.header-icon-btn,.header-alerts-btn,.header-user-menu-btn):focus-visible { outline-color: var(--focus-ring); }
+.institutional-header .header-user-dropdown { border-radius: 16px; box-shadow: var(--zp-float-shadow); }
+.institutional-header .module-switcher-bar { margin-left: 0; width: 166px; }
+.institutional-header .module-switch-select { background: var(--bg-subtle); border: 1px solid var(--zp-shell-line); border-radius: 11px; font-family: var(--zp-font); font-weight: 600; min-height: 40px; }
+.module-drawer { background: var(--zp-shell-bg); border-right-color: var(--zp-shell-line); }
+.module-drawer-head { background: var(--zp-shell-bg); color: var(--zp-shell-text); border-bottom: 1px solid var(--zp-shell-line); }
+.dark .module-drawer-head { background: var(--zp-shell-bg); color: var(--zp-shell-text); }
+.module-drawer-head .zoovio-brand-pet { color: var(--zp-brand-purple); }
+.module-drawer-head .zoovio-brand-pass { color: var(--zp-brand-green); }
+.module-drawer-head .module-drawer-close { border: 1px solid var(--zp-shell-line); background: var(--bg-subtle); color: var(--zp-shell-text); }
+.module-drawer-body { scrollbar-width: thin; gap: 24px; }
+.module-drawer-group { gap: 8px; }
+.module-drawer-group-title { font-weight: 650; font-size: .72rem; letter-spacing: .055em; }
+.module-drawer-subgroup-title { font-weight: 600; color: var(--text-muted); }
+.module-drawer-search-input { background: var(--bg-subtle); border-color: var(--border-card); border-radius: 14px; }
+.module-drawer-link { border-radius: 14px; font-weight: 500; line-height: 1.4; padding: 10px 12px; }
+.module-drawer-link.is-active { background: var(--bg-hero); color: var(--accent-text); border-color: transparent; box-shadow: none; font-weight: 650; }
+.module-drawer-link span { min-width: 0; overflow-wrap: anywhere; }
+.pp-btn, a.action { border-radius: 12px; font-weight: 600; gap: 7px; line-height: 1.35; }
+.pp-btn.alt { border: 1px solid var(--border-card); }
+.pp-btn:not(:disabled):hover, a.action:hover { filter: brightness(.97); }
+.pp-btn:not(:disabled):active, a.action:active { transform: translateY(1px); }
+.pp-label { font-weight: 550; gap: 8px; }
+.pp-input, .pp-select, .pp-textarea { border-radius: 12px; padding: 11px 12px; min-width: 0; }
+:where(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.zp-kpi-grid,.zv-vet-kpi-grid { gap: 16px; }
+.zp-kpi-card,.zv-vet-kpi-card { min-width: 0; border-radius: 15px; padding: 18px; gap: 8px; background: var(--bg-subtle); overflow-wrap: anywhere; }
+.zp-kpi-label,.zv-vet-kpi-label { font-size: .8rem; text-transform: none; letter-spacing: 0; font-weight: 550; }
+.zp-kpi-value,.zv-vet-kpi-value { font-weight: 680; font-size: clamp(1.25rem,2vw,1.7rem); letter-spacing: -.035em; }
+.zp-kpi-sub,.zv-vet-kpi-formula { line-height: 1.5; }
+.zp-dashboard .zp-quick-tile { padding: 18px; border-radius: 15px; gap: 12px; }
+.zp-quick-tile-copy strong { font-weight: 600; }
+.zp-pet-card,.zp-subpanel,.zv-vet-subcard,.zv-vet-role-card { border-radius: 15px; }
+.zh-subnav { gap: 8px; }
+.zh-subnav-btn,.zv-vet-group-tab,.zv-vet-subtab,.zp-nav-btn { border-radius: 10px; font-weight: 550; }
+.zh-summary-group { border-radius: 18px; padding: 18px; }
+.zh-summary-group .zh-summary-grid { gap: 14px; }
+.zh-summary-group .zh-summary-card { border-radius: 13px; padding: 16px; }
+.zh-summary-group .zh-summary-card small { font-weight: 550; color: var(--text-muted); }
+.zh-summary-group .zh-summary-card strong { font-weight: 650; letter-spacing: -.015em; }
+.zh-table-wrap { border-radius: 14px; }
+.zh-table th { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.zh-table td,.zh-table th { padding: 12px 14px; }
+.zv-vet-patient-context-bar { border-radius: 15px; }
+.auth-gate-main { padding-block: 40px 56px; }
+.auth-gate-layout { gap: clamp(24px,5vw,64px); }
+.auth-gate-title { font: 700 clamp(2rem,4.5vw,3.4rem)/1.1 'Fredoka', ui-rounded, 'Nunito', system-ui, sans-serif; letter-spacing: -.015em; }
+.auth-gate-subtitle { line-height: 1.7; }
+.auth-gate-pillars li { border-radius: 16px; }
+.auth-gate-card { padding: clamp(20px,3vw,36px); gap: 18px; }
+.auth-gate-card-head h2 { font-weight: 650; letter-spacing: -.025em; }
+.petbot-window { border: 1px solid var(--border-card); border-radius: 24px; box-shadow: var(--zp-float-shadow); }
+.petbot-header { padding: 14px 16px; background: #39205d; border-bottom: 2px solid #00b8a1; }
+.petbot-toolbar { gap: 8px; padding: 12px 14px; }
+.petbot-tool-btn { border-radius: 10px; font-weight: 550; }
+.petbot-input-row { gap: 10px; }
+.petbot-textarea { border-radius: 14px; }
+.petbot-error-bar { font-size: .83rem; }
+@media (min-width:1100px) {
+  .institutional-header {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    padding-block: 10px;
+    padding-inline: clamp(18px, 2vw, 28px);
+    background: var(--zp-shell-bg);
+    box-shadow: 0 1px 0 var(--zp-shell-line);
+  }
+  .institutional-header-inner {
+    max-width: none;
+    gap: 18px;
+  }
+  .module-drawer-docked { top: 64px; }
+  .module-drawer-docked .module-drawer-head,
+  .dark .module-drawer-docked .module-drawer-head {
+    display: none;
+  }
+  .module-drawer-docked .module-drawer-body { padding-inline: 14px; gap: 20px; }
+  body:has(.module-drawer-docked) .institutional-header,
+  body:has(.module-drawer-docked.is-compact) .institutional-header {
+    margin-left: 0;
+    background: var(--zp-shell-bg);
+    backdrop-filter: none;
+    box-shadow: 0 1px 0 var(--zp-shell-line);
+  }
+  body:has(.module-drawer-docked) .institutional-header .zoovio-brand-lockup {
+    display: inline-flex;
+  }
+}
+@media (max-width: 760px) {
+  .institutional-header-inner { gap: 8px; }
+  .institutional-header .zoovio-brand-logo { height: 32px; }
+  .institutional-header .zoovio-brand { font-size: 22px; }
+  .zoovio-workspace-main { padding-inline: 14px; padding-top: 16px; }
+  .zoovio-workspace-main .card { padding: 16px; }
+  .zoovio-workspace-main .zp-stack, .zh-workspace, .zh-section-stack, .vet-workspace-stack, .zv-vet-stack { gap: 16px; }
+  .zp-kpi-card,.zv-vet-kpi-card { padding: 12px; }
+  .zh-summary-group { padding: 12px; }
+}
+@media (max-width: 560px) {
+  .institutional-header .module-switcher-bar { display: none; }
+  .institutional-header .zoovio-brand { font-size: 19px; }
+  .institutional-header .zoovio-brand-lockup { gap: 5px; }
+  .institutional-header .zoovio-brand-logo { height: 28px; }
+  .institutional-header .header-icon-btn { min-width: 34px; padding-inline: 6px; }
+  .institutional-header .header-actions { gap: 4px; }
+  .zh-summary-group .zh-summary-grid { grid-template-columns: 1fr; }
+  .auth-gate-main { padding-block: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoovio-workspace-main *, .institutional-header *, .module-drawer *, .petbot-window * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Coordination, administration and demo share the same surface hierarchy. */
+.care-stack,.zoovio-admin-console { gap: 24px; }
+.care-clinic-card,.chat-card,.chat-thread,.care-booking-form { border-radius: var(--zp-radius); }
+.care-clinic-card { padding: 18px; }
+.care-clinic-grid,.care-map-chat-grid { gap: 20px; }
+.chat-msg { border-radius: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.chat-msg-body { line-height: 1.6; }
+.chat-form { gap: 10px; }
+.zoovio-admin-heading { font-weight: 650; letter-spacing: -.025em; }
+.pilot-admin-tabs { gap: 10px; }
+.pilot-kpi-card { border-radius: 15px; padding: 16px; }
+.pilot-demo-nav-row { gap: 10px; }
+.header-offline-pill { color: var(--zp-shell-text); background: var(--bg-subtle); border-color: var(--border-card); }
+@media (max-width: 760px) {
+  .care-stack,.zoovio-admin-console { gap: 16px; }
+  .care-clinic-card { padding: 14px; }
+}
+
+/* Desktop: show or hide navigation with the existing accessible header control. */
+@media (min-width: 1100px) {
+  .institutional-header #toggleModuleDrawerBtn { display: inline-flex; }
+  .zoovio-workspace-main { margin-left: auto; margin-right: auto; }
+  .module-drawer-docked + .zoovio-main { margin-left: 256px; margin-right: auto; max-width: none; }
+}
+
+/* Experience phase II: progressive disclosure, compact navigation and clear clinical workflows. */
+.module-drawer-mode { padding: 12px 12px 0; }
+.module-drawer-mode-btn, .module-drawer-subgroup-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; border: 0; border-radius: 9px; background: transparent;
+  color: var(--text-muted); font: inherit; cursor: pointer; text-align: left;
+}
+.module-drawer-mode-btn { justify-content: flex-start; padding: 9px; background: var(--bg-subtle); font-size: .8rem; }
+.module-drawer-subgroup-toggle { padding: 8px 9px; font-size: .72rem; font-weight: 650; }
+.module-drawer-mode-btn:hover,.module-drawer-subgroup-toggle:hover { background: var(--bg-hero); color: var(--accent-text); }
+.module-drawer-link { display: flex; align-items: center; gap: 10px; }
+.module-drawer-link > svg { flex: 0 0 auto; }
+.module-drawer-search-wrap[hidden] { display: none; }
+.module-drawer-link:focus-visible,.module-drawer-mode-btn:focus-visible,.module-drawer-subgroup-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (min-width: 1100px) {
+  .module-drawer-docked.is-compact { width: 72px; }
+  .module-drawer-docked.is-compact + .zoovio-main { margin-left: 72px; }
+  .is-compact .module-drawer-body { padding: 12px 10px 24px; gap: 14px; }
+  .is-compact .module-drawer-mode { padding: 10px; }
+  .is-compact .module-drawer-mode-btn { justify-content: center; min-height: 42px; }
+  .is-compact .module-drawer-group-title,.is-compact .module-drawer-subgroup-toggle { display: none; }
+  .is-compact .module-drawer-subgroup { border: 0; padding: 0; }
+  .is-compact .module-drawer-group { gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--border-row); }
+  .is-compact .module-drawer-link { position: relative; padding: 10px 0; justify-content: center; }
+  .is-compact .module-drawer-link > span:not(.module-drawer-badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .is-compact .module-drawer-badge { position: absolute; right: 0; top: 0; font-size: .65rem; }
+}
+.module-drawer-profile-card {
+  margin: 10px 14px 14px;
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 16px;
+  background: var(--bg-hero);
+  border: 1px solid var(--border-card);
+  flex-shrink: 0;
+}
+.module-drawer-profile-avatar {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--btn-primary-bg);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: .9rem;
+}
+.module-drawer-profile-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.module-drawer-profile-copy strong {
+  font-size: .84rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.module-drawer-profile-copy small {
+  font-size: .74rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.premium-profile-progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 12px; margin-top: 9px; font-size: .75rem; color: var(--text-muted); }
+.premium-profile-progress strong { color: var(--accent-text); }
+.premium-profile-progress progress { grid-column: 1/-1; width: 100%; height: 7px; border: 0; border-radius: 10px; overflow: hidden; accent-color: var(--accent-text); background: var(--bg-subtle); }
+.premium-profile-progress progress::-webkit-progress-bar { background: var(--bg-subtle); }
+.premium-profile-progress progress::-webkit-progress-value { background: var(--accent-text); border-radius: 10px; }
+.premium-profile-progress progress::-moz-progress-bar { background: var(--accent-text); border-radius: 10px; }
+@media (min-width: 900px) {
+  .active-pet-profile-controls { grid-template-columns: minmax(200px, 1fr) minmax(220px, 1fr); align-items: end; }
+  .active-pet-profile-controls .pet-overview-disclosure { grid-column: 1/-1; }
+}
+.zp-kpi-card { position: relative; text-align: left; }
+.zp-kpi-icon { display: inline-grid; place-items: center; width: 37px; height: 37px; border-radius: 11px; color: var(--accent-text); background: var(--bg-hero); }
+.premium-clinic-shortcuts { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 16px; }
+.premium-clinic-shortcuts .pp-btn { flex: 1 1 145px; justify-content: space-between; min-width: 0; }
+.premium-empty-state,.zv-empty-state { text-align: center; padding: 26px 16px; border-radius: 14px; background: var(--bg-subtle); }
+.premium-empty-state p { max-width: 42ch; margin: 8px auto 0; }
+.premium-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 14px; color: var(--accent-text); background: var(--bg-hero); }
+.timeline-groups-wrap { gap: 24px; }
+.timeline-month-heading { letter-spacing: -.01em; font-weight: 650; color: var(--text-muted); padding-block: 8px; }
+.timeline-content { border-radius: 14px; padding: 14px; background: var(--bg-card); border: 1px solid var(--border-card); min-width: 0; }
+.timeline-item-top { flex-wrap: wrap; gap: 6px; }
+.timeline-item-title { font-weight: 650; letter-spacing: -.015em; }
+.timeline-item-desc { line-height: 1.6; overflow-wrap: anywhere; }
+.timeline-marker { flex-shrink: 0; }
+.zv-vet-patient-context-bar { border: 1px solid var(--border-card); border-left: 3px solid var(--accent-text); border-radius: 12px; padding: 14px 16px; background: var(--bg-hero); }
+.zv-vet-filters-grid,.zv-vet-search-bar { background: var(--bg-subtle); border-radius: 14px; padding: 14px; gap: 12px; }
+.zv-vet-list .row,.zv-vet-stack .care-appt-row { padding: 14px; border-radius: 12px; gap: 12px; }
+.zv-vet-inline-drawer,.zv-vet-subcard { border-radius: 14px; background: var(--bg-subtle); }
+.premium-appointment { border-inline-start: 3px solid var(--border-input); }
+.premium-appointment.is-confirmada,.premium-appointment.is-completada { border-inline-start-color: #18856a; }
+.premium-appointment.is-en_espera,.premium-appointment.is-reprogramada { border-inline-start-color: #b58833; }
+.premium-appointment.is-en_atencion { border-inline-start-color: #427bc2; }
+.premium-appointment.is-cancelada,.premium-appointment.is-no_asistio { border-inline-start-color: #b85e5e; }
+.zv-vet-stack table { border-collapse: separate; border-spacing: 0; font-size: .88rem; }
+.zv-vet-stack th { background: var(--bg-subtle); text-align: left; font-weight: 650; }
+.zv-vet-stack td,.zv-vet-stack th { padding: 10px 12px; }
+.wizard-steps-nav { gap: 8px; }
+.wizard-step-btn { border-radius: 12px; min-width: 0; }
+.wizard-step-btn.active { border-color: var(--accent-text); }
+.wizard-two-col { gap: 16px; }
+.pp-modal-panel,.zh-modal-panel { border-radius: 20px; box-shadow: var(--zp-float-shadow); }
+.zv-skeleton-card { border-radius: 16px; }
+.zv-skeleton-bar,.zv-skeleton-box { border-radius: 10px; }
+.petbot-thread { gap: 12px; padding: 16px; }
+.petbot-msg { border-radius: 16px; padding: 12px 14px; line-height: 1.6; }
+.petbot-suggestions { gap: 8px; }
+.petbot-suggestion-btn { border-radius: 12px; padding: 9px 12px; text-align: left; }
+.petbot-composer { border-top: 1px solid var(--border-card); padding: 12px; }
+.petbot-error-bar { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; margin: 8px 12px; }
+.petbot-error-bar > svg { flex: 0 0 auto; margin-top: 2px; }
+.petbot-error-bar p { margin: 4px 0 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .module-drawer-docked,.module-drawer-docked + .zoovio-main { transition: none; }
+}
+
+/* Zoovio Design System v1.0 — productivity and clinical workspace */
+:root {
+  --zds-space-1: 4px; --zds-space-2: 8px; --zds-space-3: 12px; --zds-space-4: 16px;
+  --zds-space-5: 24px; --zds-space-6: 32px; --zds-control-radius: 14px; --zds-panel-radius: 22px;
+  --zds-success: #087c64; --zds-warning: #956111; --zds-danger: #ad424a; --zds-info: #356ca4;
+  --zds-cita: #356ca4; --zds-vacuna: #087c64; --zds-medicamento: #7653a8; --zds-desparasitacion: #956111;
+}
+.dark { --zds-success:#86ddba; --zds-warning:#efd18d; --zds-danger:#ffa4aa; --zds-info:#9dc8ff; --zds-cita:#9dc8ff; --zds-vacuna:#86ddba; --zds-medicamento:#d0b4ff; --zds-desparasitacion:#efd18d; }
+.zds-backdrop { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: center; justify-content: center; padding: var(--zds-space-4); background: #071a2b85; }
+.zds-search-dialog,.zds-document-dialog { background: var(--bg-card); color: var(--text-primary); width: min(720px,100%); max-height: 90dvh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--zds-panel-radius); box-shadow: var(--zp-float-shadow); }
+.zds-document-dialog { width:min(900px,100%); display:flex; flex-direction:column; }
+.zds-search-dialog { padding: var(--zds-space-5); }
+.zds-search-heading { display: flex; align-items:center; gap:var(--zds-space-3); }
+.zds-search-heading input { flex:1; min-width:0; }
+.zds-search-results { display:grid; gap:var(--zds-space-4); }
+.zds-search-results h3 { color:var(--text-muted); font-size:.78rem; font-weight:650; letter-spacing:.025em; margin:10px 0; }
+.zds-search-result { display:flex; width:100%; align-items:center; justify-content:space-between; text-align:left; padding:12px; gap:12px; border:0; border-bottom:1px solid var(--border-row); background:transparent; color:var(--text-primary); cursor:pointer; font:inherit; border-radius:10px; }
+.zds-search-result:hover,.zds-search-result:focus-visible { background:var(--bg-hero); }
+.zds-search-result span { min-width:0; overflow-wrap:anywhere; }
+.zds-search-result small { display:block; color:var(--text-muted); margin-top:4px; }
+.zds-dashboard-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--zds-space-5); align-items:start; }
+.zds-customize { margin:16px 0; display:grid; gap:10px; border:1px solid var(--border-card); border-radius:12px; padding:16px; background:var(--bg-subtle); }
+.zds-customize-row { display:flex; align-items:center; gap:8px; }
+.zds-customize-row label { flex:1; min-width:0; overflow-wrap:anywhere; }
+.zds-customize-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.zds-favorites-options { display:flex; flex-wrap:wrap; gap:12px 20px; }
+.zds-favorites-options label,.zds-customize-row label { display:flex; align-items:center; gap:8px; }
+.zds-favorites { margin:16px 0; display:grid; gap:8px; }
+.zds-health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:12px; margin:18px 0; }
+.zds-health-fact { display:grid; gap:7px; min-width:0; text-align:left; font:inherit; color:var(--text-primary); border:1px solid var(--border-card); background:var(--bg-subtle); padding:14px; border-radius:12px; cursor:pointer; overflow-wrap:anywhere; }
+.zds-health-fact small,.zds-health-fact span { color:var(--text-muted); font-size:.78rem; }
+.zds-calendar-controls,.zds-notification-filters { display:flex; align-items:end; gap:12px; flex-wrap:wrap; margin:14px 0; }
+.zds-calendar-controls label,.zds-notification-filters label { flex:1 1 150px; }
+.zds-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin:16px 0; }
+.zds-calendar-grid.is-day { grid-template-columns:1fr; }
+.zds-calendar-day { background:var(--bg-subtle); border:1px solid var(--border-card); border-radius:10px; min-width:0; padding:8px; min-height:85px; display:flex; flex-direction:column; gap:6px; }
+.zds-calendar-day.is-today { border-color:var(--accent-text); box-shadow:inset 0 0 0 1px var(--accent-text); }
+.zds-calendar-day>strong { color:var(--text-muted); font-size:.78rem; }
+.zds-calendar-event { display:grid; gap:3px; text-align:left; width:100%; border:0; border-inline-start:3px solid var(--accent-text); background:var(--bg-card); color:var(--text-primary); border-radius:6px; padding:7px; cursor:pointer; font:inherit; overflow-wrap:anywhere; font-size:.76rem; }
+.zds-calendar-event small { color:var(--text-muted); font-size:.67rem; }
+.zds-calendar-event.is-cita { border-inline-start-color:var(--zds-cita); }
+.zds-calendar-event.is-vacuna { border-inline-start-color:var(--zds-vacuna); }
+.zds-calendar-event.is-medicamento { border-inline-start-color:var(--zds-medicamento); }
+.zds-calendar-event.is-desparasitacion { border-inline-start-color:var(--zds-desparasitacion); }
+.zds-event-detail,.zds-consult-review { border:1px solid var(--border-card); background:var(--bg-subtle); padding:16px; border-radius:12px; }
+.zds-status-label { color:var(--text-muted); font-weight:650; }
+.zds-clinical-context { position:sticky; top:74px; z-index:12; display:flex; flex-wrap:wrap; align-items:center; gap:12px; border:1px solid var(--border-card); border-inline-start:3px solid var(--accent-text); background:var(--bg-card); box-shadow:var(--zp-shadow); border-radius:12px; padding:12px 16px; }
+.zds-clinical-context>div:first-child { display:grid; gap:3px; min-width:0; flex:1 1 160px; overflow-wrap:anywhere; }
+.zds-clinical-context small,.zds-clinical-context span { font-size:.78rem; color:var(--text-muted); }
+.zds-clinical-context label { flex:1 1 180px; }
+.zds-clinical-context .controls { flex:1 1 100%; }
+.zds-clinical-context .zds-allergy-notice { color:var(--zds-danger); background:var(--bg-subtle); padding:8px; border-radius:8px; max-width:100%; overflow-wrap:anywhere; }
+.zds-clinic-focus .zv-vet-group-tabs,.zds-clinic-focus .zv-vet-subtabs { display:none; }
+.zds-consult-steps { display:flex; flex-wrap:wrap; gap:8px; }
+.zds-consult-stage { display:grid; gap:16px; }
+.zds-consult-stage[hidden] { display:none !important; }
+.zds-consult-review dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:12px; margin:12px 0; }
+.zds-consult-review dl>div { background:var(--bg-card); padding:12px; border-radius:8px; overflow-wrap:anywhere; }
+.zds-consult-review dt { color:var(--text-muted); font-size:.8rem; }
+.zds-consult-review dd { margin:5px 0 0; white-space:pre-wrap; }
+.zv-autosave-indicator.is-error { color:var(--zds-danger); }
+.petbot-window.zds-petbot-expanded { width:min(820px,calc(100vw - 24px)); height:min(850px,calc(100dvh - 30px)); }
+@media(min-width:1300px) {
+  .petbot-window.zds-petbot-side { width:390px; height:calc(100dvh - 80px); border-radius:14px; }
+  .zds-petbot-docked .zoovio-main { margin-right:410px; max-width:none; }
+  .zds-petbot-docked .module-drawer-docked + .zoovio-main { margin-right:410px; }
+}
+@media(max-width:900px) {
+  .zds-dashboard-layout { grid-template-columns:1fr; }
+  .zds-calendar-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .zds-calendar-grid.is-month>span[aria-hidden] { display:none; }
+  .zds-clinical-context { position:static; }
+}
+@media(max-width:480px) {
+  .zds-calendar-grid { grid-template-columns:1fr; }
+  .zds-calendar-grid.is-month { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .zds-search-dialog { padding:14px; }
+  .petbot-header-controls { flex-wrap:wrap; justify-content:flex-end; }
+}
+
+.zds-today-list { display:grid; gap:8px; margin-top:12px; }
+.zds-today-list button { display:flex; align-items:center; justify-content:space-between; text-align:left; gap:12px; width:100%; min-height:48px; }
+.zds-today-list button span { min-width:0; overflow-wrap:anywhere; }
+.zds-today-list button svg { flex-shrink:0; }
+.zds-consult-recovery { padding:16px; border:1px solid var(--border-card); background:var(--bg-subtle); border-radius:12px; }
+.petbot-recovery-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+
+/* Pilot observation is optional and does not obstruct the task workspace. */
+.zds-study { margin-block:16px; }
+.zds-study-body { display:grid; gap:12px; margin-top:12px; }
+.zds-study-active { border:1px solid var(--border-card); border-radius:12px; padding:14px; background:var(--bg-subtle); }
+.zds-study-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:10px; }
+.zds-study-results article { border:1px solid var(--border-card); border-radius:10px; padding:12px; overflow-wrap:anywhere; }
+.zds-study .controls { flex-wrap:wrap; }
+
+/* ZDS · Welcome / access — preserve the two existing panels and brand typography. */
+.auth-gate-shell {
+  /* Decorative paws and bones only; existing gradient and layout stay unchanged. */
+  background: var(--zds-paw-pattern), radial-gradient(ellipse at 12% 28%, color-mix(in srgb, var(--bg-hero) 68%, transparent), transparent 52%), var(--bg-page);
+}
+.auth-gate-header {
+  --text-header: var(--zp-shell-text);
+  padding: 14px max(4%,calc((100% - 1180px)/2));
+  background: var(--zp-shell-bg);
+  border-bottom: 1px solid var(--zp-shell-line);
+  gap: 12px;
+}
+.auth-gate-header .zoovio-brand-pet { color: var(--zp-brand-purple); }
+.auth-gate-header .zoovio-brand-pass { color: var(--zp-brand-green); }
+.auth-gate-header .theme-toggle-btn {
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border-radius: 12px;
+}
+.auth-gate-header .theme-toggle-btn:hover { background: var(--bg-hero); border-color: var(--border-input); }
+.auth-gate-main { padding: clamp(28px,4vw,64px) max(4%,calc((100% - 1180px)/2)) 48px; }
+.auth-gate-layout {
+  max-width: 1180px;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: clamp(28px,4vw,56px);
+  align-items: start;
+}
+.auth-gate-intro {
+  min-width: 0;
+  container-type: inline-size;
+  gap: 18px;
+  padding: 25px 0 0;
+}
+.auth-gate-intro .auth-gate-title {
+  font-size: clamp(20px,3.7vw,46px);
+  font-size: min(46px,8.6cqi);
+  margin: 0;
+  padding: 0;
+  justify-self: stretch;
+  text-align: start;
+  line-height: 1.16;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+}
+.auth-gate-subtitle { max-width: 54ch; line-height: 1.7; font-size: 1rem; }
+.auth-gate-brand-mark { font-size: .75rem; letter-spacing: .075em; font-weight: 650; gap: 8px; }
+.auth-gate-pillars { margin-top: 8px; gap: 0; border-top: 1px solid var(--border-card); }
+.auth-gate-pillars li {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-card);
+  border-radius: 0;
+  gap: 13px;
+  padding: 15px 0;
+}
+.auth-gate-pillars li > svg { flex: 0 0 auto; margin-top: 3px; }
+.auth-gate-pillars li > div { min-width: 0; }
+.auth-gate-pillars li strong { font-weight: 650; }
+.auth-gate-pillars li span { line-height: 1.55; }
+.auth-gate-intro .pilot-landing-demo-box {
+  margin-top: 4px;
+  padding: 18px;
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  border-radius: 20px;
+  gap: 10px;
+}
+.auth-gate-intro .pilot-landing-demo-head { justify-content: flex-start; flex-wrap: nowrap; }
+.auth-gate-intro .pilot-landing-demo-head > svg { flex-shrink: 0; color: var(--accent-text); }
+.auth-gate-intro .pilot-landing-demo-head strong { font-weight: 650; }
+.auth-gate-intro .pilot-landing-demo-box p { margin: 0; line-height: 1.6; }
+.auth-gate-intro .pilot-landing-demo-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.auth-gate-intro .pilot-landing-demo-actions .pp-btn { min-height: 44px; white-space: normal; }
+.auth-gate-intro #openHelpFromLandingBtn { grid-column: 1/-1; background: transparent; border: 1px solid var(--border-card); }
+.auth-gate-card {
+  padding: clamp(20px,2.6vw,34px);
+  border: 1px solid var(--border-card);
+  border-radius: 24px;
+  box-shadow: var(--zp-shadow);
+  gap: 18px;
+}
+.auth-gate-card-head h2 { font-size: clamp(1.25rem,2vw,1.6rem); line-height: 1.25; }
+.auth-gate-role-selector { gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.auth-gate-role-selector .account-type-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-card);
+  border-radius: 15px;
+  background: var(--bg-card);
+  gap: 10px;
+}
+.auth-gate-role-selector .account-type-card > svg { flex-shrink: 0; color: var(--accent-text); margin-top: 2px; }
+.auth-gate-role-selector .account-type-card > div { min-width: 0; overflow-wrap: anywhere; }
+.auth-gate-role-selector .account-type-card strong { font-size: .91rem; line-height: 1.4; font-weight: 650; }
+.auth-gate-role-selector .account-type-card span { line-height: 1.5; }
+.auth-gate-role-selector .account-type-card.active { background: var(--bg-hero); border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.auth-gate-role-selector .account-type-card:hover:not(.active) { background: var(--bg-subtle); border-color: var(--border-input); }
+.auth-gate-card .auth-form-grid { gap: 12px; }
+.auth-gate-card .pp-label { gap: 7px; font-size: .91rem; font-weight: 600; min-width: 0; }
+.auth-gate-card .pp-input { min-height: 48px; border-radius: 12px; font-size: 1rem; }
+.auth-gate-card .auth-password-toggle { width: 40px; height: 40px; }
+.auth-gate-card .auth-password-input { padding-right: 51px; }
+.auth-gate-card .auth-text-link { min-height: 44px; }
+.auth-gate-card .auth-gate-submit-btn { min-height: 49px; border-radius: 13px; }
+.auth-gate-card .auth-gate-provider-btn { min-height: 46px; border-radius: 12px; background: var(--bg-card); }
+.auth-gate-card .auth-gate-provider-btn:hover:not(:disabled) { background: var(--bg-subtle); }
+.auth-gate-card .auth-divider { color: var(--text-muted); }
+.auth-gate-create-footer { padding-top: 16px; }
+.auth-gate-create-footer .pp-btn { min-height: 44px; }
+.auth-gate-shell :is(button,input,select,a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+/* Visual audit: constrain long content and align daily / clinical action affordances. */
+.zds-today-list .bar { flex-wrap: wrap; gap: 12px; }
+.zds-today-list .bar > button { width: auto; min-height: 44px; }
+.zds-consult-steps .pp-btn { min-height: 44px; white-space: normal; text-align: left; }
+.zds-study .bar { flex-wrap: wrap; gap: 12px; }
+.zds-study .bar > div { min-width: 0; }
+.zds-study .pp-btn { min-height: 44px; }
+@media(max-width: 900px) {
+  .auth-gate-layout { grid-template-columns: minmax(0,1fr); max-width: 620px; gap: 28px; }
+  .auth-gate-main { padding: 26px max(4%,calc((100% - 620px)/2)) 40px; }
+  .auth-gate-intro { padding-top: 0; }
+}
+@media(max-width: 480px) {
+  .auth-gate-header { padding: 12px 14px; gap: 8px; }
+  .auth-gate-header .zoovio-brand-logo { height: 34px; }
+  .auth-gate-header .zoovio-brand { font-size: 24px; }
+  .auth-gate-header .zoovio-brand-lockup { gap: 7px; }
+  .auth-gate-header .theme-toggle-btn { min-width: 44px; min-height: 44px; padding: 8px; justify-content: center; }
+  .auth-gate-header .theme-toggle-btn span { display: none; }
+  .auth-gate-main { padding: 22px 16px 32px; }
+  .auth-gate-card { padding: 18px; border-radius: 20px; }
+  .auth-gate-intro { gap: 14px; }
+  .auth-gate-role-selector { grid-template-columns: minmax(0,1fr); }
+  .auth-gate-intro .pilot-landing-demo-box { padding: 14px; }
+}
+@container (max-width: 240px) {
+  .auth-gate-intro .auth-gate-title { font-size: 8.6cqi; white-space: nowrap; overflow-wrap: normal; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .auth-gate-shell * { transition-duration: .01ms !important; }
+}
+
+/* ZDS: compact module discovery, within the existing navigation. */
+.zds-module-overview { padding-bottom: 14px; border-bottom: 1px solid var(--border-card); }
+.zds-module-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; }
+.module-drawer-link.zds-module-tile { min-height: 48px; align-items: center; text-align: left; }
+.zds-module-tile > span { display: grid; gap: 2px; }
+.zds-module-tile strong { font-size: .875rem; font-weight: 650; }
+.zds-module-tile small { font-size: .73rem; color: var(--text-muted); line-height: 1.35; }
+.zds-module-hint { font-size: .73rem; color: var(--text-muted); line-height: 1.45; margin: 3px 8px 0; }
+.zds-module-tile.is-active svg { color: var(--accent-text); }
+
+/* ZDS performance and accessible task feedback */
+.zds-workspace-loading { display:flex; align-items:center; justify-content:center; gap:10px; min-height:112px; padding:24px; color:var(--text-muted); background:var(--bg-card); border:1px solid var(--border-card); border-radius:var(--zp-radius); }
+.zds-next-appointment-detail { display:block; font-weight:500; color:var(--text-muted); margin-top:4px; line-height:1.45; }
+.module-drawer :is(button,input):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+@media (max-width:760px) {
+  .module-drawer-link, .module-drawer-subgroup-toggle { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .zds-workspace-loading svg { animation:none !important; }
+}
+
+/* ZDS · Shared paw-and-bone pattern for welcome and both authorized workspaces. */
+:root { --zds-paw-pattern: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22420%22%20height%3D%22340%22%20viewBox%3D%220%200%20420%20340%22%3E%3Cg%20fill%3D%22%23008b82%22%20opacity%3D%22.115%22%20transform%3D%22translate(52%2055)%20rotate(-24)%22%3E%3Cellipse%20cx%3D%22-15%22%20cy%3D%22-13%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%22-5%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%227%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%22-12%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M-17%2013C-17%204-8-7%200-7S17%204%2017%2013C17%2023%207%2020%200%2017S-17%2023-17%2013Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%2373429b%22%20opacity%3D%22.095%22%20transform%3D%22translate(278%20136)%20rotate(22)%20scale(.78)%22%3E%3Ccircle%20cx%3D%22-16%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%22-6%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M-16%2011C-16%203-8-5%200-5S16%203%2016%2011C16%2019%208%2022%200%2018C-8%2022-16%2019-16%2011Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23008b82%22%20opacity%3D%22.085%22%20transform%3D%22translate(136%20276)%20rotate(15)%20scale(.72)%22%3E%3Cellipse%20cx%3D%22-15%22%20cy%3D%22-13%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%22-5%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%227%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%22-12%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M-17%2013C-17%204-8-7%200-7S17%204%2017%2013C17%2023%207%2020%200%2017S-17%2023-17%2013Z%22%2F%3E%3C%2Fg%3E%3Cpath%20data-motif%3D%22bone%22%20fill%3D%22%23008b82%22%20opacity%3D%22.087%22%20transform%3D%22translate(149%20132)%20rotate(24)%20scale(.93)%22%20d%3D%22M-12-4c-1-5-7-7-10-3c-2%203-1%205%201%207c-2%202-3%204-1%207c3%204%209%202%2010-3h24c1%205%207%207%2010%203c2-3%201-5-1-7c2-2%203-4%201-7c-3-4-9-2-10%203Z%22%2F%3E%3Cpath%20data-motif%3D%22bone%22%20fill%3D%22%2373429b%22%20opacity%3D%22.079%22%20transform%3D%22translate(347%20255)%20rotate(-28)%20scale(.76)%22%20d%3D%22M-12-4c-1-5-7-7-10-3c-2%203-1%205%201%207c-2%202-3%204-1%207c3%204%209%202%2010-3h24c1%205%207%207%2010%203c2-3%201-5-1-7c2-2%203-4%201-7c-3-4-9-2-10%203Z%22%2F%3E%3C%2Fsvg%3E"); }
+.dark { --zds-paw-pattern: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22420%22%20height%3D%22340%22%20viewBox%3D%220%200%20420%20340%22%3E%3Cg%20fill%3D%22%2380dfd0%22%20opacity%3D%22.16%22%20transform%3D%22translate(52%2055)%20rotate(-24)%22%3E%3Cellipse%20cx%3D%22-15%22%20cy%3D%22-13%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%22-5%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%227%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%22-12%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M-17%2013C-17%204-8-7%200-7S17%204%2017%2013C17%2023%207%2020%200%2017S-17%2023-17%2013Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23c4a6ed%22%20opacity%3D%22.14%22%20transform%3D%22translate(278%20136)%20rotate(22)%20scale(.78)%22%3E%3Ccircle%20cx%3D%22-16%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%22-6%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M-16%2011C-16%203-8-5%200-5S16%203%2016%2011C16%2019%208%2022%200%2018C-8%2022-16%2019-16%2011Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%2380dfd0%22%20opacity%3D%22.12%22%20transform%3D%22translate(136%20276)%20rotate(15)%20scale(.72)%22%3E%3Cellipse%20cx%3D%22-15%22%20cy%3D%22-13%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%22-5%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%227%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%22-12%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M-17%2013C-17%204-8-7%200-7S17%204%2017%2013C17%2023%207%2020%200%2017S-17%2023-17%2013Z%22%2F%3E%3C%2Fg%3E%3Cpath%20data-motif%3D%22bone%22%20fill%3D%22%2380dfd0%22%20opacity%3D%22.125%22%20transform%3D%22translate(149%20132)%20rotate(24)%20scale(.93)%22%20d%3D%22M-12-4c-1-5-7-7-10-3c-2%203-1%205%201%207c-2%202-3%204-1%207c3%204%209%202%2010-3h24c1%205%207%207%2010%203c2-3%201-5-1-7c2-2%203-4%201-7c-3-4-9-2-10%203Z%22%2F%3E%3Cpath%20data-motif%3D%22bone%22%20fill%3D%22%23c4a6ed%22%20opacity%3D%22.105%22%20transform%3D%22translate(347%20255)%20rotate(-28)%20scale(.76)%22%20d%3D%22M-12-4c-1-5-7-7-10-3c-2%203-1%205%201%207c-2%202-3%204-1%207c3%204%209%202%2010-3h24c1%205%207%207%2010%203c2-3%201-5-1-7c2-2%203-4%201-7c-3-4-9-2-10%203Z%22%2F%3E%3C%2Fsvg%3E"); }
+@media (forced-colors: active) { :root, .dark { --zds-paw-pattern: none; } }
+body:has(.institutional-header) { background-image: var(--zds-paw-pattern); }
+/* Decorative default cursor only: preserve native text, pointer, resize and other explicit cursors. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  body { cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cg%20fill%3D%22%23007f78%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.15%22%3E%3Cellipse%20cx%3D%225.5%22%20cy%3D%229%22%20rx%3D%223.3%22%20ry%3D%224.3%22%20transform%3D%22rotate(-22%205.5%209)%22%2F%3E%3Cellipse%20cx%3D%2211%22%20cy%3D%225.5%22%20rx%3D%223.2%22%20ry%3D%224.2%22%2F%3E%3Cellipse%20cx%3D%2217.5%22%20cy%3D%225.5%22%20rx%3D%223.2%22%20ry%3D%224.2%22%2F%3E%3Cellipse%20cx%3D%2223%22%20cy%3D%229%22%20rx%3D%223.3%22%20ry%3D%224.3%22%20transform%3D%22rotate(22%2023%209)%22%2F%3E%3Cpath%20d%3D%22M5%2020c0-5%205-10%209-10s9%205%209%2010c0%206-6%205-9%203-3%202-9%203-9-3Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 14 14, auto; }
+  :is(input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]) { cursor: text; }
+  :is(button, a[href], select, summary, [role=button], [type=checkbox], [type=radio]) { cursor: pointer; }
+  :is(button, input, select, textarea):disabled { cursor: not-allowed; }
+}
+
+/* Start mobile navigation completely off-canvas and fade the backdrop separately. */
+/* One motion scale shared by the shell, overlays and action feedback. */
+:root {
+  --zv-motion-quick: 180ms;
+  --zv-motion-workspace: 280ms;
+  --zv-motion-panel: 300ms;
+  --zv-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --zv-motion-soft-ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --zv-drawer-duration: var(--zv-motion-panel);
+  --zv-drawer-ease: var(--zv-motion-ease);
+}
+.module-drawer-backdrop { background-color: transparent; }
+.module-drawer-backdrop[inert] { pointer-events: none; }
+.module-drawer-backdrop.is-open { background-color: rgb(15 23 42 / .48); }
+.module-drawer-backdrop > .module-drawer { transform: translateX(-105%); }
+.module-drawer-backdrop.is-open > .module-drawer { transform: translateX(0); }
+@media (prefers-reduced-motion: no-preference) {
+  .module-drawer-backdrop { transition: background-color var(--zv-drawer-duration) var(--zv-drawer-ease); }
+  .module-drawer-backdrop > .module-drawer { transition: transform var(--zv-drawer-duration) var(--zv-drawer-ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .module-drawer-backdrop, .module-drawer-backdrop > .module-drawer { transition: none; }
+}
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  /* Apply the final layout once. Animate the sidebar only, not the workspace width. */
+  .module-drawer-docked { overflow: clip; }
+  .module-drawer-docked[data-drawer-motion="true"] > .module-drawer {
+    animation: zv-drawer-expand var(--zv-motion-panel) var(--zv-motion-ease);
+  }
+  .module-drawer-docked.is-compact[data-drawer-motion="true"] > .module-drawer {
+    animation-name: zv-drawer-compact;
+  }
+  @keyframes zv-drawer-expand { from { transform: translate3d(-18px, 0, 0); opacity: .72; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+  @keyframes zv-drawer-compact { from { transform: translate3d(10px, 0, 0); opacity: .72; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .module-drawer-link, .module-drawer-mode-btn, .header-icon-btn,
+  .header-alerts-btn, .header-user-menu-btn, .zoovio-main .pp-btn {
+    transition: background-color var(--zv-motion-quick) var(--zv-motion-ease), border-color var(--zv-motion-quick) var(--zv-motion-ease), color var(--zv-motion-quick) var(--zv-motion-ease), opacity var(--zv-motion-quick) var(--zv-motion-ease), transform var(--zv-motion-quick) var(--zv-motion-ease), box-shadow var(--zv-motion-quick) var(--zv-motion-ease);
+  }
+  .header-user-dropdown { animation: zds-menu-in 200ms var(--zv-motion-ease) both; transform-origin: top right; }
+  @keyframes zds-menu-in { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(.975); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+}
+
+/* Clinical information must travel with the page, not cover records while scrolling. */
+.zds-clinical-context { position: relative; top: auto; z-index: auto; }
+.zoovio-main [id] { scroll-margin-top: 80px; }
+html:has(.institutional-header) { scroll-behavior: auto; }
+
+
+/* Zoovio Workspace — progressive disclosure, calm clinical surfaces. */
+.zws-clinic-dashboard, .zws-owner-dashboard, .zws-clinical-workspace { gap: 20px; min-width: 0; }
+.zws-clinic-dashboard > .card, .zws-owner-dashboard > .card, .zws-clinical-workspace > .vet-panel {
+  border-radius: 16px; padding: clamp(16px, 2vw, 24px);
+}
+.zws-day-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 18px; }
+.zws-day-summary > div { display:grid; gap:6px; border-radius:12px; background:var(--bg-subtle); padding:16px; min-width:0; }
+.zws-day-summary span { color:var(--text-muted); font-size:.86rem; }
+.zws-day-summary strong { font-size:clamp(1.4rem,3vw,2rem); font-variant-numeric:tabular-nums; line-height:1.15; }
+.zws-disclosure > summary { cursor:pointer; font-weight:650; padding:8px 2px; line-height:1.5; }
+.zws-disclosure > summary:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; border-radius:4px; }
+.zws-disclosure[open] > summary { margin-bottom:16px; border-bottom:1px solid var(--border-row); padding-bottom:12px; }
+.zws-patient-tools [aria-current=page] { color:var(--accent-text); border-color:var(--accent-text); background:var(--bg-hero); }
+.zws-clinical-workspace .zds-clinical-context { position:relative; top:auto; z-index:auto; box-shadow:none; padding:16px; }
+.zws-clinic-dashboard .premium-clinic-shortcuts { gap:8px; margin-top:12px; }
+.zws-clinic-dashboard .premium-clinic-shortcuts .pp-btn { min-width:0; font-size:.85rem; }
+.zws-clinic-dashboard .care-appt-row { gap:12px; padding-block:14px; }
+.zws-clinic-dashboard .zv-vet-row-main { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:560px) {
+  .zws-day-summary { gap:6px; }
+  .zws-day-summary > div { padding:10px; }
+  .zws-day-summary span { font-size:.75rem; }
+}
+
+.zds-dashboard-layout > .zws-disclosure { grid-column: 1 / -1; }
+.zws-disclosure:not([open]) { display: block; }
+.zws-patient-tools { gap: 8px; flex-wrap: wrap; }
+.zws-clinical-workspace .vet-panel .bar { align-items: flex-start; }
+.zws-clinic-dashboard .vet-two-col { align-items: start; }
+
+/* Zoovio Workspace — consultation focused on the patient. */
+.zws-consult-workspace { display:grid; gap:20px; min-width:0; }
+.zws-consult-workspace > .bar { align-items:flex-start; }
+.zws-consult-workspace > .bar > div:first-child { flex:1 1 260px; min-width:0; }
+.zws-consult-utilities, .zws-consult-reference { border:1px solid var(--border-card); border-radius:12px; background:var(--bg-card); padding:12px 16px; min-width:0; }
+.zws-consult-utilities { flex:0 1 260px; }
+.zws-consult-utilities summary, .zws-consult-reference summary { cursor:pointer; font-weight:650; line-height:1.5; }
+.zws-consult-utilities[open] .controls { margin-top:12px; }
+.zws-consult-reference[open] > p { margin-block:12px; }
+.zws-reference-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.zws-reference-grid > section { border-radius:10px; padding:12px; background:var(--bg-subtle); min-width:0; overflow-wrap:anywhere; }
+.zws-reference-grid h3 { font-size:.9rem; margin-bottom:10px; }
+.zws-reference-row { display:grid; gap:4px; padding-block:8px; border-top:1px solid var(--border-row); }
+.zws-reference-row small { color:var(--text-muted); font-size:.78rem; }
+.zws-consult-form { background:var(--bg-card); border:0; box-shadow:none; padding:0; gap:18px; min-width:0; }
+.zws-consult-stepper { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.zws-consult-step { display:flex; align-items:center; gap:9px; text-align:left; min-width:0; min-height:48px; padding:10px; border:1px solid var(--border-card); border-radius:10px; color:var(--text-muted); background:var(--bg-card); font-size:.85rem; overflow-wrap:anywhere; }
+.zws-step-number { display:grid; place-items:center; flex:0 0 26px; height:26px; border-radius:50%; background:var(--bg-subtle); font-weight:650; }
+.zws-consult-step[aria-current=step] { background:var(--bg-hero); border-color:var(--accent-text); color:var(--accent-text); font-weight:650; }
+.zws-consult-step:focus-visible,.zws-consult-workspace summary:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.zws-stage-heading { display:grid; gap:5px; padding-block:5px 12px; border-bottom:1px solid var(--border-row); }
+.zws-stage-heading h3 { font-size:1.2rem; margin:0; }
+.zws-consult-form .zds-consult-stage { padding:4px 0 12px; }
+.zws-consult-form textarea { min-height:120px; resize:vertical; }
+.zws-consult-actions { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-top:16px; border-top:1px solid var(--border-row); }
+.zws-consult-actions .controls { flex-wrap:wrap; gap:8px; }
+@media(max-width:760px) {
+  .zws-consult-stepper { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .zws-consult-utilities { flex-basis:100%; }
+  .zws-consult-actions { flex-direction:column; }
+  .zws-consult-actions .controls > button { flex:1 1 auto; }
+}
+
+/* Workspace 2.0 — shared clinical lists, records and calm navigation. */
+.zws-health-workspace { gap:20px; min-width:0; }
+.zws-health-nav { display:grid; gap:8px; min-width:0; }
+.zws-health-nav .zh-subnav { display:flex; flex-wrap:wrap; gap:8px; padding:0; background:transparent; border:0; }
+.zws-health-nav .zh-subnav-btn { min-height:42px; max-width:100%; white-space:normal; text-align:left; border-radius:10px; }
+.zws-health-more, .zws-timeline-legend, .zws-agenda-filters, .zws-vault-upload { border:1px solid var(--border-card); background:var(--bg-card); border-radius:12px; padding:12px 16px; min-width:0; }
+.zws-health-more summary, .zws-timeline-legend summary, .zws-agenda-filters summary { cursor:pointer; line-height:1.5; font-weight:600; color:var(--accent-text); }
+.zws-health-more[open] .zh-subnav, .zws-timeline-legend[open] .timeline-color-legend, .zws-agenda-filters[open] .zv-vet-filters-grid { margin-top:12px; }
+.zws-health-more summary:focus-visible, .zws-timeline-legend summary:focus-visible, .zws-agenda-filters summary:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.zws-results-count { color:var(--text-muted); font-size:.82rem; line-height:1.5; margin:8px 0; }
+.zws-patient-directory .zv-vet-search-bar { padding:12px; background:var(--bg-subtle); border-radius:12px; }
+.zws-patient-list .zws-patient-row, .zws-document-list :is(.zh-list-row,.zp-list-row), .zws-agenda .zws-agenda-row { border:0; border-bottom:1px solid var(--border-row); border-radius:0; padding:16px 4px; gap:14px; align-items:flex-start; min-width:0; }
+.zws-patient-list .zws-patient-row:last-child, .zws-document-list :is(.zh-list-row,.zp-list-row):last-child, .zws-agenda .zws-agenda-row:last-child { border-bottom:0; }
+.zws-patient-list .zws-patient-row.zv-vet-row-active { border-inline-start:3px solid var(--accent-text); padding-inline-start:12px; border-radius:10px; background:var(--bg-hero); }
+.zws-patient-info, .zws-agenda-info, .zws-document-list :is(.zh-list-row,.zp-list-row)>div:first-child { min-width:0; flex:1 1 220px; overflow-wrap:anywhere; }
+.zws-patient-identity { display:flex; align-items:center; gap:12px; margin-bottom:8px; min-width:0; }
+.zws-patient-identity > div { display:grid; gap:4px; min-width:0; }
+.zws-patient-avatar { flex:0 0 42px; height:42px; display:grid; place-items:center; background:var(--bg-subtle); border:1px solid var(--border-card); border-radius:12px; color:var(--accent-text); font-weight:650; }
+.zws-patient-row .controls, .zws-agenda-row .controls, .zws-document-list :is(.controls,.zh-inline-actions) { flex-wrap:wrap; gap:8px; }
+.zws-timeline .timeline-item-title { font-size:1.05rem; line-height:1.4; }
+.zws-timeline .timeline-item-desc { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.zws-timeline .timeline-item-top { gap:6px; flex-wrap:wrap; }
+.zws-timeline .timeline-month-heading { padding-block:12px; font-weight:650; }
+.zws-timeline .timeline-content { min-width:0; overflow-wrap:anywhere; }
+.zws-agenda-filterbar { display:grid; grid-template-columns: minmax(160px,220px) minmax(0,1fr); gap:12px; align-items:start; margin-top:16px; }
+.zws-agenda-time { display:inline-block; font-weight:650; color:var(--accent-text); font-size:1.15rem; margin-bottom:6px; }
+.zws-vault-upload .zp-form-panel { margin-top:12px; }
+@media(max-width:760px) {
+ .zws-agenda-filterbar { grid-template-columns:1fr; }
+ .zws-health-nav .zh-subnav-btn { flex:1 1 140px; }
+ .zws-patient-list .zws-patient-row, .zws-document-list :is(.zh-list-row,.zp-list-row), .zws-agenda .zws-agenda-row { flex-wrap:wrap; }
+ .zws-patient-info,.zws-agenda-info { flex-basis:100%; }
+}
+
+
+/* Zoovio Design System 3.0 · Experience & Interaction */
+.zds-interaction-stage { scroll-margin-block-start: 100px; border-radius: 8px; }
+.zds-interaction-stage:focus { outline: 2px solid var(--btn-primary-bg); outline-offset: 5px; }
+.zds-interaction-actions { align-items: center; }
+.zds-preparation-dialog .prep-form-col { gap: 18px; }
+.zds-preparation-checklist { border: 1px solid var(--border-card); border-radius: 12px; padding: 12px; background: var(--bg-card); }
+.zds-preparation-checklist > summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.zds-preparation-checklist > summary:focus-visible { outline: 2px solid var(--btn-primary-bg); outline-offset: 3px; }
+.zds-preparation-checklist[open] > summary { margin-bottom: 12px; }
+.zds-preparation-actions { align-items: center; }
+.zds-preparation-actions .pp-btn { min-height: 44px; white-space: normal; }
+@media (max-width: 700px) {
+  .zds-interaction-stage { scroll-margin-block-start: 80px; }
+  .zds-preparation-actions > .pp-btn:first-child { flex: 1 0 100%; }
+  .zds-preparation-actions > .pp-btn:not(:first-child) { flex: 1 1 auto; }
+}
+
+/* Clinical Flow: quick correction of review without leaving the patient context */
+.zds-review-edit { display:flex; flex-wrap:wrap; gap:8px; margin-block: 12px; }
+.zds-review-edit .pp-btn { min-height:44px; white-space:normal; }
+.zds-review-confirmation { display:flex; align-items:flex-start; gap:10px; padding:14px; border:1px solid var(--border-card); border-radius:12px; }
+.zds-review-confirmation input { flex-shrink:0; margin-top:3px; }
+@media(max-width:700px) { .zds-review-edit .pp-btn { flex:1 1 140px; } }
+
+
+/* Adaptive Workspace: current tasks, not additional modules */
+.zaw-task-list { display:grid; gap:8px; }
+.zds-today-list .zaw-task-row { display:grid; grid-template-columns:24px minmax(0,1fr) 18px; align-items:center; gap:12px; text-align:left; min-height:60px; border:1px solid var(--border-card); border-radius:12px; padding:12px 14px; background:var(--bg-card); color:var(--text-primary); cursor:pointer; }
+.zaw-task-row > span { display:grid; gap:3px; overflow-wrap:anywhere; }
+.zaw-task-row small { font-size:.78rem; color:var(--text-muted); }
+.zaw-task-row strong { font-size:.94rem; }
+.zaw-task-row.is-priority { border-inline-start:3px solid var(--btn-primary-bg); }
+.zaw-task-row:hover,.zaw-task-row:focus-visible { border-color:var(--btn-primary-bg); }
+.zaw-task-row:focus-visible { outline:2px solid var(--btn-primary-bg); outline-offset:2px; }
+.zaw-queue-filters { display:flex; gap:8px; flex-wrap:wrap; margin-block:12px 6px; }
+.zaw-queue-filters .pp-btn { min-height:44px; gap:8px; }
+.zaw-queue-filters .pp-btn[aria-pressed="true"] { background:var(--btn-primary-bg); color:var(--btn-primary-text, #fff); border-color:var(--btn-primary-bg); }
+.zaw-queue-filters .pp-btn span { font-variant-numeric:tabular-nums; }
+@media(max-width:700px) { .zaw-queue-filters .pp-btn { flex:1 1 85px; } }
+
+
+/* Experience Refinement — clear hierarchy, compact utility areas, calm clinical surfaces. */
+.auth-gate-intro .auth-gate-title { color:var(--zp-brand-purple); }
+.auth-gate-card { box-shadow:0 8px 32px color-mix(in srgb,var(--zp-brand-purple) 7%,transparent); }
+.auth-gate-card .auth-gate-role-selector .account-type-card.active { border-color:var(--accent-text); }
+.zoovio-main #pilotDemoBanner { background:var(--bg-card); border:1px solid var(--border-card); border-radius:14px; padding:12px 16px; gap:8px; margin:0 0 12px; }
+#pilotDemoBanner .pilot-demo-banner-main { align-items:center; gap:8px 16px; }
+#pilotDemoBanner .pilot-demo-badge { background:var(--bg-hero); color:var(--accent-text); border:1px solid var(--border-card); padding:4px 8px; border-radius:7px; font-weight:650; }
+#pilotDemoBanner .pilot-demo-subtitle { font-size:.84rem; margin-top:5px !important; line-height:1.4; }
+#pilotDemoBanner .pilot-demo-banner-actions { gap:6px; padding-top:8px; }
+#pilotDemoBanner .pilot-demo-banner-actions .pp-btn { font-size:.83rem; padding:8px 10px; min-height:44px; flex:0 1 auto; white-space:normal; }
+#pilotDemoBanner #demoExitBtn { background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-input); }
+#pilotDemoBanner #demoExitBtn:hover { background:var(--bg-subtle); }
+.zoovio-main .zds-study.zrf-study-compact { padding:10px 14px; margin-bottom:12px; box-shadow:none; }
+.zrf-study-compact .bar { align-items:center; gap:8px; margin:0; }
+.zrf-study-compact .bar h3, .zrf-study-compact .bar p { margin:0; }
+.zrf-study-compact .bar h3 { font-size:.95rem; font-weight:650; }
+.zrf-study-compact .bar p { font-size:.8rem; line-height:1.4; }
+.zrf-demo-notice:empty { margin:0; padding:0; border:0; }
+.zrf-demo-notice { margin:0 0 12px; color:var(--text-muted); font-size:.84rem; overflow-wrap:anywhere; }
+#activePetProfileSection .active-pet-title-col h1 { font-size:clamp(1.35rem,2.3vw,1.8rem); line-height:1.2; color:var(--text-primary); font-weight:650; margin:5px 0; }
+#activePetProfileSection .pilot-demo-nav-row { border-top:1px solid var(--border-row); padding-top:10px; gap:6px; }
+#activePetProfileSection .pilot-demo-nav-row .pp-btn { font-size:.86rem; min-height:44px; }
+.zoovio-main .zrf-section-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 4px; }
+.zrf-section-shortcuts .pp-btn { min-height:44px; white-space:normal; }
+.zrf-privacy-center { scroll-margin-top:88px; }
+.zrf-privacy-heading:focus { outline:2px solid var(--focus-ring); outline-offset:4px; border-radius:5px; }
+.zrf-privacy-center .bar { margin-bottom:12px; }
+.zrf-privacy-fields { display:grid; gap:12px; min-width:0; padding:0; margin:0; border:0; }
+.zrf-privacy-group { display:grid; min-width:0; gap:10px; border:1px solid var(--border-card); border-radius:12px; padding:14px; background:var(--bg-card); }
+.zrf-privacy-group h3 { display:flex; align-items:center; gap:8px; margin:0; font-size:1rem; font-weight:650; color:var(--text-primary); }
+.zrf-privacy-group h3 svg { flex-shrink:0; color:var(--accent-text); }
+.zrf-privacy-group p { margin:0; font-size:.85rem; color:var(--text-muted); }
+.zrf-privacy-group .wizard-two-col { margin:2px 0 0; }
+.zrf-privacy-group .zp-checkbox-stack { gap:0; margin:0; }
+.zrf-privacy-group .wizard-checkbox-row { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:10px; min-height:48px; padding:10px 0; border-bottom:1px solid var(--border-row); color:var(--text-primary); }
+.zrf-privacy-group .wizard-checkbox-row:last-child { border-bottom:0; }
+.zrf-privacy-group .wizard-checkbox-row input { width:18px; height:18px; accent-color:var(--btn-primary-bg); margin:0; }
+.zrf-portability { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.zrf-portability > div { flex:1 1 240px; min-width:0; }
+.zrf-portability .pp-btn { min-height:44px; white-space:normal; }
+.zrf-privacy-status { margin:10px 0 0; font-size:.86rem; color:var(--accent-text); }
+.zrf-privacy-status:empty { margin:0; }
+.zrf-privacy-status[role=alert] { color:var(--text-primary); border-inline-start:3px solid var(--border-input); padding-inline-start:10px; }
+@media(max-width:700px) {
+ #pilotDemoBanner .pilot-demo-role-switch { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #pilotDemoBanner .pilot-demo-role-switch .pp-btn { min-height:44px; white-space:normal; }
+ #pilotDemoBanner .pilot-demo-banner-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #pilotDemoBanner .pilot-demo-banner-actions .pp-btn { width:100%; min-width:0; }
+ .zrf-section-shortcuts .pp-btn { flex:1 1 110px; }
+ .zrf-privacy-group { padding:12px; }
+ .zrf-portability .pp-btn { width:100%; }
+}
+
+
+/* Premium Workspace — calm hierarchy, retained clinical semantics and direct actions. */
+:root {
+  --zpw-identity-surface: #e7f5f1;
+  --zpw-identity-border: #cbe6de;
+  --zpw-identity-ink: #006b61;
+}
+.dark {
+  --zpw-identity-surface: #193c39;
+  --zpw-identity-border: #28544f;
+  --zpw-identity-ink: #80dfd0;
+}
+.zoovio-main .zpw-workspace-heading {
+  align-items: center;
+  gap: 14px 20px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--border-row);
+}
+.zpw-heading-copy { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+.zoovio-main .zpw-workspace-heading h2 {
+  margin: 3px 0 4px;
+  font-size: clamp(1.3rem, 2.1vw, 1.65rem);
+  letter-spacing: -.028em;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+.zpw-heading-copy h2 svg { color: var(--zpw-identity-ink); vertical-align: -.12em; }
+.zpw-heading-copy .completeness-meta { margin: 0; line-height: 1.4; }
+.zpw-eyebrow {
+  display: inline-block;
+  color: var(--zpw-identity-ink);
+  font-size: .76rem;
+  font-weight: 650;
+  letter-spacing: .035em;
+  line-height: 1.45;
+}
+.zpw-owner-actions { align-items: center; justify-content: flex-end; }
+.zpw-owner-actions .pp-btn, .zpw-clinic-overview .pp-btn,
+.zws-consult-actions .pp-btn, .zws-consult-step {
+  min-height: 44px;
+  white-space: normal;
+}
+.zpw-owner-actions .zpw-emergency-action {
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-input);
+}
+.zpw-owner-actions .zpw-emergency-action:hover { background: var(--bg-subtle); }
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-card);
+  box-shadow: none;
+  justify-content: flex-start;
+}
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn:hover {
+  background: var(--bg-hero);
+  border-color: var(--border-input);
+}
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn > svg:first-child { color: var(--accent-text); }
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn > svg:last-child { margin-inline-start: auto; color: var(--text-muted); }
+.zpw-clinic-overview .zws-day-summary > div {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.zpw-clinic-overview .zws-day-summary strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.module-drawer .module-drawer-link { min-height: 44px; }
+.module-drawer .module-drawer-link[aria-current=page] {
+  background: var(--zpw-identity-surface);
+  color: var(--zpw-identity-ink);
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 650;
+}
+.zws-consult-stepper .zws-consult-step { border-radius: 14px; }
+.zws-consult-stepper .zws-consult-step[aria-current=step] {
+  background: var(--zpw-identity-surface);
+  color: var(--zpw-identity-ink);
+  border-color: var(--zpw-identity-border);
+  box-shadow: none;
+  font-weight: 650;
+}
+.zws-consult-stepper .zws-consult-step[aria-current=step] .zws-step-number {
+  background: var(--btn-primary-bg);
+  color: #ffffff;
+}
+.zpw-stage-count { color: var(--zpw-identity-ink); font-size: .78rem; font-weight: 650; }
+.zws-consult-form .zds-consult-stage .pp-label { color: var(--text-primary); font-weight: 600; }
+.zws-consult-form .zds-consult-stage :is(.pp-input, .pp-select, textarea) {
+  border-radius: 9px;
+  min-height: 44px;
+}
+.zws-consult-form .zds-consult-stage :is(.pp-input, .pp-select, textarea):focus-visible,
+.zpw-owner-actions .pp-btn:focus-visible, .zpw-clinic-overview .pp-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.zrf-privacy-group { border-radius: 12px; box-shadow: none; }
+.zrf-privacy-group h3 svg { color: var(--zpw-identity-ink); }
+@media (max-width: 700px) {
+  .zoovio-main .zpw-workspace-heading { align-items: flex-start; gap: 12px; padding-bottom: 12px; }
+  .zpw-heading-copy { flex-basis: 100%; }
+  .zpw-owner-actions { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .zpw-owner-actions .pp-btn { min-width: 0; width: 100%; }
+  .zpw-owner-actions .pp-btn svg { flex-shrink: 0; }
+  .zpw-clinic-overview .zpw-workspace-heading > .controls { width: 100%; }
+  .zpw-clinic-overview .zpw-workspace-heading > .controls > .pp-btn { width: 100%; }
+  .zws-consult-workspace .zpw-heading-copy { flex-basis: 100%; }
+}
+
+
+/* Adaptive Workspace — patient context first, quiet consultation and responsive motion. */
+.zoovio-main .zpw-workspace-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.zpw-heading-copy h2 svg { flex: 0 0 auto; }
+.zaw-context-kpis .zp-kpi-sub { overflow-wrap: anywhere; }
+.zaw-patient-context .zaw-patient-identity strong { color: var(--text-primary); font-size: 1.05rem; line-height: 1.35; }
+.zaw-patient-context .zaw-patient-identity small { color: var(--zpw-identity-ink); font-weight: 650; }
+.zaw-patient-context .zws-patient-tools .pp-btn { min-height: 44px; }
+.zaw-patient-context .zws-patient-tools [aria-current=page] {
+  color: var(--zpw-identity-ink);
+  background: var(--zpw-identity-surface);
+  border-color: var(--zpw-identity-border);
+}
+.zaw-focus-toggle { margin-inline-start: auto; }
+.zaw-focus-toggle[aria-pressed=true] { color: var(--accent-text); border-color: var(--accent-text); background: var(--bg-hero); }
+.zws-clinical-workspace.zds-clinic-focus { gap: 12px; }
+.zoovio-main .zds-clinic-focus > .zaw-clinic-identity {
+  padding: 12px 16px;
+  box-shadow: none;
+  border-radius: 12px;
+}
+.zds-clinic-focus .zaw-clinic-identity .bar { margin: 0; gap: 8px; align-items: center; }
+.zds-clinic-focus .zaw-clinic-identity h2 { font-size: 1.12rem; line-height: 1.35; margin: 0 0 3px; display: flex; align-items: center; gap: 8px; }
+.zds-clinic-focus .zaw-clinic-identity h2 svg { flex-shrink: 0; }
+.zds-clinic-focus .zaw-clinic-identity .completeness-meta { margin: 0; font-size: .8rem; line-height: 1.4; }
+.zws-clinical-workspace.zds-clinic-focus .zaw-patient-context { padding: 12px 16px; gap: 10px; }
+.zds-clinic-focus .zaw-patient-context .zws-patient-tools { gap: 6px; padding-top: 8px; border-top: 1px solid var(--border-row); }
+.zds-clinic-focus .zaw-patient-context .zws-patient-tools .pp-btn { padding-inline: 11px; font-size: .84rem; }
+.zds-clinic-focus .zws-consult-workspace { gap: 14px; }
+.zds-clinic-focus .zws-consult-workspace .zpw-workspace-heading { padding-block-end: 12px; }
+.zds-clinic-focus .zws-consult-reference { padding: 10px 14px; }
+.zaw-operational-followup .zaw-context-note {
+  margin: 8px 0 10px;
+  color: var(--zpw-identity-ink);
+  font-size: .83rem;
+  font-weight: 650;
+}
+.zaw-operational-followup .zaw-care-task {
+  justify-content: space-between;
+  text-align: start;
+  white-space: normal;
+  min-height: 44px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+}
+.zaw-operational-followup .zaw-care-task[data-current-patient=true] {
+  border-inline-start: 3px solid var(--zpw-identity-ink);
+  background: var(--zpw-identity-surface);
+}
+.zaw-operational-followup .zaw-care-task:hover { border-color: var(--border-input); }
+.zoovio-main :is(.pp-input, .pp-select, .pp-textarea), dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea) {
+  min-height: 44px;
+  border-radius: 9px;
+}
+.zoovio-main .pp-label, dialog.pp-dialog .pp-label { font-weight: 600; }
+.zoovio-main :is(.pp-input, .pp-select, .pp-textarea):focus-visible,
+dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .zds-clinic-focus .zaw-clinic-identity .bar { align-items: flex-start; }
+  .zaw-patient-context .zws-patient-tools > .pp-btn { flex: 1 1 100px; }
+  .zaw-focus-toggle { margin-inline-start: 0; }
+}
+/* Hover feedback for tab and module controls, never layout movement or disabled controls. */
+:is(.zoovio-main, .module-drawer, .auth-gate-shell, .pp-dialog) :is(nav button, button[role=tab], [role=tablist] button, .auth-mode-tabs button, .wizard-steps-nav button, .module-switcher-bar button, .module-drawer-link, .module-drawer-subgroup-toggle, .module-switch-btn, .workspace-tab-btn, .zp-nav-btn, .zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .expediente-subtab-btn, .care-view-tab, .chat-mode-tab, .chat-archive-tab-btn, .quick-qr-tab-btn, .weight-range-tabs button, .passport-tabs button, .pilot-demo-nav-row button, .pilot-help-tabs button, .pilot-admin-tabs button) {
+  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, translate 150ms ease-out;
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :is(.zoovio-main, .module-drawer, .auth-gate-shell, .pp-dialog) :is(nav button, button[role=tab], [role=tablist] button, .auth-mode-tabs button, .wizard-steps-nav button, .module-switcher-bar button, .module-drawer-link, .module-drawer-subgroup-toggle, .module-switch-btn, .workspace-tab-btn, .zp-nav-btn, .zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .expediente-subtab-btn, .care-view-tab, .chat-mode-tab, .chat-archive-tab-btn, .quick-qr-tab-btn, .weight-range-tabs button, .passport-tabs button, .pilot-demo-nav-row button, .pilot-help-tabs button, .pilot-admin-tabs button):not(:disabled):not([aria-disabled=true]):hover {
+    translate: 0 -1px;
+  }
+}
+:is(.zoovio-main, .module-drawer, .auth-gate-shell, .pp-dialog) :is(nav button, button[role=tab], [role=tablist] button, .auth-mode-tabs button, .wizard-steps-nav button, .module-switcher-bar button, .module-drawer-link, .module-switch-btn, .workspace-tab-btn, .zp-nav-btn, .zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .expediente-subtab-btn, .care-view-tab, .chat-mode-tab, .chat-archive-tab-btn, .quick-qr-tab-btn):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.zoovio-main, .module-drawer, .auth-gate-shell, .pp-dialog) :is(nav button, button[role=tab], [role=tablist] button, .auth-mode-tabs button, .wizard-steps-nav button, .module-switcher-bar button, .module-drawer-link, .module-drawer-subgroup-toggle, .module-switch-btn, .workspace-tab-btn, .zp-nav-btn, .zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .expediente-subtab-btn, .care-view-tab, .chat-mode-tab, .chat-archive-tab-btn, .quick-qr-tab-btn, .weight-range-tabs button, .passport-tabs button, .pilot-demo-nav-row button, .pilot-help-tabs button, .pilot-admin-tabs button) {
+    transition: none !important;
+    translate: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* Intelligent Flow: one next action, secondary actions grouped, opaque reading surfaces. */
+.zif-next-care { display:grid; gap:8px; padding:14px; border:1px solid var(--border-card); border-radius:14px; background:var(--bg-card); }
+.zif-care-kicker { font-size:.83rem; font-weight:700; color:var(--text-primary); }
+.zif-care-primary { display:grid; grid-template-columns:20px minmax(0,1fr) 17px; align-items:center; text-align:start; gap:12px; width:100%; min-height:64px; white-space:normal; }
+.zif-care-primary > span { display:grid; gap:4px; overflow-wrap:anywhere; }
+.zif-care-primary small { font-size:.78rem; color:inherit; }
+.zif-next-care p { margin:0; font-size:.82rem; }
+@media(max-width:700px) {
+  .zpw-owner-actions { align-items:stretch; }
+  .zpw-owner-actions > .zpw-prepare-action { grid-column:1/-1; }
+  .zpw-owner-actions > .pp-btn { overflow-wrap:anywhere; padding-inline:8px; }
+  .zif-care-primary { min-height:72px; }
+}
+
+/* Experience Precision: the priority row retains the original notice and action. */
+.zds-today-list .zaw-task-row .zxp-alert-action {
+  color: var(--accent-text);
+  font-weight: 650;
+}
+.zws-owner-dashboard .zp-list-row.is-selected .zp-pet-mini {
+  min-width: 0;
+}
+.zws-owner-dashboard .zp-list-row.is-selected .zp-pet-mini strong {
+  overflow-wrap: anywhere;
+}
+
+
+/* Pilot Readiness: calm, opaque surfaces; one clear next action per context.
+   Existing brand tokens, paw pattern, navigation, and clinical status semantics. */
+.zoovio-main .zpw-workspace-heading { gap: 12px 24px; padding-bottom: 14px; }
+.zoovio-main .zpw-workspace-heading h2 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); line-height: 1.2; letter-spacing: -.032em; }
+.zds-today-list > .bar h3 { margin: 0; font-size: 1.12rem; font-weight: 650; letter-spacing: -.02em; }
+.zds-today-list > .bar p { margin: 3px 0 0; }
+.zif-next-care { gap: 10px; padding: clamp(12px, 1.8vw, 18px); border-radius: 16px; background: var(--bg-card); box-shadow: none; }
+.zds-today-list .zif-care-primary { display: grid; grid-template-columns: 22px minmax(0,1fr) 18px; align-items: center; text-align: start; gap: 12px; padding: 14px; }
+.zif-care-primary strong { font-size: 1rem; line-height: 1.35; }
+.zif-care-primary small { line-height: 1.4; }
+.zds-today-list .zaw-task-row.is-priority { border-inline-start: 3px solid var(--zds-warning); }
+.zds-today-list .zaw-task-row.is-priority > svg:first-child, .zpr-priority-label { color: var(--zds-warning); font-weight: 700; }
+.zds-today-list .zaw-task-row .zpr-priority-label { color: var(--zds-warning); }
+.zp-list-row .zpr-priority-label { display: block; font-size: .78rem; margin-bottom: 3px; }
+.zpr-draft-note { display: flex; align-items: flex-start; gap: 8px; background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 10px; padding: 12px; color: var(--text-primary); }
+.zpr-draft-note svg { flex-shrink: 0; margin-top: 3px; color: var(--accent-text); }
+.zws-consult-actions.zpr-consult-actions { display: flex; align-items: center; justify-content: flex-start; flex-direction: row; gap: 8px; }
+.zpr-consult-actions > .pp-btn { min-width: 0; min-height: 44px; white-space: normal; }
+.zpr-consult-actions .zpr-stage-primary { margin-inline-start: auto; }
+#pilotDemoBanner .pilot-demo-role-switch .pp-btn[aria-pressed=true] { background: var(--zpw-identity-surface); color: var(--zpw-identity-ink); border-color: var(--zpw-identity-border); box-shadow: none; font-weight: 650; }
+#pilotDemoBanner .pilot-demo-banner-actions .pp-btn:not(#demoExitBtn) { background: var(--bg-card); color: var(--text-primary); border-color: var(--border-card); box-shadow: none; }
+#pilotDemoBanner .pilot-demo-banner-actions .pp-btn:hover { background: var(--bg-subtle); }
+@media(max-width:700px) {
+  .zpr-consult-actions > .pp-btn:not(.zpr-stage-primary) { flex: 1 1 110px; }
+  .zpr-consult-actions > .zpr-stage-primary { flex: 1 0 100%; margin-inline-start: 0; }
+}
+
+/* Premium Refinement: shared visual rhythm; existing identities and navigation remain unchanged. */
+.zoovio-main :is(.zws-owner-dashboard, .zws-clinic-dashboard, .zws-clinical-workspace) { --zpr-panel-radius: 22px; }
+.zoovio-main :is(.zws-owner-dashboard, .zws-clinic-dashboard) > .card,
+.zoovio-main .zws-clinical-workspace > .vet-panel { border-radius: var(--zpr-panel-radius); background: var(--bg-card); border-color: var(--border-card); box-shadow: var(--zp-shadow); }
+.zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard,.zws-clinical-workspace) :is(h2,h3) { letter-spacing: -.025em; line-height: 1.25; }
+.zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard) :is(.zp-kpi,.zds-health-fact) { border-radius: 16px; }
+.zws-owner-dashboard > .card { padding: clamp(16px, 2vw, 24px); }
+.zws-clinic-dashboard > .card { padding: clamp(16px, 1.9vw, 24px); }
+.zws-owner-dashboard .zaw-task-row, .zws-clinic-dashboard .zv-vet-row-main { line-height: 1.48; }
+.zws-clinical-workspace .zws-reference-row { padding-block: 10px; border-bottom: 1px solid var(--border-row); }
+.zws-clinical-workspace .zws-reference-row:last-child { border-bottom: 0; }
+.zpr-priority-label { display: inline-flex !important; align-items: center; gap: 5px; width: fit-content; max-width: 100%; font-weight: 700; line-height: 1.35; }
+.zpr-priority-label svg, .zpr-triage-icon { flex: 0 0 auto; vertical-align: middle; }
+.zv-vet-triage-row.is-critical { border-inline-start: 4px solid var(--zds-danger); }
+.zv-vet-triage-row.is-critical .zpr-triage-icon { color: var(--zds-danger); }
+.zv-vet-triage-row.is-urgent { border-inline-start: 3px solid var(--zds-warning); }
+.zv-vet-triage-row.is-urgent .zpr-triage-icon { color: var(--zds-warning); }
+.zv-vet-allergy-alert { border-inline-start: 4px solid var(--zds-danger); color: var(--text-primary); background: var(--bg-subtle); }
+.zv-vet-allergy-alert > svg { color: var(--zds-danger); flex-shrink: 0; }
+.zv-vet-allergy-alert strong { color: var(--zds-danger); }
+.zh-alert-row.is-danger > svg { color: var(--zds-danger); }
+.zh-alert-row.is-warn > svg { color: var(--zds-warning); }
+@media (max-width: 700px) {
+  .zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard,.zws-clinical-workspace) { gap: 14px; }
+  .zoovio-main :is(.zp-list-row.priority-alta,.zv-vet-triage-row.is-critical,.zv-vet-triage-row.is-urgent) { flex-wrap: wrap; gap: 8px; }
+  .zoovio-main :is(.zp-list-row.priority-alta,.zv-vet-triage-row.is-critical,.zv-vet-triage-row.is-urgent) > .pp-btn { min-height: 44px; }
+  .zpr-priority-label { white-space: normal; }
+}
+
+
+/* Security & Quality Assurance · Stable active profile across owner sections.
+   Existing brand tokens, direct actions, alerts, and navigation remain authoritative. */
+.portal-transition-panel > #activePetProfileSection {
+  border-inline-start: 3px solid var(--accent-text);
+  background: var(--bg-card);
+  box-shadow: none;
+}
+.portal-transition-panel > #activePetProfileSection .active-pet-title-col {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.portal-transition-panel > #activePetProfileSection .active-pet-title-col :is(h1,h2) {
+  margin: 4px 0;
+  color: var(--text-primary);
+  font-size: clamp(1.55rem, 3.4vw, 2.3rem);
+  line-height: 1.16;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.zsq-owner-home .zsq-owner-priorities > .bar { gap: 8px 16px; align-items: flex-start; }
+.zsq-owner-home .zsq-owner-priorities > .bar > div { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+.zsq-owner-home .zsq-owner-priorities > .bar h3 { font-size: clamp(1.15rem, 2vw, 1.4rem); }
+.zsq-owner-home .zaw-task-row { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.zsq-owner-home .zaw-task-row > span, .zsq-owner-home .zif-care-primary > span { min-width: 0; overflow-wrap: anywhere; }
+.zsq-owner-home .zaw-task-row.is-priority {
+  background: color-mix(in srgb, var(--zds-warning) 7%, var(--bg-card));
+  border: 1px solid var(--border-card);
+  border-inline-start: 4px solid var(--zds-warning);
+  border-radius: 10px;
+}
+.zsq-owner-home .zaw-task-row.is-priority .zpr-priority-label { font-weight: 750; }
+.zsq-owner-home .zif-next-care { border-color: var(--zpw-identity-border); background: var(--zpw-identity-surface); }
+.zsq-owner-home .zif-care-primary .zsq-care-date { font-weight: 700; font-variant-numeric: tabular-nums; }
+.zsq-owner-home .zsq-care-date { font-weight: 650; }
+.zsq-owner-home .zpw-owner-actions > .pp-btn.alt, .zsq-clinic-home .premium-clinic-shortcuts .pp-btn {
+  box-shadow: none;
+  font-weight: 550;
+}
+.zsq-clinic-home .zaw-patient-context {
+  background: var(--bg-card);
+  border-inline-start: 3px solid var(--accent-text);
+  border-radius: 16px;
+  box-shadow: none;
+  gap: 12px 18px;
+}
+.zsq-clinic-home .zaw-patient-context .zaw-patient-identity strong {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1.16;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.zsq-clinic-home .zaw-patient-context .pp-label { min-width: 0; max-width: 100%; }
+.zsq-clinic-home .zaw-patient-context select { max-width: 100%; width: 100%; min-width: 0; text-overflow: ellipsis; }
+.zsq-clinic-home .zaw-patient-context .zds-allergy-notice {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--border-card);
+  border-inline-start: 4px solid var(--zds-danger);
+  padding: 10px 12px;
+  color: var(--zds-danger);
+}
+.zsq-clinic-home .zds-allergy-notice > svg { flex: 0 0 auto; }
+.zsq-clinic-home .zds-allergy-notice > span { color: var(--text-primary); font-size: .9rem; min-width: 0; overflow-wrap: anywhere; }
+.zsq-clinic-home .zds-allergy-notice strong { color: var(--zds-danger); }
+.zsq-clinic-home .zws-patient-tools > .pp-btn { box-shadow: none; font-weight: 550; min-width: 0; white-space: normal; }
+.zsq-clinic-home .zsq-record-status {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin-top: 12px; padding: 12px;
+  border: 1px solid var(--zpw-identity-border); border-radius: 12px;
+  background: var(--zpw-identity-surface); color: var(--zpw-identity-ink);
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+}
+.zsq-clinic-home .zsq-record-status > svg { flex: 0 0 auto; margin-top: 2px; }
+.zsq-clinic-home .zsq-record-status > div { display: grid; gap: 3px; min-width: 0; }
+.zsq-clinic-home .zsq-record-status small { font-size: .78rem; }
+.zsq-clinic-home .zsq-record-status strong { font-size: 1rem; line-height: 1.3; color: var(--text-primary); }
+.zsq-clinic-home .zsq-record-status span { font-size: .82rem; font-variant-numeric: tabular-nums; }
+.zsq-clinic-home .zsq-triage-attention { border-inline-start: 4px solid var(--zds-danger); }
+.zsq-clinic-home .zv-vet-row-main, .zsq-clinic-home .zv-vet-row-headline { min-width: 0; overflow-wrap: anywhere; }
+:is(.zsq-owner-home,.zsq-clinic-home) :is(button,select,summary):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .zsq-owner-home .zsq-owner-priorities > .bar > .pp-btn { max-width: 100%; }
+  .zsq-owner-home .zif-care-primary { grid-template-columns: 18px minmax(0,1fr) 14px; gap: 8px; padding: 10px; }
+  .zsq-clinic-home .zaw-patient-context { padding: 12px; }
+  .zsq-clinic-home .zaw-patient-context .pp-label { flex-basis: 100%; }
+  .zsq-clinic-home .premium-clinic-shortcuts .pp-btn { gap: 5px; padding-inline: 8px; overflow-wrap: anywhere; }
+  .zsq-clinic-home :is(.zv-vet-row-headline,.zpw-workspace-heading) { overflow-wrap: anywhere; }
+}
+
+/* Shared profile placeholder: institutional initial above a subtle paw. */
+.zoovio-avatar-initial { display: inline-grid; place-items: center; position: relative; isolation: isolate; width: 100%; height: 100%; min-width: 0; overflow: hidden; color: var(--accent-text); container-type: size; }
+.zoovio-avatar-initial-paw { position: absolute; width: 76%; height: 76%; opacity: .17; color: var(--zp-brand-purple); fill: currentColor; stroke-width: 1.15; pointer-events: none; }
+.zoovio-avatar-initial-letter { position: relative; z-index: 1; font-weight: 750; line-height: 1; font-size: 1em; font-size: clamp(.7rem, 38cqi, 2rem); }
+.zoovio-safe-avatar { background: var(--bg-hero); color: var(--accent-text); border: 1px solid var(--border-card); overflow: hidden; }
+.zv-catalog-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 520px) { .zv-vet-list .row:has(.zv-catalog-actions) { flex-wrap: wrap; } .zv-catalog-actions { justify-content: flex-start; width: 100%; } }
+
+
+/* Zoovio Visual Harmony — preserve the existing brand, layouts and action priority. */
+.zoovio-main :where(.card > h2, .card > h3) {
+  line-height: 1.32;
+  letter-spacing: -.015em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.zoovio-main :where(.pp-label) { min-width: 0; line-height: 1.4; }
+.zoovio-main :where(.pp-input, .pp-select, .pp-textarea) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.zoovio-main :where(.zv-vet-form-card) > :where(.wizard-two-col, .pp-label) { min-width: 0; }
+.zoovio-main :where(.zv-vet-form-card .wizard-two-col) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.zoovio-main .zvh-branches-panel {
+  container: branch-panel / inline-size;
+  min-width: 0;
+}
+.zvh-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.zvh-section-heading > svg { color: var(--accent-text); flex: 0 0 auto; }
+.zvh-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding-inline: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+.zv-vet-form-card.zvh-branch-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: clamp(14px, 2vw, 18px);
+  border-radius: 14px;
+}
+.zvh-branch-form > .pp-label { margin: 0; gap: 6px; font-weight: 600; font-size: .9rem; }
+.zvh-branch-form :is(.pp-input, .pp-select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 9px;
+  text-overflow: ellipsis;
+}
+.zvh-branch-form .zvh-full { grid-column: 1 / -1; }
+.zvh-branch-form .pp-btn { width: 100%; min-height: 44px; justify-content: center; margin: 2px 0 0; }
+.zvh-field-hint { font-size: .78rem; line-height: 1.4; font-weight: 400; }
+.zvh-branches-panel .zv-vet-list .row { min-width: 0; align-items: flex-start; }
+.zvh-branches-panel .zv-vet-list .row > div { min-width: 0; overflow-wrap: anywhere; }
+@container branch-panel (max-width: 340px) {
+  .zv-vet-form-card.zvh-branch-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 540px) {
+  .zoovio-main :where(.zv-vet-form-card .wizard-two-col) { grid-template-columns: minmax(0, 1fr); }
+  .zv-vet-form-card.zvh-branch-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Zoovio Visual Harmony 2.0 — presentation only. Keep brand, semantic states,
+   primary actions, permissions and existing responsive layouts intact. */
+.zoovio-workspace-main {
+  --zvh-gap: clamp(14px, 1.8vw, 22px);
+  --zvh-pad: clamp(16px, 2vw, 24px);
+  --zvh-radius: 22px;
+  --zvh-control-radius: 12px;
+}
+.zoovio-workspace-main :is(.zp-stack,.zh-workspace,.zh-section-stack,.vet-workspace-stack,.zv-vet-stack,.zoovio-admin-console) { gap: var(--zvh-gap); }
+.zoovio-workspace-main :is(.card,.zh-panel-card,.zp-form-panel,.zv-vet-form-card,.zv-vet-subpanel,.pilot-admin-row-card) {
+  border-radius: var(--zvh-radius);
+  min-width: 0;
+}
+.zoovio-workspace-main .card { padding: var(--zvh-pad); }
+.zoovio-workspace-main :is(.card,.zh-panel-card,.zv-vet-form-card) :is(.card,.zv-vet-subpanel,.zp-form-panel) { box-shadow: none; }
+.zoovio-main :is(.card,.zh-panel-card,.vet-panel,.pilot-admin-row-card) > :is(h2,h3,h4) { margin-block: 0 8px; line-height: 1.3; overflow-wrap: anywhere; }
+.zoovio-main :is(.bar,.controls,.zpw-workspace-heading,.zh-modal-actions,.dialog-actions-spaced) { min-width: 0; gap: 8px; flex-wrap: wrap; }
+.zoovio-main :is(.bar,.controls,.zpw-workspace-heading) > * { min-width: 0; max-width: 100%; }
+.zoovio-main :is(.pp-btn,.pp-input,.pp-select,.pp-textarea),
+:is(dialog.pp-dialog,.pp-modal-panel,.zh-modal-panel,.pp-modal-card) :is(.pp-btn,.pp-input,.pp-select,.pp-textarea) {
+  border-radius: 12px; box-sizing: border-box; max-width: 100%;
+}
+.zoovio-main .pp-btn:not(.direct-chat-icon-btn), :is(.pp-modal-panel,.zh-modal-panel,.pp-modal-card,dialog.pp-dialog) .pp-btn {
+  font-size: .875rem; line-height: 1.35; gap: 6px; padding-block: 8px;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.zoovio-main .pp-btn.alt:not([aria-pressed="true"]):not([aria-selected="true"]) { box-shadow: none; }
+.zoovio-main .pp-btn > svg { flex-shrink: 0; }
+.zoovio-main :is(.pp-input,.pp-select,.pp-textarea), :is(dialog.pp-dialog,.pp-modal-panel,.zh-modal-panel) :is(.pp-input,.pp-select,.pp-textarea) {
+  font-size: .9rem; line-height: 1.45; padding: 9px 11px;
+}
+.zoovio-main .pp-label { gap: 6px; font-size: .87rem; }
+.zoovio-main :is(.zp-kpi-grid,.zv-vet-kpi-grid,.zds-health-grid,.zp-quick-hub) {
+  grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr));
+  gap: 12px;
+}
+.zoovio-main :is(.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact) {
+  padding: 14px 16px; gap: 6px; border-radius: 18px; min-height: 0; box-shadow: none;
+}
+.zoovio-main :is(.zp-kpi-label,.zv-vet-kpi-label) { font-size: .79rem; line-height: 1.35; }
+.zoovio-main :is(.zp-kpi-value,.zv-vet-kpi-value) { font-size: clamp(1.15rem,1.8vw,1.55rem); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.zoovio-main .zp-kpi-icon { width: 34px; height: 34px; border-radius: 12px; }
+.zoovio-main .zp-kpi-icon svg { width: 17px; height: 17px; }
+.zoovio-main .zds-health-grid { margin-block: 10px; }
+.zoovio-main .zp-dashboard .zp-quick-tile { padding: 14px 16px; min-height: 62px; border-radius: 18px; gap: 11px; overflow-wrap: anywhere; }
+.zoovio-main .zp-quick-tile-copy { display: grid; gap: 2px; }
+.zoovio-main .zp-quick-tile-copy span { font-size: .76rem; line-height: 1.35; }
+.zvh-favorite-label { font-size: .72rem; font-weight: 650; color: var(--accent-text); }
+.zoovio-main .zws-day-summary { gap: 10px; margin-block-start: 12px; }
+.zoovio-main .zws-day-summary > div { padding: 12px 14px; gap: 4px; border-radius: 16px; }
+.zoovio-main .zws-day-summary strong { font-size: clamp(1.2rem,2vw,1.6rem); }
+.zoovio-main .zh-summary-group .zh-summary-card { padding: 14px; gap: 6px; border-radius: 16px; }
+.zoovio-main .zh-summary-group { padding: 16px; border-radius: 20px; }
+.zoovio-main .zh-summary-group .zh-summary-grid { gap: 12px; }
+.zoovio-main .zh-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+.zoovio-main .zh-table :is(th,td) { padding: 10px 12px; line-height: 1.45; }
+.zoovio-main :is(.pilot-admin-tabs,.premium-clinic-shortcuts,.zh-subnav,.zaw-queue-filters) { gap: 6px; flex-wrap: wrap; }
+.zoovio-main .pilot-admin-row-card { padding: 16px; }
+.module-drawer .module-drawer-body { gap: 16px; }
+.module-drawer .module-drawer-group { gap: 5px; }
+.module-drawer .module-drawer-link { padding-block: 9px; border-radius: 14px; }
+.module-drawer .module-drawer-subgroup-toggle { padding-block: 7px; }
+:is(.pp-modal-panel,.zh-modal-panel,.pp-modal-card,dialog.pp-dialog) { border-radius: 16px; max-width: calc(100vw - 24px); box-sizing: border-box; }
+:is(.pp-modal-header,.zh-modal-header,.pp-modal-head) { gap: 10px; }
+:is(.pp-modal-title,.zh-modal-title-row h3) { line-height: 1.3; overflow-wrap: anywhere; }
+:is(.pp-modal-body,.zh-modal-form) { min-width: 0; }
+.direct-chat-shell .direct-chat-compact-toggle { align-self: flex-start; width: auto; font-size: .8rem; min-height: 36px; }
+.direct-chat-shell .direct-chat-quick-chips { gap: 6px; }
+.direct-chat-shell .direct-chat-chip-btn { font-size: .8rem; padding: 6px 9px; line-height: 1.35; }
+.direct-chat-shell :is(.direct-chat-conv-header,.direct-chat-new-box) { padding: 10px 12px; border-radius: 11px; }
+.petbot-window .petbot-toolbar { gap: 6px; padding: 8px 12px; flex-wrap: wrap; }
+.petbot-window .petbot-tool-btn { font-size: .8rem; line-height: 1.35; border-radius: 9px; }
+.petbot-window .petbot-thread { gap: 10px; padding: 12px; }
+.petbot-window .petbot-msg { padding: 10px 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.petbot-window .petbot-header-identity, .petbot-window .petbot-header-controls { min-width: 0; }
+.petbot-window .petbot-header-controls { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .zoovio-workspace-main { --zvh-pad: 12px; --zvh-gap: 12px; padding-bottom: max(148px, calc(128px + env(safe-area-inset-bottom))); }
+  .zoovio-main :is(.zp-kpi-grid,.zv-vet-kpi-grid,.zds-health-grid,.zp-quick-hub) { grid-template-columns: repeat(auto-fit,minmax(min(133px,100%),1fr)); gap: 8px; }
+  .zoovio-main .zws-day-summary { grid-template-columns: repeat(auto-fit,minmax(min(92px,100%),1fr)); }
+  .zoovio-main .zp-dashboard .zp-quick-tile { padding: 9px; }
+  .zoovio-main .zp-quick-tile-arrow { width: 12px; }
+  .zoovio-main :is(.zv-vet-form-card,.zp-form-panel) :is(.wizard-two-col,.zp-two-col-grid) { grid-template-columns: minmax(0,1fr); }
+  .zoovio-main .pp-input, .zoovio-main .pp-select, .zoovio-main .pp-textarea { font-size: 1rem; }
+}
+@media (pointer: coarse) {
+  .zoovio-main .pp-btn:not(.direct-chat-icon-btn), .direct-chat-shell .direct-chat-compact-toggle { min-height: 44px; }
+  .direct-chat-shell .direct-chat-icon-btn { min-width: 44px; min-height: 44px; }
+  .petbot-window :is(.petbot-tool-btn,.petbot-icon-btn) { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoovio-main :is(.pp-btn,.zp-quick-tile,.zp-kpi-interactive), .module-drawer .module-drawer-link, .petbot-window .petbot-tool-btn { transition: none; }
+  .zoovio-main :is(.pp-btn,.zp-quick-tile,.zp-kpi-interactive):hover, .module-drawer .module-drawer-link:hover { transform: none; }
+}
+
+/* Visual Clarity: progressive disclosure, adaptive density and accessible controls. */
+.zoovio-main :is(.zvc-optional,.zvc-row-actions) { min-width: 0; }
+.zvc-optional > summary { cursor: pointer; color: var(--accent-text); font-size: .875rem; font-weight: 600; padding: 10px 0; }
+.zvc-optional[open] > summary { margin-bottom: 6px; }
+.zvc-row-actions > summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 44px; min-height: 44px; border: 1px solid var(--border-card); border-radius: 10px; font-size: 1.45rem; color: var(--text-primary); }
+.zvc-row-actions > summary::-webkit-details-marker { display: none; }
+.zvc-row-actions[open] { flex-basis: 100%; }
+.zvc-row-action-list { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
+.zvc-row-actions > summary:focus-visible,.zvc-optional > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.zoovio-main .zws-vault .zp-vault-filters { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 10px; align-items: end; }
+.zoovio-main .zws-vault .zp-list-row { padding-block: 9px; }
+.zoovio-main .zws-vault .zp-list-row .controls { justify-content: flex-end; }
+.zoovio-main .zws-vault .zp-form-panel { border-color: var(--border-row); box-shadow: none; }
+.zoovio-main .zvc-filter-group { gap: 8px; }
+.zoovio-main :is(.care-input-icon-wrap,.zp-search-input-wrap,.chat-thread-search-input-wrap) { min-width: 0; }
+.zoovio-main :is(.care-input-icon-wrap,.zp-search-input-wrap,.chat-thread-search-input-wrap) input { width: 100%; min-width: 0; }
+.zoovio-main :is(.zp-vault-filters,.zvc-filter-group,.zaw-queue-filters) .pp-label { margin: 0; }
+.zoovio-main .zv-empty-state { min-height: 0; padding: 12px; gap: 5px; }
+.zoovio-main .zv-empty-state > p { margin: 0; line-height: 1.45; }
+.zoovio-main .zv-empty-state > svg { width: 22px; height: 22px; }
+.zoovio-main .zws-results-count { margin: 4px 0; font-size: .8rem; }
+.zoovio-main :is(.zpw-heading-copy,.care-stack .bar > div,.direct-chat-shell .bar > div) > .completeness-meta { margin-block: 3px 0; line-height: 1.45; }
+@media (max-width: 560px) {
+  .zoovio-main .zws-vault .zp-vault-filters { grid-template-columns: minmax(0,1fr); }
+  .zoovio-main .zws-vault .zp-list-row .controls { justify-content: flex-start; }
+  .zoovio-main .zvc-row-action-list .pp-btn { min-height: 44px; }
+}
+
+/* Zoovio Visual Intelligence: lightweight, accessible navigation disclosure. */
+.zvi-drawer-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 180ms ease, opacity 140ms ease; }
+.zvi-drawer-panel[data-expanded="true"] { grid-template-rows: 1fr; opacity: 1; }
+.zvi-drawer-panel-inner { min-height: 0; overflow: hidden; display: grid; gap: 4px; padding-inline: 2px; }
+.zvi-drawer-chevron { flex-shrink: 0; transition: transform 180ms ease; }
+.module-drawer-subgroup-toggle[aria-expanded="true"] .zvi-drawer-chevron { transform: rotate(90deg); }
+.module-drawer-subgroup-toggle[aria-expanded="true"] { color: var(--accent-text); }
+.module-drawer-subgroup-toggle:disabled { cursor: default; opacity: 1; }
+.zvi-drawer-panel-inner .module-drawer-link:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .zvi-drawer-panel, .zvi-drawer-chevron { transition: none; }
+}
+
+.zvi-optional-fields { min-width: 0; border: 1px solid var(--border-card); border-radius: 12px; padding: 12px; display: grid; gap: 12px; }
+.zvi-optional-fields legend { font-size: .8rem; font-weight: 600; color: var(--text-muted); padding-inline: 5px; }
+
+
+@media (min-width: 1100px) {
+  .institutional-header #toggleModuleDrawerBtn { display: none; }
+}
+
+/* Zoovio Smart Experience — lightweight motion, calm feed and stable placeholders. */
+.zse-inbox { display:grid; gap:12px; }
+.zse-inbox h3 { margin:0; }
+.zse-inbox-header { align-items:flex-start; }
+.zse-inbox-header p { margin:4px 0 0; }
+.zse-inbox-count { margin:0; color:var(--accent-text); font-size:.82rem; font-weight:650; }
+.zse-inbox .bar { gap:12px; }
+.zse-toggle { display:flex; align-items:center; gap:8px; min-height:44px; font-size:.84rem; }
+.zse-toggle input { accent-color:var(--accent-text); width:18px; height:18px; }
+.zse-filter { display:flex; flex-wrap:wrap; gap:6px; }
+.zse-filter button { border:1px solid var(--border-card); background:var(--bg-subtle); color:var(--text-muted); border-radius:999px; padding:8px 12px; min-height:44px; font-size:.82rem; font-weight:600; transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease; }
+.zse-filter button[aria-pressed=true] { color:var(--accent-text); border-color:var(--accent-text); background:var(--bg-hero); }
+.zse-filter button:focus-visible,.zse-feed-actions button:focus-visible,.zse-disclosure summary:focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.zse-feed { border:1px solid var(--border-card); border-radius:16px; overflow:hidden; }
+.zse-feed-row { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px; background:var(--bg-card); transition:background-color 160ms ease; }
+.zse-feed-row+ .zse-feed-row { border-top:1px solid var(--border-card); }
+.zse-feed-row[data-unread=true] { background:var(--bg-hero); box-shadow:inset 3px 0 var(--accent-text); }
+.zse-feed-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; min-width:0; }
+.zse-status { display:inline-flex; align-items:center; padding:2px 7px; border:1px solid var(--border-card); border-radius:999px; font-size:.72rem; font-weight:650; line-height:1.35; }
+.zse-status-new { color:var(--accent-text); background:var(--bg-card); }
+.zse-status-priority { color:#713f12; background:#fef3c7; border-color:#e8c16c; }
+.dark .zse-status-priority { color:#fde7ab; background:#46311b; border-color:#8b673a; }
+.zse-feed-actions .zse-open { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; padding-inline:9px; }
+.zse-feed-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; background:var(--bg-subtle); color:var(--accent-text); }
+.zse-feed-copy { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.zse-feed-copy small,.zse-feed-copy p { color:var(--text-muted); font-size:.78rem; margin:0; }
+.zse-feed-actions { display:flex; gap:4px; }
+.zse-feed-actions .pp-btn { min-width:44px; min-height:44px; padding:6px; }
+.zse-mark { justify-self:start; }
+.zse-receipt-note { margin:0; font-size:.75rem; }
+.zse-empty { display:grid; justify-items:center; gap:6px; padding:22px 12px; text-align:center; background:var(--bg-subtle); border-radius:14px; }
+.zse-empty svg { color:var(--accent-text); }
+.zse-empty p { color:var(--text-muted); margin:0; font-size:.84rem; }
+.zse-disclosure { border:1px solid var(--border-card); border-radius:14px; padding:0 12px; }
+.zse-disclosure summary { padding:14px 0; font-weight:600; cursor:pointer; color:var(--accent-text); }
+.zse-disclosure-content { padding-bottom:12px; display:grid; gap:12px; }
+.zse-notice { font-size:.84rem; color:var(--text-muted); margin:0; }
+.zse-skeleton { display:grid; gap:14px; padding:24px; border:1px solid var(--border-card); background:var(--bg-card); border-radius:16px; min-height:160px; color:var(--text-muted); }
+.zse-skeleton div { display:grid; gap:10px; }
+.zse-skeleton i { display:block; height:14px; border-radius:8px; width:90%; background:var(--bg-subtle); animation:zse-breathe 1.4s ease-in-out infinite alternate; }
+.zse-skeleton i:nth-child(2){width:70%}.zse-skeleton i:nth-child(3){width:45%}
+@keyframes zse-breathe { from{opacity:.45}to{opacity:1} }
+@media(hover:hover) and (pointer:fine){.zse-filter button:hover,.zse-feed-row:hover {background:var(--bg-hero)}}
+@media(max-width:440px){.zse-feed-row{grid-template-columns:30px minmax(0,1fr);gap:8px}.zse-feed-actions{grid-column:2;justify-content:flex-end}.zse-feed-icon{width:30px;height:30px}}
+@media(prefers-reduced-motion:reduce){.zse-skeleton i{animation:none}.zse-filter button,.zse-feed-row{transition:none}}
+
+/* Zoovio Signature Experience: original visual identity, calm surfaces and accessible motion. */
+:root {
+  --zsig-space-1: 8px; --zsig-space-2: 12px; --zsig-space-3: 16px; --zsig-space-4: 24px;
+  --zsig-surface: var(--bg-card); --zsig-edge: var(--border-card);
+  --zsig-ease: cubic-bezier(0.16, 1, 0.3, 1); --zsig-duration: 210ms;
+  --zsig-depth: 0 1px 2px #163d3c08, 0 9px 24px #163d3c08;
+}
+.dark { --zsig-depth: 0 1px 2px #0002, 0 9px 24px #0003; }
+.zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard) > .card {
+  background:var(--zsig-surface); border:1px solid var(--zsig-edge); box-shadow:var(--zsig-depth);
+  border-radius:20px;
+}
+.zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard) { gap:var(--zsig-space-3); }
+.zoovio-main :is(.zpw-workspace-heading,.zpw-heading-copy) { min-width:0; }
+.zoovio-main .zpw-workspace-heading h2 { font-weight:680; letter-spacing:-.035em; line-height:1.25; }
+.zoovio-main :is(.zp-kpi-value,.zv-vet-kpi-value) { font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:-.035em; }
+.zoovio-main :is(.zp-kpi-label,.zv-vet-kpi-label) { color:var(--text-muted); font-weight:600; }
+.zoovio-main :is(.zp-kpi-sub,.zv-vet-kpi-formula) { font-size:.79rem; line-height:1.45; }
+.zoovio-main .zsig-bento-owner,.zoovio-main .zsig-bento-clinic { gap:var(--zsig-space-2); }
+.zoovio-main :is(.zsig-bento-owner,.zsig-bento-clinic) > * { border-radius:16px; min-width:0; }
+.zoovio-main .zsig-kpi-emphasis { background:var(--bg-hero); }
+.zoovio-main .zsig-kpi-emphasis.has-priority { border-color:var(--accent-text); }
+@media(min-width:1200px) {
+  .zoovio-main .zsig-bento-owner { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .zoovio-main .zsig-bento-owner > .zsig-kpi-emphasis { grid-column:span 2; }
+  .zoovio-main .zsig-bento-clinic > .zv-vet-kpi-card { flex-basis: 21%; }
+  .zoovio-main .zsig-bento-clinic > :nth-child(-n+2) { flex-basis: 42%; }
+}
+@media(min-width:601px) and (max-width:1199px) {
+  .zoovio-main .zsig-bento-owner { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .zoovio-main .zsig-bento-clinic > .zv-vet-kpi-card { flex-basis: 42%; }
+}
+/* Keep navigation and reading surfaces opaque; floating controls own the glass. */
+.institutional-header { background: var(--zp-shell-bg); }
+.institutional-header .header-user-dropdown { background: var(--bg-card); }
+.module-drawer .module-drawer-link { border-radius:11px; transition:background-color var(--zsig-duration) var(--zsig-ease),border-color var(--zsig-duration) var(--zsig-ease),color var(--zsig-duration) var(--zsig-ease),translate var(--zsig-duration) var(--zsig-ease); }
+.module-drawer .module-drawer-link:is(.is-active,[aria-current=page]) { background:var(--bg-hero); border-color:var(--border-card); box-shadow:inset 3px 0 var(--accent-text); }
+.module-drawer .module-drawer-group-title { letter-spacing:.045em; margin-block:4px; }
+.module-drawer .module-drawer-subgroup-toggle { border-radius:10px; }
+.module-drawer .module-drawer-search-input { border-radius:12px; }
+.zoovio-main :is(.pp-btn,.header-icon-btn):not(.zp-quick-tile) { transition:background-color var(--zsig-duration) var(--zsig-ease),border-color var(--zsig-duration) var(--zsig-ease),transform var(--zsig-duration) var(--zsig-ease),translate var(--zsig-duration) var(--zsig-ease); }
+.zoovio-main .pp-btn:not(:disabled):active { transform:scale(.985); }
+:is(.pp-modal-panel,.zh-modal-panel,.zsig-modal-surface,dialog.pp-dialog[open]) { border-radius:20px; box-shadow:var(--zp-float-shadow); }
+@media (prefers-reduced-motion:no-preference) {
+  :is(.pp-modal-panel,.zh-modal-panel,.zsig-modal-surface,dialog.pp-dialog[open]) { animation:zsig-appear var(--zv-motion-panel) var(--zv-motion-ease) both; }
+  :is(.pp-modal-backdrop,.zh-modal-backdrop,.znative-alert-backdrop,.znative-search-backdrop) { animation:zv-backdrop-in 260ms var(--zv-motion-soft-ease) both; }
+}
+@keyframes zsig-appear { from{opacity:0;translate:0 12px;scale:.975}to{opacity:1;translate:0 0;scale:1} }
+@keyframes zv-backdrop-in { from{opacity:0}to{opacity:1} }
+/* Existing clinical workspace: the patient and stage remain legible while working. */
+.zsig-consult-focus { border-radius:18px; border-color:var(--border-card); }
+.zsig-consult-context { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid var(--border-card); border-radius:12px; background:var(--bg-hero); color:var(--text-primary); }
+.zsig-consult-context > div { display:grid; min-width:0; gap:2px; }
+.zsig-consult-context strong { overflow-wrap:anywhere; font-size:1rem; }
+.zsig-consult-context small,.zsig-stage-indicator { color:var(--text-muted); font-size:.78rem; }
+.zsig-stage-indicator { flex-shrink:0; }
+.zsig-consult-focus .zws-consult-step[aria-current=step] { border-color:var(--accent-text); background:var(--bg-hero); color:var(--text-primary); }
+.zsig-consult-focus .zws-stage-heading { border-bottom:1px solid var(--border-card); padding-bottom:var(--zsig-space-2); }
+.zsig-confirmation { border-inline-start:3px solid var(--accent-text); background:var(--bg-hero); }
+.zoovio-main :is(.quick-summary-status,.care-location-notice,.zp-inline-note,.zrf-privacy-status):not(:empty) { border-radius:12px; padding:10px 12px; }
+.zoovio-main #status:not(:empty) { border:1px solid var(--border-card); border-radius:12px; padding:10px 12px; background:var(--bg-subtle); }
+.zoovio-main #status:empty { display:none; }
+@media(max-width:600px) {
+  .zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard) > .card { border-radius:16px; }
+  .zoovio-main .zsig-bento-owner { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .zoovio-main .zsig-bento-clinic { gap:8px; }
+  .zoovio-main .zsig-bento-clinic > .zv-vet-kpi-card { flex-basis:140px; }
+  .zoovio-main :is(.zsig-bento-owner,.zsig-bento-clinic) > * { padding:12px; }
+  .institutional-header :is(.header-icon-btn,.header-alerts-btn,.header-user-menu-btn) { min-height:44px; }
+  .zoovio-main :is(.zws-consult-step,.zse-filter button) { min-height:44px; }
+  .zsig-modal-surface { max-height: min(90vh,90dvh); }
+  .zsig-consult-context { padding:10px; }
+}
+@media(max-width:340px) {
+  .zoovio-main .zsig-bento-owner { grid-template-columns:minmax(0,1fr); }
+  .zoovio-main .zsig-bento-clinic > .zv-vet-kpi-card { flex-basis:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(.pp-modal-panel,.zh-modal-panel,.zsig-modal-surface,dialog.pp-dialog[open]) { animation:none!important; }
+  .module-drawer .module-drawer-link,.zoovio-main .pp-btn:not(.zp-quick-tile) { transition:none!important; }
+  .zoovio-main .pp-btn:not(:disabled):active { transform:none; }
+}
+
+/* Zoovio Native Experience: native-like touch, adaptive sheets and stable navigation.
+   No gesture interception, viewport zoom restrictions or new service dependencies. */
+:root { --znative-target:44px; --znative-sheet-radius:24px; --znative-press-duration:110ms; }
+.znative-alert-backdrop { z-index:1510; overscroll-behavior:contain; }
+.znative-alert-backdrop .zsig-modal-surface { max-height:min(90vh,90dvh); }
+.znative-alert-backdrop .overflow-y-auto,.zds-search-dialog,.pp-modal-body,
+.module-drawer-body,.petbot-thread,.direct-chat-messages { overscroll-behavior-y:contain; }
+.zoovio-main :is([id],.zds-interaction-stage) { scroll-margin-block-start:88px; }
+.zoovio-main :is(.zws-owner-dashboard,.zws-clinic-dashboard,.zws-consult-form) { overflow-anchor:auto; }
+.zoovio-main :is(.pp-btn,.zp-kpi-interactive,.zaw-task-row,.zse-filter button),
+.institutional-header button,.module-drawer button,.znative-alert-backdrop button,
+.znative-search-sheet button { touch-action:manipulation; }
+@media(pointer:coarse) {
+  :is(.institutional-header,.module-drawer,.znative-alert-backdrop,.znative-search-sheet) button:not(:disabled) { min-height:var(--znative-target); }
+  .zoovio-main :is(.pp-btn,.direct-chat-icon-btn,.zws-consult-step,.zp-quick-tile) { min-height:var(--znative-target); }
+  :is(.zoovio-main,.module-drawer,.institutional-header,.znative-alert-backdrop) button:not(:disabled):not(.zp-quick-tile):active { filter:brightness(.94); }
+}
+@media(max-width:600px) {
+  /* Bottom sheets for non-search overlays. */
+  :is(.pp-modal-backdrop,.znative-alert-backdrop) {
+    align-items:flex-end; justify-content:center; padding:12px 0 0; overscroll-behavior:contain;
+  }
+  :is(.pp-modal-backdrop > .pp-modal-panel,.znative-alert-backdrop > .zsig-modal-surface) {
+    width:100%; max-width:100%; max-height:calc(100vh - 12px); max-height:calc(100dvh - 12px);
+    border-radius:var(--znative-sheet-radius) var(--znative-sheet-radius) 0 0;
+    border-bottom:0; padding-bottom:max(8px,env(safe-area-inset-bottom)); box-sizing:border-box;
+  }
+  .pp-modal-backdrop > .pp-modal-panel.pp-modal-wide { width:100%; }
+  /* Keep the input anchored while the result list grows or the keyboard opens. */
+  .znative-search-backdrop {
+    align-items:flex-start;
+    top:var(--zsearch-visible-top,0px);
+    bottom:auto;
+    height:var(--zsearch-visible-height,100vh);
+    height:var(--zsearch-visible-height,100dvh);
+    padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+      max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    box-sizing:border-box;
+    overscroll-behavior:contain;
+  }
+  .znative-search-backdrop > .znative-search-sheet {
+    max-height:100%;
+    box-sizing:border-box;
+  }
+  .znative-search-sheet .zds-search-heading { gap:8px; }
+  .znative-search-sheet .zds-search-heading input { min-width:0; }
+  .znative-alert-backdrop .zsig-modal-surface > :first-child { flex-shrink:0; }
+  .znative-alert-backdrop .zsig-modal-surface > .overflow-y-auto { min-height:0; }
+  .pp-modal-header,.pp-modal-footer { flex-shrink:0; }
+  .pp-modal-body { min-height:0; }
+  .module-drawer-backdrop .module-drawer { height:100dvh; padding-bottom:env(safe-area-inset-bottom); }
+  .zoovio-main :is(.pp-input,.pp-select,.pp-textarea),.znative-search-sheet input,
+  .pp-modal-panel :is(input:not([type=checkbox]):not([type=radio]),textarea,select) { font-size:max(16px,1rem); }
+  .institutional-header .header-user-dropdown { max-width:calc(100vw - 20px); max-height:calc(100dvh - 84px); overflow-y:auto; overscroll-behavior:contain; }
+  .zoovio-floating-actions { right:max(12px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom)); }
+  .zoovio-main { padding-bottom:max(128px,calc(112px + env(safe-area-inset-bottom))); }
+  .petbot-window { max-width:calc(100vw - 24px); max-height:calc(100dvh - 112px); }
+  .zoovio-main :is(.zws-consult-stage,.zse-feed-copy) { min-width:0; overflow-wrap:anywhere; }
+  .zoovio-main :is(.zws-consult-stepper,.zse-filter) { gap:6px; }
+  .zoovio-main .zws-consult-step { min-width:0; }
+  @media(prefers-reduced-motion:no-preference) {
+    :is(.pp-modal-backdrop > .pp-modal-panel,.znative-alert-backdrop > .zsig-modal-surface) {
+      animation:znative-sheet-in 300ms var(--zv-motion-ease) both;
+    }
+  }
+}
+@keyframes znative-sheet-in { from{translate:0 28px;opacity:0}to{translate:0 0;opacity:1} }
+@media(prefers-reduced-motion:reduce) {
+  :is(.pp-modal-backdrop > .pp-modal-panel,.znative-alert-backdrop > .zsig-modal-surface) { animation:none!important; }
+}
+
+
+/* Zoovio Seamless Experience — expandable search bar deploying leftward from the header Buscar button. */
+.znative-search-backdrop {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: var(--zsearch-anchor-top, 10px);
+  padding-right: var(--zsearch-anchor-right, 16px);
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  background: rgba(7, 26, 43, 0.28);
+  backdrop-filter: blur(2px);
+}
+.znative-search-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  width: min(560px, calc(100vw - var(--zsearch-anchor-right, 16px) - 16px));
+  max-height: min(76dvh, calc(var(--zsearch-visible-height, 100dvh) - var(--zsearch-anchor-top, 10px) - 24px));
+  padding: 10px 14px 14px;
+  border-radius: 16px;
+  transform-origin: right top;
+}
+.znative-search-sheet > .zds-search-heading,
+.znative-search-sheet > [role=status] { flex:0 0 auto; }
+.znative-search-sheet > .zds-search-heading {
+  gap: 10px;
+}
+.znative-search-sheet > .zds-search-results {
+  overflow-y:auto; overscroll-behavior:contain; min-height:0;
+  scroll-padding-block:8px; padding:4px; margin:-4px;
+}
+.znative-search-sheet .zds-search-result { scroll-margin-block:4px; }
+@keyframes zsearch-expand-left {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 92% round 16px);
+    transform: translateX(18px) scaleX(0.92);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 16px);
+    transform: translateX(0) scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .znative-search-backdrop > .znative-search-sheet {
+    animation: zsearch-expand-left 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .znative-search-backdrop > .znative-search-sheet {
+    animation: none !important;
+  }
+}
+@media (max-width: 640px) {
+  .znative-search-backdrop {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+  .znative-search-sheet {
+    width: 100%;
+    max-height: calc(var(--zsearch-visible-height, 100dvh) - 16px);
+    padding: 12px;
+  }
+}
+@media (pointer:coarse) {
+  .znative-search-sheet .zds-search-result { min-height:44px; }
+}
+
+
+/* Zoovio Excellence Experience — precision, accessible feedback and consistent recovery. */
+.zoovio-main :is(.zpw-heading-copy,.zsig-bento-owner > *, .zsig-bento-clinic > *,
+.zse-feed-copy,.zds-search-result > span) { min-inline-size:0; overflow-wrap:anywhere; }
+.zoovio-main :is(.zpw-workspace-heading,.zsig-consult-context,.zse-feed-row) { gap:clamp(8px,1.5vw,16px); }
+.zoovio-main :is(.zp-kpi-value,.zv-vet-kpi-value,.zsig-stage-indicator) { font-variant-numeric:tabular-nums; }
+.zoovio-main :is(.pp-btn,.zp-nav-btn,.zv-vet-subtab,.zh-subnav-btn),
+.znative-search-sheet button,.znative-alert-backdrop button { line-height:1.4; }
+.zex-search-status { margin-block:12px 8px; font-size:.84rem; color:var(--text-muted); }
+.znative-search-sheet :is(.zds-search-result, .pp-btn):focus-visible,
+.znative-alert-backdrop :is(button,select,input):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.znative-search-sheet .zds-search-result > svg { flex-shrink:0; }
+.zex-recovery-shell { background:var(--bg-subtle); color:var(--text-primary); }
+.zex-recovery-card { background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-card); box-shadow:var(--zsig-depth); }
+.zex-recovery-copy { color:var(--text-muted); overflow-wrap:anywhere; }
+.zex-recovery-icon { color:var(--zds-warning); background:var(--bg-hero); }
+@media(prefers-contrast:more) {
+  :is(.zoovio-main,.znative-search-sheet,.znative-alert-backdrop) :is(button,input,select,textarea):focus-visible {
+    outline-width:3px; outline-offset:3px;
+  }
+}
+@media(max-width:440px) {
+  .zex-recovery-card { padding:20px; }
+  .zex-search-status { font-size:.8rem; }
+}
+
+/* A lift is a click cue: informational tiles, containers and disabled actions stay still. */
+:where(.zoovio-main,.auth-gate-shell,.pp-modal-panel,.pp-dialog,.znative-search-sheet,.direct-chat-panel) :is(button,a[href],summary,[role="button"],[role="link"],label.account-type-card):is(.zp-quick-tile,.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact,.zp-list-row,.zp-pet-card,.pet-overview-card,.care-clinic-card,.care-service-item,.care-nearby-service-item,.care-event-item,.zh-summary-card,.zh-list-row,.zv-vet-kardex-row,.pilot-kpi-card,.pilot-checklist-item,.pilot-admin-row-card,.pilot-recent-feedback-item,.pilot-legal-card,.chat-thread-card,.direct-chat-thread-row,.clinic-directory-card,.zaw-task-row,.zse-feed-row,.quick-qr-recent-item,.account-type-card,.completeness-cat-item,.prep-antecedent-card,.care-due-dose-item,.zds-search-result):not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+  --zv-card-lift-shadow: 0 5px 13px color-mix(in srgb, var(--text-primary) 12%, transparent);
+  transition: transform 145ms ease-out, border-color 145ms ease-out, box-shadow 145ms ease-out;
+}
+@media (hover:hover) and (pointer:fine) and (forced-colors:none) {
+  :where(.zoovio-main,.auth-gate-shell,.pp-modal-panel,.pp-dialog,.znative-search-sheet,.direct-chat-panel) :is(button,a[href],summary,[role="button"],[role="link"],label.account-type-card):is(.zp-quick-tile,.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact,.zp-list-row,.zp-pet-card,.pet-overview-card,.care-clinic-card,.care-service-item,.care-nearby-service-item,.care-event-item,.zh-summary-card,.zh-list-row,.zv-vet-kardex-row,.pilot-kpi-card,.pilot-checklist-item,.pilot-admin-row-card,.pilot-recent-feedback-item,.pilot-legal-card,.chat-thread-card,.direct-chat-thread-row,.clinic-directory-card,.zaw-task-row,.zse-feed-row,.quick-qr-recent-item,.account-type-card,.completeness-cat-item,.prep-antecedent-card,.care-due-dose-item,.zds-search-result):not(:disabled,[aria-disabled="true"],[aria-busy="true"]):hover {
+    border-color: var(--accent-text);
+  }
+}
+@media (hover:hover) and (pointer:fine) and (forced-colors:none) and (prefers-reduced-motion:no-preference) {
+  :where(.zoovio-main,.auth-gate-shell,.pp-modal-panel,.pp-dialog,.znative-search-sheet,.direct-chat-panel) :is(button,a[href],summary,[role="button"],[role="link"],label.account-type-card):is(.zp-quick-tile,.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact,.zp-list-row,.zp-pet-card,.pet-overview-card,.care-clinic-card,.care-service-item,.care-nearby-service-item,.care-event-item,.zh-summary-card,.zh-list-row,.zv-vet-kardex-row,.pilot-kpi-card,.pilot-checklist-item,.pilot-admin-row-card,.pilot-recent-feedback-item,.pilot-legal-card,.chat-thread-card,.direct-chat-thread-row,.clinic-directory-card,.zaw-task-row,.zse-feed-row,.quick-qr-recent-item,.account-type-card,.completeness-cat-item,.prep-antecedent-card,.care-due-dose-item,.zds-search-result):not(:disabled,[aria-disabled="true"],[aria-busy="true"]):hover:not(:active) {
+    transform: translateY(-1px);
+    box-shadow: var(--zv-card-lift-shadow);
+  }
+  .zoovio-main .zp-quick-tile:hover:not(:disabled):not(:active) > .zp-quick-tile-arrow {
+    color: var(--accent-text);
+    transform: translateX(2px);
+  }
+}
+@media (hover:none) and (forced-colors:none) {
+  :where(.zoovio-main,.auth-gate-shell,.pp-modal-panel,.pp-dialog,.znative-search-sheet,.direct-chat-panel) :is(button,a[href],summary,[role="button"],[role="link"],label.account-type-card):is(.zp-quick-tile,.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact,.zp-list-row,.zp-pet-card,.pet-overview-card,.care-clinic-card,.care-service-item,.care-nearby-service-item,.care-event-item,.zh-summary-card,.zh-list-row,.zv-vet-kardex-row,.pilot-kpi-card,.pilot-checklist-item,.pilot-admin-row-card,.pilot-recent-feedback-item,.pilot-legal-card,.chat-thread-card,.direct-chat-thread-row,.clinic-directory-card,.zaw-task-row,.zse-feed-row,.quick-qr-recent-item,.account-type-card,.completeness-cat-item,.prep-antecedent-card,.care-due-dose-item,.zds-search-result):not(:disabled,[aria-disabled="true"],[aria-busy="true"]):active {
+    border-color: var(--accent-text);
+    box-shadow: inset 0 0 0 1px var(--accent-text);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  :where(.zoovio-main,.auth-gate-shell,.pp-modal-panel,.pp-dialog,.znative-search-sheet,.direct-chat-panel) :is(button,a[href],summary,[role="button"],[role="link"],label.account-type-card):is(.zp-quick-tile,.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact,.zp-list-row,.zp-pet-card,.pet-overview-card,.care-clinic-card,.care-service-item,.care-nearby-service-item,.care-event-item,.zh-summary-card,.zh-list-row,.zv-vet-kardex-row,.pilot-kpi-card,.pilot-checklist-item,.pilot-admin-row-card,.pilot-recent-feedback-item,.pilot-legal-card,.chat-thread-card,.direct-chat-thread-row,.clinic-directory-card,.zaw-task-row,.zse-feed-row,.quick-qr-recent-item,.account-type-card,.completeness-cat-item,.prep-antecedent-card,.care-due-dose-item,.zds-search-result):not(:disabled,[aria-disabled="true"],[aria-busy="true"]), .zp-quick-tile-arrow { transition:none !important; }
+  :where(.zoovio-main,.auth-gate-shell,.pp-modal-panel,.pp-dialog,.znative-search-sheet,.direct-chat-panel) :is(button,a[href],summary,[role="button"],[role="link"],label.account-type-card):is(.zp-quick-tile,.zp-kpi-card,.zv-vet-kpi-card,.zds-health-fact,.zp-list-row,.zp-pet-card,.pet-overview-card,.care-clinic-card,.care-service-item,.care-nearby-service-item,.care-event-item,.zh-summary-card,.zh-list-row,.zv-vet-kardex-row,.pilot-kpi-card,.pilot-checklist-item,.pilot-admin-row-card,.pilot-recent-feedback-item,.pilot-legal-card,.chat-thread-card,.direct-chat-thread-row,.clinic-directory-card,.zaw-task-row,.zse-feed-row,.quick-qr-recent-item,.account-type-card,.completeness-cat-item,.prep-antecedent-card,.care-due-dose-item,.zds-search-result):not(:disabled,[aria-disabled="true"],[aria-busy="true"]):is(:hover,:active), .zp-quick-tile:hover > .zp-quick-tile-arrow {
+    transform:none !important;
+    box-shadow:none;
+  }
+}
+
+/* Pre-Pilot Assurance completion: stable, readable leaf surfaces across all workspaces. */
+.zoovio-main :is(.zp-list-main,.zv-vet-status-text,.zws-patient-row,.zws-agenda-row,
+.zh-list-row > *, .pilot-admin-row-card > *, .care-clinic-card > *, .direct-chat-thread-row > *) {
+  min-inline-size:0; overflow-wrap:anywhere;
+}
+.zoovio-main :is(.zp-kpi-label,.zp-kpi-sub,.zv-vet-kpi-label,.zh-summary-card small,.pilot-kpi-card span) {
+  line-height:1.45;
+}
+.zoovio-main :is(.sync-status-bar,.zh-header-status-row,.zv-vet-patient-context-bar,.expediente-unified-toolbar) {
+  min-inline-size:0; flex-wrap:wrap; gap:8px 12px;
+}
+.zoovio-main .sync-status-bar #sync { flex:1 1 220px; min-inline-size:0; overflow-wrap:anywhere; margin:0; }
+.zoovio-main .sync-status-bar .sync-now-btn { flex:0 0 auto; }
+.zoovio-main :is(.zh-table-wrap,.zv-vet-table-wrap) { max-inline-size:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
+.zpa-empty-owner { display:grid; justify-items:start; gap:12px; max-inline-size:680px; padding:clamp(18px,3vw,30px); }
+.zpa-empty-owner h2,.zpa-empty-owner p { margin:0; }
+.zpa-empty-owner p { max-inline-size:58ch; color:var(--text-muted); line-height:1.6; }
+.zpa-empty-owner-icon { display:grid; place-items:center; width:48px; height:48px; border-radius:12px; color:var(--accent-text); background:var(--bg-hero); }
+.zpa-empty-owner .pp-btn { min-height:44px; }
+@media(max-width:600px) {
+  .zoovio-main :is(.zh-form-grid-2,.zh-form-grid-3,.zv-vet-filters-grid,.zv-vet-vitals-grid,.pilot-checklist-grid) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .zoovio-main :is(.zh-inline-actions,.zws-patient-row .controls,.zws-agenda-row .controls,.pilot-admin-row-card .controls) {
+    display:flex; flex-wrap:wrap; gap:8px;
+  }
+  .zoovio-main :is(.zh-inline-actions,.zws-patient-row .controls,.zws-agenda-row .controls,.pilot-admin-row-card .controls) > :is(button,a) {
+    min-height:44px; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  }
+  .zpa-empty-owner .pp-btn { width:100%; }
+}
+@media (forced-colors:active) {
+  :is(.zoovio-main,.pp-modal-panel,.znative-search-sheet,.auth-gate-shell) :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+    outline:2px solid Highlight; outline-offset:3px;
+  }
+  .zoovio-main :is(.zh-summary-card.is-attention,.zp-kpi-interactive.has-priority,.zv-vet-triage-row.is-critical) {
+    border:2px solid Highlight;
+  }
+}
+
+/* Experience Mastery: explicit patient/appointment context; no animation on parent surfaces. */
+.zmastery-linked-appointment { display: inline-flex; align-self: flex-start; padding: 3px 8px; border: 1px solid var(--border-row); border-radius: 6px; background: var(--bg-subtle); color: var(--text-primary); font-weight: 600; }
+.zaw-patient-context .zws-patient-tools .pp-btn:disabled { cursor: not-allowed; opacity: .6; }
+.zaw-patient-context .zds-allergy-notice { display: flex; align-items: flex-start; gap: 8px; }
+.zaw-patient-context .zds-allergy-notice > svg { flex: 0 0 auto; }
+
+/* Fast access: immediate picked-state, no touch gesture waiting or heavy shadow transition. */
+.auth-gate-role-selector :is(#loginRoleOwner,#loginRoleVet) { touch-action: manipulation; transition-property: transform; transition-duration: 120ms; }
+.auth-gate-role-selector :is(#loginRoleOwner,#loginRoleVet):disabled { cursor: default; }
+.zlogin-modal-loading { position:fixed; inset:0; z-index:1250; display:grid; place-content:center; background:var(--bg-card); color:var(--text-primary); font-weight:600; }
+@media(prefers-reduced-motion:reduce){.auth-gate-role-selector .account-type-card{transition:none!important;}}
+
+/* Controlled Pilot RC2: typography, alignment, readable clinical data and calm feedback. */
+.zoovio-main :is(.zp-quick-tile-copy,.zv-vet-row-main,.weight-chart-row-meta,.zv-vet-inline-select) { min-inline-size:0; }
+.zoovio-main :is(.zp-quick-tile-copy strong,.weight-chart-row-title) { line-height:1.38; font-weight:650; overflow-wrap:anywhere; }
+.zoovio-main :is(.zp-kpi-value,.weight-chart-value,.weight-chart-delta,.zv-vet-vital-box) { font-variant-numeric:tabular-nums; }
+.zoovio-main :is(.zv-vet-subnotes,.zv-vet-ai-draft-text,.zv-vet-guard-banner,.zv-vet-allergy-alert) { line-height:1.55; overflow-wrap:anywhere; }
+.zoovio-main :is(.zv-vet-form-card,.zh-form-grid-2,.zh-form-grid-3) :is(input,select,textarea) { min-inline-size:0; max-inline-size:100%; }
+.zoovio-main :is(.zv-vet-form-card,.zh-form-grid-2,.zh-form-grid-3) .pp-label { line-height:1.45; min-inline-size:0; }
+.zoovio-main .weight-chart-header { flex-wrap:wrap; gap:6px 12px; align-items:baseline; }
+.zoovio-main .weight-chart-meta { margin:2px 0 0; font-size:.78rem; line-height:1.4; }
+.zoovio-main .weight-chart-row { gap:10px; }
+.zoovio-main .weight-chart-value { flex-shrink:0; }
+.zoovio-main .pet-weight-dot-btn:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.zoovio-main .sync-status-bar #sync { font-size:.86rem; line-height:1.5; }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .zoovio-main .zp-quick-tile-arrow { transition:transform 140ms ease-out,color 140ms ease-out; }
+}
+@media(max-width:600px) {
+  .zoovio-main :is(.zp-quick-tile,.weight-chart-row.is-interactive) { min-block-size:44px; }
+  .zoovio-main :is(.zv-vet-form-card,.zh-form-grid-2,.zh-form-grid-3) :is(input,select,textarea) { font-size:max(16px,1rem); }
+  .zoovio-main .zv-vet-patient-context-bar .zv-vet-inline-select { flex:1 1 100%; }
+}
+
+/* Operational Refinement — 15 targeted visual details, parent surfaces remain static. */
+/* 1. Selected role retains a clear outline without changing its dimensions. */
+.auth-gate-role-selector [role="radio"][aria-checked="true"] { outline:1px solid var(--accent-text); outline-offset:-2px; }
+/* 2. Quiet but discernible progress state in the login form. */
+.auth-form-grid[aria-busy="true"] :is(input,textarea) { opacity:.78; cursor:wait; }
+/* 3. Readable errors without shifting the login form horizontally. */
+.auth-gate-card :is(.auth-feedback-error,.auth-feedback-info) { overflow-wrap:anywhere; line-height:1.5; }
+/* 4. Password visibility target is operable without crowding the text. */
+.auth-gate-card .auth-password-toggle { min-inline-size:44px; min-block-size:44px; }
+/* 5. Focused search toolbar with an explicit clear action. */
+.zds-search-heading { gap:8px; }
+.zds-search-heading input { min-inline-size:0; flex:1 1 auto; }
+.zds-search-heading .zop-search-clear { flex:none; min-block-size:40px; font-size:.8rem; }
+/* 6. Stable result rhythm and comfortably readable group labels. */
+.zds-search-results > section > h3 { font-size:.78rem; letter-spacing:.025em; margin-block:12px 6px; }
+/* 7. Only the results become muted while an updated query is processed. */
+.zds-search-results[aria-busy="true"] .zds-search-result { opacity:.65; cursor:progress; }
+/* 8. Long search result labels stay inside the inner card. */
+.zds-search-result > span { min-inline-size:0; overflow-wrap:anywhere; }
+.zds-search-result > svg { flex-shrink:0; }
+/* 9. Document name stays fully readable, even with a long filename. */
+.zop-document-title,.zop-document-filename { overflow-wrap:anywhere; white-space:normal; }
+/* 10. Notes preserve authored line breaks and clinical readability. */
+.zop-document-notes { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+/* 11. Inner clinical rows have coherent optical alignment. */
+.zoovio-main :is(.zv-vet-row-headline,.zws-patient-info,.zws-agenda-info) { min-inline-size:0; align-items:baseline; gap:4px 8px; }
+/* 12. Long conversation names and previews remain legible on narrow displays. */
+.direct-chat-shell :is(.direct-chat-conv-header,.direct-chat-thread-preview) { min-inline-size:0; overflow-wrap:anywhere; }
+/* 13. Chat message bodies and attachments cannot force the column wider. */
+.direct-chat-shell :is(.chat-msg,.chat-attachment-box) { max-inline-size:100%; overflow-wrap:anywhere; }
+/* 14. Inner data lists maintain clear keyboard focus and scroll visibility. */
+.zoovio-main :is(.zp-list-row,.zv-vet-row-main,.zws-patient-row) :is(button,a):focus-visible { scroll-margin-block:12px; outline-offset:3px; }
+/* 15. Compact toolbars adapt without compressing touch targets. */
+@media(max-width:600px) {
+  .zop-document-toolbar { flex-wrap:wrap; gap:8px; padding:12px; }
+  .zop-document-toolbar > div:first-child { flex:1 1 100%; }
+  .zop-document-toolbar > div:last-child { margin-inline-start:auto; }
+  .zds-search-heading .pp-btn { min-block-size:44px; padding-inline:10px; }
+  .auth-gate-card .auth-password-input { font-size:16px; }
+  .direct-chat-shell .direct-chat-composer :is(button,.pp-select) { min-block-size:44px; }
+}
+
+
+/* Signature Experience — final optical pass; motion belongs only to leaf controls. */
+/* 01: common visual rhythm across Pet, Health, Vet and Connect. */
+.zoovio-main :is(.zpw-heading-copy,.zh-section-head,.zvh-section-heading,.direct-chat-conv-header) { min-inline-size:0; line-height:1.45; }
+.zoovio-main :is(.zpw-heading-copy h2,.zh-section-head h2,.zvh-section-heading h2) { letter-spacing:-.025em; text-wrap:balance; }
+/* 02: calm, theme-aware supporting surfaces. */
+.zoovio-main :is(.zh-row-detail,.zds-consult-review,.zds-event-detail) { background:var(--bg-subtle); color:var(--text-primary); border-color:var(--border-row); }
+/* 03: inset separation between cards; no hover on large containers. */
+.zoovio-main :is(.zp-quick-tile,.zh-summary-card,.zv-vet-kardex-row,.care-event-item) { border-color:var(--border-card); background-clip:padding-box; }
+/* 04: primary actions stay readable, secondary actions remain quiet. */
+.zoovio-main :is(.zh-header-actions,.zpw-workspace-heading) .pp-btn { max-inline-size:100%; white-space:normal; text-wrap:balance; }
+/* 05: icons and labels keep their alignment for long text. */
+.zoovio-main :is(.pp-btn,.zp-quick-tile,.zh-subnav-btn) > svg { flex:none; }
+.zoovio-main :is(.pp-btn,.zh-subnav-btn) { gap:8px; }
+/* 06: responsive pointer transitions on leaf cards only. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .zoovio-main .zp-quick-tile-arrow { transition-duration:140ms; }
+  .zoovio-main :is(.zp-quick-tile,.zh-list-row,.care-event-item) { transition-duration:150ms; }
+}
+/* 07: clinical history density and uninterrupted text flow. */
+.zoovio-main .timeline-month-heading { margin-block:14px 6px; color:var(--text-primary); }
+.zoovio-main :is(.timeline-content,.zv-vet-kardex-row,.zh-list-row-top) { min-inline-size:0; overflow-wrap:anywhere; }
+/* 08: loading and recovery occupy a predictable region. */
+.zsignature-startup { max-inline-size:480px; margin:clamp(24px,8vh,64px) auto; padding:24px; color:var(--text-primary); min-block-size:184px; }
+.zsignature-startup h1 { line-height:1.25; letter-spacing:-.025em; }
+.zsignature-startup p { line-height:1.6; color:var(--text-muted); }
+.zse-skeleton { min-block-size:clamp(144px,24vh,220px); contain:layout; }
+.zlogin-modal-loading { padding:24px; text-align:center; }
+/* 09: clear, calm empty-state guidance. */
+.zoovio-main :is(.premium-empty-state,.zv-empty-state) { padding:clamp(18px,3vw,28px); line-height:1.6; }
+.zoovio-main :is(.premium-empty-state,.zv-empty-state) p { color:var(--text-muted); text-wrap:pretty; }
+/* 10: calendar scanning without clipping event titles. */
+.zoovio-main .zds-calendar-day { min-inline-size:0; }
+.zoovio-main .zds-calendar-event { min-inline-size:0; line-height:1.4; text-wrap:pretty; }
+.zoovio-main .zds-calendar-event:focus-visible { outline:2px solid var(--focus-ring); outline-offset:1px; }
+/* 11: precision and legibility for clinical numbers. */
+.zoovio-main :is(.zp-kpi-value,.zv-vet-kpi-value,.zv-vet-vital-box) { font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.022em; overflow-wrap:anywhere; }
+/* 12: readable and predictable modal hierarchy. */
+:is(.pp-modal-panel,.pp-dialog) :is(.pp-modal-header,.pp-modal-footer) { gap:10px; }
+:is(.pp-modal-panel,.pp-dialog) :is(.pp-label,.pp-modal-subtitle) { line-height:1.5; overflow-wrap:anywhere; }
+.pp-modal-panel .pp-modal-close-btn { flex:none; min-block-size:44px; min-inline-size:44px; }
+/* 13: theme-aware focus rather than hard-coded white/black. */
+:is(.zoovio-main,.pp-modal-panel,.auth-gate-shell) :is(button,a,input,select,textarea):focus-visible { outline-color:var(--focus-ring); }
+/* 14: responsive controls preserve finger-friendly targets. */
+@media(max-width:900px) {
+  .zoovio-main :is(.zh-header-actions,.zpw-workspace-heading,.zds-calendar-controls) { flex-wrap:wrap; gap:8px 12px; }
+}
+@media(max-width:600px) {
+  .zoovio-main :is(.zh-header-actions,.zds-calendar-controls) > :is(button,a) { min-block-size:44px; }
+  .zoovio-main .zds-calendar-event { padding-inline:5px; }
+  .pp-modal-panel .pp-modal-footer { flex-wrap:wrap; }
+}
+/* 15: consistent reduced-motion and high-contrast behavior. */
+@media(prefers-reduced-motion:reduce) {
+  .zoovio-main :is(.zp-quick-tile,.zh-list-row,.care-event-item,.zds-calendar-event) { transition-duration:0s!important; }
+}
+@media(forced-colors:active) {
+  .zoovio-main .zds-calendar-event { border-inline-start-color:Highlight; }
+}
+
+/* Controlled Pilot RC3: quiet feedback and adaptive observer controls; no outer-card hover. */
+.zds-study .zds-study-active { border:1px solid var(--border-card); background:var(--bg-subtle); padding:clamp(12px,2vw,18px); border-radius:12px; color:var(--text-primary); }
+.zds-study .zds-study-active .controls { display:flex; flex-wrap:wrap; gap:8px; }
+.zds-study .zds-study-active small,.zds-study-body > p { line-height:1.55; overflow-wrap:anywhere; }
+.zds-study .zds-study-active p { font-variant-numeric:tabular-nums; }
+.zds-study [role=status]:empty { display:none; }
+.zds-study [role=status]:not(:empty) { border-inline-start:3px solid var(--accent-text); padding-inline-start:10px; color:var(--text-primary); }
+.pilot-admin-section [role=alert],.pilot-admin-section [role=status] { line-height:1.5; overflow-wrap:anywhere; }
+@media(max-width:600px) { .zds-study .zds-study-active .controls > button { min-block-size:44px; flex:1 1 160px; } }
+
+/* Precision & Assurance: semantic polish; structural panels remain stationary. */
+.zpa-document-toolbar { flex-wrap: wrap; gap: 0.625rem; }
+.zpa-document-toolbar > :first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.zpa-document-toolbar > :last-child { flex: 0 0 auto; }
+.zpa-document-body { min-height: 0; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.zds-document-dialog { max-height: min(92dvh, 56rem); min-width: 0; }
+.zse-skeleton span { font-weight: 600; line-height: 1.45; }
+@media (max-width: 520px) {
+  .zpa-document-toolbar { padding: .75rem; }
+  .zpa-document-body { padding: .75rem; }
+  .zpa-document-toolbar > :last-child { margin-inline-start: auto; }
+  .zds-document-dialog { max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zse-skeleton, .zse-skeleton *, .zds-document-dialog { animation: none !important; transition: none !important; }
+}
+
+/* Use existing design tokens, with no change in brand identity or outer-panel motion. */
+.zpa-document-toolbar { background:var(--bg-card); border-color:var(--border-card); color:var(--text-primary); }
+.zpa-document-body { background:var(--bg-subtle); color:var(--text-primary); }
+.zpa-document-toolbar .zop-document-title { color:var(--text-primary); line-height:1.35; }
+.zpa-document-toolbar .zop-document-filename { color:var(--text-muted); line-height:1.45; }
+.zoovio-main :is(.zp-quick-tile-copy,.zh-list-row-top,.zv-vet-row-main) { line-height:1.5; }
+.zoovio-main :is(.zp-quick-tile,.zh-summary-card,.care-event-item) :is(small,.zp-kpi-sub) { overflow-wrap:anywhere; }
+.zoovio-main :is(.zp-quick-tile,.zh-list-row,.care-event-item):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+@media(max-width:600px) { .zoovio-main :is(.zds-calendar-controls,.zh-header-actions) > :is(button,a) { max-inline-size:100%; overflow-wrap:anywhere; } }
+
+/* Keep all shell controls reachable even on compact 320px devices. */
+@media(max-width:380px) {
+  .institutional-header-inner { flex-wrap:wrap; }
+  .institutional-header-left,.institutional-header-right { flex:1 1 100%; min-width:0; }
+  .institutional-header-right { justify-content:space-between; }
+  .institutional-header :is(.header-icon-btn,.header-alerts-btn,.header-user-menu-btn) { min-width:44px; }
+  .institutional-header .header-offline-pill { flex-basis:100%; }
+}
+
+/* Keep actions attached to their card header, with room for the body that follows. */
+.zoovio-main :where(.card > .bar:not(:last-child):has(> .pp-btn, > .controls > .pp-btn, > a.action, > .controls > a.action)) {
+  margin-block-end: clamp(10px, 1.6vw, 16px);
+}
+
+
+/* The shared workspace padding must not cover icons inside composite search inputs. */
+.care-input-icon-wrap > .pp-input.care-input-with-icon { padding-inline-start: 36px; }
+.zp-search-input-wrap > .pp-input { padding-inline-start: 34px; }
+
+/* A single next step, without duplicating the appointment's lifecycle actions. */
+.care-next-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: clamp(12px, 2vw, 16px);
+}
+.care-next-action .care-next-appt-title,
+.care-next-action .care-next-appt-meta { overflow-wrap: anywhere; }
+.care-next-action .care-next-action-button {
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  justify-self: start;
+}
+.care-appt-row:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media (max-width: 620px) {
+  .care-next-action { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Patient, stage and truthful save status travel together throughout the form. */
+.zpc-visit-context { flex-wrap: wrap; }
+.zpc-visit-context [role="status"] { overflow-wrap: anywhere; }
+.zpc-visit-context [role="status"] svg { flex-shrink: 0; }
+.zpc-visit-required { margin: 0; font-size: .8rem; }
+
+/* Keep care form errors connected to their field and preserve visible focus. */
+.care-field-error { margin-block: 4px 8px; }
+.care-booking-form :is(input, textarea, select), .care-slots-grid { scroll-margin-block: 96px 24px; }
+.care-slots-grid:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+.care-directory-empty { display: grid; gap: 8px; justify-items: start; }
+.care-directory-empty p { margin: 0; }
+.zt-status-badge { display: inline-flex; align-items: center; gap: .35em; max-width: 100%; white-space: normal; }
+.zt-status-badge svg { flex: none; }
+
+/* Care context, date grouping and actions that survive long labels. */
+.care-active-filters,.care-cancel-confirmation { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.care-active-filters { margin-block:8px; }
+.care-active-filters .care-filter-tag { min-inline-size:0; max-inline-size:100%; white-space:normal; }
+.care-filter-tag span,.zpc-agenda-reason,.chat-composer-destination,.chat-pending-file-body { overflow-wrap:anywhere; }
+.care-filter-tag svg { flex:none; }
+.care-directory-results { min-block-size:1.5em; line-height:1.5; }
+.care-cancel-confirmation { flex-basis:100%; }
+.care-cancel-confirmation p { flex-basis:100%; margin:0; }
+.zpc-agenda-date { margin:0; padding:.4rem .25rem; border-block-end:1px solid var(--border-card); font-size:.86rem; color:var(--text-muted); }
+.zpc-agenda-time-status,.chat-composer-destination { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem .6rem; }
+.zpc-agenda-time-status { margin-block-end:.25rem; }
+.zpc-agenda-time-status .zws-agenda-time,.zpc-agenda-reason { margin:0; }
+.chat-composer-destination { margin:0; font-size:.84rem; color:var(--text-muted); }
+.chat-composer-destination strong { color:var(--text-primary); }
+.chat-pending-file-body { min-inline-size:0; }
+.chat-send-state { font-size:.8rem; color:var(--text-muted); }
+.chat-send-state:empty { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
+.predictive-pending-space { min-block-size:3.2rem; }
+.timeline-item:focus-visible { outline:2px solid var(--accent-text); outline-offset:3px; }
+@media (min-height:480px) {
+  .zws-consult-form .zpc-visit-context { position:sticky; inset-block-start:74px; z-index:4; padding:8px 10px; }
+  .zws-consult-form .zws-stage-heading { scroll-margin-block-start:155px; }
+}
+@media (pointer:coarse) {
+  .zws-consult-form:has(:is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus) .zpc-visit-context { position:static; }
+}
+.passport-qr-checklist { padding:10px 12px; border:1px solid var(--border-card); border-radius:12px; background:var(--bg-subtle); overflow-wrap:anywhere; }
+.passport-qr-checklist summary { cursor:pointer; font-weight:650; }
+.passport-qr-checklist p { margin-block:.5rem; }
+
+/* Keep context in place when a lazy workspace swaps or a shorter section is selected. */
+.zoovio-main [data-workspace-content]:not([hidden]) {
+  min-inline-size: 0;
+  min-block-size: min(30rem, 68vh);
+}
+.zoovio-main [data-workspace-content] .z-motion-loading {
+  box-sizing: border-box;
+  min-block-size: min(30rem, 68vh);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 16px;
+}
+.zoovio-main .z-motion-loading i {
+  display: block;
+  block-size: 0.65rem;
+  inline-size: min(75%, 28rem);
+  margin-block: .75rem;
+  border-radius: 1rem;
+  background: var(--bg-subtle);
+}
+.zoovio-main .z-motion-loading i:nth-child(2) { inline-size: min(58%, 22rem); }
+.zoovio-main .z-motion-loading i:nth-child(3) { inline-size: min(42%, 16rem); }
+
+/* Stable status with distinct shape, icon and label in either theme. */
+.zoovio-main .zv-save-notice, dialog.pp-dialog .zv-save-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  padding: .75rem .9rem;
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  margin-block: .75rem;
+  overflow-wrap: anywhere;
+}
+.zv-save-notice > svg { flex: none; margin-block-start: .2em; }
+.zoovio-main .zv-save-confirmed {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent-text) 45%, var(--border-card));
+  background: var(--bg-hero);
+}
+dialog.pp-dialog .zv-save-error {
+  color: var(--alert-text);
+  border-color: var(--alert-border);
+  background: var(--alert-bg);
+}
+:is(.zoovio-main,dialog.pp-dialog) .pp-btn[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+  background: var(--btn-alt-bg);
+  color: var(--btn-alt-text);
+  border-color: var(--border-input);
+}
+.zoovio-main .zds-health-grid { gap: clamp(.75rem, 2vw, 1rem); }
+.zoovio-main .zds-health-fact { align-content: start; line-height: 1.45; }
+.zoovio-main .zds-health-fact--static { cursor: default; }
+
+/* Shared QR finish: decorative motion never overrides semantic button states. */
+@media (forced-colors: none) {
+  .zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):not(.is-active,[aria-current]:not([aria-current="false"]),[aria-pressed="true"],[aria-selected="true"]):not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+    background: var(--zv-qr-control-tint, var(--zp-quick-action-tint));
+    border: 1px solid var(--zv-qr-control-edge);
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+
+  /* Keep the selected pet and the create action distinct from secondary options. */
+  #activePetProfileSection :is(
+    #addPet,
+    .pet-overview-card.active > .controls > .pp-btn:first-child
+  ):not(:disabled) {
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+  }
+
+  /* Shortcut tiles keep their geometry, but use the entire QR action finish. */
+  .zoovio-main .zp-dashboard .zp-quick-hub button.zp-quick-tile:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+    background: var(--zp-quick-action-tint);
+    border-color: var(--zv-qr-control-edge);
+    color: var(--text-primary);
+  }
+
+  /* Match health summary siblings at rest, including read-only allergies.
+     Only interactive cards gain the hover finish below. */
+  .zoovio-main :is(
+    button:is(.zp-kpi-interactive,.zds-health-fact,.zaw-task-row,.care-service-item,.care-nearby-service-item),
+    .zds-health-card .zds-health-fact--static
+  ):not(
+    .active,.is-active,.selected,.is-selected,.is-priority,.has-priority,.zpw-care-highlight,.is-attention,
+    .is-critical,.is-urgent,[aria-current="page"],[aria-pressed="true"],[aria-selected="true"],
+    :disabled,[aria-disabled="true"],[aria-busy="true"]
+  ) {
+    background: var(--zv-action-card-fill);
+    border-color: var(--zv-action-card-edge);
+    color: var(--text-primary);
+  }
+
+  /* Read-only figures share a neutral surface, not a clickable affordance. */
+  .zoovio-main :is(article,div):is(.zp-kpi-card,.zv-vet-kpi-card,.zh-summary-card,.care-clinic-card):not(
+    .active,.is-active,.selected,.is-selected,.is-attention,.has-priority,.is-critical,.is-urgent
+  ) {
+    background: var(--zv-info-card-fill);
+    border-color: var(--border-card);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):not(.is-active,[aria-current]:not([aria-current="false"]),[aria-pressed="true"],[aria-selected="true"]):not(:disabled,[aria-disabled="true"],[aria-busy="true"]):hover {
+    background: var(--zp-quick-action-hover-tint);
+    border-color: var(--zv-qr-control-border);
+    filter: none;
+  }
+
+  .zoovio-main .zp-dashboard .zp-quick-hub button.zp-quick-tile:not(:disabled,[aria-disabled="true"],[aria-busy="true"]):hover {
+    background: var(--zp-quick-action-hover-tint);
+    border-color: var(--zv-qr-control-border);
+  }
+
+  .zoovio-main button:is(.zp-kpi-interactive,.zds-health-fact,.zaw-task-row,.care-service-item,.care-nearby-service-item):not(
+    .active,.is-active,.selected,.is-selected,.is-priority,.has-priority,.zpw-care-highlight,.is-attention,
+    .is-critical,.is-urgent,[aria-current="page"],[aria-pressed="true"],[aria-selected="true"],
+    :disabled,[aria-disabled="true"],[aria-busy="true"]
+  ):hover {
+    background: var(--zv-action-card-hover);
+    border-color: var(--zv-qr-control-edge);
+  }
+
+  #activePetProfileSection :is(
+    #addPet,
+    .pet-overview-card.active > .controls > .pp-btn:first-child
+  ):hover:not(:disabled) {
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):not(.is-active,[aria-current]:not([aria-current="false"]),[aria-pressed="true"],[aria-selected="true"]):not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+    transition: translate 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):not(.is-active,[aria-current]:not([aria-current="false"]),[aria-pressed="true"],[aria-selected="true"]):not(:disabled,[aria-disabled="true"],[aria-busy="true"]):hover:not(:active) {
+    translate: 0 -2px;
+  }
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):is(:hover,:active),
+  #activePetProfileSection :is(.pp-btn,.pp-select,.pet-overview-card):is(:hover,:active) {
+    transform: none;
+    translate: none;
+    transition: none;
+  }
+}
+
+.zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):focus-visible,
+#activePetProfileSection :is(.pp-btn,.pp-select,.zv-pet-profile-badge-control):focus-visible,
+.zoovio-main .zv-owner-current-pet :is(button,a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .zoovio-main :is(
+    .zaw-clinic-identity :is(button.zv-vet-group-tab, button.zv-vet-subtab),
+    .zaw-patient-context .zws-patient-tools > button.pp-btn,
+    .zws-clinic-dashboard button.pp-btn.alt,
+    button.pp-btn.alt.zv-qr-secondary
+  ):not(.danger,.destructive,.is-destructive,[data-variant="danger"],[data-variant="destructive"]):focus-visible,
+  #activePetProfileSection :is(.pp-btn,.pp-select,.zv-pet-profile-badge-control):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Give the label and its count room to wrap as units instead of splitting a word. */
+@media (max-width: 700px) {
+  .zoovio-main .zws-clinic-dashboard .zaw-queue-filters > .pp-btn {
+    flex: 1 1 108px;
+    flex-wrap: wrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .zoovio-main .zws-clinic-dashboard .zaw-queue-filters > .pp-btn > span {
+    flex: 0 0 auto;
+  }
+}
+
+/* Long secondary action labels wrap inside the button on narrow screens. */
+.zoovio-main button.pp-btn.alt.zv-qr-secondary {
+  min-height: 44px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.zoovio-main button.pp-btn.alt.zv-qr-secondary > svg { flex: none; }
+
+@media (forced-colors: none) {
+  .zoovio-main button.pp-btn.alt.zv-qr-secondary[aria-expanded="true"]:not(:disabled,[aria-disabled="true"]) {
+    --zv-qr-control-tint: var(--zp-quick-action-hover-tint);
+    --zv-qr-control-edge: var(--zv-qr-control-border);
+  }
+}
+
+/* Identity badge in the active owner profile and the owner's pet cards. */
+#activePetProfileSection .zv-pet-name-with-badge {
+  display: flex;
+  align-items: center;
+  gap: .36rem;
+  min-inline-size: 0;
+}
+
+#activePetProfileSection :is(.active-pet-title-col, .pet-overview-copy) { min-inline-size: 0; }
+#activePetProfileSection .zv-pet-name-with-badge > :is(h2, strong) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+#activePetProfileSection .zv-pet-profile-badge {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  color: var(--accent-text);
+  --zv-pet-check: var(--bg-card);
+}
+
+#activePetProfileSection .active-pet-title-col .zv-pet-profile-badge {
+  inline-size: 1.3rem;
+  block-size: 1.3rem;
+}
+
+#activePetProfileSection .zv-pet-profile-badge-tick { stroke: var(--zv-pet-check); }
+
+@media (forced-colors: active) {
+  #activePetProfileSection .zv-pet-profile-badge {
+    color: CanvasText;
+    --zv-pet-check: Canvas;
+  }
+}
+
+/* Profile headers and clinical action rows must fit at 320px without clipped labels. */
+#activePetProfileSection .pet-overview-grid {
+  align-items: flex-start;
+  gap: clamp(8px, 1.5vw, 12px);
+}
+#activePetProfileSection .pet-overview-card {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: clamp(10px, 1.6vw, 14px);
+}
+#activePetProfileSection .pet-overview-card .controls {
+  gap: 6px;
+  margin-block: 0;
+}
+#activePetProfileSection :is(.active-pet-profile-grid,.pet-overview-copy,.pet-overview-card,.zv-pet-name-with-badge),
+.zoovio-main :is(.zv-vet-group-tabs,.zv-vet-subtabs,.zws-patient-tools,.zaw-queue-filters) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+#activePetProfileSection .active-pet-profile-grid--single { grid-template-columns: minmax(0,1fr); }
+
+@media (max-width: 380px) {
+  #activePetProfileSection > .bar,
+  #activePetProfileSection :is(.active-pet-avatar-col,.pet-overview-card .controls),
+  .zoovio-main :is(.zv-vet-group-tabs,.zv-vet-subtabs,.zws-patient-tools,.zaw-queue-filters) {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  #activePetProfileSection > .bar > .controls,
+  .zoovio-main :is(.zws-patient-tools,.zaw-queue-filters) {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  #activePetProfileSection .controls > .pp-btn,
+  .zoovio-main :is(.zv-vet-group-tabs,.zv-vet-subtabs,.zws-patient-tools,.zaw-queue-filters) > button {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: 8px;
+  }
+}
+
+/* Keep the badge meaning in the same card and constrain it to the available name row. */
+#activePetProfileSection .zv-pet-name-with-badge { position: relative; }
+#activePetProfileSection .zv-pet-profile-badge-wrap { display: inline-flex; flex: none; }
+#activePetProfileSection .zv-pet-profile-badge-control {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+#activePetProfileSection .zv-pet-profile-badge-description:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + 3px);
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--focus-ring);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--text-primary) 12%, transparent);
+  font-size: .8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* During owner work, a slim identity strip keeps pet and action together. */
+.zoovio-main .zv-owner-current-pet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-inline-size: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border-card);
+  border-inline-start: 3px solid var(--accent-text);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+@media (min-height: 560px) {
+  .zoovio-main .zv-owner-current-pet {
+    position: sticky;
+    inset-block-start: 74px;
+    z-index: 12;
+  }
+}
+@media (max-width: 380px) and (min-height: 560px) {
+  .zoovio-main .zv-owner-current-pet { inset-block-start: 118px; }
+}
+.zv-owner-current-pet-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.zv-owner-current-pet-identity > :is(img,.pet-overview-avatar-fallback) {
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+/* Veterinary conversation: familiar chat geometry, Zoovio colors and existing tools. */
+.direct-chat-shell {
+  --zv-chat-wall: #eeeae0;
+  --zv-chat-paws: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22132%22%20height%3D%22112%22%20viewBox%3D%220%200%20132%20112%22%3E%3Cg%20data-motif%3D%22dog%22%20fill%3D%22%23008b82%22%20opacity%3D%22.15%22%20transform%3D%22translate%2829%2033%29%20rotate%28-24%29%20scale%28.54%29%22%3E%3Cellipse%20cx%3D%22-15%22%20cy%3D%22-13%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%22-5%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%227%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%22-12%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M-17%2013C-17%204-8-7%200-7S17%204%2017%2013C17%2023%207%2020%200%2017S-17%2023-17%2013Z%22%2F%3E%3C%2Fg%3E%3Cg%20data-motif%3D%22cat%22%20fill%3D%22%2373429b%22%20opacity%3D%22.12%22%20transform%3D%22translate%28101%2082%29%20rotate%2823%29%20scale%28.49%29%22%3E%3Ccircle%20cx%3D%22-16%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%22-6%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M-16%2011C-16%203-8-5%200-5S16%203%2016%2011C16%2019%208%2022%200%2018C-8%2022-16%2019-16%2011Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --zv-chat-outgoing: #ddf2e4;
+  --zv-chat-outgoing-line: #a8cbb7;
+  --zv-chat-header: #edf7f3;
+  --zv-chat-divider: #cddfd6;
+}
+.dark .direct-chat-shell {
+  --zv-chat-wall: #122421;
+  --zv-chat-paws: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22132%22%20height%3D%22112%22%20viewBox%3D%220%200%20132%20112%22%3E%3Cg%20data-motif%3D%22dog%22%20fill%3D%22%2380dfd0%22%20opacity%3D%22.22%22%20transform%3D%22translate%2829%2033%29%20rotate%28-24%29%20scale%28.54%29%22%3E%3Cellipse%20cx%3D%22-15%22%20cy%3D%22-13%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%22-5%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%227%22%20cy%3D%22-21%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%22-12%22%20rx%3D%226%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M-17%2013C-17%204-8-7%200-7S17%204%2017%2013C17%2023%207%2020%200%2017S-17%2023-17%2013Z%22%2F%3E%3C%2Fg%3E%3Cg%20data-motif%3D%22cat%22%20fill%3D%22%23c4a6ed%22%20opacity%3D%22.17%22%20transform%3D%22translate%28101%2082%29%20rotate%2823%29%20scale%28.49%29%22%3E%3Ccircle%20cx%3D%22-16%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%22-6%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%22-20%22%20r%3D%226%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%22-11%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M-16%2011C-16%203-8-5%200-5S16%203%2016%2011C16%2019%208%2022%200%2018C-8%2022-16%2019-16%2011Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --zv-chat-outgoing: #21483d;
+  --zv-chat-outgoing-line: #427366;
+  --zv-chat-header: #1b332f;
+  --zv-chat-divider: #39574e;
+}
+
+.direct-chat-shell .direct-chat-thread-list { gap: 0; }
+.direct-chat-shell .direct-chat-thread-row {
+  border-color: transparent;
+  border-block-end-color: var(--border-row);
+  border-radius: 0;
+  background: var(--bg-card);
+}
+.direct-chat-shell .direct-chat-thread-row.active {
+  border-color: var(--zv-chat-divider);
+  border-radius: 10px;
+  background: var(--zv-chat-header);
+}
+.direct-chat-shell .direct-chat-thread-row.has-unread {
+  border-inline-start-color: var(--accent-text);
+}
+.direct-chat-shell .direct-chat-thread-btn {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+  padding-inline: 8px;
+}
+.direct-chat-shell .direct-chat-thread-btn .direct-chat-contact-icon { grid-row: span 2; }
+.direct-chat-contact-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 50%;
+  background: var(--btn-alt-bg);
+  color: var(--accent-text);
+  border: 1px solid var(--zv-chat-divider);
+}
+.direct-chat-shell .direct-chat-conv-header {
+  background: var(--zv-chat-header);
+  border-color: var(--zv-chat-divider);
+  border-radius: 14px 14px 7px 7px;
+}
+.direct-chat-contact {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+}
+.direct-chat-contact-copy { min-inline-size: 0; }
+.direct-chat-contact .direct-chat-contact-icon { inline-size: 40px; block-size: 40px; }
+
+.direct-chat-shell .direct-chat-stream {
+  background-color: var(--zv-chat-wall);
+  /* Match the workspace’s dog and cat prints. Keep the decoration behind message bubbles. */
+  background-image: var(--zv-chat-paws);
+  background-size: 132px 112px;
+  padding: clamp(10px, 2.8%, 18px);
+  border-color: var(--zv-chat-divider);
+  border-radius: 8px;
+  gap: 9px;
+  overscroll-behavior-y: contain;
+}
+.direct-chat-shell .direct-chat-stream > p.muted {
+  align-self: center;
+  margin-inline: auto;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  text-align: center;
+}
+.direct-chat-shell .direct-chat-stream .chat-msg {
+  box-sizing: border-box;
+  inline-size: fit-content;
+  max-inline-size: min(88%, 38rem);
+  padding: 7px 10px 5px;
+  margin-inline: 0;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+.direct-chat-shell .direct-chat-stream .chat-msg-user {
+  align-self: flex-end;
+  background: var(--zv-chat-outgoing);
+  border: 1px solid var(--zv-chat-outgoing-line);
+  border-radius: 12px 3px 12px 12px;
+}
+.direct-chat-shell .direct-chat-stream .chat-msg-model {
+  align-self: flex-start;
+  background: var(--bg-card);
+  border-radius: 3px 12px 12px 12px;
+}
+.direct-chat-shell .direct-chat-stream .chat-msg-pending-sync {
+  border-color: var(--alert-border-strong);
+  border-style: dashed;
+}
+.direct-chat-shell .chat-msg-user .chat-voice-transcript {
+  background: var(--bg-card);
+  border-color: var(--border-card);
+  color: var(--text-primary);
+}
+.direct-chat-shell .direct-chat-message-time {
+  justify-self: end;
+  font-size: .72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.direct-chat-shell .direct-chat-send-row {
+  padding: 6px;
+  background: var(--zv-chat-header);
+  border: 1px solid var(--zv-chat-divider);
+  border-radius: 16px;
+}
+.direct-chat-shell .direct-chat-send-row .pp-input {
+  border-radius: 999px;
+  min-block-size: 44px;
+  padding-inline: 13px;
+  background: var(--bg-card);
+}
+.direct-chat-shell .direct-chat-send-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.direct-chat-shell .direct-chat-send-actions > .pp-btn { border-radius: 999px; }
+.direct-chat-shell .direct-chat-send-actions > button[type='submit'] {
+  min-block-size: 44px;
+}
+.direct-chat-shell .direct-chat-send-actions > .direct-chat-icon-btn:not(.is-recording) {
+  background: var(--bg-card);
+  color: var(--accent-text);
+}
+@media (forced-colors: active) {
+  .direct-chat-shell .direct-chat-stream { background-image: none; }
+  .direct-chat-shell .direct-chat-stream .chat-msg { border: 1px solid CanvasText; }
+}
+
+/* A private viewer is portaled above contextual drawers and chat dialogs. */
+.zv-document-overlay { margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; }
+.zv-document-overlay:not([open]) { display: none; }
+.zv-document-overlay::backdrop { background: transparent; }
+.zv-document-actions { flex-wrap: wrap; justify-content: flex-end; }
+.zv-pdf-navigation { justify-content: center; align-items: center; margin-bottom: .65rem; font-size: .875rem; }
+.zv-pdf-scroll { overflow: auto; }
+.zv-pdf-page { margin-inline: auto; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--border-card); }
+.zv-document-print { display: none; }
+.zv-document-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); margin: 0; }
+@media (max-width: 560px) {
+  .zpa-document-toolbar:has(.zv-document-actions) { flex-wrap: wrap; gap: .4rem; }
+  .zv-document-actions { width: 100%; }
+  .zv-document-actions .pp-btn { min-height: 40px; }
+}
+@media print {
+  body:has(.zv-document-overlay :is(.zv-document-print, [data-zv-print-image], [data-zv-print-text])) > :not(.zv-document-overlay) { display: none !important; }
+  body:has(.zv-document-overlay :is(.zv-document-print, [data-zv-print-image], [data-zv-print-text])) { overflow: visible !important; }
+  .zv-document-overlay, .zv-document-overlay .zds-document-dialog, .zv-document-overlay .zpa-document-body { display: block !important; position: static !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; overflow: visible !important; padding: 0 !important; background: #fff !important; border: 0 !important; box-shadow: none !important; }
+  .zv-document-overlay .zpa-document-toolbar, .zv-document-overlay .zpa-document-body > :not(.zv-document-print, [data-zv-print-text], :has([data-zv-print-image])) { display: none !important; }
+  .zv-document-print { display: block; }
+  .zv-document-overlay [data-zv-print-text] { color: #111; }
+  .zv-document-print img, .zv-document-overlay [data-zv-print-image] { display: block; width: auto; height: auto; max-width: 100%; max-height: 250mm; margin: 0 auto; break-inside: avoid; object-fit: contain; }
+  .zv-document-print img:not(:last-child) { break-after: page; }
+}
+
+/* A touch is acknowledged immediately; it never means the request is saved. */
+@media (hover: none), (pointer: coarse) {
+  :is(.zoovio-main,.module-drawer,.auth-gate-shell,.institutional-header,dialog,.zoovio-floating-actions)
+    :is(button,a.pp-btn):not(:disabled):not([aria-disabled=true]):active {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+}
+
+/* ==========================================================================
+   Unified Visual System Across All 6 Modules (Institutional Green + Airy Bento)
+   Preserves original Zoovio logo, PetBot header, dark mode, and animations.
+   ========================================================================== */
+
+/* Shared rounded surface & subtle elevation rhythm */
+:is(
+  .zh-patient-header,
+  .zh-panel-card,
+  .zh-summary-group,
+  .zoovio-admin-console .card,
+  .pilot-admin-section > .card,
+  .vet-workspace-stack > .card,
+  .zv-vet-stack > .card,
+  .zv-vet-subpanel,
+  .care-stack > .card,
+  .auth-gate-card
+) {
+  border-radius: 22px;
+  border-color: var(--border-card);
+  box-shadow: var(--zp-shadow);
+}
+
+/* Shared rounded subnav & tab pill styling */
+:is(.zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .zp-nav-btn) {
+  border-radius: 14px;
+  min-height: 40px;
+  padding-inline: 14px;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 140ms ease;
+}
+:is(.zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .zp-nav-btn):is(.is-active, .active, [aria-current="page"], [aria-selected="true"]) {
+  background: var(--bg-hero);
+  border-color: var(--zpw-identity-border);
+  color: var(--accent-text);
+  box-shadow: none;
+  font-weight: 650;
+}
+
+/* 1. Zoovio Health — Hero Patient Card, Bento Summary Groups & Clean Tables */
+.zh-workspace .zh-patient-header {
+  border-radius: 24px;
+  padding: clamp(18px, 2.4vw, 26px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--zp-shadow);
+  gap: 18px;
+}
+.zh-workspace .zh-patient-avatar {
+  border-radius: 999px;
+  border: 3px solid var(--bg-card);
+  box-shadow: 0 0 0 3px var(--bg-hero), 0 8px 20px rgba(0, 110, 101, 0.12);
+}
+.zh-workspace .zh-summary-group {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  padding: clamp(16px, 2vw, 22px);
+}
+.zh-workspace .zh-summary-group .zh-summary-card {
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-row);
+  padding: 15px 16px;
+  font-variant-numeric: tabular-nums;
+}
+.zh-workspace .zh-table-wrap {
+  border-radius: 16px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+}
+.zh-workspace .zh-table th {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-weight: 650;
+}
+.zh-workspace .zh-table :is(td, th) {
+  font-variant-numeric: tabular-nums;
+}
+.zh-workspace .timeline-content {
+  border-radius: 18px;
+  box-shadow: 0 2px 8px rgba(0, 110, 101, 0.04);
+}
+.dark .zh-workspace .timeline-content {
+  box-shadow: none;
+}
+
+/* 2. Zoovio Vet — Overview Hero, Centered Shortcut Tiles, Day Summary & KPI Bento */
+.zpw-clinic-overview {
+  border-radius: 24px !important;
+  padding: clamp(18px, 2.4vw, 26px) !important;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--zp-shadow);
+}
+.zpw-clinic-overview .premium-clinic-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 14px 12px;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  box-shadow: none;
+  position: relative;
+  font-size: 0.86rem;
+  font-weight: 650;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn:hover {
+  background: var(--bg-hero);
+  border-color: var(--zpw-identity-border);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 110, 101, 0.09);
+}
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn > svg:first-child {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 13px;
+  background: var(--bg-card);
+  color: var(--accent-text);
+  box-shadow: 0 2px 8px rgba(0, 110, 101, 0.09);
+}
+.zpw-clinic-overview .premium-clinic-shortcuts .pp-btn > svg:last-child {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  margin: 0;
+  opacity: 0.45;
+}
+.zpw-clinic-overview .zws-day-summary {
+  gap: 12px;
+}
+.zpw-clinic-overview .zws-day-summary > div {
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+}
+.zpw-clinic-overview .zws-day-summary strong {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.zws-clinic-dashboard .zv-vet-kpi-card,
+.zv-vet-stack .zv-vet-kpi-card {
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  padding: 16px 18px;
+  font-variant-numeric: tabular-nums;
+}
+.zws-clinic-dashboard :is(.care-appt-row, .row),
+.zv-vet-stack .zv-vet-list > :is(.care-appt-row, .row) {
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-row);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.zws-clinic-dashboard :is(.care-appt-row, .row):hover,
+.zv-vet-stack .zv-vet-list > :is(.care-appt-row, .row):hover {
+  border-color: var(--zpw-identity-border);
+  background: color-mix(in srgb, var(--bg-hero) 38%, var(--bg-card));
+}
+.zv-vet-stack .zv-vet-filters-grid,
+.zv-vet-stack .zv-vet-search-bar {
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-row);
+}
+.zv-vet-stack .zv-vet-subcard,
+.zv-vet-stack .zv-vet-role-card {
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+}
+.zv-vet-stack .zv-vet-patient-context-bar {
+  border-radius: 18px;
+  background: var(--bg-hero);
+  border: 1px solid var(--zpw-identity-border);
+  border-left: 1px solid var(--zpw-identity-border);
+}
+.zws-patient-avatar {
+  border-radius: 999px;
+}
+.zaw-queue-filters .pp-btn {
+  border-radius: 999px;
+  min-height: 36px;
+  padding-inline: 13px;
+}
+.zaw-care-task {
+  border-radius: 14px;
+  justify-content: space-between;
+}
+@media (max-width: 640px) {
+  .zpw-clinic-overview .premium-clinic-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zpw-clinic-overview .premium-clinic-shortcuts .pp-btn {
+    min-height: 82px;
+  }
+}
+
+/* 3. Zoovio Connect — Bookings, Services, Chat & TeleVet Rhythm */
+.care-stack .care-clinic-card {
+  border-radius: 20px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  box-shadow: 0 2px 10px rgba(0, 110, 101, 0.045);
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.care-stack .care-clinic-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--zpw-identity-border);
+  box-shadow: 0 10px 24px rgba(0, 110, 101, 0.09);
+}
+.direct-chat-shell .direct-chat-stream {
+  border-radius: 16px;
+}
+.direct-chat-shell .direct-chat-stream .chat-msg {
+  border-radius: 16px;
+}
+.direct-chat-shell .direct-chat-send-row {
+  border-radius: 18px;
+}
+
+/* 4. PetBot IA — Harmonized Window & Chips (Original #39205d + #00b8a1 Header Intact) */
+.petbot-window {
+  border-radius: 24px;
+  border: 1px solid var(--border-card);
+  box-shadow: var(--zp-float-shadow);
+  overflow: hidden;
+}
+.petbot-msg {
+  border-radius: 18px;
+}
+.petbot-suggestion-btn {
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.petbot-suggestion-btn:hover {
+  background: var(--bg-hero);
+  border-color: var(--zpw-identity-border);
+  color: var(--accent-text);
+}
+.petbot-tool-btn {
+  border-radius: 12px;
+}
+.petbot-textarea {
+  border-radius: 16px;
+}
+
+/* 5. Zoovio Admin — Governance Hero, KPI Bento & Module Usage Bars */
+.zoovio-admin-console .pilot-kpi-grid {
+  gap: 14px;
+}
+.zoovio-admin-console .pilot-kpi-card {
+  border-radius: 18px;
+  padding: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  display: grid;
+  gap: 6px;
+}
+.zoovio-admin-console .pilot-kpi-card strong {
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.zoovio-admin-console .pilot-module-usage-panel {
+  border-radius: 18px;
+  padding: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-row);
+}
+.zoovio-admin-console .pilot-count-tag {
+  border-radius: 999px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  border: 1px solid var(--zpw-identity-border);
+  padding: 6px 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.zoovio-admin-console :is(.pilot-legal-card, .pilot-admin-row-card) {
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+}
+
+/* 6. Auth Landing — Unified First Impression */
+.auth-gate-main .auth-gate-card {
+  border-radius: 24px;
+  box-shadow: var(--zp-shadow);
+}
+.auth-gate-main .auth-gate-pillars li {
+  border-radius: 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: 0 2px 10px rgba(0, 110, 101, 0.045);
+}
+.auth-gate-main .account-type-card {
+  border-radius: 18px;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms ease;
+}
+.auth-gate-main .account-type-card.active {
+  box-shadow: none;
+  border-color: var(--btn-primary-bg);
+}
+
+/* Respect reduced motion across all newly harmonized controls */
+@media (prefers-reduced-motion: reduce) {
+  :is(.zh-subnav-btn, .zv-vet-group-tab, .zv-vet-subtab, .zp-nav-btn, .zpw-clinic-overview .premium-clinic-shortcuts .pp-btn, .care-stack .care-clinic-card, .petbot-suggestion-btn, .auth-gate-main .account-type-card) {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Soft, friendly fluid motion across views, option clicks, tiles, and disclosures */
+@keyframes zv-disclosure-in {
+  from { opacity: 0; transform: translate3d(0, -4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes zv-search-sheet-in {
+  from { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes zv-card-soft-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Fluid state changes for tabs, filters, nav items, options and buttons */
+  :is(
+    .zp-nav-btn,
+    .zh-subnav-btn,
+    .zv-vet-group-tab,
+    .zv-vet-subtab,
+    .zws-consult-step,
+    .zse-filter button,
+    .zse-disclosure summary,
+    .zws-disclosure summary,
+    .module-drawer-subgroup-toggle,
+    .module-drawer-link,
+    .module-drawer-mode-btn,
+    .zp-quick-tile,
+    .zp-kpi-interactive,
+    .zaw-task-row,
+    .petbot-suggestion-btn,
+    .care-stack .care-clinic-card,
+    .auth-gate-main .account-type-card,
+    .header-icon-btn,
+    .header-alerts-btn,
+    .header-user-menu-btn
+  ) {
+    transition:
+      background-color var(--zv-motion-quick) var(--zv-motion-ease),
+      border-color var(--zv-motion-quick) var(--zv-motion-ease),
+      color var(--zv-motion-quick) var(--zv-motion-ease),
+      box-shadow var(--zv-motion-quick) var(--zv-motion-ease),
+      transform var(--zv-motion-quick) var(--zv-motion-ease),
+      translate var(--zv-motion-quick) var(--zv-motion-ease),
+      opacity var(--zv-motion-quick) var(--zv-motion-ease);
+  }
+
+  /* Soft tactile press feedback when clicking any button or option */
+  :is(
+    .pp-btn,
+    .zp-nav-btn,
+    .zh-subnav-btn,
+    .zv-vet-group-tab,
+    .zv-vet-subtab,
+    .zws-consult-step,
+    .zse-filter button,
+    .module-drawer-link,
+    .module-drawer-mode-btn,
+    .header-icon-btn,
+    .header-alerts-btn,
+    .header-user-menu-btn,
+    .zp-quick-tile,
+    .zp-kpi-interactive,
+    .petbot-suggestion-btn,
+    .auth-gate-main .account-type-card
+  ):not(:disabled):active {
+    transform: scale(0.978);
+  }
+
+  /* Gentle hover lift for fine pointers (desktop) without touching layout */
+  @media (hover: hover) and (pointer: fine) {
+    :is(.zp-quick-tile, .zp-kpi-interactive, .care-stack .care-clinic-card, .auth-gate-main .account-type-card):not(:disabled):hover {
+      transform: translate3d(0, -2px, 0);
+    }
+    .module-drawer .module-drawer-link:not(.is-active):not([aria-current="page"]):hover {
+      translate: 2px 0;
+    }
+  }
+
+  /* Soft reveal for expandable sections & accordions */
+  details[open] > .zse-disclosure-content,
+  .zws-disclosure[open] > :not(summary) {
+    animation: zv-disclosure-in 240ms var(--zv-motion-ease) both;
+  }
+
+  /* Fluid entrance for the header search sheet */
+  .znative-search-backdrop > .znative-search-sheet {
+    animation: zv-search-sheet-in 260ms var(--zv-motion-ease) both;
+    transform-origin: top right;
+  }
+
+  /* Smooth focus/view reveal when switching major cards/status notices */
+  .zoovio-main :is(.quick-summary-status, .care-location-notice, .zp-inline-note, .zrf-privacy-status):not(:empty) {
+    animation: zv-card-soft-in 220ms var(--zv-motion-ease) both;
+  }
+
+  /* Smooth color transitions when toggling light/dark theme or surfaces */
+  .institutional-header,
+  .module-drawer,
+  .zoovio-main .card,
+  .zoovio-main .vet-panel {
+    transition:
+      background-color 220ms var(--zv-motion-soft-ease),
+      border-color 220ms var(--zv-motion-soft-ease),
+      color 220ms var(--zv-motion-soft-ease);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details[open] > .zse-disclosure-content,
+  .zws-disclosure[open] > :not(summary),
+  .znative-search-backdrop > .znative-search-sheet,
+  .pp-modal-backdrop,
+  .zh-modal-backdrop,
+  .znative-alert-backdrop,
+  .znative-search-backdrop,
+  .header-user-dropdown,
+  .zoovio-main :is(.quick-summary-status, .care-location-notice, .zp-inline-note, .zrf-privacy-status):not(:empty) {
+    animation: none !important;
+  }
+  :is(
+    .zp-quick-tile,
+    .zp-kpi-interactive,
+    .zaw-task-row,
+    .zws-consult-step,
+    .zse-filter button,
+    .module-drawer-link,
+    .module-drawer-mode-btn,
+    .header-icon-btn,
+    .header-alerts-btn,
+    .header-user-menu-btn,
+    .institutional-header,
+    .module-drawer,
+    .zoovio-main .card,
+    .zoovio-main .vet-panel
+  ) {
+    transition: none !important;
+    transform: none !important;
+    translate: none !important;
+  }
+}

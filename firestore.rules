@@ -1,0 +1,3709 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ====================
+    // Global Helper Primitives
+    // ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedIdentity() {
+      return request.auth != null
+        && (
+          request.auth.token.get('email_verified', false) == true
+          || (
+            'firebase' in request.auth.token
+            && request.auth.token.firebase.get('sign_in_provider', '') == 'phone'
+            && request.auth.token.get('phone_number', '') is string
+            && request.auth.token.get('phone_number', '').size() >= 8
+          )
+        );
+    }
+
+    // Authentication alone is not workspace admission.
+    function isVerifiedUser() {
+      return isVerifiedIdentity()
+        && (exists(/databases/$(database)/documents/users/$(request.auth.uid)) || isAdminFast());
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdminFast() {
+      return request.auth.token.get('email_verified', false) == true
+        && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || request.auth.token.get('email', '') == 'jerlinmurillomoreno@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && isAdminFast();
+    }
+
+    function isApprovedVetApplicant() {
+      let hasRegistration = exists(/databases/$(database)/documents/vetRegistrations/$(request.auth.uid));
+      let v = hasRegistration ? get(/databases/$(database)/documents/vetRegistrations/$(request.auth.uid)).data : {};
+      return hasRegistration && v.approvalStatus == 'aprobado';
+    }
+
+    function clinicDocIsActive(clinicId, clinicOwnerId) {
+      let hasClinic = clinicId is string && clinicId.size() > 0 && exists(/databases/$(database)/documents/clinics/$(clinicId));
+      let c = hasClinic ? get(/databases/$(database)/documents/clinics/$(clinicId)).data : {};
+      return hasClinic && c.ownerId == clinicOwnerId && c.isActive == true;
+    }
+
+    function vetRegIsApproved(clinicOwnerId) {
+      let hasRegistration = clinicOwnerId is string && clinicOwnerId.size() > 0 && exists(/databases/$(database)/documents/vetRegistrations/$(clinicOwnerId));
+      let v = hasRegistration ? get(/databases/$(database)/documents/vetRegistrations/$(clinicOwnerId)).data : {};
+      return hasRegistration && v.approvalStatus == 'aprobado';
+    }
+
+    function clinicActiveFast(clinicId, clinicOwnerId) {
+      let c = get(/databases/$(database)/documents/clinics/$(clinicId)).data;
+      let v = get(/databases/$(database)/documents/vetRegistrations/$(clinicOwnerId)).data;
+      return c.ownerId == clinicOwnerId && c.isActive == true
+        && v.approvalStatus == 'aprobado';
+    }
+
+    function isClinicApprovedAndActive(clinicId, clinicOwnerId) {
+      return isValidId(clinicId)
+        && isValidId(clinicOwnerId)
+        && clinicDocIsActive(clinicId, clinicOwnerId)
+        && vetRegIsApproved(clinicOwnerId);
+    }
+
+    function isActiveStaffMemberOptRoles(clinicId, clinicOwnerId, checkRole, allowedRoles) {
+      return exists(/databases/$(database)/documents/clinicMemberships/$(clinicId + '_' + request.auth.uid))
+        && isStaffMembershipDataValid(
+          get(/databases/$(database)/documents/clinicMemberships/$(clinicId + '_' + request.auth.uid)).data,
+          clinicOwnerId, checkRole, allowedRoles
+        );
+    }
+
+    function isStaffMembershipDataValid(m, clinicOwnerId, checkRole, allowedRoles) {
+      return m.status == 'activo'
+        && m.clinicOwnerId == clinicOwnerId
+        && (!checkRole || m.role in allowedRoles);
+    }
+
+    function isActiveStaffMember(clinicId, clinicOwnerId) {
+      return isActiveStaffMemberOptRoles(clinicId, clinicOwnerId, false, []);
+    }
+
+    function isActiveStaffMemberWithRoles(clinicId, clinicOwnerId, allowedRoles) {
+      return isActiveStaffMemberOptRoles(clinicId, clinicOwnerId, true, allowedRoles);
+    }
+
+    function hasClinicAccess(clinicId, clinicOwnerId) {
+      return isVerifiedUser()
+        && isClinicApprovedAndActive(clinicId, clinicOwnerId)
+        && (request.auth.uid == clinicOwnerId || isActiveStaffMemberOptRoles(clinicId, clinicOwnerId, false, []));
+    }
+
+    function hasClinicMemberRole(clinicId, clinicOwnerId, allowedRoles) {
+      return isVerifiedUser()
+        && isClinicApprovedAndActive(clinicId, clinicOwnerId)
+        && (request.auth.uid == clinicOwnerId || isActiveStaffMemberOptRoles(clinicId, clinicOwnerId, true, allowedRoles));
+    }
+
+    function hasActiveClinicBindingOptRoles(checkRole, allowedRoles) {
+      let hasBinding = exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid));
+      let b = hasBinding ? get(/databases/$(database)/documents/clinicBindings/$(request.auth.uid)).data : {};
+      return hasBinding
+        && clinicActiveFast(b.clinicId, b.clinicOwnerId)
+        && (
+          request.auth.uid == b.clinicOwnerId
+          || isActiveStaffMemberOptRoles(b.clinicId, b.clinicOwnerId, checkRole, allowedRoles)
+        );
+    }
+
+    function isApprovedClinic() {
+      return isAdminFast() || isApprovedVetApplicant() || hasActiveClinicBindingOptRoles(false, []);
+    }
+
+    function isApprovedClinicWithRoles(allowedRoles) {
+      return isAdminFast() || isApprovedVetApplicant() || hasActiveClinicBindingOptRoles(true, allowedRoles);
+    }
+
+    function boundBindingMatchesOwnerOptRoles(clinicOwnerId, checkRole, allowedRoles) {
+      let hasBinding = exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid));
+      let b = hasBinding ? get(/databases/$(database)/documents/clinicBindings/$(request.auth.uid)).data : {};
+      return hasBinding
+        && b.clinicOwnerId == clinicOwnerId
+        && clinicActiveFast(b.clinicId, clinicOwnerId)
+        && isActiveStaffMemberOptRoles(b.clinicId, clinicOwnerId, checkRole, allowedRoles);
+    }
+
+    function boundBindingMatchesOwner(clinicOwnerId) {
+      return boundBindingMatchesOwnerOptRoles(clinicOwnerId, false, []);
+    }
+
+    function isAuthorizedForClinicOwner(clinicOwnerId) {
+      return isVerifiedUser()
+        && isValidId(clinicOwnerId)
+        && (
+          (request.auth.uid == clinicOwnerId && (isAdmin() || vetRegIsApproved(clinicOwnerId)))
+          || boundBindingMatchesOwnerOptRoles(clinicOwnerId, false, [])
+        );
+    }
+
+    function isAuthorizedStaffWithRoles(clinicOwnerId, allowedRoles) {
+      return isVerifiedUser()
+        && isValidId(clinicOwnerId)
+        && (
+          (request.auth.uid == clinicOwnerId && (isAdmin() || vetRegIsApproved(clinicOwnerId)))
+          || boundBindingMatchesOwnerOptRoles(clinicOwnerId, true, allowedRoles)
+        );
+    }
+
+    function petHasOwner(petId, expectedOwnerId) {
+      return get(/databases/$(database)/documents/pets/$(petId)).data.ownerId == expectedOwnerId;
+    }
+
+    function docTypeMatchesGrantCategories(docType, cats) {
+      return 'documentos' in cats
+        || (docType == 'carne_vacunas' && 'vacunas' in cats)
+        || (docType == 'formula' && 'tratamientos_medicamentos' in cats)
+        || (docType == 'laboratorio' && 'examenes_laboratorio' in cats)
+        || (docType == 'resumen_atencion' && 'consultas' in cats);
+    }
+
+    function isApprovedClinicSigner() {
+      return isAdminFast()
+        || isApprovedVetApplicant()
+        || hasActiveClinicBindingOptRoles(true, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']);
+    }
+
+    function grantDataActive(gData, petId, clinicOwnerUid, requireWrite, cat) {
+      return gData.petId == petId
+        && gData.granteeClinicOwnerUid == clinicOwnerUid
+        && gData.status == 'active'
+        && gData.expiresAt > request.time
+        && (!requireWrite || gData.scope == 'clinical_write')
+        && (cat == '' || recordGrantCategory(cat) in gData.allowedCategories);
+    }
+
+    function checkDirectGrantClinicActive(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/clinics/$(clinicId)).data.isActive == true
+        && get(/databases/$(database)/documents/vetRegistrations/$(request.auth.uid)).data.approvalStatus == 'aprobado';
+    }
+
+    function checkDirectGrantFields(petId, requireWrite, cat, g) {
+      return g.status == 'active'
+        && g.expiresAt > request.time
+        && g.petId == petId
+        && g.granteeClinicOwnerUid == request.auth.uid
+        && (!requireWrite || g.scope == 'clinical_write')
+        && (cat == '' || recordGrantCategory(cat) in g.allowedCategories)
+        && checkDirectGrantClinicActive(g.granteeClinicId);
+    }
+
+    function checkDirectPetGrant(petId, requireWrite, cat) {
+      return exists(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + request.auth.uid))
+        && checkDirectGrantFields(
+          petId,
+          requireWrite,
+          cat,
+          get(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + request.auth.uid)).data
+        );
+    }
+
+    function checkBoundMemberAndClinic(clinicId, clinicOwnerId, requireRole, allowedRoles) {
+      let m = get(/databases/$(database)/documents/clinicMemberships/$(clinicId + '_' + request.auth.uid)).data;
+      return exists(/databases/$(database)/documents/clinicMemberships/$(clinicId + '_' + request.auth.uid))
+        && m.status == 'activo'
+        && m.clinicOwnerId == clinicOwnerId
+        && (!requireRole || m.role in allowedRoles)
+        && clinicActiveFast(clinicId, clinicOwnerId);
+    }
+
+    function checkBoundGrantOnly(petId, clinicId, clinicOwnerId, requireWrite, grantCat) {
+      let g = get(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + clinicOwnerId)).data;
+      return exists(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + clinicOwnerId))
+        && g.status == 'active'
+        && g.expiresAt > request.time
+        && g.granteeClinicId == clinicId
+        && (!requireWrite || g.scope == 'clinical_write')
+        && (grantCat == '' || grantCat in g.allowedCategories);
+    }
+
+    function checkBoundPetGrant(petId, expectedOwnerId, requireWrite, cat, allowedRoles) {
+      let b = get(/databases/$(database)/documents/clinicBindings/$(request.auth.uid)).data;
+      return (expectedOwnerId == '' || b.clinicOwnerId == expectedOwnerId)
+        && checkBoundMemberAndClinic(b.clinicId, b.clinicOwnerId, requireWrite || cat != '', allowedRoles)
+        && checkBoundGrantOnly(petId, b.clinicId, b.clinicOwnerId, requireWrite, cat == '' ? '' : recordGrantCategory(cat));
+    }
+
+    function checkBoundRecordGrant(petId, cat, requireSigner) {
+      let b = get(/databases/$(database)/documents/clinicBindings/$(request.auth.uid)).data;
+      return checkBoundMemberAndClinic(
+          b.clinicId,
+          b.clinicOwnerId,
+          true,
+          requireSigner
+            ? ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']
+            : ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar']
+        )
+        && checkBoundGrantOnly(petId, b.clinicId, b.clinicOwnerId, true, recordGrantCategory(cat));
+    }
+
+    function checkGrantWithBinding(petId, expectedOwnerId, requireWrite, cat, allowedRoles) {
+      return exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid))
+        ? checkBoundPetGrant(petId, expectedOwnerId, requireWrite, cat, allowedRoles)
+        : ((expectedOwnerId == '' || expectedOwnerId == request.auth.uid) && checkDirectPetGrant(petId, requireWrite, cat));
+    }
+
+    function hasActiveHealthGrant(petId) {
+      return isVerifiedUser()
+        && isValidId(petId)
+        && checkGrantWithBinding(petId, '', false, '', []);
+    }
+
+    function hasClinicalWriteGrant(petId) {
+      return isValidId(petId)
+        && checkGrantWithBinding(
+          petId, '', true, '',
+          ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar']
+        );
+    }
+
+    function hasClinicalGrantWithRoles(petId, clinicOwnerId, allowedRoles) {
+      return isValidId(petId)
+        && isValidId(clinicOwnerId)
+        && checkGrantWithBinding(petId, clinicOwnerId, true, '', allowedRoles);
+    }
+
+    function recordGrantCategory(cat) {
+      return {
+        'vacuna': 'vacunas',
+        'desparasitacion': 'vacunas',
+        'alergia': 'alergias_antecedentes',
+        'diagnostico': 'alergias_antecedentes',
+        'medicamento': 'tratamientos_medicamentos',
+        'tratamiento': 'tratamientos_medicamentos',
+        'examen': 'examenes_laboratorio',
+        'resultado': 'examenes_laboratorio',
+        'cirugia': 'procedimientos_hospitalizaciones',
+        'procedimiento': 'procedimientos_hospitalizaciones',
+        'hospitalizacion': 'procedimientos_hospitalizaciones'
+      }.get(cat, 'consultas');
+    }
+
+    function hasHealthReadGrantForRecord(petId, cat) {
+      return checkGrantWithBinding(petId, '', false, cat, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']);
+    }
+
+    function hasHealthWriteGrantForRecord(petId, cat) {
+      return checkGrantWithBinding(
+        petId, '', true, cat,
+        ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar']
+      );
+    }
+
+    function checkDirectDocGrant(petId, docType, requireWrite) {
+      let hasGrant = exists(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + request.auth.uid));
+      let g = hasGrant ? get(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + request.auth.uid)).data : {};
+      return hasGrant
+        && grantDataActive(g, petId, request.auth.uid, requireWrite, '')
+        && docTypeMatchesGrantCategories(docType, g.allowedCategories)
+        && clinicActiveFast(g.granteeClinicId, request.auth.uid);
+    }
+
+    function checkBoundDocGrant(petId, docType, requireWrite) {
+      let hasBinding = exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid));
+      let b = hasBinding ? get(/databases/$(database)/documents/clinicBindings/$(request.auth.uid)).data : {};
+      let ownerUid = hasBinding ? b.clinicOwnerId : '';
+      let hasGrant = hasBinding && exists(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + ownerUid));
+      let g = hasGrant ? get(/databases/$(database)/documents/healthAccessGrants/$(petId + '_' + ownerUid)).data : {};
+      return hasGrant
+        && g.granteeClinicId == b.clinicId
+        && grantDataActive(g, petId, ownerUid, requireWrite, '')
+        && docTypeMatchesGrantCategories(docType, g.allowedCategories)
+        && clinicActiveFast(b.clinicId, ownerUid)
+        && isActiveStaffMemberOptRoles(
+          b.clinicId,
+          ownerUid,
+          true,
+          requireWrite ? ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar'] : ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']
+        );
+    }
+
+    function hasHealthGrantForDoc(petId, docType, requireWrite) {
+      return checkDirectDocGrant(petId, docType, requireWrite) || checkBoundDocGrant(petId, docType, requireWrite);
+    }
+
+    function isVetOpAllowedForRole(role, opType) {
+      return role in ['admin_establecimiento', 'director_medico']
+        || (role in ['medico_veterinario', 'especialista'] && !(opType in ['branch', 'staff', 'clinical_config']))
+        || (role == 'auxiliar' && opType in ['triage', 'kardex_admin', 'consent'])
+        || (role == 'recepcion' && opType in ['waitlist', 'schedule_block', 'consent', 'provisional_patient'])
+        || (role == 'auxiliar_administrativo' && opType in ['waitlist', 'schedule_block', 'provisional_patient'])
+        || (role == 'laboratorio' && opType in ['lab_order', 'imaging_study']);
+    }
+
+    function isStaffAllowedForVetOp(clinicId, clinicOwnerId, opType) {
+      let hasMembership = exists(/databases/$(database)/documents/clinicMemberships/$(clinicId + '_' + request.auth.uid));
+      let m = hasMembership ? get(/databases/$(database)/documents/clinicMemberships/$(clinicId + '_' + request.auth.uid)).data : {};
+      return hasMembership
+        && m.clinicId == clinicId
+        && m.clinicOwnerId == clinicOwnerId
+        && m.memberUid == request.auth.uid
+        && m.status == 'activo'
+        && isVetOpAllowedForRole(m.role, opType);
+    }
+
+    function canPerformClinicVetOp(clinicId, clinicOwnerId, opType) {
+      return isVerifiedUser()
+        && isClinicApprovedAndActive(clinicId, clinicOwnerId)
+        && (
+          request.auth.uid == clinicOwnerId
+          || isStaffAllowedForVetOp(clinicId, clinicOwnerId, opType)
+        );
+    }
+
+    function isClinicVetOpImmutable(data) {
+      return data.opType == 'kardex_admin'
+        || data.opType == 'consent'
+        || data.opType == 'certificate'
+        || data.opType == 'clinical_addendum'
+        || data.status in [
+          'finalizada', 'finalizado', 'completado', 'informado',
+          'alta_clinica', 'registrado', 'emitido', 'aceptado_digitalmente'
+        ];
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStrMax(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return isStrMax(data.get(key, ''), maxLen);
+    }
+
+    function isValidStringListChunk(arr, start) {
+      return (arr.size() <= start || isStrMax(arr[start], 200))
+        && (arr.size() <= start + 1 || isStrMax(arr[start + 1], 200))
+        && (arr.size() <= start + 2 || isStrMax(arr[start + 2], 200))
+        && (arr.size() <= start + 3 || isStrMax(arr[start + 3], 200))
+        && (arr.size() <= start + 4 || isStrMax(arr[start + 4], 200));
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems
+        && (arr.size() == 0 || isValidStringListChunk(arr, 0))
+        && (arr.size() <= 5 || isValidStringListChunk(arr, 5))
+        && (arr.size() <= 10 || isValidStringListChunk(arr, 10))
+        && (arr.size() <= 15 || isValidStringListChunk(arr, 15))
+        && (arr.size() <= 20 || isValidStringListChunk(arr, 20))
+        && (arr.size() <= 25 || isValidStringListChunk(arr, 25));
+    }
+
+    function isSafeChatAttachmentMime(mime) {
+      return mime is string
+        && mime.matches('^(image/(jpeg|png|webp)|application/pdf|text/plain|audio/[a-zA-Z0-9.+_-]+)(;.*)?$');
+    }
+
+    function isSafeChatAttachmentDataUrl(dataUrl) {
+      return dataUrl is string
+        && dataUrl.size() >= 12
+        && dataUrl.size() <= 700000
+        && dataUrl.matches('^data:(image/(jpeg|png|webp)|application/pdf|text/plain|audio/[a-zA-Z0-9.+_-]+)(;[a-zA-Z0-9.=_-]+)*;base64,[A-Za-z0-9+/=]+$');
+    }
+
+    // ====================
+    // Validation Blueprints
+    // ====================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'preferredPortal', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'preferredPortal',
+          'accountType', 'vetApprovalStatus', 'privacyPolicyAccepted', 'privacyPolicyVersion', 'authProvider',
+          'pilotInviteCodeHint', 'clinicInviteId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isBoundedString(data.displayName, 1, 80)
+        && isBoundedString(data.photoURL, 0, 500)
+        && data.preferredPortal in ['owner', 'vet']
+        && (!('accountType' in data) || data.accountType in ['owner', 'vet'])
+        && (!('vetApprovalStatus' in data) || data.vetApprovalStatus in ['none', 'pendiente_revision', 'aprobado', 'rechazado', 'observado'])
+        && (!('privacyPolicyAccepted' in data) || data.privacyPolicyAccepted is bool)
+        && isOptStr(data, 'privacyPolicyVersion', 60)
+        && isOptStr(data, 'authProvider', 40)
+        && isOptStr(data, 'pilotInviteCodeHint', 24)
+        && isOptStr(data, 'clinicInviteId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+        && isValidId(data.uid)
+        && isBoundedString(data.email, 0, 160)
+        && isBoundedString(data.phone, 0, 40)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVetRegistration(data) {
+      return data.keys().hasAll([
+        'ownerId', 'commercialName', 'nit', 'corporateEmail', 'address', 'city', 'businessPhone',
+        'contactName', 'contactEmail', 'contactPhone', 'responsibleVetName', 'responsibleVetProfession',
+        'professionalLicenseNumber', 'licenseIssuingEntity', 'supportingDocNames',
+        'privacyPolicyAccepted', 'privacyPolicyVersion', 'approvalStatus', 'reviewedByUid',
+        'reviewNotes', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'commercialName', 'nit', 'corporateEmail', 'address', 'city', 'businessPhone',
+          'contactName', 'contactEmail', 'contactPhone', 'responsibleVetName', 'responsibleVetProfession',
+          'professionalLicenseNumber', 'licenseIssuingEntity', 'supportingDocNames',
+          'privacyPolicyAccepted', 'privacyPolicyVersion', 'approvalStatus', 'reviewedByUid',
+          'reviewNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.commercialName, 2, 120)
+        && isBoundedString(data.nit, 5, 40)
+        && isBoundedString(data.corporateEmail, 5, 160)
+        && isBoundedString(data.address, 3, 160)
+        && isBoundedString(data.city, 2, 80)
+        && isBoundedString(data.businessPhone, 5, 40)
+        && isBoundedString(data.contactName, 2, 80)
+        && isBoundedString(data.contactEmail, 5, 160)
+        && isBoundedString(data.contactPhone, 5, 40)
+        && isBoundedString(data.responsibleVetName, 2, 80)
+        && isBoundedString(data.responsibleVetProfession, 2, 80)
+        && isBoundedString(data.professionalLicenseNumber, 2, 60)
+        && isBoundedString(data.licenseIssuingEntity, 2, 120)
+        && isValidStringList(data.supportingDocNames, 5)
+        && data.privacyPolicyAccepted is bool
+        && isBoundedString(data.privacyPolicyVersion, 1, 60)
+        && data.approvalStatus in ['pendiente_revision', 'aprobado', 'rechazado', 'observado']
+        && isBoundedString(data.reviewedByUid, 0, 128)
+        && isBoundedString(data.reviewNotes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVetSupportingDoc(data) {
+      return data.keys().hasAll(['registrationId', 'ownerId', 'fileName', 'mimeType', 'fileDataUrl', 'createdAt'])
+        && data.keys().hasOnly(['registrationId', 'ownerId', 'fileName', 'mimeType', 'fileDataUrl', 'createdAt'])
+        && isValidId(data.registrationId)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.fileName, 1, 160)
+        && isBoundedString(data.mimeType, 1, 80)
+        && isBoundedString(data.fileDataUrl, 1, 700000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPushSubscription(data) {
+      return data.keys().hasAll([
+        'uid', 'fcmToken', 'channel', 'enabled', 'notifyUpcomingAppointments',
+        'appointmentLeadMinutes', 'notifyConfirmedExams', 'notifyUpcomingVaccines',
+        'vaccineLeadDays', 'deviceLabel', 'permissionStatus', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'uid', 'fcmToken', 'channel', 'enabled', 'notifyUpcomingAppointments',
+          'appointmentLeadMinutes', 'notifyConfirmedExams', 'notifyUpcomingVaccines',
+          'vaccineLeadDays', 'notifyMedicationDoses', 'medicationLeadMinutes',
+          'deviceLabel', 'permissionStatus', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isBoundedString(data.fcmToken, 0, 500)
+        && data.channel in ['fcm', 'web_notification']
+        && data.enabled is bool
+        && data.notifyUpcomingAppointments is bool
+        && data.appointmentLeadMinutes in [15, 60, 120, 1440]
+        && data.notifyConfirmedExams is bool
+        && data.notifyUpcomingVaccines is bool
+        && data.vaccineLeadDays in [3, 7, 14, 30]
+        && (!('notifyMedicationDoses' in data) || data.notifyMedicationDoses is bool)
+        && (!('medicationLeadMinutes' in data) || data.medicationLeadMinutes in [0, 5, 10, 15, 30])
+        && isBoundedString(data.deviceLabel, 1, 80)
+        && data.permissionStatus in ['granted', 'denied', 'default', 'unsupported']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPushAlert(data) {
+      return data.keys().hasAll([
+        'uid', 'alertKey', 'alertType', 'title', 'body', 'petId',
+        'petName', 'referenceId', 'deliveryChannel', 'read', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'uid', 'alertKey', 'alertType', 'title', 'body', 'petId',
+          'petName', 'referenceId', 'deliveryChannel', 'read', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isBoundedString(data.alertKey, 1, 160)
+        && data.alertType in ['cita_proxima', 'examen_confirmado', 'vacuna_proxima', 'medicamento_dosis', 'prueba']
+        && isBoundedString(data.title, 1, 140)
+        && isBoundedString(data.body, 1, 400)
+        && isBoundedString(data.petId, 0, 128)
+        && isBoundedString(data.petName, 0, 60)
+        && isBoundedString(data.referenceId, 0, 128)
+        && data.deliveryChannel in ['fcm', 'web_notification', 'in_app']
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinic(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'specialty', 'address', 'city', 'hours', 'clinicContact', 'vetName', 'avatarUrl', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'specialty', 'address', 'city', 'hours', 'clinicContact', 'vetName', 'avatarUrl', 'isActive', 'createdAt', 'updatedAt', 'catalogConfigured'])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.name, 2, 100)
+        && isBoundedString(data.specialty, 2, 100)
+        && isBoundedString(data.address, 2, 160)
+        && isBoundedString(data.city, 2, 60)
+        && isBoundedString(data.hours, 2, 80)
+        && isBoundedString(data.clinicContact, 0, 60)
+        && isBoundedString(data.vetName, 2, 80)
+        && isBoundedString(data.avatarUrl, 0, 500)
+        && data.isActive is bool
+        && (!('catalogConfigured' in data) || data.catalogConfigured is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPet(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'species', 'breed', 'birthDate', 'weightKg', 'sex', 'microchip', 'neutered', 'photoUrl', 'emergencyContact', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'species', 'breed', 'birthDate', 'weightKg', 'sex',
+          'microchip', 'neutered', 'photoUrl', 'emergencyContact', 'notes',
+          'size', 'color', 'birthDatePrecision', 'habitualClinicId', 'habitualClinicName', 'profileStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.ownerId, 1, 128)
+        && isBoundedString(data.name, 1, 60)
+        && data.species in ['Perro', 'Gato', 'Conejo', 'Otro']
+        && isBoundedString(data.breed, 1, 80)
+        && isBoundedString(data.birthDate, 4, 20)
+        && data.weightKg is number && data.weightKg > 0 && data.weightKg <= 250
+        && data.sex in ['Hembra', 'Macho']
+        && isStrMax(data.microchip, 40)
+        && data.neutered is bool
+        && isStrMax(data.photoUrl, 250000)
+        && isStrMax(data.emergencyContact, 100)
+        && isStrMax(data.notes, 500)
+        && data.get('size', '') in ['', 'toy', 'pequeno', 'mediano', 'grande', 'gigante']
+        && isOptStr(data, 'color', 80)
+        && data.get('birthDatePrecision', 'exacta') in ['exacta', 'aproximada', 'exact', 'estimated']
+        && isOptStr(data, 'habitualClinicId', 128)
+        && isOptStr(data, 'habitualClinicName', 120)
+        && data.get('profileStatus', 'activo') in ['activo', 'extraviada', 'inactivo', 'fallecido']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicalRecord(data) {
+      return data.keys().hasOnly([
+          'petId', 'ownerId', 'category', 'title', 'date', 'clinicOrVet',
+          'severityOrDose', 'nextDueDate', 'status', 'notes',
+          'clinicId', 'clinicOwnerId', 'professionalId', 'creatorUid',
+          'sourceType', 'verificationStatus', 'verifiedByUid', 'verifiedAtIso',
+          'documentRefs', 'structuredType', 'structuredPayloadJson',
+          'addendaCount', 'latestAddendumId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.category in [
+          'vacuna', 'desparasitacion', 'alergia', 'medicamento', 'tratamiento',
+          'consulta', 'diagnostico', 'examen', 'resultado', 'cirugia',
+          'hospitalizacion', 'control', 'procedimiento'
+        ]
+        && isBoundedString(data.title, 1, 120)
+        && isBoundedString(data.date, 4, 20)
+        && isStrMax(data.clinicOrVet, 100)
+        && isStrMax(data.severityOrDose, 100)
+        && isStrMax(data.nextDueDate, 20)
+        && data.status in ['vigente', 'pendiente', 'completado', 'critico']
+        && isStrMax(data.notes, 800)
+        && data.get('clinicId', '') is string
+        && data.get('clinicOwnerId', '') is string
+        && data.get('professionalId', '') is string
+        && data.get('creatorUid', '') is string
+        && data.get('sourceType', 'owner_entry') in ['clinic_emr', 'owner_entry', 'document_upload', 'petbot_ocr', 'clinical_addendum', 'system_seed']
+        && data.get('verificationStatus', 'pendiente_confirmacion') in [
+          'registro_clinico_verificado', 'aportado_propietario', 'documento_importado',
+          'ocr_pendiente_revision', 'pendiente_confirmacion', 'corregido_adenda', 'ejemplo_prueba',
+          'emitido_profesional', 'importado_documento', 'pendiente_validacion'
+        ]
+        && data.get('verifiedByUid', '') is string
+        && data.get('verifiedAtIso', '') is string
+        && (!('documentRefs' in data) || isValidStringList(data.documentRefs, 10))
+        && data.get('structuredType', 'general') in [
+          'allergy', 'disease', 'procedure', 'hospitalization', 'vaccine', 'exam',
+          'medication', 'vitals', 'odontogram', 'triage', 'surgery', 'certificate', 'consent', 'general'
+        ]
+        && isStrMax(data.get('structuredPayloadJson', ''), 4000)
+        && (!('addendaCount' in data) || (data.addendaCount is int && data.addendaCount >= 0 && data.addendaCount <= 100))
+        && data.get('latestAddendumId', '') is string;
+    }
+
+    function isValidPetDocument(data) {
+      return data.keys().hasAll(['petId', 'ownerId', 'title', 'docType', 'availability', 'date', 'clinicSource', 'fileName', 'mimeType', 'fileDataUrl', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'petId', 'ownerId', 'title', 'docType', 'availability', 'date',
+          'clinicSource', 'fileName', 'mimeType', 'fileDataUrl', 'notes',
+          'clinicId', 'clinicOwnerId', 'creatorUid', 'sourceType',
+          'verificationStatus', 'verifiedByUid', 'verifiedAtIso',
+          'documentVersion', 'supersedesDocumentId', 'linkedRecordId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.petId)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.title, 1, 120)
+        && data.docType in ['carne_vacunas', 'formula', 'laboratorio', 'resumen_atencion', 'otro']
+        && data.availability in ['disponible', 'pendiente_solicitar', 'pendiente_recibir']
+        && isBoundedString(data.date, 4, 20)
+        && isBoundedString(data.clinicSource, 0, 100)
+        && isBoundedString(data.fileName, 0, 160)
+        && isBoundedString(data.mimeType, 0, 80)
+        && isBoundedString(data.fileDataUrl, 0, 700000)
+        && isBoundedString(data.notes, 0, 500)
+        && (!('clinicId' in data) || isBoundedString(data.clinicId, 0, 128))
+        && (!('clinicOwnerId' in data) || isBoundedString(data.clinicOwnerId, 0, 128))
+        && (!('creatorUid' in data) || isValidId(data.creatorUid))
+        && (!('sourceType' in data) || data.sourceType in ['clinic_emr', 'owner_entry', 'document_upload', 'petbot_ocr', 'clinical_addendum', 'system_seed'])
+        && (!('verificationStatus' in data) || data.verificationStatus in [
+          'registro_clinico_verificado', 'aportado_propietario', 'documento_importado',
+          'ocr_pendiente_revision', 'pendiente_confirmacion', 'corregido_adenda', 'ejemplo_prueba',
+          'emitido_profesional', 'importado_documento', 'pendiente_validacion'
+        ])
+        && (!('verifiedByUid' in data) || isBoundedString(data.verifiedByUid, 0, 128))
+        && (!('verifiedAtIso' in data) || isBoundedString(data.verifiedAtIso, 0, 40))
+        && (!('documentVersion' in data) || (data.documentVersion is int && data.documentVersion >= 1 && data.documentVersion <= 100))
+        && (!('supersedesDocumentId' in data) || isBoundedString(data.supersedesDocumentId, 0, 128))
+        && (!('linkedRecordId' in data) || isBoundedString(data.linkedRecordId, 0, 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicalAddendum(data) {
+      return data.keys().hasAll([
+        'petId', 'recordId', 'ownerId', 'clinicId', 'clinicOwnerId', 'clinicName',
+        'professionalName', 'authorUid', 'correctionReason', 'previousSnapshot',
+        'newSnapshot', 'parentVersionId', 'createdAtIso', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'recordId', 'ownerId', 'clinicId', 'clinicOwnerId', 'clinicName',
+          'professionalName', 'authorUid', 'correctionReason', 'previousSnapshot',
+          'newSnapshot', 'parentVersionId', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.petId)
+        && isValidId(data.recordId)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.clinicId, 0, 128)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.clinicName, 1, 100)
+        && isBoundedString(data.professionalName, 0, 100)
+        && isValidId(data.authorUid)
+        && isBoundedString(data.correctionReason, 3, 400)
+        && data.previousSnapshot is map
+        && data.newSnapshot is map
+        && isBoundedString(data.parentVersionId, 1, 128)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHealthAccessGrant(data) {
+      return data.keys().hasAll([
+        'petId', 'petName', 'ownerId', 'ownerName', 'granteeClinicId', 'granteeClinicName',
+        'granteeClinicOwnerUid', 'scope', 'allowedCategories', 'status', 'purpose',
+        'expiresAtIso', 'expiresAt', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'petName', 'ownerId', 'ownerName', 'granteeClinicId', 'granteeClinicName',
+          'granteeClinicOwnerUid', 'scope', 'allowedCategories', 'status', 'purpose',
+          'expiresAtIso', 'expiresAt', 'revokedAtIso', 'revokedReason',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.ownerName, 1, 80)
+        && isValidId(data.granteeClinicId)
+        && isBoundedString(data.granteeClinicName, 1, 100)
+        && isValidId(data.granteeClinicOwnerUid)
+        && data.scope in ['read', 'clinical_write']
+        && data.allowedCategories is list && data.allowedCategories.size() >= 1 && data.allowedCategories.size() <= 9
+        && data.status in ['active', 'revoked']
+        && isBoundedString(data.purpose, 2, 240)
+        && isBoundedString(data.expiresAtIso, 10, 40)
+        && data.expiresAt is timestamp
+        && (!('revokedAtIso' in data) || isBoundedString(data.revokedAtIso, 0, 40))
+        && (!('revokedReason' in data) || isBoundedString(data.revokedReason, 0, 240))
+        && (!('createdAtIso' in data) || isBoundedString(data.createdAtIso, 0, 40))
+        && (!('updatedAtIso' in data) || isBoundedString(data.updatedAtIso, 0, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthAccessRequest(data) {
+      return data.keys().hasAll([
+        'petId', 'petName', 'ownerId', 'requesterClinicId', 'requesterClinicName',
+        'requesterClinicOwnerUid', 'requestedScope', 'requestedCategories', 'reason',
+        'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'petName', 'ownerId', 'requesterClinicId', 'requesterClinicName',
+          'requesterClinicOwnerUid', 'requestedScope', 'requestedCategories', 'reason',
+          'status', 'resolvedAtIso', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isValidId(data.ownerId)
+        && isValidId(data.requesterClinicId)
+        && isBoundedString(data.requesterClinicName, 1, 100)
+        && isValidId(data.requesterClinicOwnerUid)
+        && data.requestedScope in ['read', 'clinical_write']
+        && data.requestedCategories is list && data.requestedCategories.size() >= 1 && data.requestedCategories.size() <= 9
+        && isBoundedString(data.reason, 2, 240)
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('resolvedAtIso' in data) || isBoundedString(data.resolvedAtIso, 0, 40))
+        && (!('createdAtIso' in data) || isBoundedString(data.createdAtIso, 0, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthAuditLog(data) {
+      return data.keys().hasAll([
+        'petId', 'ownerId', 'actorUid', 'actorName', 'actorRole', 'action',
+        'targetType', 'targetId', 'summary', 'createdAtIso', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'ownerId', 'actorUid', 'actorName', 'actorRole', 'action',
+          'targetType', 'targetId', 'summary', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.petId)
+        && isValidId(data.ownerId)
+        && isValidId(data.actorUid)
+        && isBoundedString(data.actorName, 1, 80)
+        && data.actorRole in ['owner', 'vet', 'admin', 'system']
+        && data.action in [
+          'crear_mascota', 'actualizar_perfil', 'actualizar_pasaporte',
+          'crear_enlace_qr', 'revocar_enlace_qr', 'exportar_resumen',
+          'registro_clinico', 'verificar_registro', 'agregar_adenda',
+          'otorgar_acceso_clinica', 'revocar_acceso_clinica',
+          'solicitar_acceso_clinica', 'responder_solicitud_acceso',
+          'transferir_expediente', 'registrar_adherencia_tutor',
+          'exportar_interoperabilidad', 'solicitar_correccion_id',
+          'gestionar_colaborador', 'reportar_mascota_extraviada',
+          'registrar_bienestar_propietario', 'actualizar_privacidad',
+          'finalizar_consulta_vet', 'registrar_triaje_vet', 'emitir_prescripcion_vet',
+          'registrar_orden_lab_vet', 'registrar_estudio_imagen_vet', 'admision_hospitalizacion_vet',
+          'administrar_kardex_vet', 'alta_hospitalizacion_vet', 'registrar_cirugia_vet',
+          'guardar_odontograma_vet', 'emitir_consentimiento_vet', 'emitir_certificado_vet',
+          'gestionar_equipo_vet', 'exportar_reporte_vet', 'crear_paciente_provisional_vet',
+          'vincular_paciente_provisional_vet', 'rectificar_prescripcion_vet'
+        ]
+        && data.targetType in ['record', 'document', 'grant', 'request', 'export', 'adherence', 'pet', 'vet_op', 'plan']
+        && isBoundedString(data.targetId, 1, 128)
+        && isBoundedString(data.summary, 1, 240)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOwnerMedicationAdherenceLog(data) {
+      return data.keys().hasAll([
+        'planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime',
+        'takenByOwnerReport', 'administeredAtIso', 'notes', 'recordedByRole',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime',
+          'takenByOwnerReport', 'adherenceStatus', 'administeredAtIso', 'notes', 'recordedByRole',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.planId)
+        && isValidId(data.ownerId)
+        && isValidId(data.petId)
+        && isBoundedString(data.doseDate, 4, 20)
+        && data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 3
+        && isBoundedString(data.scheduledTime, 0, 10)
+        && data.takenByOwnerReport is bool
+        && (!('adherenceStatus' in data) || data.adherenceStatus in ['tomada', 'omitida'])
+        && isBoundedString(data.administeredAtIso, 0, 40)
+        && isBoundedString(data.notes, 0, 200)
+        && data.recordedByRole == 'owner'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedPacket(data) {
+      return data.keys().hasAll(['ownerId', 'petId', 'petName', 'petSpecies', 'petBreed', 'petWeightKg', 'petPhotoUrl', 'clinicId', 'clinicName', 'clinicOwnerId', 'reason', 'summaryNotes', 'allergiesSnapshot', 'medicationsSnapshot', 'vaccinesSnapshot', 'attachedDocumentTitles', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'petId', 'petName', 'petSpecies', 'petBreed', 'petWeightKg', 'petPhotoUrl', 'clinicId', 'clinicName', 'clinicOwnerId', 'reason', 'summaryNotes', 'allergiesSnapshot', 'medicationsSnapshot', 'vaccinesSnapshot', 'attachedDocumentTitles', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isBoundedString(data.petSpecies, 1, 30)
+        && isBoundedString(data.petBreed, 1, 80)
+        && data.petWeightKg is number && data.petWeightKg > 0 && data.petWeightKg <= 250
+        && isBoundedString(data.petPhotoUrl, 0, 250000)
+        && isValidId(data.clinicId)
+        && isBoundedString(data.clinicName, 1, 100)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.reason, 2, 200)
+        && isBoundedString(data.summaryNotes, 0, 1000)
+        && isValidStringList(data.allergiesSnapshot, 20)
+        && isValidStringList(data.medicationsSnapshot, 20)
+        && isValidStringList(data.vaccinesSnapshot, 20)
+        && isValidStringList(data.attachedDocumentTitles, 15)
+        && data.status in ['activo', 'revisado', 'archivado']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPacketAttachment(data) {
+      return data.keys().hasAll(['packetId', 'ownerId', 'clinicOwnerId', 'title', 'docType', 'fileName', 'mimeType', 'fileDataUrl', 'createdAt'])
+        && data.keys().hasOnly(['packetId', 'ownerId', 'clinicOwnerId', 'title', 'docType', 'fileName', 'mimeType', 'fileDataUrl', 'createdAt'])
+        && isValidId(data.packetId)
+        && isValidId(data.ownerId)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.title, 1, 120)
+        && data.docType in ['carne_vacunas', 'formula', 'laboratorio', 'resumen_atencion', 'otro']
+        && isBoundedString(data.fileName, 0, 160)
+        && isBoundedString(data.mimeType, 0, 80)
+        && isBoundedString(data.fileDataUrl, 0, 700000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'petId', 'petName', 'petSpecies', 'clinicId', 'clinicName', 'clinicOwnerId', 'packetId', 'reason', 'requestedDate', 'requestedTime', 'status', 'clinicNotes', 'ownerNotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerName', 'petId', 'petName', 'petSpecies', 'clinicId', 'clinicName', 'clinicOwnerId',
+          'packetId', 'reason', 'requestedDate', 'requestedTime', 'status', 'clinicNotes', 'ownerNotes',
+          'branchId', 'assignedProfessionalId', 'assignedProfessionalName', 'specialty', 'timezone', 'durationMinutes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.ownerName, 1, 80)
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isBoundedString(data.petSpecies, 1, 30)
+        && isValidId(data.clinicId)
+        && isBoundedString(data.clinicName, 1, 100)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.packetId, 0, 128)
+        && isBoundedString(data.reason, 2, 200)
+        && isBoundedString(data.requestedDate, 4, 20)
+        && isBoundedString(data.requestedTime, 3, 20)
+        && data.status in ['solicitada', 'confirmada', 'reprogramada', 'cancelada', 'completada']
+        && isBoundedString(data.clinicNotes, 0, 600)
+        && isBoundedString(data.ownerNotes, 0, 600)
+        && (!('branchId' in data) || isBoundedString(data.branchId, 0, 128))
+        && (!('assignedProfessionalId' in data) || isBoundedString(data.assignedProfessionalId, 0, 128))
+        && (!('assignedProfessionalName' in data) || isBoundedString(data.assignedProfessionalName, 0, 80))
+        && (!('specialty' in data) || isBoundedString(data.specialty, 0, 80))
+        && (!('timezone' in data) || isBoundedString(data.timezone, 0, 60))
+        && (!('durationMinutes' in data) || (data.durationMinutes is int && data.durationMinutes >= 10 && data.durationMinutes <= 480))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamConfirmation(data) {
+      return data.keys().hasAll([
+        'ownerId', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId',
+        'appointmentId', 'examTitle', 'examDate', 'summary', 'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId',
+          'appointmentId', 'examTitle', 'examDate', 'summary', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isValidId(data.clinicId)
+        && isBoundedString(data.clinicName, 1, 100)
+        && isValidId(data.clinicOwnerId)
+        && isValidId(data.appointmentId)
+        && isBoundedString(data.examTitle, 2, 120)
+        && isBoundedString(data.examDate, 4, 20)
+        && isBoundedString(data.summary, 0, 600)
+        && data.status in ['confirmado', 'guardado_en_historial']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'archivedByOwner', 'archivedByVet', 'unreadOwnerCount', 'unreadVetCount', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.ownerName, 1, 80)
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isValidId(data.clinicId)
+        && isBoundedString(data.clinicName, 1, 100)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.lastMessage, 0, 300)
+        && data.lastSenderRole in ['owner', 'vet']
+        && (!('archivedByOwner' in data) || data.archivedByOwner is bool)
+        && (!('archivedByVet' in data) || data.archivedByVet is bool)
+        && (!('unreadOwnerCount' in data) || (data.unreadOwnerCount is int && data.unreadOwnerCount >= 0 && data.unreadOwnerCount <= 999))
+        && (!('unreadVetCount' in data) || (data.unreadVetCount is int && data.unreadVetCount >= 0 && data.unreadVetCount <= 999))
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['threadId', 'ownerId', 'clinicOwnerId', 'senderId', 'senderName', 'senderRole', 'messageType', 'healthStatus', 'text', 'attachmentPacketId', 'attachmentTitle', 'createdAt'])
+        && data.keys().hasOnly(['threadId', 'ownerId', 'clinicOwnerId', 'senderId', 'senderName', 'senderRole', 'messageType', 'healthStatus', 'text', 'attachmentPacketId', 'attachmentTitle', 'createdAt'])
+        && isValidId(data.threadId)
+        && isValidId(data.ownerId)
+        && isValidId(data.clinicOwnerId)
+        && isValidId(data.senderId)
+        && isBoundedString(data.senderName, 1, 80)
+        && data.senderRole in ['owner', 'vet']
+        && data.messageType in ['texto', 'confirmacion_salud', 'aviso_cita', 'seguimiento', 'archivo_adjunto', 'nota_voz']
+        && data.healthStatus in ['', 'estable', 'en_observacion', 'requiere_atencion']
+        && (data.messageType != 'confirmacion_salud' || data.healthStatus != '')
+        && isBoundedString(data.text, 1, 1000)
+        && isBoundedString(data.attachmentPacketId, 0, 128)
+        && isBoundedString(data.attachmentTitle, 0, 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatAttachment(data) {
+      return data.keys().hasAll(['threadId', 'messageId', 'ownerId', 'clinicOwnerId', 'senderId', 'attachmentType', 'durationSeconds', 'transcription', 'fileName', 'mimeType', 'fileDataUrl', 'createdAt'])
+        && data.keys().hasOnly(['threadId', 'messageId', 'ownerId', 'clinicOwnerId', 'senderId', 'attachmentType', 'durationSeconds', 'transcription', 'fileName', 'mimeType', 'fileDataUrl', 'createdAt'])
+        && isValidId(data.threadId)
+        && isValidId(data.messageId)
+        && isValidId(data.ownerId)
+        && isValidId(data.clinicOwnerId)
+        && isValidId(data.senderId)
+        && data.attachmentType in ['archivo', 'nota_voz']
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 300
+        && isBoundedString(data.transcription, 0, 2000)
+        && isBoundedString(data.fileName, 1, 160)
+        && isBoundedString(data.mimeType, 1, 80)
+        && isSafeChatAttachmentMime(data.mimeType)
+        && isSafeChatAttachmentDataUrl(data.fileDataUrl)
+        && (data.attachmentType != 'nota_voz' || (
+          data.mimeType.matches('^audio/[a-zA-Z0-9.+_-]+(;.*)?$')
+          && data.fileDataUrl.size() >= 12
+          && data.fileDataUrl[0:11] == 'data:audio/'
+        ))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClinicService(data) {
+      return data.keys().hasAll(['clinicId', 'ownerId', 'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['clinicId', 'ownerId', 'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'createdAt', 'updatedAt', 'isArchived'])
+        && isValidId(data.clinicId)
+        && isValidId(data.ownerId)
+        && data.category in ['consulta', 'vacunacion', 'desparasitacion', 'peluqueria', 'control', 'laboratorio', 'otro']
+        && isBoundedString(data.name, 2, 100)
+        && isBoundedString(data.description, 0, 300)
+        && data.durationMinutes is int && data.durationMinutes >= 10 && data.durationMinutes <= 480
+        && data.priceCop is number && data.priceCop >= 0 && data.priceCop <= 50000000
+        && data.isActive is bool
+        && (!('isArchived' in data) || (data.isArchived is bool && (!data.isArchived || !data.isActive)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicationMeta(meta) {
+      return meta is map
+        && meta.keys().hasOnly(['activeIngredient', 'presentation', 'concentration', 'route'])
+        && (!('activeIngredient' in meta) || isBoundedString(meta.activeIngredient, 0, 120))
+        && (!('presentation' in meta) || isBoundedString(meta.presentation, 0, 80))
+        && (!('concentration' in meta) || isBoundedString(meta.concentration, 0, 80))
+        && (!('route' in meta) || isBoundedString(meta.route, 0, 80));
+    }
+
+    function isValidMedicationPlan(data) {
+      return data.keys().hasAll(['ownerId', 'petId', 'petName', 'medicationName', 'dosage', 'timesPerDay', 'dailyTimes', 'startDate', 'durationDays', 'instructions', 'prescribedBy', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'clinicOwnerId', 'clinicId', 'branchId', 'petId', 'petName', 'medicationName', 'dosage', 'timesPerDay', 'dailyTimes', 'startDate', 'durationDays', 'instructions', 'prescribedBy', 'status', 'rectifiesPlanId', 'medicationMeta', 'createdAt', 'updatedAt'])
+        && isBoundedString(data.ownerId, 1, 128)
+        && isOptStr(data, 'clinicOwnerId', 128)
+        && isOptStr(data, 'clinicId', 128)
+        && isOptStr(data, 'branchId', 128)
+        && isBoundedString(data.petId, 1, 128)
+        && isBoundedString(data.petName, 1, 60)
+        && isBoundedString(data.medicationName, 1, 120)
+        && isBoundedString(data.dosage, 1, 100)
+        && data.timesPerDay is int && data.timesPerDay >= 1 && data.timesPerDay <= 4
+        && isValidStringList(data.dailyTimes, 4)
+        && isBoundedString(data.startDate, 4, 20)
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 365
+        && isStrMax(data.instructions, 400)
+        && isStrMax(data.prescribedBy, 100)
+        && data.status in ['activo', 'completado', 'pausado']
+        && isOptStr(data, 'rectifiesPlanId', 128)
+        && (!('medicationMeta' in data) || isValidMedicationMeta(data.medicationMeta))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicationDoseLog(data) {
+      return data.keys().hasAll(['planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime', 'taken', 'administeredAtIso', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['planId', 'ownerId', 'clinicOwnerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime', 'taken', 'administeredAtIso', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.planId)
+        && isValidId(data.ownerId)
+        && (!('clinicOwnerId' in data) || isBoundedString(data.clinicOwnerId, 0, 128))
+        && isValidId(data.petId)
+        && isBoundedString(data.doseDate, 4, 20)
+        && data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 3
+        && isBoundedString(data.scheduledTime, 0, 10)
+        && data.taken is bool
+        && isBoundedString(data.administeredAtIso, 0, 40)
+        && isBoundedString(data.notes, 0, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQrPublicVisibility(vis) {
+      return vis is map
+        && vis.keys().hasOnly([
+          'showPhoto', 'showPhysicalTraits', 'showEmergencyContact',
+          'showAllergies', 'showHabitualClinic', 'showLostBanner'
+        ])
+        && (!('showPhoto' in vis) || vis.showPhoto is bool)
+        && (!('showPhysicalTraits' in vis) || vis.showPhysicalTraits is bool)
+        && (!('showEmergencyContact' in vis) || vis.showEmergencyContact is bool)
+        && (!('showAllergies' in vis) || vis.showAllergies is bool)
+        && (!('showHabitualClinic' in vis) || vis.showHabitualClinic is bool)
+        && (!('showLostBanner' in vis) || vis.showLostBanner is bool);
+    }
+
+    function isValidPetPassport(data) {
+      return data.keys().hasAll([
+        'petId', 'ownerId', 'passportCode', 'physicalTraits', 'allergies', 'noKnownAllergies',
+        'chronicConditions', 'permanentMedications', 'habitualClinicName', 'habitualClinicPhone',
+        'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
+        'authorizedContactNote', 'ownerDisplayName', 'lastModifiedByUid', 'lastModifiedByName',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'ownerId', 'passportCode', 'physicalTraits', 'allergies', 'noKnownAllergies',
+          'chronicConditions', 'permanentMedications', 'habitualClinicName', 'habitualClinicPhone',
+          'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
+          'authorizedContactNote', 'ownerDisplayName', 'publicVisibility',
+          'lastModifiedByUid', 'lastModifiedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.petId)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.passportCode, 4, 40)
+        && isBoundedString(data.physicalTraits, 0, 240)
+        && isValidStringList(data.allergies, 20)
+        && data.noKnownAllergies is bool
+        && isValidStringList(data.chronicConditions, 20)
+        && isValidStringList(data.permanentMedications, 20)
+        && isBoundedString(data.habitualClinicName, 0, 120)
+        && isBoundedString(data.habitualClinicPhone, 0, 60)
+        && isBoundedString(data.emergencyContactName, 0, 80)
+        && isBoundedString(data.emergencyContactRelation, 0, 60)
+        && isBoundedString(data.emergencyContactPhone, 0, 40)
+        && isBoundedString(data.authorizedContactNote, 0, 200)
+        && isBoundedString(data.ownerDisplayName, 0, 80)
+        && (!('publicVisibility' in data) || isValidQrPublicVisibility(data.publicVisibility))
+        && isValidId(data.lastModifiedByUid)
+        && isBoundedString(data.lastModifiedByName, 1, 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQrAccessToken(data) {
+      return data.keys().hasAll([
+        'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
+        'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
+        'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
+        'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
+        'vaccinesSummary', 'recentClinicalSummary', 'createdByName', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
+          'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
+          'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
+          'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
+          'vaccinesSummary', 'recentClinicalSummary', 'publicVisibility', 'scanCount', 'lastScannedAtIso',
+          'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.tokenId)
+        && data.tokenId.size() >= 16
+        && isValidId(data.petId)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.passportCode, 4, 40)
+        && data.accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
+        && isBoundedString(data.recipientLabel, 1, 100)
+        && data.revoked is bool
+        && isBoundedString(data.expiresAtIso, 10, 40)
+        && data.expiresAt is timestamp
+        && isBoundedString(data.petName, 1, 60)
+        && isBoundedString(data.petSpecies, 1, 30)
+        && isBoundedString(data.petBreed, 0, 80)
+        && isBoundedString(data.petSex, 0, 20)
+        && isBoundedString(data.petBirthDate, 0, 20)
+        && isBoundedString(data.petWeightLabel, 0, 30)
+        && isBoundedString(data.petPhotoUrl, 0, 250000)
+        && isBoundedString(data.physicalTraits, 0, 240)
+        && isBoundedString(data.microchip, 0, 40)
+        && isBoundedString(data.habitualClinic, 0, 140)
+        && isBoundedString(data.emergencyContactLine, 0, 140)
+        && isValidStringList(data.allergiesSummary, 20)
+        && isValidStringList(data.chronicSummary, 20)
+        && isValidStringList(data.medicationsSummary, 20)
+        && isValidStringList(data.vaccinesSummary, 20)
+        && isValidStringList(data.recentClinicalSummary, 20)
+        && (!('publicVisibility' in data) || isValidQrPublicVisibility(data.publicVisibility))
+        && (!('scanCount' in data) || (data.scanCount is int && data.scanCount >= 0 && data.scanCount <= 1000000))
+        && (!('lastScannedAtIso' in data) || isBoundedString(data.lastScannedAtIso, 0, 40))
+        && isBoundedString(data.createdByName, 1, 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+        'ownerId', 'petId', 'actorUid', 'actorName', 'action', 'targetLabel', 'details', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'petId', 'actorUid', 'actorName', 'action', 'targetLabel', 'details', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.petId)
+        && isValidId(data.actorUid)
+        && isBoundedString(data.actorName, 1, 80)
+        && data.action in [
+          'crear_mascota', 'actualizar_perfil', 'actualizar_pasaporte',
+          'crear_enlace_qr', 'revocar_enlace_qr', 'exportar_resumen', 'registro_clinico',
+          'solicitar_correccion_id', 'solicitud_correccion_id', 'gestionar_colaborador',
+          'reportar_mascota_extraviada', 'reportar_extraviada', 'cerrar_extraviada',
+          'registrar_bienestar_propietario', 'actualizar_privacidad'
+        ]
+        && isBoundedString(data.targetLabel, 1, 120)
+        && isBoundedString(data.details, 0, 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOwnerPetEntry(data) {
+      return data.keys().hasAll([
+        'ownerId', 'petId', 'entryType', 'entryDate', 'title', 'payloadJson',
+        'sourceOrigin', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'petId', 'entryType', 'entryDate', 'title', 'notes',
+          'payloadJson', 'sourceOrigin', 'storagePath', 'fileName',
+          'mimeType', 'fileSizeBytes', 'createdAtIso', 'updatedAtIso',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.petId)
+        && data.entryType in [
+          'nutrition_plan', 'nutrition_log', 'owner_weight', 'wellness_log',
+          'deworming_owner', 'personal_reminder', 'insurance_policy',
+          'id_correction_request', 'owner_document'
+        ]
+        && isBoundedString(data.entryDate, 4, 20)
+        && isBoundedString(data.title, 1, 120)
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 800))
+        && isBoundedString(data.payloadJson, 2, 12000)
+        && data.sourceOrigin == 'aporte_propietario'
+        && (!('storagePath' in data) || isBoundedString(data.storagePath, 0, 240))
+        && (!('fileName' in data) || isBoundedString(data.fileName, 0, 160))
+        && (!('mimeType' in data) || isBoundedString(data.mimeType, 0, 80))
+        && (!('fileSizeBytes' in data) || (data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 5242880))
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPetCollaborator(data) {
+      return data.keys().hasAll([
+        'petId', 'petName', 'ownerId', 'ownerName', 'collaboratorEmail',
+        'collaboratorName', 'role', 'status', 'permissions', 'expiresAtIso',
+        'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'petName', 'ownerId', 'ownerName', 'collaboratorEmail',
+          'collaboratorUid', 'collaboratorName', 'role', 'status', 'permissions',
+          'expiresAtIso', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.petId)
+        && isBoundedString(data.petName, 1, 60)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.ownerName, 1, 80)
+        && isBoundedString(data.collaboratorEmail, 5, 160)
+        && (!('collaboratorUid' in data) || isBoundedString(data.collaboratorUid, 0, 128))
+        && isBoundedString(data.collaboratorName, 0, 80)
+        && data.role in ['copropietario', 'cuidador', 'consulta']
+        && data.status in ['pendiente', 'activo', 'revocado', 'rechazado']
+        && data.permissions is map
+        && data.permissions.keys().hasAll([
+          'viewHealthSummary', 'logWellnessAndMeals', 'manageAppointments', 'shareQrEmergency'
+        ])
+        && data.permissions.keys().hasOnly([
+          'viewHealthSummary', 'logWellnessAndMeals', 'manageAppointments', 'shareQrEmergency'
+        ])
+        && data.permissions.viewHealthSummary is bool
+        && data.permissions.logWellnessAndMeals is bool
+        && data.permissions.manageAppointments is bool
+        && data.permissions.shareQrEmergency is bool
+        && isBoundedString(data.expiresAtIso, 0, 40)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLostPetReport(data) {
+      return data.keys().hasAll([
+        'petId', 'ownerId', 'petName', 'species', 'breed', 'photoUrl',
+        'physicalTraits', 'lostDate', 'lastSeenZone', 'contactPhone',
+        'rewardNote', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'petId', 'ownerId', 'petName', 'species', 'breed', 'photoUrl',
+          'physicalTraits', 'lostDate', 'lastSeenZone', 'contactPhone',
+          'rewardNote', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.petId)
+        && isValidId(data.ownerId)
+        && isBoundedString(data.petName, 1, 60)
+        && data.species in ['Perro', 'Gato', 'Conejo', 'Otro']
+        && isBoundedString(data.breed, 0, 80)
+        && isBoundedString(data.photoUrl, 0, 250000)
+        && isBoundedString(data.physicalTraits, 0, 260)
+        && isBoundedString(data.lostDate, 4, 20)
+        && isBoundedString(data.lastSeenZone, 2, 140)
+        && isBoundedString(data.contactPhone, 0, 40)
+        && isBoundedString(data.rewardNote, 0, 160)
+        && data.status in ['activo', 'encontrado']
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLostPetSighting(data) {
+      return data.keys().hasAll([
+        'reportId', 'reporterName', 'reporterContact', 'zone',
+        'notes', 'observedAtIso', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'reportId', 'reporterName', 'reporterContact', 'zone',
+          'notes', 'observedAtIso', 'createdAt'
+        ])
+        && isValidId(data.reportId)
+        && data.reportId.size() >= 12
+        && isBoundedString(data.reporterName, 1, 80)
+        && isBoundedString(data.reporterContact, 1, 80)
+        && isBoundedString(data.zone, 3, 140)
+        && isBoundedString(data.notes, 6, 400)
+        && isBoundedString(data.observedAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOwnerPrivacySettings(data) {
+      return data.keys().hasAll([
+        'ownerId', 'language', 'unitSystem', 'themePreference',
+        'allowClinicalTimelineShareDefault', 'allowLostAlertOnQr',
+        'allowUsageAnalytics', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'language', 'unitSystem', 'themePreference',
+          'allowClinicalTimelineShareDefault', 'allowLostAlertOnQr',
+          'allowUsageAnalytics', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.language in ['es', 'en']
+        && data.unitSystem in ['metric', 'imperial']
+        && data.themePreference in ['system', 'light', 'dark']
+        && data.allowClinicalTimelineShareDefault is bool
+        && data.allowLostAlertOnQr is bool
+        && data.allowUsageAnalytics is bool
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicVetOp(data) {
+      return data.keys().hasAll([
+        'clinicOwnerId', 'clinicId', 'opType', 'opDate', 'title', 'status',
+        'actorUid', 'actorName', 'payloadJson', 'createdAtIso', 'updatedAtIso',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'clinicOwnerId', 'clinicId', 'branchId', 'petId', 'ownerId', 'parentOpId',
+          'opType', 'opDate', 'title', 'status', 'actorUid', 'actorName',
+          'payloadJson', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.clinicOwnerId)
+        && isValidId(data.clinicId)
+        && (!('branchId' in data) || isBoundedString(data.branchId, 0, 128))
+        && (!('petId' in data) || isBoundedString(data.petId, 0, 128))
+        && (!('ownerId' in data) || isBoundedString(data.ownerId, 0, 128))
+        && (!('parentOpId' in data) || isBoundedString(data.parentOpId, 0, 128))
+        && data.opType in [
+          'branch', 'staff', 'schedule_block', 'waitlist', 'triage',
+          'lab_order', 'imaging_study', 'hospitalization', 'kardex_admin',
+          'surgery', 'odontogram', 'consent', 'certificate',
+          'provisional_patient', 'clinical_config', 'clinical_addendum'
+        ]
+        && isBoundedString(data.opDate, 4, 20)
+        && isBoundedString(data.title, 1, 140)
+        && isBoundedString(data.status, 1, 60)
+        && isValidId(data.actorUid)
+        && isBoundedString(data.actorName, 1, 80)
+        && isBoundedString(data.payloadJson, 2, 16000)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicMembership(data) {
+      return data.keys().hasAll([
+        'clinicId', 'clinicOwnerId', 'memberUid', 'memberEmail', 'fullName',
+        'role', 'branchIds', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'clinicId', 'clinicOwnerId', 'clinicName', 'memberUid', 'memberEmail',
+          'fullName', 'role', 'specialty', 'professionalLicense', 'branchIds',
+          'status', 'inviteId', 'invitedByUid', 'createdAtIso', 'updatedAtIso',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.clinicId)
+        && isValidId(data.clinicOwnerId)
+        && (!('clinicName' in data) || isBoundedString(data.clinicName, 0, 120))
+        && isValidId(data.memberUid)
+        && isBoundedString(data.memberEmail, 5, 160)
+        && isBoundedString(data.fullName, 1, 80)
+        && data.role in [
+          'admin_establecimiento', 'director_medico', 'medico_veterinario',
+          'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo', 'laboratorio', 'consulta_profesional'
+        ]
+        && (!('specialty' in data) || isBoundedString(data.specialty, 0, 100))
+        && (!('professionalLicense' in data) || isBoundedString(data.professionalLicense, 0, 60))
+        && isValidStringList(data.branchIds, 30)
+        && data.status in ['activo', 'suspendido', 'revocado']
+        && (!('inviteId' in data) || isBoundedString(data.inviteId, 0, 128))
+        && (!('invitedByUid' in data) || isBoundedString(data.invitedByUid, 0, 128))
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicInvite(data) {
+      return data.keys().hasAll([
+        'clinicId', 'clinicOwnerId', 'clinicName', 'invitedEmail', 'fullName',
+        'role', 'branchIds', 'status', 'invitedByUid', 'invitedByName',
+        'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'clinicId', 'clinicOwnerId', 'clinicName', 'invitedEmail', 'fullName',
+          'role', 'specialty', 'professionalLicense', 'branchIds', 'status',
+          'invitedByUid', 'invitedByName', 'acceptedByUid', 'createdAtIso',
+          'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.clinicId)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.clinicName, 1, 120)
+        && isBoundedString(data.invitedEmail, 5, 160)
+        && isBoundedString(data.fullName, 1, 80)
+        && data.role in [
+          'admin_establecimiento', 'director_medico', 'medico_veterinario',
+          'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo', 'laboratorio', 'consulta_profesional'
+        ]
+        && (!('specialty' in data) || isBoundedString(data.specialty, 0, 100))
+        && (!('professionalLicense' in data) || isBoundedString(data.professionalLicense, 0, 60))
+        && isValidStringList(data.branchIds, 30)
+        && data.status in ['pendiente', 'aceptada', 'rechazada', 'revocada']
+        && isValidId(data.invitedByUid)
+        && isBoundedString(data.invitedByName, 1, 80)
+        && (!('acceptedByUid' in data) || isBoundedString(data.acceptedByUid, 0, 128))
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicBinding(data) {
+      return data.keys().hasAll(['memberUid', 'clinicId', 'clinicOwnerId', 'membershipId', 'updatedAtIso', 'updatedAt'])
+        && data.keys().hasOnly(['memberUid', 'clinicId', 'clinicOwnerId', 'membershipId', 'updatedAtIso', 'updatedAt'])
+        && isValidId(data.memberUid)
+        && isValidId(data.clinicId)
+        && isValidId(data.clinicOwnerId)
+        && isBoundedString(data.membershipId, 3, 160)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVetSlotLock(data) {
+      return data.keys().hasAll([
+        'clinicId', 'clinicOwnerId', 'branchId', 'professionalId',
+        'date', 'time', 'appointmentId', 'lockedByUid', 'lockedAtIso', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'clinicId', 'clinicOwnerId', 'branchId', 'professionalId',
+          'date', 'time', 'appointmentId', 'lockedByUid', 'lockedAtIso', 'createdAt'
+        ])
+        && isValidId(data.clinicId)
+        && isValidId(data.clinicOwnerId)
+        && isValidId(data.branchId)
+        && isBoundedString(data.professionalId, 1, 128)
+        && isBoundedString(data.date, 4, 20)
+        && isBoundedString(data.time, 3, 20)
+        && isValidId(data.appointmentId)
+        && isValidId(data.lockedByUid)
+        && isBoundedString(data.lockedAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVetIdempotencyLock(data) {
+      return data.keys().hasAll([
+        'clinicId', 'clinicOwnerId', 'operationType', 'targetId',
+        'createdByUid', 'createdAtIso', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'clinicId', 'clinicOwnerId', 'operationType', 'targetId',
+          'createdByUid', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.clinicId)
+        && isValidId(data.clinicOwnerId)
+        && data.operationType in [
+          'kardex_admin', 'hospitalization_discharge', 'consultation_finalize',
+          'consent_issue', 'certificate_issue', 'provisional_link'
+        ]
+        && isValidId(data.targetId)
+        && isValidId(data.createdByUid)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPilotOnboardingState(data) {
+      return data.keys().hasAll([
+        'uid', 'roleContext', 'completedSteps', 'setupCompleted', 'tourCompleted',
+        'tourStep', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'uid', 'roleContext', 'completedSteps', 'setupCompleted', 'tourCompleted', 'tourStep',
+          'clinicNameHint', 'preferredReminderLead', 'emergencyContactHint',
+          'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.roleContext in ['owner', 'vet']
+        && isValidStringList(data.completedSteps, 15)
+        && data.setupCompleted is bool
+        && data.tourCompleted is bool
+        && data.tourStep is int && data.tourStep >= 0 && data.tourStep <= 20
+        && isOptStr(data, 'clinicNameHint', 120)
+        && isOptStr(data, 'preferredReminderLead', 40)
+        && isOptStr(data, 'emergencyContactHint', 120)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPilotParticipant(data) {
+      return data.keys().hasAll([
+        'email', 'displayName', 'participantType', 'status', 'inviteCode', 'cohortTag',
+        'invitedByUid', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'email', 'displayName', 'clinicName', 'participantType', 'status', 'inviteCode',
+          'cohortTag', 'uid', 'notes', 'invitedByUid', 'onboardingCompleted', 'tourCompleted',
+          'createdAtIso', 'updatedAtIso', 'activatedAtIso', 'lastActiveAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.email, 5, 160)
+        && isBoundedString(data.displayName, 2, 80)
+        && isOptStr(data, 'clinicName', 100)
+        && data.participantType in ['owner', 'vet_independent']
+        && data.status in ['invitado', 'activo', 'pausado', 'revocado']
+        && isBoundedString(data.inviteCode, 6, 24)
+        && isBoundedString(data.cohortTag, 2, 40)
+        && isOptStr(data, 'uid', 128)
+        && isOptStr(data, 'notes', 300)
+        && isValidId(data.invitedByUid)
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && (!('tourCompleted' in data) || data.tourCompleted is bool)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && isOptStr(data, 'activatedAtIso', 40)
+        && isOptStr(data, 'lastActiveAtIso', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPilotFeedback(data) {
+      return data.keys().hasAll([
+        'authorUid', 'authorName', 'portalMode', 'moduleId', 'category', 'severity',
+        'status', 'title', 'description', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'authorUid', 'authorEmail', 'authorName', 'portalMode', 'moduleId', 'category',
+          'severity', 'status', 'title', 'description', 'stepsToReproduce', 'appRouteLabel',
+          'adminNotes', 'resolvedByUid', 'isDemoOnly', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.authorUid)
+        && isOptStr(data, 'authorEmail', 160)
+        && isBoundedString(data.authorName, 1, 80)
+        && data.portalMode in ['owner', 'vet', 'admin']
+        && isBoundedString(data.moduleId, 2, 40)
+        && data.category in ['error', 'usabilidad', 'sugerencia', 'contenido', 'rendimiento']
+        && data.severity in ['baja', 'media', 'alta', 'critica']
+        && data.status in ['nuevo', 'en_revision', 'resuelto', 'descartado']
+        && isBoundedString(data.title, 4, 120)
+        && isBoundedString(data.description, 10, 1500)
+        && isOptStr(data, 'stepsToReproduce', 800)
+        && isOptStr(data, 'appRouteLabel', 80)
+        && isOptStr(data, 'adminNotes', 500)
+        && isOptStr(data, 'resolvedByUid', 128)
+        && (!('isDemoOnly' in data) || data.isDemoOnly is bool)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPilotAnalyticsEvent(data) {
+      return data.keys().hasAll(['uid', 'roleContext', 'moduleId', 'eventType', 'dayKey', 'createdAtIso', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'roleContext', 'moduleId', 'eventType', 'actionName', 'dayKey', 'createdAtIso', 'createdAt'])
+        && isValidId(data.uid)
+        && data.roleContext in ['owner', 'vet', 'admin']
+        && isBoundedString(data.moduleId, 2, 40)
+        && data.eventType in [
+          'session_start', 'module_visit', 'onboarding_step', 'onboarding_complete',
+          'tour_complete', 'help_open', 'feedback_submit', 'legal_accept', 'core_action'
+        ]
+        && isOptStr(data, 'actionName', 80)
+        && data.dayKey is string && data.dayKey.size() == 10
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLegalDocument(data) {
+      return data.keys().hasAll([
+        'docType', 'version', 'title', 'summary', 'bodyMarkdown', 'status',
+        'requiresReacceptance', 'authorUid', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'docType', 'version', 'title', 'summary', 'bodyMarkdown', 'status',
+          'requiresReacceptance', 'authorUid', 'reviewerUid', 'reviewerName', 'reviewNotes',
+          'reviewedAtIso', 'publishedByUid', 'publishedAtIso',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.docType in ['terminos_uso', 'politica_privacidad', 'consentimiento_piloto']
+        && isBoundedString(data.version, 1, 24)
+        && isBoundedString(data.title, 4, 120)
+        && isBoundedString(data.summary, 10, 300)
+        && isBoundedString(data.bodyMarkdown, 20, 8000)
+        && data.status in ['borrador', 'en_revision', 'aprobado', 'publicado', 'archivado']
+        && data.requiresReacceptance is bool
+        && isValidId(data.authorUid)
+        && isOptStr(data, 'reviewerUid', 128)
+        && isOptStr(data, 'reviewerName', 160)
+        && isOptStr(data, 'reviewNotes', 500)
+        && isOptStr(data, 'reviewedAtIso', 40)
+        && isOptStr(data, 'publishedByUid', 128)
+        && isOptStr(data, 'publishedAtIso', 40)
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLegalAcceptance(data) {
+      return data.keys().hasAll(['uid', 'docId', 'docType', 'version', 'roleContext', 'acceptedAtIso', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'docId', 'docType', 'version', 'roleContext', 'acceptedAtIso', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.docId)
+        && data.docType in ['terminos_uso', 'politica_privacidad', 'consentimiento_piloto']
+        && isBoundedString(data.version, 1, 24)
+        && data.roleContext in ['owner', 'vet', 'admin']
+        && isBoundedString(data.acceptedAtIso, 10, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLegalDocUpdateTransition() {
+      return (
+        existing().status in ['borrador', 'en_revision']
+        && incoming().status in ['borrador', 'en_revision']
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'summary', 'bodyMarkdown', 'requiresReacceptance', 'status', 'updatedAtIso', 'updatedAt'
+        ])
+      ) || (
+        existing().status == 'en_revision'
+        && incoming().status == 'aprobado'
+        && incoming().reviewerUid == request.auth.uid
+        && isBoundedString(incoming().get('reviewerName', ''), 2, 160)
+        && isBoundedString(incoming().get('reviewNotes', ''), 5, 500)
+        && isBoundedString(incoming().get('reviewedAtIso', ''), 10, 40)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewerUid', 'reviewerName', 'reviewNotes', 'reviewedAtIso', 'updatedAtIso', 'updatedAt'
+        ])
+      ) || (
+        existing().status == 'aprobado'
+        && incoming().status in ['borrador', 'en_revision']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAtIso', 'updatedAt'])
+      ) || (
+        existing().status == 'aprobado'
+        && isBoundedString(existing().get('reviewerUid', ''), 1, 128)
+        && isBoundedString(existing().get('reviewedAtIso', ''), 10, 40)
+        && isBoundedString(existing().get('reviewNotes', ''), 5, 500)
+        && incoming().status == 'publicado'
+        && incoming().publishedByUid == request.auth.uid
+        && isBoundedString(incoming().get('publishedAtIso', ''), 10, 40)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'publishedByUid', 'publishedAtIso', 'updatedAtIso', 'updatedAt'
+        ])
+      ) || (
+        existing().status in ['borrador', 'en_revision', 'aprobado', 'publicado']
+        && incoming().status == 'archivado'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAtIso', 'updatedAt'])
+      );
+    }
+
+    // ====================
+    // Administrative Reviewers
+    // ====================
+    match /admins/{adminUid} {
+      allow get: if isVerifiedIdentity() && isValidId(adminUid) && isOwner(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    // ====================
+    // Veterinary Establishment Applications & Supporting Documents
+    // ====================
+    match /vetRegistrations/{registrationId} {
+      allow get: if isVerifiedIdentity()
+        && isValidId(registrationId)
+        && (
+          // Applicants must be able to check their own UID-keyed registration before creating it.
+          registrationId == request.auth.uid
+          || isAdmin()
+          || (resource != null && existing().ownerId == request.auth.uid)
+          || boundBindingMatchesOwner(registrationId)
+        );
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(registrationId)
+        && registrationId == request.auth.uid
+        && isValidVetRegistration(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().approvalStatus == 'pendiente_revision'
+        && incoming().reviewedByUid == ''
+        && incoming().reviewNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(registrationId)
+        && isValidVetRegistration(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Applicant updates application details while pending or observed (cannot self-approve)
+          (existing().ownerId == request.auth.uid
+            && existing().approvalStatus in ['pendiente_revision', 'observado']
+            && incoming().approvalStatus == 'pendiente_revision'
+            && incoming().reviewedByUid == existing().reviewedByUid
+            && incoming().reviewNotes == existing().reviewNotes
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'commercialName', 'nit', 'corporateEmail', 'address', 'city', 'businessPhone',
+              'contactName', 'contactEmail', 'contactPhone', 'responsibleVetName',
+              'responsibleVetProfession', 'professionalLicenseNumber', 'licenseIssuingEntity',
+              'supportingDocNames', 'privacyPolicyAccepted', 'privacyPolicyVersion',
+              'approvalStatus', 'updatedAt'
+            ])) ||
+          // Verified Admin approves, observes, or rejects
+          (isAdmin()
+            && incoming().approvalStatus in ['pendiente_revision', 'aprobado', 'rechazado', 'observado']
+            && incoming().reviewedByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'approvalStatus', 'reviewedByUid', 'reviewNotes', 'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+
+      match /documents/{documentId} {
+        allow get: if isVerifiedUser()
+          && isValidId(registrationId)
+          && isValidId(documentId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser()
+          && isValidId(registrationId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(registrationId)
+          && isValidId(documentId)
+          && registrationId == request.auth.uid
+          && isValidVetSupportingDoc(incoming())
+          && incoming().registrationId == registrationId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/vetRegistrations/$(registrationId))
+          && get(/databases/$(database)/documents/vetRegistrations/$(registrationId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(registrationId)
+          && isValidId(documentId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/vetRegistrations/$(registrationId))
+          && get(/databases/$(database)/documents/vetRegistrations/$(registrationId)).data.approvalStatus in ['pendiente_revision', 'observado'];
+      }
+    }
+
+    // ====================
+    // Users, PII Isolation & Private Push State
+    // ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedIdentity()
+        && (isAdminFast()
+          || (incoming().get('accountType', '') == 'vet' && isApprovedVetApplicant())
+          || (incoming().get('clinicInviteId', '') != '' && validInstitutionalAdmission(incoming()))
+          || (existsAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid))
+            && validPilotAdmissionAfter(incoming().get('accountType', ''))))
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == userId
+        && !('pilotInviteCodeHint' in incoming())
+        && (!('vetApprovalStatus' in incoming()) || incoming().vetApprovalStatus in ['none', 'pendiente_revision'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && (!('vetApprovalStatus' in incoming())
+              || incoming().vetApprovalStatus == existing().get('vetApprovalStatus', 'none')
+              || (existing().get('vetApprovalStatus', 'none') != 'rechazado'
+                && incoming().vetApprovalStatus in ['none', 'pendiente_revision']))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredPortal', 'accountType',
+              'vetApprovalStatus', 'privacyPolicyAccepted', 'privacyPolicyVersion',
+              'authProvider', 'updatedAt'
+            ])) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'vetApprovalStatus', 'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+
+      match /private/{infoId} {
+        allow get: if isValidId(userId) && isValidId(infoId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(infoId)
+          && isValidUserPrivateInfo(incoming())
+          && isOwner(userId)
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(infoId)
+          && isValidUserPrivateInfo(incoming())
+          && isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /pushSubscriptions/{subscriptionId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(subscriptionId)
+          && isOwner(userId) && existing().uid == request.auth.uid;
+        allow list: if isVerifiedUser() && isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(subscriptionId)
+          && isValidPushSubscription(incoming())
+          && isOwner(userId)
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(subscriptionId)
+          && isValidPushSubscription(incoming())
+          && isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fcmToken', 'channel', 'enabled', 'notifyUpcomingAppointments',
+            'appointmentLeadMinutes', 'notifyConfirmedExams', 'notifyUpcomingVaccines',
+            'vaccineLeadDays', 'notifyMedicationDoses', 'medicationLeadMinutes',
+            'deviceLabel', 'permissionStatus', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(subscriptionId)
+          && isOwner(userId) && existing().uid == request.auth.uid;
+      }
+
+      match /pushAlerts/{alertId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(alertId)
+          && isOwner(userId) && existing().uid == request.auth.uid;
+        allow list: if isVerifiedUser() && isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidPushAlert(incoming())
+          && isOwner(userId)
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidPushAlert(incoming())
+          && isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().alertKey == existing().alertKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(alertId)
+          && isOwner(userId) && existing().uid == request.auth.uid;
+      }
+
+      match /privacySettings/{settingId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(settingId)
+          && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedUser() && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(settingId)
+          && isValidOwnerPrivacySettings(incoming())
+          && isOwner(userId)
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(settingId)
+          && isValidOwnerPrivacySettings(incoming())
+          && isOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'language', 'unitSystem', 'themePreference',
+            'allowClinicalTimelineShareDefault', 'allowLostAlertOnQr',
+            'allowUsageAnalytics', 'updatedAtIso', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(settingId)
+          && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /onboarding/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId)
+          && isOwner(userId) && existing().uid == request.auth.uid;
+        allow list: if isVerifiedUser() && isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isValidPilotOnboardingState(incoming())
+          && isOwner(userId)
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isValidPilotOnboardingState(incoming())
+          && isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'roleContext', 'completedSteps', 'setupCompleted', 'tourCompleted', 'tourStep',
+            'clinicNameHint', 'preferredReminderLead', 'emergencyContactHint',
+            'updatedAtIso', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+    }
+
+    // ====================
+    // Veterinary Clinics (Requires Approved Application or Admin)
+    // ====================
+    match /clinics/{clinicId} {
+      allow get: if isVerifiedUser() && isValidId(clinicId)
+        && (existing().isActive == true || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser()
+        && (existing().isActive == true || existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(clinicId)
+        && isValidClinic(incoming())
+        && incoming().ownerId == request.auth.uid
+        && (isAdmin() || isApprovedVetApplicant())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(clinicId)
+        && isValidClinic(incoming())
+        && existing().ownerId == request.auth.uid
+        && (isAdmin() || isApprovedVetApplicant())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'specialty', 'address', 'city', 'hours', 'clinicContact', 'vetName', 'avatarUrl', 'isActive', 'updatedAt'
+        ]);
+      // Catalog management never confers permission to change institutional identity or status.
+      allow update: if isVerifiedUser() && isValidId(clinicId)
+        && isValidClinic(incoming())
+        && hasClinicMemberRole(clinicId, existing().ownerId, ['admin_establecimiento', 'director_medico', 'auxiliar_administrativo'])
+        && incoming().catalogConfigured == true
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['catalogConfigured', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(clinicId) && existing().ownerId == request.auth.uid;
+    }
+
+    // ====================
+    // Pets & Clinical Subcollections (Strict Verified-Email Gate)
+    // ====================
+    match /pets/{petId} {
+      allow get: if isVerifiedUser()
+        && isValidId(petId)
+        && (existing().ownerId == request.auth.uid || hasActiveHealthGrant(petId));
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && (isAdmin() || isPilotOwner())
+        && isValidId(petId)
+        && isValidPet(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(petId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (!('weightKg' in incoming().diff(existing()).affectedKeys()) || isApprovedClinic())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'species', 'breed', 'birthDate', 'weightKg', 'sex', 'microchip', 'neutered',
+          'photoUrl', 'emergencyContact', 'notes', 'size', 'color', 'birthDatePrecision',
+          'habitualClinicId', 'habitualClinicName', 'profileStatus', 'updatedAt'
+        ])
+        && isValidPet(incoming());
+      allow update: if isVerifiedUser()
+        && isValidId(petId)
+        && existing().ownerId != request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && hasClinicalWriteGrant(petId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['weightKg', 'updatedAt'])
+        && incoming().weightKg is number
+        && incoming().weightKg > 0
+        && incoming().weightKg <= 250;
+      allow delete: if isVerifiedUser() && isValidId(petId) && existing().ownerId == request.auth.uid;
+
+      function isUnsignedClinical(data) {
+        return data.get('verificationStatus', 'pendiente_confirmacion') in ['aportado_propietario', 'documento_importado', 'ocr_pendiente_revision', 'pendiente_confirmacion', 'importado_documento', 'pendiente_validacion']
+          && data.get('verifiedByUid', '') == '' && data.get('verifiedAtIso', '') == '';
+      }
+
+      function isSignedClinical(data) {
+        return data.get('verificationStatus', '') in ['registro_clinico_verificado', 'emitido_profesional']
+          && data.get('verifiedByUid', '') == request.auth.uid
+          && isBoundedString(data.get('verifiedAtIso', ''), 10, 40);
+      }
+
+      function isFinalClinical(data) {
+        return data.get('verificationStatus', '') in ['registro_clinico_verificado', 'emitido_profesional', 'corregido_adenda'];
+      }
+
+      function isRecordDraftEditable() {
+        return existing().get('creatorUid', existing().ownerId) == request.auth.uid
+          && existing().get('verificationStatus', 'pendiente_confirmacion') != 'registro_clinico_verificado'
+          && existing().get('verificationStatus', 'pendiente_confirmacion') != 'emitido_profesional'
+          && existing().get('verificationStatus', 'pendiente_confirmacion') != 'corregido_adenda'
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'title', 'date', 'clinicOrVet', 'severityOrDose', 'nextDueDate', 'status', 'notes',
+            'verificationStatus', 'verifiedByUid', 'verifiedAtIso', 'documentRefs',
+            'structuredType', 'structuredPayloadJson', 'updatedAt'
+          ]);
+      }
+
+      function isRecordVerification() {
+        return !isFinalClinical(existing())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'verifiedByUid', 'verifiedAtIso', 'updatedAt'])
+          && incoming().get('verificationStatus', '') == 'registro_clinico_verificado'
+          && isSignedClinical(incoming());
+      }
+
+      // The new child must be created in the same atomic operation; its own
+      // create rule validates signer identity, clinic, category and parent version.
+      function isAtomicAddendum(recordId) {
+        let nextId = incoming().get('latestAddendumId', '');
+        return isFinalClinical(existing())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'addendaCount', 'latestAddendumId', 'updatedAt'])
+          && incoming().verificationStatus == 'corregido_adenda'
+          && incoming().addendaCount == existing().get('addendaCount', 0) + 1
+          && incoming().addendaCount <= 100
+          && isValidId(nextId)
+          && !exists(/databases/$(database)/documents/pets/$(petId)/records/$(recordId)/addenda/$(nextId))
+          && getAfter(/databases/$(database)/documents/pets/$(petId)/records/$(recordId)/addenda/$(nextId)).data.authorUid == request.auth.uid;
+      }
+
+      function isValidAddendumLink(recordId, addendumId) {
+        let parent = get(/databases/$(database)/documents/pets/$(petId)/records/$(recordId)).data;
+        let after = getAfter(/databases/$(database)/documents/pets/$(petId)/records/$(recordId)).data;
+        return isFinalClinical(parent)
+          && parent.ownerId == incoming().ownerId
+          && incoming().parentVersionId == (parent.get('latestAddendumId', '') == '' ? recordId : parent.latestAddendumId)
+          && after.latestAddendumId == addendumId
+          && after.addendaCount == parent.get('addendaCount', 0) + 1
+          && after.verificationStatus == 'corregido_adenda'
+          && checkGrantWithBinding(petId, incoming().clinicOwnerId, true, parent.category, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']);
+      }
+
+      match /records/{recordId} {
+        allow get: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(recordId)
+          && (
+            existing().ownerId == request.auth.uid
+            || hasHealthReadGrantForRecord(petId, existing().category)
+          );
+        allow list: if isVerifiedUser()
+          && isValidId(petId)
+          && (existing().ownerId == request.auth.uid || hasHealthReadGrantForRecord(petId, existing().category));
+        allow create: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(recordId)
+          && incoming().petId == petId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().get('creatorUid', request.auth.uid) == request.auth.uid
+          && isValidMedicalRecord(incoming())
+          && incoming().get('addendaCount', 0) == 0 && incoming().get('latestAddendumId', '') == ''
+          && (isUnsignedClinical(incoming()) || isSignedClinical(incoming()))
+          && petHasOwner(petId, incoming().ownerId)
+          && (
+            (
+              incoming().ownerId == request.auth.uid
+              && (
+                isUnsignedClinical(incoming()) && incoming().get('sourceType', 'owner_entry') in ['owner_entry', 'document_upload', 'petbot_ocr']
+                || (isApprovedClinicSigner() && isSignedClinical(incoming()))
+              )
+            )
+            || (
+              incoming().ownerId != request.auth.uid
+              && (
+                exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid))
+                  ? checkBoundRecordGrant(
+                      petId,
+                      incoming().category,
+                      incoming().get('verificationStatus', 'pendiente_confirmacion') in ['registro_clinico_verificado', 'emitido_profesional']
+                    )
+                  : checkDirectPetGrant(petId, true, incoming().category)
+              )
+            )
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(recordId)
+          && incoming().petId == existing().petId
+          && incoming().category == existing().category
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && petHasOwner(petId, existing().ownerId)
+          && (
+            (
+              isRecordDraftEditable()
+              && isValidMedicalRecord(incoming())
+              && (isUnsignedClinical(incoming()) || isSignedClinical(incoming()))
+              && (
+                (
+                  existing().ownerId == request.auth.uid
+                  && (
+                    isUnsignedClinical(incoming())
+                    || (isApprovedClinicSigner() && isSignedClinical(incoming()))
+                  )
+                )
+                || (
+                  existing().ownerId != request.auth.uid
+                  && (
+                    exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid))
+                      ? checkBoundRecordGrant(
+                          petId,
+                          existing().category,
+                          incoming().get('verificationStatus', '') in ['registro_clinico_verificado', 'emitido_profesional']
+                        )
+                      : checkDirectPetGrant(petId, true, existing().category)
+                  )
+                )
+              )
+            )
+            || (
+              isRecordVerification()
+              && (
+                exists(/databases/$(database)/documents/clinicBindings/$(request.auth.uid))
+                  ? checkBoundRecordGrant(petId, existing().category, true)
+                  : checkDirectPetGrant(petId, true, existing().category)
+              )
+            )
+            || isAtomicAddendum(recordId)
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(recordId)
+          && existing().get('creatorUid', existing().ownerId) == request.auth.uid
+          && existing().get('verificationStatus', 'pendiente_confirmacion') != 'registro_clinico_verificado'
+          && existing().get('verificationStatus', 'pendiente_confirmacion') != 'emitido_profesional'
+          && existing().get('verificationStatus', 'pendiente_confirmacion') != 'corregido_adenda'
+          && petHasOwner(petId, existing().ownerId)
+          && (
+            existing().ownerId == request.auth.uid
+            || hasHealthWriteGrantForRecord(petId, existing().category)
+          );
+
+        match /addenda/{addendumId} {
+          allow get: if isVerifiedUser()
+            && isValidId(petId)
+            && isValidId(recordId)
+            && isValidId(addendumId)
+            && (petHasOwner(petId, request.auth.uid) || hasHealthReadGrantForRecord(petId, get(/databases/$(database)/documents/pets/$(petId)/records/$(recordId)).data.category));
+          allow list: if isVerifiedUser()
+            && isValidId(petId)
+            && isValidId(recordId)
+            && (petHasOwner(petId, request.auth.uid) || hasHealthReadGrantForRecord(petId, get(/databases/$(database)/documents/pets/$(petId)/records/$(recordId)).data.category));
+          allow create: if isVerifiedUser()
+            && isValidId(petId)
+            && isValidId(recordId)
+            && isValidId(addendumId)
+            && isValidClinicalAddendum(incoming())
+            && incoming().petId == petId
+            && incoming().recordId == recordId
+            && incoming().authorUid == request.auth.uid
+            && incoming().createdAt == request.time
+            && isValidAddendumLink(recordId, addendumId);
+          allow update, delete: if false;
+        }
+      }
+
+      match /documents/{documentId} {
+        allow get: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(documentId)
+          && (
+            existing().ownerId == request.auth.uid
+            || hasHealthGrantForDoc(petId, existing().docType, false)
+          );
+        allow list: if isVerifiedUser()
+          && isValidId(petId)
+          && (existing().ownerId == request.auth.uid || hasHealthGrantForDoc(petId, existing().docType, false));
+        allow create: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(documentId)
+          && isValidPetDocument(incoming())
+          && incoming().petId == petId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && petHasOwner(petId, incoming().ownerId)
+          && (!('creatorUid' in incoming()) || incoming().creatorUid == request.auth.uid)
+          && (
+            (incoming().ownerId == request.auth.uid && isUnsignedClinical(incoming()) && incoming().get('sourceType', 'owner_entry') in ['owner_entry', 'document_upload', 'petbot_ocr'])
+            || (hasHealthGrantForDoc(petId, incoming().docType, true) && (isUnsignedClinical(incoming()) || (isApprovedClinicSigner() && isSignedClinical(incoming()))))
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(documentId)
+          && isValidPetDocument(incoming())
+          && incoming().petId == existing().petId
+          && incoming().docType == existing().docType
+          && !isFinalClinical(existing())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().get('creatorUid', existing().ownerId) == request.auth.uid
+          && petHasOwner(petId, existing().ownerId)
+          && (
+            (existing().ownerId == request.auth.uid && isUnsignedClinical(incoming()))
+            || (hasHealthGrantForDoc(petId, existing().docType, true) && (isUnsignedClinical(incoming()) || (isApprovedClinicSigner() && isSignedClinical(incoming()))))
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'docType', 'availability', 'date', 'clinicSource', 'fileName', 'mimeType', 'fileDataUrl', 'notes',
+            'verificationStatus', 'verifiedByUid', 'verifiedAtIso', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(petId)
+          && isValidId(documentId)
+          && existing().ownerId == request.auth.uid
+          && !isFinalClinical(existing())
+          && existing().get('creatorUid', existing().ownerId) == request.auth.uid
+          && exists(/databases/$(database)/documents/pets/$(petId))
+          && get(/databases/$(database)/documents/pets/$(petId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // ====================
+    // Shared Consultation Packets
+    // ====================
+    match /sharedPackets/{packetId} {
+      allow get: if isVerifiedUser() && isValidId(packetId)
+        && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+      allow create: if isVerifiedUser()
+        && isValidId(packetId)
+        && isValidSharedPacket(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'activo'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/clinics/$(incoming().clinicId))
+        && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId;
+      allow update: if isVerifiedUser()
+        && isValidId(packetId)
+        && isValidSharedPacket(incoming())
+        && existing().status != 'archivado'
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().clinicId == existing().clinicId
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Owner updates packet details or archives
+          (existing().ownerId == request.auth.uid
+            && incoming().status in ['activo', 'archivado']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reason', 'summaryNotes', 'status', 'updatedAt'])) ||
+          // Action: Clinic marks packet reviewed
+          (isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            && incoming().status in ['activo', 'revisado']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(packetId) && existing().ownerId == request.auth.uid;
+
+      match /attachments/{attachmentId} {
+        allow get: if isVerifiedUser() && isValidId(packetId) && isValidId(attachmentId)
+          && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+        allow list: if isVerifiedUser() && isValidId(packetId)
+          && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+        allow create: if isVerifiedUser()
+          && isValidId(packetId)
+          && isValidId(attachmentId)
+          && isValidPacketAttachment(incoming())
+          && incoming().packetId == packetId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/sharedPackets/$(packetId))
+          && get(/databases/$(database)/documents/sharedPackets/$(packetId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sharedPackets/$(packetId)).data.clinicOwnerId == incoming().clinicOwnerId;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(packetId)
+          && isValidId(attachmentId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/sharedPackets/$(packetId))
+          && get(/databases/$(database)/documents/sharedPackets/$(packetId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // ====================
+    // Appointments
+    // ====================
+    function bookingBogotaWithinCancellationWindow(date, time, now) {
+      return date is string && date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && time is string && time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+        && now <= timestamp.date(int(date[0:4]), int(date[5:7]), int(date[8:10]))
+          // Appointment calendar is UTC-05:00; a four-hour deadline is +1 hour from its UTC wall-clock value.
+          + duration.value(1 + int(time[0:2]), 'h') + duration.value(int(time[3:5]), 'm');
+    }
+
+    function ownerMayChangeAppointmentSlot(before, after) {
+      return (before.requestedDate == after.requestedDate && before.requestedTime == after.requestedTime)
+        || bookingBogotaWithinCancellationWindow(before.requestedDate, before.requestedTime, request.time);
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isVerifiedUser() && isValidId(appointmentId)
+        && (existing().ownerId == request.auth.uid || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow create: if isVerifiedUser()
+        && isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'solicitada'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/clinics/$(incoming().clinicId))
+        && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId;
+      allow update: if isVerifiedUser()
+        && isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && existing().status != 'cancelada'
+        && existing().status != 'completada'
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().clinicId == existing().clinicId
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Owner updates notes/packet or edits requested slot while pending
+          (existing().ownerId == request.auth.uid
+            && incoming().status == existing().status
+            && (
+              (existing().status == 'solicitada'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['requestedDate', 'requestedTime', 'ownerNotes', 'packetId', 'updatedAt'])
+                && ownerMayChangeAppointmentSlot(existing(), incoming())) ||
+              (existing().status != 'solicitada' && incoming().diff(existing()).affectedKeys().hasOnly(['ownerNotes', 'packetId', 'updatedAt']))
+            )) ||
+          // Moving the tutor's original slot has the same cutoff; metadata-only updates remain allowed.
+          (existing().ownerId == request.auth.uid
+            && incoming().status == 'reprogramada'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requestedDate', 'requestedTime', 'ownerNotes', 'packetId', 'updatedAt'])
+            && ownerMayChangeAppointmentSlot(existing(), incoming())) ||
+          // Action: Owner cancels before or at the four-hour cutoff, using the stored slot and server time.
+          (existing().ownerId == request.auth.uid
+            && incoming().status == 'cancelada'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ownerNotes', 'updatedAt'])
+            && bookingBogotaWithinCancellationWindow(existing().requestedDate, existing().requestedTime, request.time)) ||
+          // Action: Authorized clinic staff confirms, reschedules, completes, cancels, or assigns branch/professional
+          (isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo'])
+            && incoming().status in ['confirmada', 'reprogramada', 'completada', 'cancelada']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'requestedDate', 'requestedTime', 'clinicNotes',
+              'branchId', 'assignedProfessionalId', 'assignedProfessionalName', 'specialty', 'durationMinutes', 'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+    }
+
+    // ====================
+    // Medical Exam Confirmations
+    // ====================
+    match /examConfirmations/{examId} {
+      allow get: if isVerifiedUser() && isValidId(examId)
+        && (existing().ownerId == request.auth.uid || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow create: if isVerifiedUser()
+        && isValidId(examId)
+        && isValidExamConfirmation(incoming())
+        && isAuthorizedStaffWithRoles(incoming().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'laboratorio'])
+        && incoming().status == 'confirmado'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/clinics/$(incoming().clinicId))
+        && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId
+        && exists(/databases/$(database)/documents/appointments/$(incoming().appointmentId))
+        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.clinicOwnerId == incoming().clinicOwnerId
+        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.ownerId == incoming().ownerId
+        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.petId == incoming().petId;
+      allow update: if isVerifiedUser()
+        && isValidId(examId)
+        && isValidExamConfirmation(incoming())
+        && existing().status != 'guardado_en_historial'
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().clinicId == existing().clinicId
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().appointmentId == existing().appointmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status == 'guardado_en_historial'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ====================
+    // Chat Threads & Messages
+    // ====================
+    match /chatThreads/{threadId} {
+      allow get: if isVerifiedUser() && isValidId(threadId)
+        && (existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow create: if isVerifiedUser()
+        && isValidId(threadId)
+        && isValidChatThread(incoming())
+        && (incoming().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(incoming().clinicOwnerId))
+        && ((incoming().lastSenderRole == 'owner' && incoming().ownerId == request.auth.uid) ||
+            (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastMessageAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == incoming().ownerId
+        && exists(/databases/$(database)/documents/clinics/$(incoming().clinicId))
+        && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId;
+      allow update: if isVerifiedUser()
+        && isValidId(threadId)
+        && isValidChatThread(incoming())
+        && (existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId))
+        && incoming().ownerId == existing().ownerId
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().petId == existing().petId
+        && incoming().clinicId == existing().clinicId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().lastMessageAt == request.time
+            && ((incoming().lastSenderRole == 'owner' && incoming().ownerId == request.auth.uid) ||
+                (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(existing().clinicOwnerId)))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'lastMessageAt', 'unreadOwnerCount', 'unreadVetCount', 'archivedByOwner', 'archivedByVet', 'updatedAt'])
+          )
+          ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().lastMessage == existing().lastMessage
+            && incoming().lastSenderRole == existing().lastSenderRole
+            && incoming().lastMessageAt == existing().lastMessageAt
+            && (!('unreadOwnerCount' in incoming().diff(existing()).affectedKeys()) || incoming().unreadOwnerCount == 0)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['archivedByOwner', 'unreadOwnerCount', 'updatedAt'])
+          )
+          ||
+          (
+            isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            && incoming().lastMessage == existing().lastMessage
+            && incoming().lastSenderRole == existing().lastSenderRole
+            && incoming().lastMessageAt == existing().lastMessageAt
+            && (!('unreadVetCount' in incoming().diff(existing()).affectedKeys()) || incoming().unreadVetCount == 0)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['archivedByVet', 'unreadVetCount', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(messageId)
+          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && (existing().ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+        allow list: if isVerifiedUser() && isValidId(threadId)
+          && (existing().ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+        allow create: if isVerifiedUser()
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().threadId == threadId
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && (get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId == request.auth.uid ||
+              isAuthorizedForClinicOwner(get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId))
+          && incoming().ownerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId
+          && incoming().clinicOwnerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId
+          && ((incoming().senderRole == 'owner' && incoming().ownerId == request.auth.uid) ||
+              (incoming().senderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)));
+        allow update, delete: if false;
+      }
+
+      match /attachments/{attachmentId} {
+        allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(attachmentId)
+          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && (existing().ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+        allow list: if isVerifiedUser() && isValidId(threadId)
+          && (existing().ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+        allow create: if isVerifiedUser()
+          && isValidId(threadId)
+          && isValidId(attachmentId)
+          && isValidChatAttachment(incoming())
+          && incoming().threadId == threadId
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && (get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId == request.auth.uid ||
+              isAuthorizedForClinicOwner(get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId))
+          && incoming().ownerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId
+          && incoming().clinicOwnerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId;
+        allow update: if isVerifiedUser()
+          && isValidId(threadId)
+          && isValidId(attachmentId)
+          && (existing().ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId))
+          && isValidChatAttachment(incoming())
+          && existing().attachmentType == 'nota_voz'
+          && (!('transcription' in existing()) || existing().transcription == '')
+          && isBoundedString(incoming().transcription, 1, 2000)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['transcription']);
+        allow delete: if false;
+      }
+    }
+
+    // ====================
+    // Digital Passports, Scoped QR Tokens & Audit Logs
+    // ====================
+    match /petPassports/{petId} {
+      allow get: if isVerifiedUser()
+        && isValidId(petId)
+        && (existing().ownerId == request.auth.uid || (isApprovedClinic() && hasActiveHealthGrant(petId)));
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(petId)
+        && isValidPetPassport(incoming())
+        && incoming().petId == petId
+        && incoming().ownerId == request.auth.uid
+        && incoming().lastModifiedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(petId))
+        && get(/databases/$(database)/documents/pets/$(petId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(petId)
+        && isValidPetPassport(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().petId == existing().petId
+        && incoming().ownerId == existing().ownerId
+        && incoming().passportCode == existing().passportCode
+        && incoming().lastModifiedByUid == request.auth.uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'physicalTraits', 'allergies', 'noKnownAllergies', 'chronicConditions',
+          'permanentMedications', 'habitualClinicName', 'habitualClinicPhone',
+          'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
+          'authorizedContactNote', 'ownerDisplayName', 'publicVisibility', 'lastModifiedByUid',
+          'lastModifiedByName', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(petId) && existing().ownerId == request.auth.uid;
+    }
+
+    function qrValidAllergies(arr) {
+      let padded = arr.concat(['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+      return arr is list && arr.size() <= 20
+        && padded[0] is string && padded[0].size() <= 200
+        && padded[1] is string && padded[1].size() <= 200
+        && padded[2] is string && padded[2].size() <= 200
+        && padded[3] is string && padded[3].size() <= 200
+        && padded[4] is string && padded[4].size() <= 200
+        && padded[5] is string && padded[5].size() <= 200
+        && padded[6] is string && padded[6].size() <= 200
+        && padded[7] is string && padded[7].size() <= 200
+        && padded[8] is string && padded[8].size() <= 200
+        && padded[9] is string && padded[9].size() <= 200
+        && padded[10] is string && padded[10].size() <= 200
+        && padded[11] is string && padded[11].size() <= 200
+        && padded[12] is string && padded[12].size() <= 200
+        && padded[13] is string && padded[13].size() <= 200
+        && padded[14] is string && padded[14].size() <= 200
+        && padded[15] is string && padded[15].size() <= 200
+        && padded[16] is string && padded[16].size() <= 200
+        && padded[17] is string && padded[17].size() <= 200
+        && padded[18] is string && padded[18].size() <= 200
+        && padded[19] is string && padded[19].size() <= 200;
+    }
+
+    function qrHasCurrentOwner(data) {
+      return get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == data.ownerId;
+    }
+
+    // Shape of the minimal emergency payload used by the existing UI.
+    function qrIsMinimumEmergency(data) {
+      return data.keys().hasOnly([
+          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
+          'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
+          'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
+          'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
+          'vaccinesSummary', 'recentClinicalSummary', 'publicVisibility', 'scanCount', 'lastScannedAtIso',
+          'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.accessLevel == 'publico_limitado'
+        && data.createdByName == 'Tutor Zoovio Pet'
+        && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
+        && data.petBreed == '' && data.petSex == '' && data.petBirthDate == ''
+        && data.petWeightLabel == '' && data.microchip == ''
+        && data.chronicSummary == [] && data.medicationsSummary == []
+        && data.vaccinesSummary == [] && data.recentClinicalSummary == []
+        && 'publicVisibility' in data && data.publicVisibility is map
+        && (data.publicVisibility.get('showPhoto', false) || data.petPhotoUrl == '')
+        && (data.publicVisibility.get('showPhysicalTraits', false) || data.physicalTraits == '')
+        && (data.publicVisibility.get('showHabitualClinic', false) || data.habitualClinic == '')
+        && (data.publicVisibility.get('showAllergies', false) || data.allergiesSummary.size() == 0)
+        && (data.publicVisibility.get('showEmergencyContact', false)
+          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario');
+    }
+
+    function qrIsValidNewEmergency(data) {
+      return qrIsMinimumEmergency(data)
+        && isValidId(data.petId)
+        && isBoundedString(data.passportCode, 4, 40)
+        && isBoundedString(data.expiresAtIso, 10, 40)
+        && isBoundedString(data.petName, 1, 60)
+        && isBoundedString(data.petSpecies, 1, 30)
+        && isBoundedString(data.petPhotoUrl, 0, 250000)
+        && isBoundedString(data.physicalTraits, 0, 240)
+        && isBoundedString(data.habitualClinic, 0, 140)
+        && isBoundedString(data.emergencyContactLine, 0, 140)
+        && qrValidAllergies(data.allergiesSummary)
+        && isValidQrPublicVisibility(data.publicVisibility)
+        && !('scanCount' in data) && !('lastScannedAtIso' in data);
+    }
+
+    function qrCanCreateEmergency(tokenId, data) {
+      return isVerifiedUser()
+        && isValidId(tokenId)
+        && tokenId.size() >= 16
+        && data.tokenId == tokenId
+        && data.ownerId == request.auth.uid
+        && data.revoked == false
+        && data.expiresAt is timestamp
+        && data.expiresAt > request.time
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && qrIsValidNewEmergency(data)
+        && qrHasCurrentOwner(data);
+    }
+
+    match /qrAccessTokens/{tokenId} {
+      allow get: if isValidId(tokenId)
+        && tokenId.size() >= 16
+        && (
+          (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
+          (existing().revoked == false && existing().expiresAt > request.time)
+        );
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      // Keep the existing legacy path as-is. The bounded emergency validator
+      // handles the existing minimal payload within Firestore's expression budget.
+      allow create: if qrCanCreateEmergency(tokenId, request.resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(tokenId)
+        && tokenId.size() >= 16
+        && isValidQrAccessToken(incoming())
+        && incoming().tokenId == tokenId
+        && incoming().ownerId == request.auth.uid
+        && incoming().revoked == false
+        && incoming().expiresAt > request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
+      // Revocation changes only two fields; do not revalidate immutable summaries.
+      allow update: if isVerifiedUser()
+        && isValidId(tokenId) && tokenId.size() >= 16
+        && resource.data.tokenId == tokenId
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.accessLevel == 'publico_limitado'
+        && resource.data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
+        && request.resource.data.revoked == true
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt']);
+      allow update: if isVerifiedUser()
+        && isValidId(tokenId)
+        && isValidQrAccessToken(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().tokenId == existing().tokenId
+        && incoming().petId == existing().petId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().revoked == true
+        && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(tokenId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ====================
+    // Clinic Service Catalog (Reservas y servicios)
+    // ====================
+    match /clinicServices/{serviceId} {
+      allow get: if isVerifiedUser() && isValidId(serviceId)
+        && (existing().isActive == true || isAuthorizedForClinicOwner(existing().ownerId));
+      allow list: if isVerifiedUser()
+        && (existing().isActive == true || isAuthorizedForClinicOwner(existing().ownerId));
+      allow create: if isVerifiedUser()
+        && isValidId(serviceId)
+        && isValidClinicService(incoming())
+        && hasClinicMemberRole(incoming().clinicId, incoming().ownerId, ['admin_establecimiento', 'director_medico', 'auxiliar_administrativo'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(serviceId)
+        && isValidClinicService(incoming())
+        && hasClinicMemberRole(existing().clinicId, existing().ownerId, ['admin_establecimiento', 'director_medico', 'auxiliar_administrativo'])
+        && existing().get('isArchived', false) == false
+        && incoming().ownerId == existing().ownerId
+        && incoming().clinicId == existing().clinicId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'isArchived', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(serviceId)
+        && hasClinicMemberRole(existing().clinicId, existing().ownerId, ['admin_establecimiento', 'director_medico']);
+    }
+
+    // ====================
+    // Prescribed Medication Plans & Dose Logs (Rx Immutable Fields + Clinic RBAC)
+    // ====================
+    match /medicationPlans/{planId} {
+      allow get: if isVerifiedUser()
+        && isValidId(planId)
+        && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().get('clinicOwnerId', ''), ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().get('clinicOwnerId', ''), ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+      allow create: if isVerifiedUser()
+        && isValidId(planId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isValidMedicationPlan(incoming())
+        && petHasOwner(incoming().petId, incoming().ownerId)
+        && isApprovedClinicWithRoles(['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']);
+      allow create: if isVerifiedUser()
+        && isValidId(planId)
+        && incoming().ownerId != request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isValidMedicationPlan(incoming())
+        && petHasOwner(incoming().petId, incoming().ownerId)
+        && hasClinicalGrantWithRoles(
+          incoming().petId,
+          incoming().get('clinicOwnerId', ''),
+          ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(planId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().status in ['activo', 'completado', 'pausado']
+        && isApprovedClinicWithRoles(['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']);
+      allow update: if isVerifiedUser()
+        && isValidId(planId)
+        && existing().ownerId != request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().status in ['activo', 'completado', 'pausado']
+        && hasClinicalGrantWithRoles(
+          existing().petId,
+          existing().get('clinicOwnerId', ''),
+          ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista']
+        );
+      allow delete: if false;
+
+      match /doseLogs/{doseLogId} {
+        allow get: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(doseLogId)
+          && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().get('clinicOwnerId', ''), ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+        allow list: if isVerifiedUser()
+          && isValidId(planId)
+          && (existing().ownerId == request.auth.uid || isAuthorizedStaffWithRoles(existing().get('clinicOwnerId', ''), ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']));
+        allow create: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(doseLogId)
+          && isValidMedicationDoseLog(incoming())
+          && isApprovedClinicWithRoles(['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar'])
+          && incoming().planId == planId
+          && (incoming().ownerId == request.auth.uid || isAuthorizedForClinicOwner(incoming().get('clinicOwnerId', '')))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/medicationPlans/$(planId))
+          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == incoming().ownerId
+          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.petId == incoming().petId
+          && (get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', '')));
+        allow update: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(doseLogId)
+          && isValidMedicationDoseLog(incoming())
+          && isApprovedClinicWithRoles(['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar'])
+          && (existing().ownerId == request.auth.uid || isAuthorizedForClinicOwner(existing().get('clinicOwnerId', '')))
+          && incoming().planId == existing().planId
+          && incoming().ownerId == existing().ownerId
+          && incoming().petId == existing().petId
+          && incoming().doseDate == existing().doseDate
+          && incoming().slotIndex == existing().slotIndex
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/medicationPlans/$(planId))
+          && (get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', '')))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'taken', 'administeredAtIso', 'notes', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /ownerAdherenceLogs/{logId} {
+        allow get: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(logId)
+          && (
+            existing().ownerId == request.auth.uid
+            || (
+              isApprovedClinic()
+              && exists(/databases/$(database)/documents/medicationPlans/$(planId))
+              && isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', ''))
+            )
+          );
+        allow list: if isVerifiedUser()
+          && isValidId(planId)
+          && (
+            existing().ownerId == request.auth.uid
+            || (
+              isApprovedClinic()
+              && exists(/databases/$(database)/documents/medicationPlans/$(planId))
+              && isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', ''))
+            )
+          );
+        allow create: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(logId)
+          && isValidOwnerMedicationAdherenceLog(incoming())
+          && incoming().planId == planId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/medicationPlans/$(planId))
+          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.petId == incoming().petId;
+        allow update: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(logId)
+          && isValidOwnerMedicationAdherenceLog(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().planId == existing().planId
+          && incoming().ownerId == existing().ownerId
+          && incoming().petId == existing().petId
+          && incoming().doseDate == existing().doseDate
+          && incoming().slotIndex == existing().slotIndex
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'takenByOwnerReport', 'adherenceStatus', 'administeredAtIso', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(planId)
+          && isValidId(logId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // ====================
+    // Zoovio Health: Authorized Clinic Grants, Access Requests & Immutable Audit Trail
+    // ====================
+    match /healthAccessGrants/{grantId} {
+      allow get: if isVerifiedUser()
+        && isValidId(grantId)
+        && (
+          existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().granteeClinicOwnerUid)
+        );
+      allow list: if isVerifiedUser()
+        && (
+          existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().granteeClinicOwnerUid)
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(grantId)
+        && isValidHealthAccessGrant(incoming())
+        && grantId == (incoming().petId + '_' + incoming().granteeClinicOwnerUid)
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().expiresAt > request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/clinics/$(incoming().granteeClinicId))
+        && get(/databases/$(database)/documents/clinics/$(incoming().granteeClinicId)).data.ownerId == incoming().granteeClinicOwnerUid;
+      allow update: if isVerifiedUser()
+        && isValidId(grantId)
+        && isValidHealthAccessGrant(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().petId == existing().petId
+        && incoming().ownerId == existing().ownerId
+        && incoming().granteeClinicId == existing().granteeClinicId
+        && incoming().granteeClinicOwnerUid == existing().granteeClinicOwnerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (incoming().status == 'revoked' || incoming().expiresAt > request.time)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'scope', 'allowedCategories', 'status', 'purpose',
+          'expiresAtIso', 'expiresAt', 'revokedAtIso', 'revokedReason',
+          'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(grantId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /healthAccessRequests/{requestId} {
+      allow get: if isVerifiedUser()
+        && isValidId(requestId)
+        && (
+          existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().requesterClinicOwnerUid)
+        );
+      allow list: if isVerifiedUser()
+        && (
+          existing().ownerId == request.auth.uid
+          || isAuthorizedForClinicOwner(existing().requesterClinicOwnerUid)
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidHealthAccessRequest(incoming())
+        && isAuthorizedStaffWithRoles(incoming().requesterClinicOwnerUid, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'recepcion'])
+        && isClinicApprovedAndActive(incoming().requesterClinicId, incoming().requesterClinicOwnerUid)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidHealthAccessRequest(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'pending'
+        && incoming().petId == existing().petId
+        && incoming().ownerId == existing().ownerId
+        && incoming().requesterClinicId == existing().requesterClinicId
+        && incoming().requesterClinicOwnerUid == existing().requesterClinicOwnerUid
+        && incoming().status in ['approved', 'rejected']
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'resolvedAtIso', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /healthAuditLogs/{logId} {
+      allow get: if isVerifiedUser()
+        && isValidId(logId)
+        && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidHealthAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          incoming().ownerId == request.auth.uid
+          || (
+            isApprovedClinic()
+            && (
+              hasActiveHealthGrant(incoming().petId)
+              || incoming().petId.matches('^prov_[a-zA-Z0-9_\\-]+$')
+            )
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // ====================
+    // Zoovio Pet: Owner Care Entries, Collaborators & Lost Pet Alerts
+    // ====================
+    match /ownerPetEntries/{entryId} {
+      allow get: if isVerifiedUser()
+        && isValidId(entryId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidOwnerPetEntry(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidOwnerPetEntry(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().entryType == existing().entryType
+        && incoming().sourceOrigin == existing().sourceOrigin
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'entryDate', 'title', 'notes', 'payloadJson',
+          'storagePath', 'fileName', 'mimeType', 'fileSizeBytes',
+          'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /petCollaborators/{collabId} {
+      allow get: if isVerifiedUser()
+        && isValidId(collabId)
+        && (
+          existing().ownerId == request.auth.uid
+          || existing().get('collaboratorUid', '') == request.auth.uid
+          || ('email' in request.auth.token && request.auth.token.email == existing().collaboratorEmail)
+          || isAdmin()
+        );
+      allow list: if isVerifiedUser()
+        && (
+          existing().ownerId == request.auth.uid
+          || existing().get('collaboratorUid', '') == request.auth.uid
+          || ('email' in request.auth.token && request.auth.token.email == existing().collaboratorEmail)
+          || isAdmin()
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(collabId)
+        && isValidPetCollaborator(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'pendiente'
+        && (!('collaboratorUid' in incoming()) || incoming().collaboratorUid == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(collabId)
+        && isValidPetCollaborator(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().collaboratorEmail == existing().collaboratorEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'role', 'status', 'permissions', 'expiresAtIso', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+          || (
+            existing().status == 'pendiente'
+            && 'email' in request.auth.token
+            && request.auth.token.email == existing().collaboratorEmail
+            && incoming().collaboratorUid == request.auth.uid
+            && incoming().status in ['activo', 'rechazado']
+            && incoming().role == existing().role
+            && incoming().permissions == existing().permissions
+            && incoming().expiresAtIso == existing().expiresAtIso
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'collaboratorUid', 'status', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(collabId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /lostPetReports/{reportId} {
+      allow get: if isValidId(reportId)
+        && reportId.size() >= 12
+        && (
+          existing().status == 'activo'
+          || (isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin()))
+        );
+      allow list: if isVerifiedUser()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && reportId.size() >= 12
+        && isValidLostPetReport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'activo'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && reportId.size() >= 12
+        && isValidLostPetReport(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petId == existing().petId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'petName', 'species', 'breed', 'photoUrl',
+          'physicalTraits', 'status', 'lastSeenZone', 'lostDate',
+          'contactPhone', 'rewardNote', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(reportId)
+        && existing().ownerId == request.auth.uid;
+
+      match /sightings/{sightingId} {
+        allow get: if isVerifiedUser()
+          && isValidId(reportId)
+          && isValidId(sightingId)
+          && exists(/databases/$(database)/documents/lostPetReports/$(reportId))
+          && (get(/databases/$(database)/documents/lostPetReports/$(reportId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser()
+          && isValidId(reportId)
+          && exists(/databases/$(database)/documents/lostPetReports/$(reportId))
+          && (get(/databases/$(database)/documents/lostPetReports/$(reportId)).data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(reportId)
+          && isValidId(sightingId)
+          && isValidLostPetSighting(incoming())
+          && incoming().reportId == reportId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/lostPetReports/$(reportId))
+          && get(/databases/$(database)/documents/lostPetReports/$(reportId)).data.status == 'activo';
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(reportId)
+          && isValidId(sightingId)
+          && exists(/databases/$(database)/documents/lostPetReports/$(reportId))
+          && get(/databases/$(database)/documents/lostPetReports/$(reportId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // ====================
+    // Zoovio Vet: Multi-Account Institutional Memberships, Invites & Locks
+    // ====================
+    function isMatchingPendingClinicInvite(data) {
+      let inv = get(/databases/$(database)/documents/clinicInvites/$(data.inviteId));
+      return inv != null
+        && inv.data.status == 'pendiente'
+        && inv.data.clinicId == data.clinicId
+        && inv.data.clinicOwnerId == data.clinicOwnerId
+        && inv.data.invitedEmail == request.auth.token.email
+        && inv.data.role == data.role
+        && inv.data.branchIds == data.branchIds;
+    }
+
+    match /clinicMemberships/{membershipId} {
+      allow get: if isVerifiedUser()
+        && isValidId(membershipId)
+        && (
+          existing().memberUid == request.auth.uid
+          || existing().clinicOwnerId == request.auth.uid
+          || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento', 'director_medico'])
+          || isAdminFast()
+        );
+      allow list: if isVerifiedUser()
+        && (
+          existing().memberUid == request.auth.uid
+          || existing().clinicOwnerId == request.auth.uid
+          || hasClinicAccess(existing().clinicId, existing().clinicOwnerId)
+          || isAdminFast()
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(membershipId)
+        && membershipId == (incoming().clinicId + '_' + incoming().memberUid)
+        && isValidClinicMembership(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && clinicActiveFast(incoming().clinicId, incoming().clinicOwnerId)
+        && (
+          (
+            incoming().clinicOwnerId == request.auth.uid
+            || isActiveStaffMemberWithRoles(incoming().clinicId, incoming().clinicOwnerId, ['admin_establecimiento'])
+          )
+          || (
+            incoming().memberUid == request.auth.uid
+            && incoming().status == 'activo'
+            && 'email' in request.auth.token
+            && request.auth.token.email == incoming().memberEmail
+            && 'inviteId' in incoming()
+            && isValidId(incoming().inviteId)
+            && isMatchingPendingClinicInvite(incoming())
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(membershipId)
+        && isValidClinicMembership(incoming())
+        && isClinicApprovedAndActive(existing().clinicId, existing().clinicOwnerId)
+        && (
+          existing().clinicOwnerId == request.auth.uid
+          || (
+            hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
+            && existing().memberUid != existing().clinicOwnerId
+          )
+        )
+        && incoming().clinicId == existing().clinicId
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().memberUid == existing().memberUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'role', 'specialty', 'professionalLicense', 'branchIds', 'status', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(membershipId)
+        && existing().clinicOwnerId == request.auth.uid
+        && existing().memberUid != existing().clinicOwnerId;
+    }
+
+    match /clinicInvites/{inviteId} {
+      allow get: if isVerifiedIdentity()
+        && isValidId(inviteId)
+        && (
+          existing().clinicOwnerId == request.auth.uid
+          || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
+          || ('email' in request.auth.token && request.auth.token.email == existing().invitedEmail)
+          || isAdmin()
+        );
+      allow list: if isVerifiedIdentity()
+        && (
+          existing().clinicOwnerId == request.auth.uid
+          || hasClinicAccess(existing().clinicId, existing().clinicOwnerId)
+          || ('email' in request.auth.token && request.auth.token.email == existing().invitedEmail)
+          || isAdmin()
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(inviteId)
+        && isValidClinicInvite(incoming())
+        && isClinicApprovedAndActive(incoming().clinicId, incoming().clinicOwnerId)
+        && (
+          incoming().clinicOwnerId == request.auth.uid
+          || hasClinicMemberRole(incoming().clinicId, incoming().clinicOwnerId, ['admin_establecimiento'])
+        )
+        && incoming().invitedByUid == request.auth.uid
+        && incoming().status == 'pendiente'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(inviteId)
+        && isValidClinicInvite(incoming())
+        && incoming().clinicId == existing().clinicId
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().invitedEmail == existing().invitedEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            (
+              existing().clinicOwnerId == request.auth.uid
+              || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
+            )
+            && incoming().status == 'revocada'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAtIso', 'updatedAt'])
+          )
+          || (
+            existing().status == 'pendiente'
+            && 'email' in request.auth.token
+            && request.auth.token.email == existing().invitedEmail
+            && incoming().acceptedByUid == request.auth.uid
+            && incoming().status in ['aceptada', 'rechazada']
+            && incoming().role == existing().role
+            && incoming().branchIds == existing().branchIds
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAtIso', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(inviteId)
+        && (
+          existing().clinicOwnerId == request.auth.uid
+          || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
+        );
+    }
+
+    match /clinicBindings/{memberUid} {
+      allow get: if isVerifiedUser() && isValidId(memberUid) && isOwner(memberUid);
+      allow list: if false;
+      allow create, update: if isVerifiedUser()
+        && isValidId(memberUid)
+        && isOwner(memberUid)
+        && isValidClinicBinding(incoming())
+        && incoming().memberUid == request.auth.uid
+        && incoming().membershipId == (incoming().clinicId + '_' + request.auth.uid)
+        && incoming().updatedAt == request.time
+        && isClinicApprovedAndActive(incoming().clinicId, incoming().clinicOwnerId)
+        && (
+          incoming().clinicOwnerId == request.auth.uid
+          || isActiveStaffMember(incoming().clinicId, incoming().clinicOwnerId)
+        );
+      allow delete: if isVerifiedUser() && isValidId(memberUid) && isOwner(memberUid);
+    }
+
+    match /vetSlotLocks/{lockId} {
+      allow get: if isVerifiedUser() && isValidId(lockId)
+        && (resource == null || isAuthorizedForClinicOwner(existing().clinicOwnerId) || existing().lockedByUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(lockId)
+        && isValidVetSlotLock(incoming())
+        && hasClinicMemberRole(incoming().clinicId, incoming().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo'])
+        && incoming().lockedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(lockId)
+        && hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo']);
+    }
+
+    match /vetIdempotencyLocks/{lockId} {
+      allow get: if isVerifiedUser() && isValidId(lockId)
+        && (resource == null || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(lockId)
+        && isValidVetIdempotencyLock(incoming())
+        && hasClinicMemberRole(incoming().clinicId, incoming().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo'])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ====================
+    // Zoovio Vet: Multi-Tenant Clinical & Operational Records
+    // ====================
+    match /clinicVetOps/{opId} {
+      allow get: if isVerifiedUser()
+        && isValidId(opId)
+        && ((hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']) || (existing().opType in ['branch', 'waitlist', 'schedule_block', 'provisional_patient'] && hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['auxiliar_administrativo']))) || isAdmin());
+      allow list: if isVerifiedUser()
+        && ((isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']) || (existing().opType in ['branch', 'waitlist', 'schedule_block', 'provisional_patient'] && isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['auxiliar_administrativo']))) || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(opId)
+        && isValidClinicVetOp(incoming())
+        && canPerformClinicVetOp(incoming().clinicId, incoming().clinicOwnerId, incoming().opType)
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().opType != 'kardex_admin'
+          || (
+            'parentOpId' in incoming()
+            && isValidId(incoming().parentOpId)
+            && exists(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId))
+            && get(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId)).data.opType == 'hospitalization'
+            && get(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId)).data.clinicId == incoming().clinicId
+            && get(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId)).data.status != 'alta_clinica'
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(opId)
+        && isValidClinicVetOp(incoming())
+        && existing().opType != 'kardex_admin'
+        && existing().opType != 'consent'
+        && existing().opType != 'certificate'
+        && !isClinicVetOpImmutable(existing())
+        && canPerformClinicVetOp(existing().clinicId, existing().clinicOwnerId, existing().opType)
+        && (
+          existing().opType != 'provisional_patient'
+          || incoming().status != 'vinculado_con_consentimiento'
+          || request.auth.uid == existing().clinicOwnerId
+          || isActiveStaffMemberWithRoles(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista'])
+        )
+        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && incoming().clinicId == existing().clinicId
+        && incoming().opType == existing().opType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'branchId', 'petId', 'ownerId', 'parentOpId', 'opDate', 'title', 'status',
+          'actorUid', 'actorName', 'payloadJson', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(opId)
+        && existing().opType != 'kardex_admin'
+        && existing().opType != 'consent'
+        && existing().opType != 'certificate'
+        && !isClinicVetOpImmutable(existing())
+        && canPerformClinicVetOp(existing().clinicId, existing().clinicOwnerId, existing().opType);
+    }
+
+    // ====================
+    // Centralized Clinical File Vault, Quarantine & Audit (Admin SDK Write-Only)
+    // ====================
+    match /clinicalFiles/{fileId} {
+      allow get: if isVerifiedUser()
+        && isValidId(fileId)
+        && (
+          (
+            existing().get('ownerId', '') == request.auth.uid
+            && existing().get('accessScope', 'clinic_and_authorized_owner') != 'clinic_only'
+            && existing().get('lifecycleStatus', 'active') == 'active'
+          )
+          || isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional'])
+        );
+      allow list: if isVerifiedUser()
+        && (
+          (
+            existing().get('ownerId', '') == request.auth.uid
+            && existing().get('accessScope', 'clinic_and_authorized_owner') != 'clinic_only'
+            && existing().get('lifecycleStatus', 'active') == 'active'
+          )
+          || isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional'])
+        );
+      allow create, update, delete: if false;
+    }
+
+    match /clinicalQuarantine/{quarantineId} {
+      allow read, write: if false;
+    }
+
+    match /clinicalFileAudit/{auditId} {
+      allow get: if isVerifiedUser()
+        && isValidId(auditId)
+        && (isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']) || isAdminFast());
+      allow list: if isVerifiedUser()
+        && (isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['admin_establecimiento', 'director_medico', 'medico_veterinario', 'especialista', 'auxiliar', 'recepcion', 'laboratorio', 'consulta_profesional']) || isAdminFast());
+      allow create, update, delete: if false;
+    }
+
+    // ====================
+    // Pilot Program Governance, Feedback, Telemetry & Review-Gated Legal Versions
+    // ====================
+    function validInstitutionalAdmission(profile) {
+      let id = profile.get('clinicInviteId', '');
+      let inv = get(/databases/$(database)/documents/clinicInvites/$(id)).data;
+      return profile.get('accountType', '') == 'vet'
+        && isValidId(id)
+        && request.auth.token.get('email_verified', false) == true
+        && inv.invitedEmail == request.auth.token.get('email', '').lower()
+        && (inv.status == 'pendiente'
+          || (inv.status == 'aceptada' && inv.get('acceptedByUid', '') == request.auth.uid))
+        && clinicActiveFast(inv.clinicId, inv.clinicOwnerId);
+    }
+
+    function validPilotProof(proof, participantId, participant) {
+      let email = request.auth.token.get('email', '').lower();
+      let index = get(/databases/$(database)/documents/pilotEnrollment/$(email)).data;
+      return request.auth.token.get('email_verified', false) == true
+        && email.size() > 0
+        && index.participantId == participantId
+        && proof.participantId == participantId
+        && proof.code is string
+        && proof.code.matches('^ZV-(TUT|VET)-[A-HJ-NP-Z2-9]{16}$')
+        && proof.code == participant.inviteCode
+        && participant.email == email
+        && participant.status in ['invitado', 'activo']
+        && ((proof.role == 'owner' && participant.participantType == 'owner'
+              && proof.code.matches('^ZV-TUT-.*$'))
+          || (proof.role == 'vet' && participant.participantType == 'vet_independent'
+              && proof.code.matches('^ZV-VET-.*$')));
+    }
+
+    function validPilotAdmissionAfter(role) {
+      let proof = getAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid)).data;
+      let participant = getAfter(/databases/$(database)/documents/pilotParticipants/$(proof.participantId)).data;
+      return proof.role == role
+        && participant.uid == request.auth.uid
+        && validPilotProof(proof, proof.participantId, participant);
+    }
+
+    match /pilotAdmissions/{uid} {
+      // Invitation secrets are write-only to clients.
+      allow read, delete: if false;
+      allow create: if isVerifiedIdentity() && isOwner(uid)
+        && incoming().keys().hasOnly(['participantId', 'code', 'role', 'createdAt'])
+        && isValidId(incoming().participantId)
+        && incoming().createdAt == request.time
+        && validPilotAdmissionAfter(incoming().role);
+      allow update: if false;
+    }
+
+    function isPilotOwner() {
+      let email = request.auth.token.get('email', '').lower();
+      let enrollment = get(/databases/$(database)/documents/pilotEnrollment/$(email)).data;
+      let participant = get(/databases/$(database)/documents/pilotParticipants/$(enrollment.participantId)).data;
+      return request.auth.token.get('email_verified', false) == true
+        && participant.email == email
+        && participant.participantType == 'owner'
+        && participant.status in ['invitado', 'activo']
+        && participant.get('uid', '') == request.auth.uid;
+    }
+
+    match /pilotEnrollment/{email} {
+      allow get: if isVerifiedIdentity() && (isAdmin() || request.auth.token.get('email', '').lower() == email);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['participantId'])
+        && isValidId(incoming().participantId)
+        && getAfter(/databases/$(database)/documents/pilotParticipants/$(incoming().participantId)).data.email == email;
+      allow delete: if isAdmin();
+    }
+
+    match /pilotParticipants/{participantId} {
+      allow get: if isVerifiedUser()
+        && isValidId(participantId)
+        && (
+          isAdmin()
+          || (
+            request.auth.token.get('email', '').lower() == existing().email
+            && existing().get('uid', '') == request.auth.uid
+            && existing().status in ['invitado', 'activo']
+          )
+        );
+      allow list: if isVerifiedUser()
+        && (
+          isAdmin()
+          || (
+            request.auth.token.get('email', '').lower() == existing().email
+            && existing().get('uid', '') == request.auth.uid
+            && existing().status in ['invitado', 'activo']
+          )
+        );
+      allow create: if isVerifiedUser()
+        && isAdmin()
+        && isValidId(participantId)
+        && isValidPilotParticipant(incoming())
+        && incoming().invitedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      // Bind only one's own UID, with the correct code in the same atomic operation.
+      allow update: if isVerifiedIdentity()
+        && isValidId(participantId)
+        && existing().get('uid', '') in ['', request.auth.uid]
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'updatedAt', 'updatedAtIso'])
+        && validPilotProof(
+          getAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid)).data,
+          participantId, existing());
+      allow update: if isVerifiedUser()
+        && isValidId(participantId)
+        && isValidPilotParticipant(incoming())
+        && incoming().email == existing().email
+        && incoming().participantType == existing().participantType
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().invitedByUid == existing().invitedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'clinicName', 'status', 'cohortTag', 'uid', 'notes',
+          'onboardingCompleted', 'tourCompleted', 'activatedAtIso', 'lastActiveAtIso',
+          'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /pilotFeedback/{feedbackId} {
+      allow get: if isVerifiedUser()
+        && isValidId(feedbackId)
+        && (existing().authorUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (existing().authorUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(feedbackId)
+        && isValidPilotFeedback(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().status == 'nuevo'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isAdmin()
+        && isValidId(feedbackId)
+        && isValidPilotFeedback(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'resolvedByUid', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /pilotAnalyticsEvents/{eventId} {
+      allow get: if isVerifiedUser()
+        && isValidId(eventId)
+        && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidPilotAnalyticsEvent(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /legalDocuments/{docId} {
+      allow get: if isVerifiedUser()
+        && isValidId(docId)
+        && (existing().status == 'publicado' || isAdmin());
+      allow list: if isVerifiedUser()
+        && (existing().status == 'publicado' || isAdmin());
+      allow create: if isVerifiedUser()
+        && isAdmin()
+        && isValidId(docId)
+        && isValidLegalDocument(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().status in ['borrador', 'en_revision']
+        && incoming().get('reviewerUid', '') == ''
+        && incoming().get('publishedAtIso', '') == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isAdmin()
+        && isValidId(docId)
+        && isValidLegalDocument(incoming())
+        && incoming().docType == existing().docType
+        && incoming().version == existing().version
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isValidLegalDocUpdateTransition();
+      allow delete: if false;
+    }
+
+    match /legalAcceptances/{acceptanceId} {
+      allow get: if isVerifiedUser()
+        && isValidId(acceptanceId)
+        && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(acceptanceId)
+        && isValidLegalAcceptance(incoming())
+        && incoming().uid == request.auth.uid
+        && acceptanceId == (request.auth.uid + '_' + incoming().docId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/legalDocuments/$(incoming().docId))
+        && get(/databases/$(database)/documents/legalDocuments/$(incoming().docId)).data.status == 'publicado';
+      allow update, delete: if false;
+    }
+  }
+}

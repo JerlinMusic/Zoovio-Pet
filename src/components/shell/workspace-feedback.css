@@ -1,0 +1,48 @@
+/* Static outlines share the geometry of the section that is about to mount. */
+.zv-workspace-placeholder[data-layout]:not([data-layout="default"]) .zv-workspace-placeholder-toolbar {
+  min-block-size: 2.75rem;
+  padding-inline: .75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: .75rem;
+}
+.zv-workspace-placeholder[data-layout="agenda"] .zv-workspace-placeholder-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .5rem;
+}
+.zv-workspace-placeholder-filters i {
+  min-block-size: 2.5rem;
+  border: 1px solid var(--border-card);
+  border-radius: .625rem;
+  background: var(--bg-card);
+}
+.zv-workspace-placeholder[data-layout="agenda"] .zv-workspace-placeholder-marker {
+  margin-block: .5rem .125rem;
+  inline-size: min(45%, 8rem);
+}
+.zv-workspace-placeholder[data-layout="agenda"] .zv-workspace-placeholder-row { min-block-size: 4.75rem; }
+.zv-workspace-placeholder[data-layout="history"] .zv-workspace-placeholder-row {
+  min-block-size: 4.5rem;
+  grid-template-columns: 1rem minmax(0, 1fr) minmax(0, 5rem);
+}
+.zv-workspace-placeholder[data-layout="documents"] .zv-workspace-placeholder-row { min-block-size: 4rem; }
+.zv-workspace-placeholder-layout .zv-workspace-placeholder-dot { block-size: .75rem; inline-size: .75rem; }
+
+.zv-workspace-success {
+  display: inline-flex;
+  gap: .4em;
+  align-items: baseline;
+}
+.zv-workspace-success > svg { align-self: center; flex: none; }
+@keyframes zv-workspace-check-in {
+  0% { scale: .72; opacity: .55; }
+  65% { scale: 1.15; opacity: 1; }
+  100% { scale: 1; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zv-workspace-success > svg,
+  .zt-status-badge[data-confirmation-motion] > svg {
+    animation: zv-workspace-check-in 240ms ease-out 1;
+  }
+}

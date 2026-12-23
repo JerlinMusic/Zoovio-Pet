@@ -1,0 +1,1114 @@
+Implementación integral de 20 mejoras en servicios, experiencia de usuario, gestión de datos e interoperabilidad
+
+ROL Y RESPONSABILIDAD
+
+Actúa como un equipo internacional de ingeniería de software integrado por:
+
+* Arquitecto de software senior.
+* Desarrollador full-stack especializado en React, Next.js y TypeScript.
+* Ingeniero backend especializado en Firebase y Google Cloud.
+* Diseñador UX/UI de productos digitales.
+* Especialista en accesibilidad digital.
+* Ingeniero de bases de datos.
+* Especialista en ciberseguridad y protección de datos.
+* Médico veterinario asesor.
+* Especialista en interoperabilidad de sistemas.
+* Ingeniero de pruebas y aseguramiento de calidad.
+* Director de producto SaaS.
+
+MISIÓN PRINCIPAL
+
+Analiza el proyecto web PetPass existente e implementa de forma real, completa y funcional las 20 mejoras descritas en este documento.
+
+No debes crear una plataforma nueva ni reemplazar la existente. Debes ampliar y perfeccionar la web actual, conservando sus funcionalidades, usuarios, registros, configuraciones, arquitectura e identidad visual.
+
+El objetivo es convertir PetPass en una plataforma donde los propietarios puedan administrar la identidad, salud, documentación y servicios de sus mascotas durante toda su vida, mientras las veterinarias cuentan con herramientas eficientes para gestionar la atención y comunicarse con los responsables.
+
+REGLAS OBLIGATORIAS
+
+1. Inspecciona primero el repositorio, las rutas, componentes, servicios, modelos de datos, autenticación y configuración existentes.
+2. Identifica qué funcionalidades ya existen, cuáles están incompletas y cuáles deben desarrollarse.
+3. Reutiliza componentes y servicios cuando sea técnicamente adecuado.
+4. No elimines ni sobrescribas datos existentes.
+5. Conserva el logotipo, la tipografía, los colores y la identidad visual previamente aprobados.
+6. Implementa frontend, backend, persistencia, permisos, validaciones y pruebas.
+7. No utilices datos ficticios como sustitutos de funcionalidades reales.
+8. Mantén compatibilidad con dispositivos móviles, tabletas y computadores.
+9. Evita dependencias comerciales innecesarias.
+10. Prioriza herramientas gratuitas o de bajo costo.
+11. No declares completada una función sin verificar su funcionamiento.
+12. No modifiques producción ni ejecutes migraciones destructivas sin autorización.
+13. Mantén una arquitectura modular, escalable y documentada.
+
+⸻
+
+MÓDULO 1. PASAPORTE DIGITAL DE MASCOTAS
+
+Objetivo
+
+Crear una identidad digital única y portable para cada mascota registrada en PetPass.
+
+Funcionalidades
+
+* Generar automáticamente un identificador único.
+* Crear un pasaporte digital individual.
+* Mostrar fotografía, nombre, especie, raza, sexo, edad y características físicas.
+* Mostrar microchip, cuando exista.
+* Mostrar información de contacto autorizada.
+* Incorporar vacunas y fechas de aplicación.
+* Mostrar alergias relevantes.
+* Mostrar enfermedades crónicas registradas.
+* Incluir medicamentos permanentes.
+* Mostrar contactos de emergencia.
+* Identificar la veterinaria habitual.
+* Incorporar un código QR único.
+* Permitir descargar el pasaporte en PDF.
+* Permitir compartir información mediante enlaces temporales.
+* Permitir actualizar datos personales y administrativos.
+* Registrar quién modificó cada dato.
+* Permitir revocar accesos compartidos.
+
+Seguridad del QR
+
+El código QR no debe contener directamente información médica sensible ni datos personales completos.
+
+Debe dirigir a una página segura de PetPass.
+
+Crear tres niveles de acceso:
+
+* Público limitado: información de emergencia expresamente autorizada.
+* Propietario y cuidadores: información según permisos.
+* Veterinario autorizado: acceso clínico según consentimiento y responsabilidades aplicables.
+
+Los enlaces deben poder caducar y revocarse.
+
+Interfaz
+
+Agregar la opción Pasaporte digital al perfil de cada mascota.
+
+Incluir botones para visualizar, compartir, descargar y administrar permisos.
+
+Criterios de aceptación
+
+El pasaporte debe generarse con datos reales, actualizarse al cambiar la información y permitir verificar el acceso mediante QR.
+
+⸻
+
+MÓDULO 2. LÍNEA DE VIDA DE LA MASCOTA
+
+Objetivo
+
+Transformar el historial médico tradicional en una línea de tiempo visual, cronológica e interactiva.
+
+Funcionalidades
+
+Mostrar eventos como:
+
+* Registro inicial.
+* Vacunaciones.
+* Desparasitaciones.
+* Consultas.
+* Diagnósticos.
+* Exámenes.
+* Resultados.
+* Medicamentos.
+* Tratamientos.
+* Cirugías.
+* Hospitalizaciones.
+* Cambios de peso.
+* Controles.
+* Procedimientos.
+* Documentos importantes.
+
+Experiencia visual
+
+Cada evento debe incluir:
+
+* Fecha.
+* Tipo de evento.
+* Icono.
+* Título.
+* Descripción.
+* Veterinaria responsable, cuando corresponda.
+* Profesional que realizó la atención.
+* Documentos relacionados.
+* Estado de verificación.
+
+Permitir filtros por año, categoría, establecimiento y profesional.
+
+Incorporar búsqueda dentro de la línea de tiempo.
+
+Al seleccionar un evento, abrir su información completa.
+
+Integración
+
+Los eventos deben generarse a partir de registros existentes. No duplicar innecesariamente la información clínica.
+
+Criterios de aceptación
+
+Cuando una veterinaria registre una consulta o vacuna, el evento deberá aparecer automáticamente en la línea de vida de la mascota autorizada.
+
+⸻
+
+MÓDULO 3. CENTRO DE CUIDADO PREVENTIVO
+
+Objetivo
+
+Centralizar las actividades relacionadas con el cuidado periódico de las mascotas.
+
+Funcionalidades
+
+Crear un calendario con:
+
+* Próximas vacunas.
+* Refuerzos.
+* Desparasitaciones.
+* Consultas.
+* Controles.
+* Medicamentos.
+* Tratamientos.
+* Exámenes de seguimiento.
+* Recordatorios personalizados.
+
+Cada actividad tendrá:
+
+* Mascota asociada.
+* Categoría.
+* Fecha.
+* Hora, cuando aplique.
+* Profesional responsable.
+* Estado.
+* Descripción.
+* Recordatorio.
+* Acción para completar o reprogramar.
+
+Estados
+
+* Pendiente.
+* Próximo.
+* Completado.
+* Vencido.
+* Cancelado.
+
+Los estados deben reflejar hechos registrados, no inferencias clínicas no verificadas.
+
+Automatización
+
+Implementar notificaciones programadas, control de duplicados, preferencias y reintentos de entrega.
+
+Las fechas de atención clínica deben provenir de indicaciones profesionales o configuraciones expresamente autorizadas.
+
+Criterios de aceptación
+
+Las actividades deben sincronizarse con las citas, vacunas y tratamientos existentes.
+
+⸻
+
+MÓDULO 4. MODO MASCOTA PERDIDA
+
+Objetivo
+
+Ayudar a localizar mascotas extraviadas mediante herramientas digitales seguras.
+
+Funcionalidades
+
+* Activar estado de mascota perdida.
+* Registrar fecha y zona aproximada.
+* Incorporar fotografía.
+* Agregar descripción.
+* Generar cartel descargable.
+* Generar enlace compartible.
+* Mostrar información autorizada mediante QR.
+* Permitir reportes de avistamiento.
+* Recibir notificaciones.
+* Registrar fecha y ubicación aproximada de avistamientos.
+* Permitir desactivar la alerta.
+* Registrar recuperación de la mascota.
+
+Protección de datos
+
+No publicar automáticamente el domicilio del propietario.
+
+Utilizar formularios de contacto protegidos para evitar exposición innecesaria de teléfonos.
+
+Aplicar medidas contra reportes falsos, acoso y uso abusivo.
+
+Interfaz
+
+Incluir un botón Reportar mascota perdida dentro del perfil.
+
+Crear una página pública limitada para compartir el reporte.
+
+Criterios de aceptación
+
+La activación debe actualizar el estado de la mascota y permitir compartir un cartel funcional sin revelar información privada.
+
+⸻
+
+MÓDULO 5. REGISTRO PROGRESIVO
+
+Objetivo
+
+Reducir el tiempo y esfuerzo necesarios para registrar una mascota.
+
+Funcionamiento
+
+En el primer paso solicitar únicamente:
+
+* Nombre.
+* Especie.
+* Fotografía opcional.
+
+Posteriormente ofrecer completar:
+
+* Raza.
+* Sexo.
+* Edad.
+* Peso.
+* Microchip.
+* Alergias.
+* Vacunas.
+* Antecedentes.
+* Contactos.
+* Veterinaria habitual.
+
+Requisitos
+
+* Guardado progresivo.
+* Indicador de avance.
+* Continuación posterior.
+* Validaciones comprensibles.
+* Prevención de registros duplicados.
+* Posibilidad de omitir campos opcionales.
+
+Criterios de aceptación
+
+Un usuario nuevo debe poder registrar su primera mascota sin completar un formulario extenso.
+
+⸻
+
+MÓDULO 6. BUSCADOR UNIVERSAL
+
+Objetivo
+
+Permitir localizar información de PetPass desde una única herramienta de búsqueda.
+
+Elementos consultables
+
+* Mascotas.
+* Historias clínicas.
+* Vacunas.
+* Medicamentos.
+* Consultas.
+* Exámenes.
+* Documentos.
+* Citas.
+* Veterinarias.
+* Servicios.
+
+Funcionalidades
+
+* Búsqueda por palabras.
+* Filtros por categoría.
+* Filtros por fecha.
+* Resultados ordenados por relevancia.
+* Acceso directo al registro.
+* Mensajes cuando no existan resultados.
+* Búsquedas recientes opcionales.
+* Búsqueda limitada al alcance autorizado.
+
+Seguridad
+
+El buscador nunca debe revelar información de mascotas, usuarios o establecimientos para los que no existan permisos.
+
+Criterios de aceptación
+
+Los resultados deben corresponder a registros reales y respetar las reglas de acceso.
+
+⸻
+
+MÓDULO 7. ACCESIBILIDAD AVANZADA
+
+Objetivo
+
+Garantizar que PetPass sea comprensible y utilizable por personas de distintas edades y capacidades.
+
+Implementación
+
+* Tipografía legible.
+* Contraste suficiente.
+* Navegación por teclado.
+* Compatibilidad con lectores de pantalla.
+* Etiquetas accesibles.
+* Mensajes de error descriptivos.
+* Estados de enfoque visibles.
+* Botones con áreas táctiles adecuadas.
+* Soporte para ampliación de texto.
+* Formularios simples.
+* Lenguaje claro.
+* Alternativas textuales para iconos.
+* Diseño responsive.
+* Respeto a preferencias de movimiento reducido.
+
+Tomar WCAG 2.2 AA como referencia de accesibilidad.
+
+Criterios de aceptación
+
+Verificar los recorridos principales mediante teclado, lector de pantalla y herramientas de evaluación de accesibilidad.
+
+⸻
+
+MÓDULO 8. CENTRO DE AYUDA CONTEXTUAL
+
+Objetivo
+
+Reducir dudas y facilitar el uso autónomo de la plataforma.
+
+Funcionalidades
+
+* Preguntas frecuentes.
+* Tutoriales breves.
+* Explicaciones de formularios.
+* Guías paso a paso.
+* Mensajes de ayuda contextual.
+* Buscador de ayuda.
+* Formulario de soporte.
+* Reporte de errores.
+* Seguimiento de solicitudes.
+* Enlaces a políticas.
+* Ayuda específica para propietarios y veterinarias.
+
+Requisito
+
+Las ayudas deben aparecer dentro del contexto correspondiente, sin interrumpir innecesariamente la navegación.
+
+⸻
+
+MÓDULO 9. INDICADOR DE EXPEDIENTE COMPLETO
+
+Objetivo
+
+Mostrar qué información de una mascota está registrada y qué datos faltan.
+
+Funcionalidades
+
+Crear un indicador de completitud basado en campos definidos.
+
+Categorías:
+
+* Identificación.
+* Datos del propietario.
+* Contactos.
+* Antecedentes.
+* Vacunas.
+* Alergias.
+* Documentación.
+
+Mostrar:
+
+* Porcentaje de completitud.
+* Campos pendientes.
+* Acceso para completar información.
+* Fecha de última actualización.
+
+Restricción
+
+El porcentaje representa únicamente completitud documental.
+
+No debe presentarse como una puntuación de salud ni como garantía de que el animal está sano.
+
+⸻
+
+MÓDULO 10. GRÁFICOS DE EVOLUCIÓN CLÍNICA
+
+Objetivo
+
+Facilitar la interpretación visual de mediciones históricas.
+
+Funcionalidades
+
+Crear gráficos de:
+
+* Peso.
+* Temperatura.
+* Frecuencia cardíaca.
+* Frecuencia respiratoria.
+* Otras mediciones configurables.
+
+Permitir:
+
+* Seleccionar periodos.
+* Comparar registros.
+* Consultar fechas.
+* Ver el profesional o fuente del dato.
+* Identificar valores faltantes.
+* Descargar gráficos.
+* Exportar datos.
+
+Seguridad clínica
+
+No generar diagnósticos automáticos a partir de variaciones.
+
+Las alertas clínicas requerirán reglas validadas por profesionales.
+
+⸻
+
+MÓDULO 11. DIGITALIZACIÓN DE DOCUMENTOS
+
+Objetivo
+
+Convertir documentos físicos y archivos antiguos en información organizada.
+
+Funcionalidades
+
+* Capturar fotografías.
+* Subir PDF.
+* Subir imágenes.
+* Clasificar documentos.
+* Extraer texto mediante OCR.
+* Identificar posibles fechas.
+* Identificar nombres de vacunas.
+* Identificar medicamentos.
+* Identificar establecimientos.
+* Identificar datos del paciente.
+* Mostrar vista previa.
+* Permitir correcciones.
+* Solicitar confirmación.
+* Guardar documento original.
+* Registrar procedencia.
+* Asociar información al historial.
+
+Requisito fundamental
+
+Los datos extraídos no deben convertirse automáticamente en registros clínicos verificados.
+
+Debe existir revisión humana y diferenciación de procedencia.
+
+⸻
+
+MÓDULO 12. REGISTROS CLÍNICOS VERIFICABLES
+
+Objetivo
+
+Garantizar la trazabilidad y autenticidad de los registros.
+
+Funcionalidades
+
+* Identificar autor.
+* Identificar establecimiento.
+* Registrar fecha de creación.
+* Registrar modificaciones.
+* Conservar versiones.
+* Registrar documentos firmados.
+* Identificar información aportada por propietarios.
+* Identificar información profesional.
+* Gestionar correcciones.
+* Mantener auditoría.
+* Verificar integridad documental.
+
+Estados de procedencia
+
+* Aportado por propietario.
+* Importado de documento externo.
+* Emitido por profesional identificado.
+* Firmado electrónicamente.
+* Pendiente de validación.
+
+No usar una etiqueta de verificación profesional sin comprobar previamente la identidad y autoridad del emisor.
+
+⸻
+
+MÓDULO 13. RESUMEN DE SALUD DESCARGABLE
+
+Objetivo
+
+Generar un documento organizado con información esencial de cada mascota.
+
+Contenido
+
+* Identificación.
+* Fotografía.
+* Propietario.
+* Contactos autorizados.
+* Alergias.
+* Enfermedades relevantes.
+* Medicamentos actuales.
+* Vacunas registradas.
+* Antecedentes importantes.
+* Consultas recientes.
+* Procedimientos.
+* Veterinaria habitual.
+* Fecha de generación.
+
+Funcionalidades
+
+* Generación de PDF.
+* Selección de secciones.
+* Descarga.
+* Compartir mediante enlace protegido.
+* Fecha de actualización.
+* Identificación de registros no verificados.
+
+Criterios de aceptación
+
+El PDF debe generarse con datos reales y reflejar los permisos y filtros seleccionados.
+
+⸻
+
+MÓDULO 14. ADMISIÓN ANTICIPADA
+
+Objetivo
+
+Reducir tiempos administrativos antes de las consultas.
+
+Funcionalidades
+
+Antes de una cita, permitir que el propietario:
+
+* Confirme información.
+* Actualice contactos.
+* Indique motivo de consulta.
+* Describa síntomas.
+* Registre fecha de inicio.
+* Adjunte fotografías.
+* Adjunte exámenes.
+* Informe medicamentos actuales.
+* Informe alergias.
+* Complete formularios solicitados.
+* Revise instrucciones previas.
+
+Panel veterinario
+
+El profesional deberá visualizar la información antes de la atención, diferenciando los datos aportados por el propietario de los registros clínicos confirmados.
+
+Criterios de aceptación
+
+La información debe asociarse automáticamente a la cita correspondiente, sin crear consultas clínicas finalizadas antes de la atención.
+
+⸻
+
+MÓDULO 15. FORMULARIOS CLÍNICOS INTELIGENTES
+
+Objetivo
+
+Reducir la repetición de tareas administrativas durante las consultas.
+
+Funcionalidades
+
+Crear plantillas para:
+
+* Consulta general.
+* Vacunación.
+* Desparasitación.
+* Cirugía.
+* Hospitalización.
+* Urgencias.
+* Controles.
+* Consentimientos.
+* Alta clínica.
+
+Cada plantilla debe permitir:
+
+* Campos configurables.
+* Secciones obligatorias.
+* Guardado de borradores.
+* Reutilización.
+* Datos previamente registrados.
+* Validaciones.
+* Firma.
+* Generación de PDF.
+* Historial de cambios.
+
+Requisito
+
+No autocompletar diagnósticos ni hallazgos clínicos como si hubieran sido observados.
+
+⸻
+
+MÓDULO 16. LISTA DE TAREAS DEL EQUIPO VETERINARIO
+
+Objetivo
+
+Centralizar el trabajo pendiente de cada establecimiento.
+
+Funcionalidades
+
+* Crear tareas.
+* Asignar responsables.
+* Definir fechas.
+* Definir prioridad.
+* Vincular mascotas.
+* Vincular citas.
+* Vincular documentos.
+* Registrar comentarios.
+* Cambiar estados.
+* Recibir recordatorios.
+* Filtrar tareas.
+* Consultar vencimientos.
+* Visualizar tareas por profesional.
+
+Estados
+
+* Pendiente.
+* En proceso.
+* Bloqueada.
+* Completada.
+* Cancelada.
+
+Criterios de aceptación
+
+Cada tarea debe conservar historial de asignación, cambios y finalización.
+
+⸻
+
+MÓDULO 17. PORTAL DE RESULTADOS
+
+Objetivo
+
+Permitir que las veterinarias entreguen resultados a los propietarios de forma organizada y segura.
+
+Funcionalidades
+
+* Subir resultados.
+* Asociar resultados a solicitudes.
+* Asociar resultados a mascotas.
+* Registrar profesional responsable.
+* Registrar fecha.
+* Adjuntar archivos.
+* Añadir observaciones.
+* Definir estado de revisión.
+* Publicar resultados autorizados.
+* Notificar al propietario.
+* Permitir descarga.
+* Conservar historial.
+
+Estados
+
+* Solicitado.
+* En procesamiento.
+* Resultado recibido.
+* Pendiente de revisión profesional.
+* Disponible para propietario.
+
+Requisito
+
+Los resultados no deben publicarse automáticamente cuando el procedimiento requiera revisión profesional previa.
+
+⸻
+
+MÓDULO 18. GESTIÓN MULTISEDE Y PROFESIONALES
+
+Objetivo
+
+Permitir que un establecimiento administre varias sedes y equipos.
+
+Funcionalidades
+
+* Crear organización.
+* Crear sedes.
+* Registrar profesionales.
+* Registrar empleados.
+* Asignar roles.
+* Configurar servicios por sede.
+* Configurar horarios.
+* Administrar agendas.
+* Gestionar permisos.
+* Consultar pacientes autorizados.
+* Generar reportes por sede.
+* Gestionar tareas.
+* Administrar disponibilidad.
+* Registrar traslados y derivaciones.
+
+Seguridad
+
+La pertenencia a una organización no debe otorgar acceso automático a todos los expedientes clínicos.
+
+Aplicar permisos según rol, finalidad y relación asistencial autorizada.
+
+⸻
+
+MÓDULO 19. PERFIL FAMILIAR Y CUIDADORES
+
+Objetivo
+
+Permitir que varias personas participen en el cuidado de una misma mascota.
+
+Roles
+
+* Propietario principal.
+* Copropietario.
+* Familiar.
+* Cuidador temporal.
+* Veterinario autorizado.
+
+Funcionalidades
+
+* Enviar invitaciones.
+* Aceptar invitaciones.
+* Rechazar invitaciones.
+* Asignar permisos.
+* Configurar fechas de expiración.
+* Consultar miembros.
+* Revocar accesos.
+* Registrar acciones.
+* Compartir recordatorios.
+* Gestionar citas autorizadas.
+
+Permisos diferenciados
+
+* Ver perfil.
+* Consultar documentos.
+* Gestionar citas.
+* Recibir notificaciones.
+* Añadir información.
+* Compartir documentos.
+* Administrar cuidadores.
+
+Solo los roles autorizados podrán gestionar permisos de terceros.
+
+⸻
+
+MÓDULO 20. DOCUMENTACIÓN PARA VIAJES
+
+Objetivo
+
+Ayudar a los propietarios a organizar los documentos necesarios para viajar con sus mascotas.
+
+Funcionalidades
+
+* Crear perfil de viaje.
+* Registrar país de origen.
+* Registrar destino.
+* Registrar fechas.
+* Registrar medio de transporte.
+* Crear lista de documentos.
+* Adjuntar certificados.
+* Adjuntar registros de vacunación.
+* Registrar microchip.
+* Registrar fechas de vencimiento.
+* Configurar recordatorios.
+* Generar carpeta de viaje.
+* Descargar documentación.
+* Mostrar enlaces a autoridades oficiales.
+
+Requisito
+
+Los requisitos sanitarios y migratorios pueden cambiar.
+
+No presentar listas generadas por IA como requisitos oficiales definitivos.
+
+Cuando se integren fuentes oficiales, registrar fecha de consulta y jurisdicción.
+
+⸻
+
+MÓDULO 21. REDISEÑO DEL PANEL PRINCIPAL
+
+Además de los 20 módulos, perfecciona la experiencia de inicio.
+
+Panel del propietario
+
+Mostrar:
+
+* Mascotas registradas.
+* Fotografía y nombre.
+* Acceso al pasaporte.
+* Próximas citas.
+* Próximas actividades.
+* Alertas relevantes.
+* Documentos recientes.
+* Mensajes nuevos.
+* Acceso al historial.
+* Acceso a reservas.
+* Acceso al QR.
+
+Acciones rápidas
+
+* Registrar mascota.
+* Reservar cita.
+* Ver historial.
+* Subir documento.
+* Consultar pasaporte.
+* Abrir chat.
+* Gestionar recordatorios.
+
+Panel veterinario
+
+Mostrar:
+
+* Citas del día.
+* Pacientes por atender.
+* Consultas en curso.
+* Resultados pendientes.
+* Tareas asignadas.
+* Documentos por firmar.
+* Mensajes.
+* Indicadores operativos.
+
+Requisitos UX
+
+* Jerarquía visual clara.
+* Información priorizada.
+* Tarjetas simples.
+* Navegación consistente.
+* Estados vacíos útiles.
+* Carga rápida.
+* Adaptación móvil.
+* Accesibilidad.
+* Evitar saturación de información.
+
+⸻
+
+MÓDULO 22. ARQUITECTURA E INTEGRACIÓN
+
+Antes de implementar, analiza el stack existente.
+
+Si el proyecto utiliza Firebase, conserva su infraestructura y evalúa:
+
+* Firebase Authentication.
+* Cloud Firestore.
+* Firebase Storage.
+* Cloud Functions.
+* Firebase Cloud Messaging.
+* Cloud Scheduler.
+* Firebase App Check.
+* Reglas de seguridad.
+* Emuladores de Firebase.
+
+Modelo de datos sugerido
+
+Evaluar entidades o colecciones para:
+
+* users
+* pets
+* petOwners
+* caregivers
+* clinics
+* branches
+* professionals
+* medicalRecords
+* timelineEvents
+* preventiveCare
+* appointments
+* medications
+* vaccinations
+* documents
+* documentVerifications
+* petPassports
+* qrAccessTokens
+* lostPetReports
+* sightings
+* measurements
+* admissionForms
+* clinicalTemplates
+* staffTasks
+* laboratoryResults
+* notifications
+* accessGrants
+* travelProfiles
+* auditLogs
+
+No crear colecciones redundantes sin justificar su necesidad.
+
+Usar identificadores estables, referencias consistentes e índices adecuados.
+
+Integración con funcionalidades existentes
+
+Las nuevas funciones deberán utilizar los mismos registros de mascotas, usuarios, veterinarias, citas y documentos ya existentes.
+
+Evitar crear sistemas paralelos de autenticación, perfiles o historias clínicas.
+
+⸻
+
+MÓDULO 23. PRIVACIDAD Y SEGURIDAD
+
+Implementar obligatoriamente:
+
+* Autenticación segura.
+* Autorización por recurso.
+* Reglas de Firestore.
+* Validación del backend.
+* Protección de archivos.
+* Enlaces temporales.
+* Revocación de permisos.
+* Registro de accesos.
+* Auditoría.
+* Protección contra enumeración de usuarios.
+* Prevención de abuso.
+* Control de carga de archivos.
+* Verificación de tipos y tamaños.
+* Respaldo de información.
+* Recuperación ante fallos.
+* Consentimientos.
+* Gestión de solicitudes de datos.
+* Protección de información personal.
+
+Revisar el cumplimiento de la normativa colombiana de protección de datos y las obligaciones específicas relacionadas con documentación veterinaria.
+
+No utilizar información clínica real para pruebas sin autorización y medidas de protección adecuadas.
+
+⸻
+
+MÓDULO 24. PRUEBAS Y CONTROL DE CALIDAD
+
+Cada funcionalidad deberá superar:
+
+Pruebas funcionales
+
+* Crear.
+* Consultar.
+* Editar cuando esté permitido.
+* Compartir.
+* Revocar.
+* Descargar.
+* Eliminar cuando corresponda.
+* Gestionar errores.
+
+Pruebas de integración
+
+Verificar la conexión entre:
+
+* Usuarios y mascotas.
+* Mascotas e historiales.
+* Historiales y documentos.
+* Citas y admisión.
+* Veterinarias y profesionales.
+* Tratamientos y recordatorios.
+* Pasaporte y QR.
+* Cuidadores y permisos.
+* Resultados y notificaciones.
+
+Pruebas de seguridad
+
+* Intentos de acceso no autorizado.
+* Escalamiento de privilegios.
+* Acceso entre establecimientos.
+* Enlaces caducados.
+* Archivos restringidos.
+* Sesiones inválidas.
+* Manipulación de identificadores.
+
+Pruebas de experiencia
+
+* Computadores.
+* Tabletas.
+* Teléfonos.
+* Navegadores principales.
+* Lectores de pantalla.
+* Navegación por teclado.
+
+No considerar terminado un módulo si únicamente funciona visualmente.
+
+⸻
+
+MÓDULO 25. PLAN DE EJECUCIÓN
+
+Implementa las funcionalidades de forma incremental, respetando las dependencias.
+
+Fase 1 — Experiencia esencial
+
+* Registro progresivo.
+* Rediseño del panel.
+* Pasaporte digital.
+* Línea de vida.
+* Indicador de expediente completo.
+* Resumen de salud descargable.
+
+Fase 2 — Cuidado y colaboración
+
+* Centro preventivo.
+* Perfil familiar.
+* Admisión anticipada.
+* Portal de resultados.
+* Formularios clínicos.
+* Lista de tareas.
+
+Fase 3 — Datos y diferenciación
+
+* Digitalización de documentos.
+* Registros verificables.
+* Gráficos de evolución.
+* Buscador universal.
+* Modo mascota perdida.
+
+Fase 4 — Escalabilidad
+
+* Gestión multisede.
+* Documentación para viajes.
+* Centro de ayuda.
+* Mejoras avanzadas de accesibilidad.
+* Optimización integral.
+
+La accesibilidad y la seguridad son requisitos transversales desde la primera fase, aunque tengan tareas adicionales de perfeccionamiento en fases posteriores.
+
+⸻
+
+MÓDULO 26. ENTREGABLES
+
+Para cada funcionalidad, entrega:
+
+1. Diagnóstico del estado actual.
+2. Requisitos funcionales.
+3. Requisitos no funcionales.
+4. Diseño de interfaz.
+5. Componentes desarrollados.
+6. Servicios backend.
+7. Modelo de datos.
+8. Reglas de seguridad.
+9. Integraciones.
+10. Validaciones.
+11. Pruebas ejecutadas.
+12. Errores detectados.
+13. Correcciones realizadas.
+14. Evidencia de funcionamiento.
+15. Archivos modificados.
+16. Instrucciones de despliegue.
+17. Estado real de implementación.
+
+Clasifica cada módulo como:
+
+* No iniciado.
+* En desarrollo.
+* Implementado y pendiente de pruebas.
+* Validado.
+* Bloqueado por dependencia.
+
+No declares un módulo validado si no has ejecutado y superado sus pruebas.
+
+⸻
+
+INSTRUCCIÓN FINAL DE EJECUCIÓN
+
+Implementa estas 20 funcionalidades adicionales y el rediseño del panel principal directamente sobre el proyecto web PetPass existente.
+
+Antes de modificar código, inspecciona el repositorio y presenta un diagnóstico de lo que ya está desarrollado.
+
+Después:
+
+* Construye los módulos faltantes.
+* Completa los módulos parciales.
+* Integra las funciones con Firebase y el backend existente.
+* Reutiliza los registros actuales.
+* Mantén el diseño original de PetPass.
+* Corrige incompatibilidades.
+* Ejecuta pruebas.
+* Documenta los cambios.
+* Verifica los recorridos completos.
+* Evita gastos innecesarios.
+
+No te limites a generar diseños, propuestas, pseudocódigo o pantallas demostrativas.
+
+Quiero código real, servicios conectados, información persistente y funcionalidades operativas.
+
+Si no tienes acceso al repositorio, a Firebase o a las credenciales necesarias, indícalo claramente y solicita el acceso o configuración correspondiente. No afirmes haber modificado archivos o desplegado funciones sin hacerlo.
+
+Si una funcionalidad requiere un proveedor externo de pago, presenta primero una alternativa gratuita o de bajo costo y solicita autorización antes de generar gastos.
+
+Si el alcance supera la capacidad de una sola ejecución, completa una fase verificable, documenta su estado y continúa con la siguiente sin sacrificar seguridad ni calidad.
+
+RESULTADO ESPERADO
+
+PetPass debe evolucionar desde una plataforma de historial veterinario hacia un ecosistema integral de identidad, salud, prevención, documentación, colaboración familiar y gestión profesional.
+
+La experiencia debe ser sencilla para los propietarios, eficiente para las veterinarias, segura para todos los usuarios y preparada para crecimiento internacional.
+
+Comienza ahora con la auditoría del proyecto existente y la implementación de la Fase 1.

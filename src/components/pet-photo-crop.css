@@ -1,0 +1,296 @@
+/* Scoped styles for live photo preview and interactive crop tool inside PetPhotoUploadModal. */
+
+.pet-crop-workspace {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--border-card);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+}
+
+.pet-crop-stage-wrap {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.pet-crop-frame {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0f172a;
+  border: 2px solid var(--btn-primary-bg);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+}
+
+.pet-crop-frame.is-dragging {
+  cursor: grabbing;
+}
+
+.pet-crop-frame:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pet-crop-img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.pet-crop-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pet-crop-grid-lines {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.28) 1px, transparent 1px);
+  background-size: 33.333% 33.333%;
+  background-position: -1px -1px;
+}
+
+.pet-crop-circle-guide {
+  position: absolute;
+  inset: 6px;
+  border-radius: 999px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.26);
+}
+
+.pet-crop-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pet-crop-side {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pet-crop-live-previews {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-card);
+}
+
+.pet-crop-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid var(--border-card);
+}
+
+.pet-crop-thumb.is-square {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.pet-crop-thumb.is-round {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+}
+
+.pet-crop-live-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pet-crop-live-meta strong {
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.pet-crop-live-meta small {
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
+.pet-crop-control-group {
+  display: grid;
+  gap: 6px;
+}
+
+.pet-crop-zoom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pet-crop-zoom-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.pet-crop-icon-btn {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pet-crop-icon-btn:hover:not(:disabled) {
+  border-color: var(--btn-primary-bg);
+  background: var(--bg-hero);
+}
+
+.pet-crop-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pet-crop-icon-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pet-crop-slider {
+  width: 100%;
+  accent-color: var(--btn-primary-bg);
+  cursor: pointer;
+}
+
+.pet-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pet-crop-actions .pp-btn {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 560px) {
+  .pet-crop-workspace {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 10px;
+  }
+
+  .pet-crop-side {
+    width: 100%;
+  }
+
+  .pet-crop-frame {
+    width: 224px;
+    height: 224px;
+  }
+}
+
+.pet-live-preview-container {
+  display: grid;
+  gap: 10px;
+}
+
+.pet-live-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pet-live-preview-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.pet-live-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.pet-live-preview-badge.is-pending {
+  border-color: var(--btn-primary-bg);
+  color: var(--accent-text);
+  background: var(--bg-hero);
+}
+
+.pet-live-instant-box {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+
+.pet-live-instant-img {
+  width: 180px;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 12px;
+  opacity: 0.75;
+}
+
+.pet-live-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-card);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.pet-live-file-meta {
+  font-size: 0.76rem;
+  color: var(--accent-text);
+  font-weight: 600;
+}

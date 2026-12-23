@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test';
+
+test('Intelligent Workflow: patient continuity and isolation between clinical forms', async ({page}) => {
+  await page.goto('/');
+  await page.locator('#launchVetDemoBtn').click();
+  const context = page.locator('.zds-clinical-context');
+  const patient = context.getByLabel('Cambiar paciente');
+  const tools = context.getByRole('navigation',{name:'Herramientas del paciente'});
+  await patient.selectOption('demo_pet_luna');
+  await tools.getByRole('button',{name:'Prescripción',exact:true}).click();
+  await expect(page.locator('#zvRxTitle')).toBeVisible();
+  await expect(patient).toHaveValue('demo_pet_luna');
+  const medication = page.getByLabel('Medicamento comercial o genérico');
+  await medication.fill('Dato sintético de Luna');
+  await patient.selectOption('demo_pet_milo');
+  await expect(medication).toHaveValue('');
+  await expect(patient).toHaveValue('demo_pet_milo');
+  await tools.getByRole('button',{name:'Exámenes',exact:true}).click();
+  await expect(page.locator('#zvLabTitle')).toBeVisible();
+  await expect(patient).toHaveValue('demo_pet_milo');
+  const interpretation = page.getByLabel('Interpretación clínica');
+  await interpretation.fill('Observación sintética de Milo');
+  await patient.selectOption('demo_pet_luna');
+  await expect(interpretation).toHaveValue('');
+  await tools.getByRole('button',{name:'Seguimiento',exact:true}).click();
+  await expect(page.locator('#zvFollowTitle')).toBeVisible();
+  await expect(patient).toHaveValue('demo_pet_luna');
+  await tools.getByRole('button',{name:'Consulta',exact:true}).click();
+  await expect(patient).toHaveValue('demo_pet_luna');
+  const geometry = await page.evaluate(() => ({scroll:document.documentElement.scrollWidth,width:innerWidth}));
+  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
+});

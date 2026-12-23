@@ -1,0 +1,83 @@
+.owner-floating-chat {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 10px);
+  inline-size: min(480px, calc(100vw - 2 * max(12px, env(safe-area-inset-right, 0px))));
+  max-block-size: min(680px, calc(100dvh - 156px - env(safe-area-inset-top, 0px)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color, #83979d);
+  border-radius: 20px;
+  background: #f8fbfa;
+  box-shadow: 0 14px 44px rgb(11 28 36 / .25), inset 0 1px 0 rgb(255 255 255 / .65);
+}
+
+.owner-floating-chat[hidden] { display: none; }
+
+.dark .owner-floating-chat { background: #182735; }
+
+.owner-floating-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px 6px 16px;
+  border-block-end: 1px solid var(--border-color, #83979d);
+}
+
+.owner-floating-chat-header h2 { margin: 0; font-size: 1rem; font-weight: 750; min-inline-size: 0; }
+.owner-floating-chat-header h2:focus { outline: none; }
+.owner-floating-chat-minimize {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  flex: none;
+}
+
+.owner-floating-chat-body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.owner-floating-chat .direct-chat-shell.is-compact {
+  min-inline-size: 0;
+  padding: clamp(8px, 2.5vw, 14px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
+  .owner-floating-chat {
+    background: rgb(248 251 250 / .91);
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+    backdrop-filter: blur(14px) saturate(120%);
+  }
+  .dark .owner-floating-chat { background: rgb(24 39 53 / .92); }
+  .owner-floating-chat .direct-chat-shell.is-compact { background: transparent; }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .owner-floating-chat, .dark .owner-floating-chat {
+    background: #f8fbfa;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dark .owner-floating-chat { background: #182735; }
+}
+
+@media (forced-colors: active) {
+  .owner-floating-chat, .dark .owner-floating-chat {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

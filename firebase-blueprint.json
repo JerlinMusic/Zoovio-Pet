@@ -1,0 +1,1487 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile and portal preference for a Zoovio Pet user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "preferredPortal": { "type": "string", "enum": ["owner", "vet"] },
+        "pilotInviteCodeHint": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "photoURL", "preferredPortal", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly owner-only PII document isolating user email and phone.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "Clinic": {
+      "title": "Clinic",
+      "description": "Veterinary clinic workspace registered in Zoovio Pet for appointments and chat.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "specialty": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "hours": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "clinicContact": { "type": "string", "maxLength": 60 },
+        "vetName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "specialty", "address", "city", "hours", "clinicContact", "vetName", "avatarUrl", "isActive", "createdAt", "updatedAt"]
+    },
+    "Pet": {
+      "title": "Pet",
+      "description": "Core profile of a pet owned by a family.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "species": { "type": "string", "enum": ["Perro", "Gato", "Conejo", "Otro"] },
+        "breed": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "birthDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "weightKg": { "type": "number" },
+        "sex": { "type": "string", "enum": ["Hembra", "Macho"] },
+        "microchip": { "type": "string", "maxLength": 40 },
+        "neutered": { "type": "boolean" },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "emergencyContact": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "species", "breed", "birthDate", "weightKg", "sex", "microchip", "neutered", "photoUrl", "emergencyContact", "notes", "createdAt", "updatedAt"]
+    },
+    "MedicalRecord": {
+      "title": "MedicalRecord",
+      "description": "Chronological clinical entry (vaccine, allergy, medication, or consultation) for a pet.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "vacuna",
+            "desparasitacion",
+            "alergia",
+            "medicamento",
+            "tratamiento",
+            "consulta",
+            "diagnostico",
+            "examen",
+            "resultado",
+            "cirugia",
+            "hospitalizacion",
+            "control",
+            "procedimiento"
+          ]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "date": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "clinicOrVet": { "type": "string", "maxLength": 100 },
+        "severityOrDose": { "type": "string", "maxLength": 100 },
+        "nextDueDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["vigente", "pendiente", "completado", "critico"] },
+        "notes": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["petId", "ownerId", "category", "title", "date", "clinicOrVet", "severityOrDose", "nextDueDate", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "PetDocument": {
+      "title": "PetDocument",
+      "description": "Stored document or pending document checklist item (vaccination card photo, prescription, lab PDF).",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "docType": { "type": "string", "enum": ["carne_vacunas", "formula", "laboratorio", "resumen_atencion", "otro"] },
+        "availability": { "type": "string", "enum": ["disponible", "pendiente_solicitar", "pendiente_recibir"] },
+        "date": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "clinicSource": { "type": "string", "maxLength": 100 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "fileDataUrl": { "type": "string", "maxLength": 700000 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["petId", "ownerId", "title", "docType", "availability", "date", "clinicSource", "fileName", "mimeType", "fileDataUrl", "notes", "createdAt", "updatedAt"]
+    },
+    "SharedPacket": {
+      "title": "SharedPacket",
+      "description": "Curated consultation packet prepared by a pet owner and shared with a veterinary clinic.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "petSpecies": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "petBreed": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "petWeightKg": { "type": "number" },
+        "petPhotoUrl": { "type": "string", "maxLength": 250000 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "summaryNotes": { "type": "string", "maxLength": 1000 },
+        "allergiesSnapshot": { "type": "array" },
+        "medicationsSnapshot": { "type": "array" },
+        "vaccinesSnapshot": { "type": "array" },
+        "attachedDocumentTitles": { "type": "array" },
+        "status": { "type": "string", "enum": ["activo", "revisado", "archivado"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "petId", "petName", "petSpecies", "petBreed", "petWeightKg", "petPhotoUrl", "clinicId", "clinicName", "clinicOwnerId", "reason", "summaryNotes", "allergiesSnapshot", "medicationsSnapshot", "vaccinesSnapshot", "attachedDocumentTitles", "status", "createdAt", "updatedAt"]
+    },
+    "SharedPacketAttachment": {
+      "title": "SharedPacketAttachment",
+      "description": "Copy of a selected pet document shared inside a consultation packet.",
+      "type": "object",
+      "properties": {
+        "packetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "docType": { "type": "string", "enum": ["carne_vacunas", "formula", "laboratorio", "resumen_atencion", "otro"] },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "fileDataUrl": { "type": "string", "maxLength": 700000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packetId", "ownerId", "clinicOwnerId", "title", "docType", "fileName", "mimeType", "fileDataUrl", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Veterinary appointment booking shared between a pet owner and a veterinary clinic.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "petSpecies": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "requestedDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "requestedTime": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["solicitada", "confirmada", "reprogramada", "cancelada", "completada"] },
+        "clinicNotes": { "type": "string", "maxLength": 600 },
+        "ownerNotes": { "type": "string", "maxLength": 600 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "assignedProfessionalId": { "type": "string", "maxLength": 128 },
+        "assignedProfessionalName": { "type": "string", "maxLength": 80 },
+        "specialty": { "type": "string", "maxLength": 80 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "durationMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "petId", "petName", "petSpecies", "clinicId", "clinicName", "clinicOwnerId", "packetId", "reason", "requestedDate", "requestedTime", "status", "clinicNotes", "ownerNotes", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Conversation thread between a pet owner and a veterinary clinic regarding a pet.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "lastSenderRole": { "type": "string", "enum": ["owner", "vet"] },
+        "archivedByOwner": { "type": "boolean" },
+        "archivedByVet": { "type": "boolean" },
+        "unreadOwnerCount": { "type": "integer" },
+        "unreadVetCount": { "type": "integer" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "petId", "petName", "clinicId", "clinicName", "clinicOwnerId", "lastMessage", "lastSenderRole", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a pet-clinic chat thread.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["owner", "vet"] },
+        "messageType": { "type": "string", "enum": ["texto", "confirmacion_salud", "aviso_cita", "seguimiento", "archivo_adjunto", "nota_voz"] },
+        "healthStatus": { "type": "string", "enum": ["", "estable", "en_observacion", "requiere_atencion"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "attachmentPacketId": { "type": "string", "maxLength": 128 },
+        "attachmentTitle": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "ownerId", "clinicOwnerId", "senderId", "senderName", "senderRole", "messageType", "healthStatus", "text", "attachmentPacketId", "attachmentTitle", "createdAt"]
+    },
+    "ChatAttachment": {
+      "title": "ChatAttachment",
+      "description": "File or voice-note audio attachment shared inside a direct chat thread between owner and clinic.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attachmentType": { "type": "string", "enum": ["archivo", "nota_voz"] },
+        "durationSeconds": { "type": "number" },
+        "transcription": { "type": "string", "maxLength": 2000 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fileDataUrl": { "type": "string", "minLength": 1, "maxLength": 700000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "messageId", "ownerId", "clinicOwnerId", "senderId", "attachmentType", "durationSeconds", "transcription", "fileName", "mimeType", "fileDataUrl", "createdAt"]
+    },
+    "ClinicService": {
+      "title": "ClinicService",
+      "description": "Service catalog item offered by a registered veterinary clinic.",
+      "type": "object",
+      "properties": {
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["consulta", "vacunacion", "desparasitacion", "peluqueria", "control", "laboratorio", "otro"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "durationMinutes": { "type": "number" },
+        "priceCop": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clinicId", "ownerId", "category", "name", "description", "durationMinutes", "priceCop", "isActive", "createdAt", "updatedAt"]
+    },
+    "MedicationPlan": {
+      "title": "MedicationPlan",
+      "description": "Prescribed medication schedule for a pet supporting dose tracking and treatment compliance.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicOwnerId": { "type": "string", "maxLength": 128 },
+        "clinicId": { "type": "string", "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "medicationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dosage": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "timesPerDay": { "type": "number" },
+        "dailyTimes": { "type": "array" },
+        "startDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "durationDays": { "type": "number" },
+        "instructions": { "type": "string", "maxLength": 400 },
+        "prescribedBy": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["activo", "completado", "pausado"] },
+        "rectifiesPlanId": { "type": "string", "maxLength": 128 },
+        "medicationMeta": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "petId", "petName", "medicationName", "dosage", "timesPerDay", "dailyTimes", "startDate", "durationDays", "instructions", "prescribedBy", "status", "createdAt", "updatedAt"]
+    },
+    "MedicationDoseLog": {
+      "title": "MedicationDoseLog",
+      "description": "Individual administered dose confirmation log inside a prescribed medication plan.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicOwnerId": { "type": "string", "maxLength": 128 },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doseDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "slotIndex": { "type": "number" },
+        "scheduledTime": { "type": "string", "maxLength": 10 },
+        "taken": { "type": "boolean" },
+        "administeredAtIso": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["planId", "ownerId", "petId", "doseDate", "slotIndex", "scheduledTime", "taken", "administeredAtIso", "notes", "createdAt", "updatedAt"]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "Browser push notification subscription and alert preferences powered by Firebase Cloud Messaging.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fcmToken": { "type": "string", "maxLength": 500 },
+        "channel": { "type": "string", "enum": ["fcm", "web_notification"] },
+        "enabled": { "type": "boolean" },
+        "notifyUpcomingAppointments": { "type": "boolean" },
+        "appointmentLeadMinutes": { "type": "number" },
+        "notifyConfirmedExams": { "type": "boolean" },
+        "notifyUpcomingVaccines": { "type": "boolean" },
+        "vaccineLeadDays": { "type": "number" },
+        "notifyMedicationDoses": { "type": "boolean" },
+        "medicationLeadMinutes": { "type": "number" },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "permissionStatus": { "type": "string", "enum": ["granted", "denied", "default", "unsupported"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fcmToken", "channel", "enabled", "notifyUpcomingAppointments", "appointmentLeadMinutes", "notifyConfirmedExams", "notifyUpcomingVaccines", "vaccineLeadDays", "deviceLabel", "permissionStatus", "createdAt", "updatedAt"]
+    },
+    "PushAlert": {
+      "title": "PushAlert",
+      "description": "Automatic push alert log entry for approaching veterinary appointments, medication doses, or confirmed medical exams.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alertKey": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "alertType": { "type": "string", "enum": ["cita_proxima", "examen_confirmado", "vacuna_proxima", "medicamento_dosis", "prueba"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "petId": { "type": "string", "maxLength": 128 },
+        "petName": { "type": "string", "maxLength": 60 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "deliveryChannel": { "type": "string", "enum": ["fcm", "web_notification", "in_app"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "alertKey", "alertType", "title", "body", "petId", "petName", "referenceId", "deliveryChannel", "read", "createdAt", "updatedAt"]
+    },
+    "ExamConfirmation": {
+      "title": "ExamConfirmation",
+      "description": "Medical exam confirmation published by a veterinary clinic for an active appointment, triggering automatic owner alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appointmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "examDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["confirmado", "guardado_en_historial"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "petId", "petName", "clinicId", "clinicName", "clinicOwnerId", "appointmentId", "examTitle", "examDate", "summary", "status", "createdAt", "updatedAt"]
+    },
+    "PetPassport": {
+      "title": "PetPassport",
+      "description": "Portable digital identity and emergency/clinical passport metadata linked 1:1 with a pet.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "passportCode": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "physicalTraits": { "type": "string", "maxLength": 240 },
+        "allergies": { "type": "array" },
+        "noKnownAllergies": { "type": "boolean" },
+        "chronicConditions": { "type": "array" },
+        "permanentMedications": { "type": "array" },
+        "habitualClinicName": { "type": "string", "maxLength": 120 },
+        "habitualClinicPhone": { "type": "string", "maxLength": 60 },
+        "emergencyContactName": { "type": "string", "maxLength": 80 },
+        "emergencyContactRelation": { "type": "string", "maxLength": 60 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 40 },
+        "authorizedContactNote": { "type": "string", "maxLength": 200 },
+        "ownerDisplayName": { "type": "string", "maxLength": 80 },
+        "lastModifiedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastModifiedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId", "ownerId", "passportCode", "physicalTraits", "allergies", "noKnownAllergies",
+        "chronicConditions", "permanentMedications", "habitualClinicName", "habitualClinicPhone",
+        "emergencyContactName", "emergencyContactRelation", "emergencyContactPhone",
+        "authorizedContactNote", "ownerDisplayName", "lastModifiedByUid", "lastModifiedByName",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "QrAccessToken": {
+      "title": "QrAccessToken",
+      "description": "Expiring, revocable scoped QR access token projecting only information authorized for its access level.",
+      "type": "object",
+      "properties": {
+        "tokenId": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "passportCode": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "accessLevel": { "type": "string", "enum": ["publico_limitado", "cuidador", "veterinario"] },
+        "recipientLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "revoked": { "type": "boolean" },
+        "expiresAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "petSpecies": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "petBreed": { "type": "string", "maxLength": 80 },
+        "petSex": { "type": "string", "maxLength": 20 },
+        "petBirthDate": { "type": "string", "maxLength": 20 },
+        "petWeightLabel": { "type": "string", "maxLength": 30 },
+        "petPhotoUrl": { "type": "string", "maxLength": 250000 },
+        "physicalTraits": { "type": "string", "maxLength": 240 },
+        "microchip": { "type": "string", "maxLength": 40 },
+        "habitualClinic": { "type": "string", "maxLength": 140 },
+        "emergencyContactLine": { "type": "string", "maxLength": 140 },
+        "allergiesSummary": { "type": "array" },
+        "chronicSummary": { "type": "array" },
+        "medicationsSummary": { "type": "array" },
+        "vaccinesSummary": { "type": "array" },
+        "recentClinicalSummary": { "type": "array" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tokenId", "petId", "ownerId", "passportCode", "accessLevel", "recipientLabel", "revoked",
+        "expiresAtIso", "expiresAt", "petName", "petSpecies", "petBreed", "petSex", "petBirthDate",
+        "petWeightLabel", "petPhotoUrl", "physicalTraits", "microchip", "habitualClinic",
+        "emergencyContactLine", "allergiesSummary", "chronicSummary", "medicationsSummary",
+        "vaccinesSummary", "recentClinicalSummary", "createdByName", "createdAt", "updatedAt"
+      ]
+    },
+    "PassportAuditLog": {
+      "title": "PassportAuditLog",
+      "description": "Immutable audit log tracking edits to pet profiles, passports, and QR access tokens.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "action": {
+          "type": "string",
+          "enum": [
+            "crear_mascota",
+            "actualizar_perfil",
+            "actualizar_pasaporte",
+            "crear_enlace_qr",
+            "revocar_enlace_qr",
+            "exportar_resumen",
+            "registro_clinico"
+          ]
+        },
+        "targetLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "petId", "actorUid", "actorName", "action", "targetLabel", "details", "createdAt"]
+    },
+    "VetRegistration": {
+      "title": "VetRegistration",
+      "description": "Veterinary establishment onboarding application requiring email verification and admin approval.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commercialName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nit": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "corporateEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "address": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "businessPhone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "contactName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "contactPhone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "responsibleVetName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "responsibleVetProfession": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "professionalLicenseNumber": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "licenseIssuingEntity": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "supportingDocNames": { "type": "array" },
+        "privacyPolicyAccepted": { "type": "boolean" },
+        "privacyPolicyVersion": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["pendiente_revision", "aprobado", "rechazado", "observado"]
+        },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "commercialName", "nit", "corporateEmail", "address", "city", "businessPhone",
+        "contactName", "contactEmail", "contactPhone", "responsibleVetName", "responsibleVetProfession",
+        "professionalLicenseNumber", "licenseIssuingEntity", "supportingDocNames",
+        "privacyPolicyAccepted", "privacyPolicyVersion", "approvalStatus", "reviewedByUid",
+        "reviewNotes", "createdAt", "updatedAt"
+      ]
+    },
+    "VetSupportingDocument": {
+      "title": "VetSupportingDocument",
+      "description": "Supporting registration document uploaded by a veterinary establishment.",
+      "type": "object",
+      "properties": {
+        "registrationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fileDataUrl": { "type": "string", "minLength": 1, "maxLength": 700000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registrationId", "ownerId", "fileName", "mimeType", "fileDataUrl", "createdAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Administrative reviewer role marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "OwnerPetEntry": {
+      "title": "OwnerPetEntry",
+      "description": "Owner-managed wellness, nutrition, home weight checkpoint, preventive deworming, personal reminder, insurance policy, ID correction request, or personal document.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entryType": {
+          "type": "string",
+          "enum": [
+            "nutrition_plan",
+            "nutrition_log",
+            "owner_weight",
+            "wellness_log",
+            "deworming_owner",
+            "personal_reminder",
+            "insurance_policy",
+            "id_correction_request",
+            "owner_document"
+          ]
+        },
+        "entryDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "payloadJson": { "type": "string", "maxLength": 12000 },
+        "sourceOrigin": { "type": "string", "enum": ["aporte_propietario"] },
+        "storagePath": { "type": "string", "maxLength": 240 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "fileSizeBytes": { "type": "integer", "minimum": 0, "maximum": 5242880 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "petId",
+        "entryType",
+        "entryDate",
+        "title",
+        "payloadJson",
+        "sourceOrigin",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PetCollaborator": {
+      "title": "PetCollaborator",
+      "description": "Non-clinical household or caregiver collaboration grant for a pet.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "collaboratorEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "collaboratorUid": { "type": "string", "maxLength": 128 },
+        "collaboratorName": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["copropietario", "cuidador", "consulta"] },
+        "status": { "type": "string", "enum": ["pendiente", "activo", "revocado", "rechazado"] },
+        "permissions": { "type": "object" },
+        "expiresAtIso": { "type": "string", "maxLength": 40 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId",
+        "petName",
+        "ownerId",
+        "ownerName",
+        "collaboratorEmail",
+        "collaboratorName",
+        "role",
+        "status",
+        "permissions",
+        "expiresAtIso",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LostPetReport": {
+      "title": "LostPetReport",
+      "description": "Privacy-safe lost pet public alert card (excludes home street address and email).",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "species": { "type": "string", "enum": ["Perro", "Gato", "Conejo", "Otro"] },
+        "breed": { "type": "string", "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "physicalTraits": { "type": "string", "maxLength": 260 },
+        "lostDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "lastSeenZone": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "rewardNote": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["activo", "encontrado"] },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId",
+        "ownerId",
+        "petName",
+        "species",
+        "breed",
+        "photoUrl",
+        "physicalTraits",
+        "lostDate",
+        "lastSeenZone",
+        "contactPhone",
+        "rewardNote",
+        "status",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LostPetSighting": {
+      "title": "LostPetSighting",
+      "description": "Sighting report submitted under an active lost pet alert.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 12, "maxLength": 128 },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reporterContact": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "zone": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "notes": { "type": "string", "minLength": 6, "maxLength": 400 },
+        "observedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId",
+        "reporterName",
+        "reporterContact",
+        "zone",
+        "notes",
+        "observedAtIso",
+        "createdAt"
+      ]
+    },
+    "OwnerPrivacySettings": {
+      "title": "OwnerPrivacySettings",
+      "description": "Owner-controlled privacy, unit format, language, and clinical sharing preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "language": { "type": "string", "enum": ["es", "en"] },
+        "unitSystem": { "type": "string", "enum": ["metric", "imperial"] },
+        "themePreference": { "type": "string", "enum": ["system", "light", "dark"] },
+        "allowClinicalTimelineShareDefault": { "type": "boolean" },
+        "allowLostAlertOnQr": { "type": "boolean" },
+        "allowUsageAnalytics": { "type": "boolean" },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "language",
+        "unitSystem",
+        "themePreference",
+        "allowClinicalTimelineShareDefault",
+        "allowLostAlertOnQr",
+        "allowUsageAnalytics",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicVetOp": {
+      "title": "ClinicVetOp",
+      "description": "Tenant-isolated Zoovio Vet operational and clinical workflow record (branches, staff RBAC, schedule blocks, waitlist, triage, lab orders, imaging, hospitalization, immutable Kardex administrations, surgeries, odontograms, consents, certificates, provisional patients).",
+      "type": "object",
+      "properties": {
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "petId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "parentOpId": { "type": "string", "maxLength": 128 },
+        "opType": {
+          "type": "string",
+          "enum": [
+            "branch", "staff", "schedule_block", "waitlist", "triage",
+            "lab_order", "imaging_study", "hospitalization", "kardex_admin",
+            "surgery", "odontogram", "consent", "certificate",
+            "provisional_patient", "clinical_config", "clinical_addendum"
+          ]
+        },
+        "opDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "payloadJson": { "type": "string", "minLength": 2, "maxLength": 16000 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clinicOwnerId", "clinicId", "opType", "opDate", "title", "status",
+        "actorUid", "actorName", "payloadJson", "createdAtIso", "updatedAtIso",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ClinicMembership": {
+      "title": "ClinicMembership",
+      "description": "Verified multi-account institutional staff membership binding an independent user UID to a veterinary clinic, role, and branches.",
+      "type": "object",
+      "properties": {
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicName": { "type": "string", "maxLength": 120 },
+        "memberUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin_establecimiento", "director_medico", "medico_veterinario",
+            "especialista", "auxiliar", "recepcion", "laboratorio", "consulta_profesional"
+          ]
+        },
+        "specialty": { "type": "string", "maxLength": 100 },
+        "professionalLicense": { "type": "string", "maxLength": 60 },
+        "branchIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["activo", "suspendido", "revocado"] },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clinicId", "clinicOwnerId", "memberUid", "memberEmail", "fullName",
+        "role", "branchIds", "status", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "ClinicInvite": {
+      "title": "ClinicInvite",
+      "description": "Email-addressed invitation for an independent staff account to join a veterinary clinic under a specific RBAC role.",
+      "type": "object",
+      "properties": {
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "invitedEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin_establecimiento", "director_medico", "medico_veterinario",
+            "especialista", "auxiliar", "recepcion", "laboratorio", "consulta_profesional"
+          ]
+        },
+        "specialty": { "type": "string", "maxLength": 100 },
+        "professionalLicense": { "type": "string", "maxLength": 60 },
+        "branchIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["pendiente", "aceptada", "rechazada", "revocada"] },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invitedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clinicId", "clinicOwnerId", "clinicName", "invitedEmail", "fullName",
+        "role", "branchIds", "status", "invitedByUid", "invitedByName",
+        "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "ClinicBinding": {
+      "title": "ClinicBinding",
+      "description": "Active clinic pointer per member UID, guarded by Firestore Rules against active ClinicMembership.",
+      "type": "object",
+      "properties": {
+        "memberUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "membershipId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUid", "clinicId", "clinicOwnerId", "membershipId", "updatedAtIso", "updatedAt"]
+    },
+    "VetSlotLock": {
+      "title": "VetSlotLock",
+      "description": "Deterministic transactional lock preventing double-booking of clinic/branch/professional time slots.",
+      "type": "object",
+      "properties": {
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "professionalId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "time": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "appointmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lockedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lockedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clinicId", "clinicOwnerId", "branchId", "professionalId",
+        "date", "time", "appointmentId", "lockedByUid", "lockedAtIso", "createdAt"
+      ]
+    },
+    "VetIdempotencyLock": {
+      "title": "VetIdempotencyLock",
+      "description": "Immutable transactional idempotency lock preventing duplicate Kardex doses, discharges, consultations, consents, certificates, and provisional links.",
+      "type": "object",
+      "properties": {
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "operationType": {
+          "type": "string",
+          "enum": [
+            "kardex_admin", "hospitalization_discharge", "consultation_finalize",
+            "consent_issue", "certificate_issue", "provisional_link"
+          ]
+        },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clinicId", "clinicOwnerId", "operationType", "targetId",
+        "createdByUid", "createdAtIso", "createdAt"
+      ]
+    },
+    "ClinicalFileMetadata": {
+      "title": "ClinicalFileMetadata",
+      "description": "Centralized backend-managed metadata for clinical diagnostic files stored privately in Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "storagePath": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "originalFileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contentType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 10485760 },
+        "checksum": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "accessScope": { "type": "string", "enum": ["clinic_and_authorized_owner", "clinic_only", "owner_vault"] },
+        "validationStatus": { "type": "string", "enum": ["validated", "quarantined", "rejected"] },
+        "lifecycleStatus": { "type": "string", "enum": ["active", "deleted", "quarantined", "migrated_legacy"] },
+        "linkedOpId": { "type": "string", "maxLength": 128 },
+        "linkedOpType": { "type": "string", "maxLength": 60 },
+        "originProvisionalId": { "type": "string", "maxLength": 128 },
+        "migratedFromLegacyPath": { "type": "string", "maxLength": 320 },
+        "deletedBy": { "type": "string", "maxLength": 128 },
+        "deletedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "fileId", "clinicId", "clinicOwnerId", "branchId", "petId", "uploadedBy",
+        "storagePath", "originalFileName", "contentType", "sizeBytes", "checksum",
+        "createdAt", "accessScope", "validationStatus", "lifecycleStatus"
+      ]
+    },
+    "ClinicalFileQuarantineRecord": {
+      "title": "ClinicalFileQuarantineRecord",
+      "description": "Quarantine record for rejected or suspicious clinical file upload attempts.",
+      "type": "object",
+      "properties": {
+        "quarantineId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicId": { "type": "string", "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "petId": { "type": "string", "maxLength": 128 },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "originalFileName": { "type": "string", "maxLength": 160 },
+        "declaredMimeType": { "type": "string", "maxLength": 100 },
+        "detectedMimeType": { "type": "string", "maxLength": 100 },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "checksum": { "type": "string", "maxLength": 64 },
+        "quarantineStoragePath": { "type": "string", "maxLength": 320 },
+        "reasonCode": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reasonMessage": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quarantineId", "uploadedBy", "originalFileName", "sizeBytes", "checksum", "reasonCode", "reasonMessage", "createdAt"]
+    },
+    "ClinicalFileAuditRecord": {
+      "title": "ClinicalFileAuditRecord",
+      "description": "Append-only audit trail for centralized clinical file operations.",
+      "type": "object",
+      "properties": {
+        "auditId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clinicId": { "type": "string", "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "petId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 60 },
+        "action": { "type": "string", "maxLength": 40 },
+        "outcome": { "type": "string", "enum": ["allowed", "denied", "quarantined"] },
+        "details": { "type": "string", "maxLength": 320 },
+        "checksum": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["auditId", "fileId", "actorUid", "action", "outcome", "createdAt"]
+    },
+    "OwnerMedicationAdherenceLog": {
+      "title": "OwnerMedicationAdherenceLog",
+      "description": "Owner-reported medication adherence tracking log separated from clinic prescriptions.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doseDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "slotIndex": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "scheduledTime": { "type": "string", "maxLength": 10 },
+        "takenByOwnerReport": { "type": "boolean" },
+        "adherenceStatus": { "type": "string", "enum": ["tomada", "omitida"] },
+        "administeredAtIso": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 200 },
+        "recordedByRole": { "type": "string", "enum": ["owner"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "planId", "ownerId", "petId", "doseDate", "slotIndex", "scheduledTime",
+        "takenByOwnerReport", "administeredAtIso", "notes", "recordedByRole",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ClinicalAddendum": {
+      "title": "ClinicalAddendum",
+      "description": "Append-only clinical addendum preserving verified medical records and correction lineage.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicId": { "type": "string", "maxLength": 128 },
+        "clinicOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "professionalName": { "type": "string", "maxLength": 100 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "correctionReason": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "previousSnapshot": { "type": "object" },
+        "newSnapshot": { "type": "object" },
+        "parentVersionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId", "recordId", "ownerId", "clinicId", "clinicOwnerId", "clinicName",
+        "professionalName", "authorUid", "correctionReason", "previousSnapshot",
+        "newSnapshot", "parentVersionId", "createdAtIso", "createdAt"
+      ]
+    },
+    "HealthAccessGrant": {
+      "title": "HealthAccessGrant",
+      "description": "Owner-controlled clinic access grant with category scoping, read/write scope, expiration, and revocation.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "granteeClinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "granteeClinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "granteeClinicOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scope": { "type": "string", "enum": ["read", "clinical_write"] },
+        "allowedCategories": { "type": "array", "minItems": 1, "maxItems": 9 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "purpose": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "expiresAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "revokedAtIso": { "type": "string", "maxLength": 40 },
+        "revokedReason": { "type": "string", "maxLength": 240 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId", "petName", "ownerId", "ownerName", "granteeClinicId", "granteeClinicName",
+        "granteeClinicOwnerUid", "scope", "allowedCategories", "status", "purpose",
+        "expiresAtIso", "expiresAt", "createdAt", "updatedAt"
+      ]
+    },
+    "HealthAccessRequest": {
+      "title": "HealthAccessRequest",
+      "description": "Clinical access request from an approved clinic awaiting pet owner approval or rejection.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterClinicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterClinicName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "requesterClinicOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestedScope": { "type": "string", "enum": ["read", "clinical_write"] },
+        "requestedCategories": { "type": "array", "minItems": 1, "maxItems": 9 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "resolvedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId", "petName", "ownerId", "requesterClinicId", "requesterClinicName",
+        "requesterClinicOwnerUid", "requestedScope", "requestedCategories", "reason",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "HealthAuditEvent": {
+      "title": "HealthAuditEvent",
+      "description": "Immutable append-only Zoovio Health audit log event with minimized metadata.",
+      "type": "object",
+      "properties": {
+        "petId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "actorRole": { "type": "string", "enum": ["owner", "vet", "admin", "system"] },
+        "action": {
+          "type": "string",
+          "enum": [
+            "crear_mascota", "actualizar_perfil", "actualizar_pasaporte",
+            "crear_enlace_qr", "revocar_enlace_qr", "exportar_resumen",
+            "registro_clinico", "verificar_registro", "agregar_adenda",
+            "otorgar_acceso_clinica", "revocar_acceso_clinica",
+            "solicitar_acceso_clinica", "responder_solicitud_acceso",
+            "transferir_expediente", "registrar_adherencia_tutor",
+            "exportar_interoperabilidad", "solicitar_correccion_id",
+            "gestionar_colaborador", "reportar_mascota_extraviada",
+            "registrar_bienestar_propietario", "actualizar_privacidad",
+            "finalizar_consulta_vet", "registrar_triaje_vet", "emitir_prescripcion_vet",
+            "registrar_orden_lab_vet", "registrar_estudio_imagen_vet", "admision_hospitalizacion_vet",
+            "administrar_kardex_vet", "alta_hospitalizacion_vet", "registrar_cirugia_vet",
+            "guardar_odontograma_vet", "emitir_consentimiento_vet", "emitir_certificado_vet",
+            "gestionar_equipo_vet", "exportar_reporte_vet", "crear_paciente_provisional_vet",
+            "vincular_paciente_provisional_vet", "rectificar_prescripcion_vet"
+          ]
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["record", "document", "grant", "request", "export", "adherence", "pet", "vet_op", "plan"]
+        },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "petId", "ownerId", "actorUid", "actorName", "actorRole", "action",
+        "targetType", "targetId", "summary", "createdAtIso", "createdAt"
+      ]
+    },
+    "PilotOnboardingState": {
+      "title": "PilotOnboardingState",
+      "description": "Guided tour and initial setup checklist progress persisted per verified user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roleContext": { "type": "string", "enum": ["owner", "vet"] },
+        "completedSteps": { "type": "array", "maxItems": 15 },
+        "setupCompleted": { "type": "boolean" },
+        "tourCompleted": { "type": "boolean" },
+        "tourStep": { "type": "integer" },
+        "clinicNameHint": { "type": "string", "maxLength": 120 },
+        "preferredReminderLead": { "type": "string", "maxLength": 40 },
+        "emergencyContactHint": { "type": "string", "maxLength": 120 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "roleContext", "completedSteps", "setupCompleted", "tourCompleted",
+        "tourStep", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "PilotParticipant": {
+      "title": "PilotParticipant",
+      "description": "Controlled pilot cohort invitation and lifecycle record managed by Zoovio Admin.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "clinicName": { "type": "string", "maxLength": 100 },
+        "participantType": { "type": "string", "enum": ["owner", "vet_independent"] },
+        "status": { "type": "string", "enum": ["invitado", "activo", "pausado", "revocado"] },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "cohortTag": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "onboardingCompleted": { "type": "boolean" },
+        "tourCompleted": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "activatedAtIso": { "type": "string", "maxLength": 40 },
+        "lastActiveAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "email", "displayName", "participantType", "status", "inviteCode", "cohortTag",
+        "invitedByUid", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "PilotFeedbackItem": {
+      "title": "PilotFeedbackItem",
+      "description": "Structured bug report or usability feedback submitted by verified pilot participants.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorEmail": { "type": "string", "maxLength": 160 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "portalMode": { "type": "string", "enum": ["owner", "vet", "admin"] },
+        "moduleId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "category": { "type": "string", "enum": ["error", "usabilidad", "sugerencia", "contenido", "rendimiento"] },
+        "severity": { "type": "string", "enum": ["baja", "media", "alta", "critica"] },
+        "status": { "type": "string", "enum": ["nuevo", "en_revision", "resuelto", "descartado"] },
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "stepsToReproduce": { "type": "string", "maxLength": 800 },
+        "appRouteLabel": { "type": "string", "maxLength": 80 },
+        "adminNotes": { "type": "string", "maxLength": 500 },
+        "resolvedByUid": { "type": "string", "maxLength": 128 },
+        "isDemoOnly": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorUid", "authorName", "portalMode", "moduleId", "category", "severity",
+        "status", "title", "description", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "PilotAnalyticsEvent": {
+      "title": "PilotAnalyticsEvent",
+      "description": "Append-only telemetry event capturing verified activation, module usage, and retention days.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roleContext": { "type": "string", "enum": ["owner", "vet", "admin"] },
+        "moduleId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "session_start", "module_visit", "onboarding_step", "onboarding_complete",
+            "tour_complete", "help_open", "feedback_submit", "legal_accept", "core_action"
+          ]
+        },
+        "actionName": { "type": "string", "maxLength": 80 },
+        "dayKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "roleContext", "moduleId", "eventType", "dayKey", "createdAtIso", "createdAt"]
+    },
+    "LegalDocumentVersion": {
+      "title": "LegalDocumentVersion",
+      "description": "Versioned legal policy, terms of service, and pilot informed consent managed with mandatory review gating.",
+      "type": "object",
+      "properties": {
+        "docType": { "type": "string", "enum": ["terminos_uso", "politica_privacidad", "consentimiento_piloto"] },
+        "version": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "bodyMarkdown": { "type": "string", "minLength": 20, "maxLength": 8000 },
+        "status": { "type": "string", "enum": ["borrador", "en_revision", "aprobado", "publicado", "archivado"] },
+        "requiresReacceptance": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerUid": { "type": "string", "maxLength": 128 },
+        "reviewerName": { "type": "string", "maxLength": 160 },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "reviewedAtIso": { "type": "string", "maxLength": 40 },
+        "publishedByUid": { "type": "string", "maxLength": 128 },
+        "publishedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "docType", "version", "title", "summary", "bodyMarkdown", "status",
+        "requiresReacceptance", "authorUid", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "LegalAcceptanceRecord": {
+      "title": "LegalAcceptanceRecord",
+      "description": "Immutable user acceptance receipt linked to a published LegalDocumentVersion.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docType": { "type": "string", "enum": ["terminos_uso", "politica_privacidad", "consentimiento_piloto"] },
+        "version": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "roleContext": { "type": "string", "enum": ["owner", "vet", "admin"] },
+        "acceptedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "docId", "docType", "version", "roleContext", "acceptedAtIso", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User non-PII profile and active portal preference."
+    },
+    "/users/{userId}/private/{infoId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only private PII (email, phone)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Protected administrative validator records."
+    },
+    "/vetRegistrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/VetRegistration" },
+      "description": "Staged veterinary establishment onboarding applications awaiting admin approval."
+    },
+    "/vetRegistrations/{registrationId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/VetSupportingDocument" },
+      "description": "Supporting documents submitted with a veterinary establishment onboarding request."
+    },
+    "/clinics/{clinicId}": {
+      "schema": { "$ref": "#/entities/Clinic" },
+      "description": "Veterinary clinics directory and clinic workspace ownership."
+    },
+    "/pets/{petId}": {
+      "schema": { "$ref": "#/entities/Pet" },
+      "description": "Pet profiles owned by authenticated users."
+    },
+    "/pets/{petId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/MedicalRecord" },
+      "description": "Clinical events and medical records per pet (registered/edited by approved veterinary clinics; read-only for pet owners)."
+    },
+    "/pets/{petId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/PetDocument" },
+      "description": "Uploaded pet documents and pending document checklist items."
+    },
+    "/petPassports/{petId}": {
+      "schema": { "$ref": "#/entities/PetPassport" },
+      "description": "Digital passport metadata and emergency contacts for each pet."
+    },
+    "/qrAccessTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/QrAccessToken" },
+      "description": "Expiring revocable QR access tokens with level-scoped projections."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PassportAuditLog" },
+      "description": "Immutable audit log entries for passport and profile modifications."
+    },
+    "/sharedPackets/{packetId}": {
+      "schema": { "$ref": "#/entities/SharedPacket" },
+      "description": "Pre-visit consultation packets shared with a selected clinic."
+    },
+    "/sharedPackets/{packetId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/SharedPacketAttachment" },
+      "description": "Document attachments explicitly shared inside a consultation packet."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Veterinary appointment requests and clinic confirmations."
+    },
+    "/chatThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Owner-clinic chat threads."
+    },
+    "/chatThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chat messages inside a thread."
+    },
+    "/chatThreads/{threadId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/ChatAttachment" },
+      "description": "Uploaded file attachments shared inside a direct chat thread."
+    },
+    "/clinicServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/ClinicService" },
+      "description": "Service catalog items offered by veterinary clinics."
+    },
+    "/medicationPlans/{planId}": {
+      "schema": { "$ref": "#/entities/MedicationPlan" },
+      "description": "Prescribed medication plans per pet owned by authenticated families."
+    },
+    "/medicationPlans/{planId}/doseLogs/{doseLogId}": {
+      "schema": { "$ref": "#/entities/MedicationDoseLog" },
+      "description": "Dose administration confirmation logs under a medication plan."
+    },
+    "/medicationPlans/{planId}/ownerAdherenceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/OwnerMedicationAdherenceLog" },
+      "description": "Owner-reported dose adherence tracking logs separated from clinic prescriptions."
+    },
+    "/pets/{petId}/records/{recordId}/addenda/{addendumId}": {
+      "schema": { "$ref": "#/entities/ClinicalAddendum" },
+      "description": "Append-only clinical addenda preserving original finalized records and full correction history."
+    },
+    "/healthAccessGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/HealthAccessGrant" },
+      "description": "Owner-controlled clinic access grants with category scoping, read/write scope, expiration, and revocation."
+    },
+    "/healthAccessRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/HealthAccessRequest" },
+      "description": "Clinical access requests from approved clinics awaiting owner approval or rejection."
+    },
+    "/healthAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HealthAuditEvent" },
+      "description": "Immutable append-only Zoovio Health audit log (minimized metadata without clinical diagnosis PII)."
+    },
+    "/users/{userId}/pushSubscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/PushSubscription" },
+      "description": "Private FCM push notification subscription and alert trigger preferences per user device."
+    },
+    "/users/{userId}/pushAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PushAlert" },
+      "description": "Private push notification alert history and unread state per user."
+    },
+    "/examConfirmations/{examId}": {
+      "schema": { "$ref": "#/entities/ExamConfirmation" },
+      "description": "Clinic-confirmed medical exams linked to an appointment, notifying the pet owner."
+    },
+    "/ownerPetEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/OwnerPetEntry" },
+      "description": "Owner-managed wellness, nutrition, home weight, deworming, reminders, insurance, ID correction requests, and personal documents."
+    },
+    "/petCollaborators/{collabId}": {
+      "schema": { "$ref": "#/entities/PetCollaborator" },
+      "description": "Owner-managed caregiver and co-owner access invitations and role permissions."
+    },
+    "/lostPetReports/{reportId}": {
+      "schema": { "$ref": "#/entities/LostPetReport" },
+      "description": "Privacy-safe active lost pet alerts with public unguessable link lookup."
+    },
+    "/lostPetReports/{reportId}/sightings/{sightingId}": {
+      "schema": { "$ref": "#/entities/LostPetSighting" },
+      "description": "Sightings reported by finders on active lost pet alerts."
+    },
+    "/users/{userId}/privacySettings/{settingId}": {
+      "schema": { "$ref": "#/entities/OwnerPrivacySettings" },
+      "description": "Private user preferences, unit format, language, and default QR privacy settings."
+    },
+    "/clinicVetOps/{opId}": {
+      "schema": { "$ref": "#/entities/ClinicVetOp" },
+      "description": "Multi-tenant isolated Zoovio Vet clinical & operational records scoped to approved clinics."
+    },
+    "/clinicMemberships/{membershipId}": {
+      "schema": { "$ref": "#/entities/ClinicMembership" },
+      "description": "Institutional staff memberships authorizing independent accounts under a clinic."
+    },
+    "/clinicInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/ClinicInvite" },
+      "description": "Pending and resolved staff invitations issued by clinic owners/admins."
+    },
+    "/clinicBindings/{memberUid}": {
+      "schema": { "$ref": "#/entities/ClinicBinding" },
+      "description": "Verified clinic binding pointer per member UID."
+    },
+    "/vetSlotLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/VetSlotLock" },
+      "description": "Transactional appointment slot locks."
+    },
+    "/vetIdempotencyLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/VetIdempotencyLock" },
+      "description": "Immutable idempotency locks for clinical and medico-legal operations."
+    },
+    "/clinicalFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/ClinicalFileMetadata" },
+      "description": "Backend-managed clinical file metadata pointing to private Storage objects (client writes blocked)."
+    },
+    "/clinicalQuarantine/{quarantineId}": {
+      "schema": { "$ref": "#/entities/ClinicalFileQuarantineRecord" },
+      "description": "Security quarantine records for invalid/suspicious clinical file uploads (server-only access)."
+    },
+    "/clinicalFileAudit/{auditId}": {
+      "schema": { "$ref": "#/entities/ClinicalFileAuditRecord" },
+      "description": "Append-only audit trail for centralized clinical file uploads, downloads, deletions, and migrations."
+    },
+    "/users/{userId}/onboarding/{docId}": {
+      "schema": { "$ref": "#/entities/PilotOnboardingState" },
+      "description": "Per-user guided tour and initial configuration progress."
+    },
+    "/pilotParticipants/{participantId}": {
+      "schema": { "$ref": "#/entities/PilotParticipant" },
+      "description": "Invited and active controlled pilot cohort accounts managed by admin."
+    },
+    "/pilotFeedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/PilotFeedbackItem" },
+      "description": "Participant bug reports and UX feedback items with admin triage."
+    },
+    "/pilotAnalyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/PilotAnalyticsEvent" },
+      "description": "Append-only activation, module usage, and retention events."
+    },
+    "/legalDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/LegalDocumentVersion" },
+      "description": "Versioned terms, privacy policies, and pilot consent documents with mandatory review before publish."
+    },
+    "/legalAcceptances/{acceptanceId}": {
+      "schema": { "$ref": "#/entities/LegalAcceptanceRecord" },
+      "description": "Immutable per-user legal consent acceptances tied to published legal document versions."
+    }
+  }
+}

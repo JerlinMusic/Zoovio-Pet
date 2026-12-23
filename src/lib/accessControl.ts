@@ -1,0 +1,197 @@
+import type { AccountType, PortalMode, VetApprovalStatus } from '../types/zoovioPet';
+
+export type AccessScreen =
+  | 'loading'
+  | 'login'
+  | 'email_verification'
+  | 'owner_workspace'
+  | 'vet_workspace'
+  | 'vet_status_gate';
+
+export interface AccessDecisionInput {
+  authReady: boolean;
+  hasUser: boolean;
+  isEmailVerified: boolean;
+  profileResolved: boolean;
+  portalMode: PortalMode;
+  userAccountType: AccountType | null;
+  vetApprovalStatus: VetApprovalStatus;
+  hasVetRegistration: boolean;
+  hasClinicsOwned: boolean;
+  hasActiveClinicMembership?: boolean;
+  isClinicActive?: boolean;
+  isAdminUser: boolean;
+}
+
+export interface AccessDecision {
+  screen: AccessScreen;
+  canAccessOwnerWorkspace: boolean;
+  canAccessVetWorkspace: boolean;
+  canSwitchPortals: boolean;
+  showPetBot: boolean;
+}
+
+export function resolveInitialPortalMode(params: {
+  selectedLoginProfile: AccountType;
+  userAccountType: AccountType | null;
+  vetApprovalStatus: VetApprovalStatus;
+  hasVetRegistration: boolean;
+  hasClinicsOwned: boolean;
+  hasActiveClinicMembership?: boolean;
+  isClinicActive?: boolean;
+  isAdminUser: boolean;
+}): PortalMode {
+  const clinicActive = params.isClinicActive !== false;
+  const hasApprovedVetAccess =
+    params.isAdminUser ||
+    (clinicActive &&
+      (params.vetApprovalStatus === 'aprobado' ||
+        params.hasActiveClinicMembership === true));
+
+  if (hasApprovedVetAccess) {
+    if (
+      params.selectedLoginProfile === 'vet' ||
+      params.userAccountType === 'vet' ||
+      params.hasActiveClinicMembership === true
+    ) {
+      return 'vet';
+    }
+    return 'owner';
+  }
+
+  if (
+    params.selectedLoginProfile === 'vet' ||
+    params.userAccountType === 'vet' ||
+    params.hasVetRegistration
+  ) {
+    return 'vet';
+  }
+
+  return 'owner';
+}
+
+export interface SessionUserLike {
+  emailVerified?: boolean | null;
+  email?: string | null;
+  phoneNumber?: string | null;
+  providerData?: ReadonlyArray<{ providerId?: string | null } | null> | null;
+}
+
+export function isVerifiedSessionUser(user: SessionUserLike | null | undefined): boolean {
+  if (!user) return false;
+  if (user.emailVerified === true) return true;
+  return Boolean(
+    user.phoneNumber &&
+      Array.isArray(user.providerData) &&
+      user.providerData.some((provider) => provider?.providerId === 'phone')
+  );
+}
+
+export function isBootstrapAdminSessionUser(
+  user: SessionUserLike | null | undefined,
+  bootstrapAdminEmail: string
+): boolean {
+  return Boolean(
+    user &&
+      user.emailVerified === true &&
+      (user.email || '').trim().toLowerCase() === bootstrapAdminEmail.trim().toLowerCase()
+  );
+}
+
+export function resolveAccessDecision(input: AccessDecisionInput): AccessDecision {
+  if (!input.authReady) {
+    return {
+      screen: 'loading',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canSwitchPortals: false,
+      showPetBot: false,
+    };
+  }
+
+  if (!input.hasUser) {
+    return {
+      screen: 'login',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canSwitchPortals: false,
+      showPetBot: false,
+    };
+  }
+
+  if (!input.isEmailVerified) {
+    return {
+      screen: 'email_verification',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canSwitchPortals: false,
+      showPetBot: false,
+    };
+  }
+
+  if (!input.profileResolved) {
+    return {
+      screen: 'loading',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canSwitchPortals: false,
+      showPetBot: false,
+    };
+  }
+
+  const clinicActive = input.isClinicActive !== false;
+  const canAccessVetWorkspace =
+    input.isAdminUser ||
+    (clinicActive &&
+      (input.vetApprovalStatus === 'aprobado' ||
+        input.hasActiveClinicMembership === true));
+  const canAccessOwnerWorkspace =
+    input.isAdminUser ||
+    input.userAccountType !== 'vet' ||
+    canAccessVetWorkspace;
+  const canSwitchPortals =
+    input.isAdminUser ||
+    canAccessVetWorkspace ||
+    input.userAccountType === 'vet' ||
+    input.hasVetRegistration;
+
+  if (input.portalMode === 'vet') {
+    if (canAccessVetWorkspace) {
+      return {
+        screen: 'vet_workspace',
+        canAccessOwnerWorkspace,
+        canAccessVetWorkspace: true,
+        canSwitchPortals,
+        showPetBot: true,
+      };
+    }
+
+    return {
+      screen: 'vet_status_gate',
+      canAccessOwnerWorkspace,
+      canAccessVetWorkspace: false,
+      canSwitchPortals,
+      showPetBot: false,
+    };
+  }
+
+  // If a vet-only unapproved account is somehow in owner portal mode without owner eligibility,
+  // still require vet status gate rather than granting unrelated owner workspace.
+  if (input.userAccountType === 'vet' && !canAccessVetWorkspace && !input.isAdminUser) {
+    return {
+      screen: 'vet_status_gate',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canSwitchPortals: false,
+      showPetBot: false,
+    };
+  }
+
+  return {
+    screen: 'owner_workspace',
+    canAccessOwnerWorkspace: true,
+    canAccessVetWorkspace,
+    canSwitchPortals,
+    showPetBot: true,
+  };
+}

@@ -1,0 +1,31 @@
+import {expect,test} from '@playwright/test';
+test('Unified Journey: owner appointment reason follows the selected appointment into consultation',async({page})=>{
+  await page.goto('/');
+  await page.locator('#launchOwnerDemoBtn').click();
+  const day=page.getByRole('region',{name:'Tu día con tu mascota'});
+  await expect(day.getByRole('button',{name:/Cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
+  await page.locator('#demoSwitchVetBtn').click();
+  const queue=page.getByRole('region',{name:'Agenda de atención'});
+  await queue.getByRole('button',{name:'Abrir consulta'}).click();
+  const source=page.getByRole('region',{name:'Información de la cita de origen'});
+  await expect(source).toContainText('Control dermatológico preventivo (Demo)');
+  const reason=page.getByPlaceholder('Motivo reportado por el tutor');
+  await source.getByRole('button',{name:'Usar motivo registrado'}).click();
+  await expect(reason).toHaveValue('Control dermatológico preventivo (Demo)');
+  await reason.fill('Motivo clínico revisado');
+  await expect(source.getByRole('button',{name:'Usar motivo registrado'})).toHaveCount(0);
+  // Presentation-only changes cannot detach the source appointment or erase clinical input.
+  await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
+  await expect(page.locator('.zws-clinical-workspace')).toHaveClass(/zds-clinic-focus/);
+  await expect(page.locator('.zv-vet-group-tabs')).toBeHidden();
+  await expect(source).toContainText('Control dermatológico preventivo (Demo)');
+  await expect(reason).toHaveValue('Motivo clínico revisado');
+  await expect(page.getByRole('region',{name:'Contexto del paciente'})).toContainText('Luna Demo');
+  await page.getByRole('button',{name:'Salir de modo consulta',exact:true}).click();
+  await expect(page.locator('.zws-clinical-workspace')).not.toHaveClass(/zds-clinic-focus/);
+  await expect(source).toContainText('Control dermatológico preventivo (Demo)');
+  await expect(reason).toHaveValue('Motivo clínico revisado');
+  await page.locator('.zds-clinical-context').getByLabel('Cambiar paciente').selectOption('demo_pet_milo');
+  await expect(source).toHaveCount(0);
+  await expect(reason).toHaveValue('');
+});

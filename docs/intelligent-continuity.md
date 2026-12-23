@@ -1,0 +1,8 @@
+# Zoovio Intelligent Continuity
+- Reutiliza fechas de control de registros clínicos verificados de consultas/controles de las mascotas autorizadas. Proyección de lectura con identidad estable; no crea citas, nuevos recordatorios, medicamentos ni registros.
+- El inicio muestra el siguiente control indicado de la mascota activa. El calendario distingue explícitamente una fecha clínica de una reserva; el detalle dirige a la historia de esa mascota.
+- Las dosis programadas en el calendario respetan el intervalo del plan y el rango visible; la administración se verifica en el registro de dosis, no se infiere.
+- Los eventos y notificaciones de otras mascotas navegan con su contexto correcto; la selección del evento siempre se resuelve contra datos actuales.
+- Al finalizar consulta, el borrador y todos sus campos se limpian después de que la escritura clínica haya sido aceptada, se bloquea el doble envío durante el guardado y se ofrecen acciones explícitas de historia, prescripciones autorizadas y agenda. El peso de la consulta se registra en el mismo evento clínico, sin crear otro encuentro; el diagnóstico permanece en las notas SOAP.
+- Demo aislada: publicación de consulta sintética exclusivamente en memoria; reset elimina los datos sintéticos. Incluye pruebas de continuidad clínica, separación por mascota y cronograma de dosis.
+- La finalización real usa escritura atómica del registro y auditoría sanitaria; si no hay conexión, queda el borrador local y no se declara publicada la consulta. Sin cambios a reglas de Firestore, permisos, registro público, notificaciones push, dependencias o plan de alojamiento.

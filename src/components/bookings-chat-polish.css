@@ -1,0 +1,230 @@
+/* Scoped polish for Clinic Booking & Direct Chat flows (desktop and mobile, light and dark). */
+
+.care-stack {
+  gap: 16px;
+}
+
+.care-stack > .card {
+  padding: clamp(18px, 2.2vw, 24px);
+  border-radius: 22px;
+  box-shadow: var(--zp-shadow);
+}
+
+.care-stack .care-booking-two-col {
+  gap: 20px;
+  align-items: start;
+}
+
+.care-stack .care-service-list {
+  gap: 8px;
+}
+
+.care-stack .care-service-item {
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border-color: var(--border-row);
+  transition: border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.care-stack .care-service-item:hover {
+  border-color: color-mix(in srgb, var(--btn-primary-bg) 42%, var(--border-card));
+  background: var(--bg-card);
+  transform: translate3d(0, -1px, 0);
+}
+
+.care-stack .care-service-item:active {
+  transform: scale(0.988);
+}
+
+.care-stack .care-service-item.active {
+  border-width: 1.5px;
+  border-color: var(--btn-primary-bg);
+  background: var(--bg-hero);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary-bg) 16%, transparent);
+}
+
+.care-stack .care-booking-form {
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  gap: 12px;
+}
+
+.care-stack .care-slots-grid {
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+
+.care-stack .care-slot-btn {
+  border-radius: 12px;
+  min-height: 44px;
+  background: var(--bg-card);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.care-stack .care-slot-btn:not(:disabled):hover {
+  border-color: var(--btn-primary-bg);
+  background: var(--bg-hero);
+  transform: translate3d(0, -1px, 0);
+}
+
+.care-stack .care-slot-btn:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.care-stack .care-slot-btn.selected {
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--btn-primary-bg) 28%, transparent);
+}
+
+.care-stack .care-summary-line {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-card);
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.care-stack .care-booking-form > button[type="submit"] {
+  min-height: 44px;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Agenda + Direct Chat side-by-side balance */
+.care-appointments-chat-grid {
+  gap: 16px;
+}
+
+.care-appointments-chat-slot .direct-chat-shell.is-compact {
+  border-radius: 22px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  box-shadow: var(--zp-shadow);
+}
+
+.care-appointments-chat-slot .direct-chat-shell.is-compact .direct-chat-stream {
+  min-height: 150px;
+  max-height: 240px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-row);
+}
+
+.care-appointments-chat-slot .direct-chat-shell.is-compact .direct-chat-send-row {
+  gap: 8px;
+}
+
+.direct-chat-shell .direct-chat-send-row .pp-input {
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+.direct-chat-shell .direct-chat-icon-btn {
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+@media (max-width: 760px) {
+  .care-stack > .card {
+    padding: 14px;
+  }
+
+  .care-stack .care-booking-form {
+    padding: 12px;
+  }
+
+  .care-stack .care-slots-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .care-stack .care-summary-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .care-appointments-chat-slot .direct-chat-shell.is-compact .direct-chat-stream {
+    max-height: 210px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .care-stack .care-service-item,
+  .care-stack .care-slot-btn,
+  .care-quick-chat-chip,
+  .care-stack .care-appt-row {
+    transition: none;
+    transform: none;
+  }
+}
+
+.care-booking-header-chat {
+  flex: 0 0 auto;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.care-quick-chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.care-quick-chat-chip {
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font: 600 0.76rem/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.care-quick-chat-chip:hover {
+  border-color: var(--btn-primary-bg);
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  transform: translate3d(0, -1px, 0);
+}
+
+.care-quick-chat-chip:active {
+  transform: scale(0.96);
+}
+
+.care-quick-chat-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.care-stack .care-appt-row {
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border-color: var(--border-row);
+  transition: border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)), transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.care-stack .care-appt-row:hover {
+  border-color: var(--zpw-identity-border, color-mix(in srgb, var(--btn-primary-bg) 35%, var(--border-card)));
+  background: color-mix(in srgb, var(--bg-hero) 35%, var(--bg-card));
+  transform: translate3d(0, -1px, 0);
+}
+
+@media (max-width: 600px) {
+  .care-booking-header-chat {
+    width: 100%;
+    justify-content: center;
+  }
+}
+

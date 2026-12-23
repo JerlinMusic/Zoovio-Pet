@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+    <meta name="theme-color" content="#43765d" />
+    <meta name="color-scheme" content="only light" />
+    <style>
+      html { background-color: #f6f7f1; color: #20392f; }
+      html.dark { background-color: #0d1713; color: #e8f1ec; }
+      #zoovio-startup-status a { color: inherit; text-decoration: underline; }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem('petpass-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', 'dark');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#366650');
+        }
+      } catch {}
+    </script>
+    <title>Zoovio Pet · Historial de mascotas</title>
+    <meta
+      name="description"
+      content="Organiza vacunas, exámenes y otros documentos veterinarios en un solo lugar."
+    />
+    <meta property="og:title" content="Zoovio Pet · Historial de mascotas" />
+    <meta
+      property="og:description"
+      content="Organiza vacunas, exámenes y otros documentos veterinarios en un solo lugar."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Only the initial document may recover itself. One retry per tab until
+      // App loads, without touching user data, auth or local storage.
+      (() => {
+        const key = 'zoovio:startup-retry:v1';
+        let finished = false;
+        let pending = false;
+        let timer;
+        const retry = () => {
+          if (finished || pending || !navigator.onLine) return false;
+          try {
+            if (sessionStorage.getItem(key)) return false;
+            sessionStorage.setItem(key, '1');
+          } catch { return false; } // no storage => no automatic reload loop
+          pending = true;
+          timer = window.setTimeout(() => {
+            if (!finished && navigator.onLine) window.location.reload();
+          }, 1500);
+          return true;
+        };
+        const onEntryError = (event) => {
+          const script = event.target;
+          if (script instanceof HTMLScriptElement && script.type === 'module' &&
+            script.src && new URL(script.src, location.href).origin === location.origin &&
+            /\/(?:src\/main\.tsx|assets\/index-[^/]+\.js)$/.test(new URL(script.src, location.href).pathname)) {
+            retry();
+          }
+        };
+        window.addEventListener('error', onEntryError, true);
+        window.__zoovioStartupRecovery = {
+          retry,
+          finish() {
+            finished = true;
+            window.clearTimeout(timer);
+            window.removeEventListener('error', onEntryError, true);
+            try { sessionStorage.removeItem(key); } catch {}
+          }
+        };
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <main id="zoovio-startup-status" role="status" style="max-width:480px;margin:4rem auto;padding:24px">
+        <h1>Cargando Zoovio Pet…</h1>
+        <p>Si la aplicación no inicia, comprueba tu conexión y vuelve a cargarla.</p>
+        <a href="">Volver a cargar</a>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

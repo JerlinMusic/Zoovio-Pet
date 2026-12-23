@@ -1,0 +1,1262 @@
+Actúa como un equipo multidisciplinario de ingeniería integrado por:
+
+* Arquitecto de software senior.
+* Ingeniero full-stack especializado en React 19, TypeScript y Vite.
+* Ingeniero backend especializado en Express y Node.js.
+* Ingeniero especializado en Firebase Authentication, Cloud Firestore y Firebase Storage.
+* Ingeniero de bases de datos.
+* Especialista en sistemas de información sanitaria.
+* Médico veterinario especializado en procesos clínicos.
+* Especialista en interoperabilidad.
+* Diseñador UX/UI de plataformas clínicas.
+* Especialista en ciberseguridad y protección de datos.
+* Especialista en accesibilidad digital.
+* Ingeniero de pruebas y aseguramiento de calidad.
+* Director de producto tecnológico SaaS.
+
+3. MISIÓN PRINCIPAL
+
+Implementa, amplía, optimiza y verifica integralmente Zoovio Vet como portal profesional para clínicas y establecimientos veterinarios independientes.
+
+La finalidad es facilitar el registro, organización, centralización, consulta, intercambio autorizado y seguimiento de información sanitaria animal, así como la coordinación de procesos clínicos entre veterinarias y propietarios.
+
+Zoovio PET es un proveedor de servicios tecnológicos. Las actuaciones y decisiones médicas corresponden exclusivamente a profesionales veterinarios autorizados.
+
+Trabaja sobre el proyecto existente, aprovechando especialmente las funcionalidades recientemente implementadas en Zoovio Health y Zoovio Pet.
+
+No reconstruyas la plataforma ni desarrolles un software independiente.
+
+4. CONTEXTO TECNOLÓGICO ACTUAL
+
+Conserva la arquitectura y tecnologías existentes:
+
+* React 19.
+* TypeScript.
+* Vite.
+* Express.
+* Node.js.
+* Firebase Authentication.
+* Cloud Firestore con base de datos nominal.
+* Firebase Storage.
+* PostgreSQL para las funcionalidades auxiliares existentes.
+* Gemini API.
+* Google Maps Platform.
+* Arquitectura de seis módulos.
+* Control de acceso RBAC y ABAC.
+* Identidad universal ZV-PET.
+* Pasaportes digitales e identificadores históricos.
+* Esquema de interoperabilidad zoovio.health/1.0.
+* Esquema de portabilidad zoovio.pet.portability/1.0.
+* 29 entidades documentadas en firebase-blueprint.json.
+* 129 pruebas automatizadas previamente aprobadas.
+* 52 casos de políticas de seguridad documentados.
+
+Revisa especialmente:
+
+* src/App.tsx.
+* src/modules/registry.ts.
+* src/lib/accessControl.ts.
+* src/lib/workspaceNavigation.ts.
+* src/lib/zoovioHealth.ts.
+* src/lib/zoovioPet.ts.
+* src/lib/files.ts.
+* src/lib/firebase.ts.
+* src/types/petpass.ts.
+* src/components/shell/.
+* VetWorkspaceSection.
+* VetApprovalStatusGate.
+* ZoovioHealthWorkspace.
+* ZoovioPetDashboard.
+* OwnerPreventiveHealthView.
+* TreatmentsRemindersSection.
+* PetWellnessWorkspace.
+* CareCalendarNotificationsSection.
+* BookingsServicesSection.
+* DirectChatSection.
+* ClinicalAddendumModal.
+* PetBotWidget.
+* firebase-blueprint.json.
+* firebase-applet-config.json.
+* firestore.rules.
+* storage.rules.
+* firestore.rules.test.ts.
+* server.ts.
+* src/middleware/auth.ts.
+
+Identifica las rutas y dependencias reales de cada componente antes de realizar modificaciones.
+
+5. AUDITORÍA PREVIA OBLIGATORIA
+
+Antes de implementar nuevas funcionalidades:
+
+* Identifica las herramientas clínicas existentes.
+* Revisa VetWorkspaceSection y sus dependencias.
+* Analiza los modelos de datos de clínicas y pacientes.
+* Revisa el proceso de registro y aprobación veterinaria.
+* Analiza los mecanismos de autorización por mascota.
+* Revisa HealthAccessGrant y HealthAccessRequest.
+* Identifica las funcionalidades clínicas completas, parciales y pendientes.
+* Comprueba la integración con Zoovio Health.
+* Comprueba la sincronización con Zoovio Pet.
+* Revisa la agenda y mensajería de Zoovio Connect.
+* Analiza la integración con PetBot IA.
+* Identifica riesgos de duplicidad de información.
+* Revisa las reglas de seguridad y el aislamiento entre establecimientos.
+* Documenta los componentes y funcionalidades que deben conservarse.
+
+No crees nuevas colecciones o servicios cuando sea posible reutilizar los existentes.
+
+6. FUNCIONALIDADES OBLIGATORIAS
+
+6.1. Dashboard clínico profesional
+
+Implementa un panel clínico personalizado que muestre exclusivamente información real y autorizada del establecimiento y profesional autenticado.
+
+Incluye:
+
+* Citas del día.
+* Pacientes autorizados.
+* Consultas pendientes.
+* Pacientes en espera.
+* Solicitudes de acceso.
+* Fichas clínicas recibidas.
+* Tratamientos activos.
+* Resultados pendientes de revisión.
+* Pacientes hospitalizados.
+* Procedimientos programados.
+* Seguimientos clínicos.
+* Alertas sanitarias relevantes.
+* Actividad reciente.
+* Acciones clínicas rápidas.
+
+Adapta los indicadores al rol y permisos de cada profesional.
+
+Implementa estados vacíos informativos cuando no existan registros.
+
+6.2. Registro y gestión de pacientes
+
+Implementa un directorio de pacientes asociados a cada clínica mediante relaciones clínicas y autorizaciones válidas.
+
+Incluye:
+
+* Identificador universal Zoovio.
+* Fotografía.
+* Nombre.
+* Especie.
+* Raza.
+* Sexo.
+* Edad.
+* Peso.
+* Microchip.
+* Estado reproductivo.
+* Propietarios autorizados.
+* Antecedentes.
+* Alergias.
+* Condiciones médicas.
+* Tratamientos activos.
+* Última atención.
+* Estado del paciente.
+
+Reutiliza la identidad universal de Zoovio Health.
+
+Permite crear fichas de pacientes que todavía no tengan una cuenta de propietario vinculada mediante un flujo autorizado, trazable y posteriormente conciliable.
+
+No crees cuentas de propietario sin su consentimiento ni fusiones perfiles automáticamente.
+
+6.3. Buscador universal de pacientes
+
+Implementa búsqueda por:
+
+* Nombre de la mascota.
+* Identificador ZV-PET.
+* Identificador histórico.
+* Microchip.
+* Pasaporte digital.
+* Código QR.
+* Nombre del propietario.
+* Datos de contacto autorizados.
+
+Limita los resultados a pacientes y recursos que el profesional tenga permiso para consultar.
+
+La búsqueda de una mascota externa deberá utilizar un procedimiento controlado de identificación y solicitud de acceso, sin exponer un directorio general de propietarios.
+
+Un código QR público no constituye autorización para consultar información clínica privada.
+
+6.4. Historia clínica electrónica
+
+Implementa una historia clínica estructurada e integrada con Zoovio Health.
+
+Incluye:
+
+* Identificación del paciente.
+* Motivo de consulta.
+* Anamnesis.
+* Antecedentes.
+* Examen físico.
+* Signos vitales.
+* Hallazgos.
+* Diagnósticos presuntivos.
+* Diagnósticos confirmados.
+* Diagnósticos diferenciales.
+* Plan clínico.
+* Tratamientos.
+* Prescripciones.
+* Procedimientos.
+* Pronóstico.
+* Recomendaciones.
+* Documentos adjuntos.
+* Profesional responsable.
+* Establecimiento de origen.
+* Fecha y hora.
+* Estado del registro.
+
+Implementa estados de borrador, revisión y finalización clínica.
+
+Los registros finalizados deberán protegerse contra modificaciones silenciosas.
+
+Reutiliza ClinicalAddendumModal y el mecanismo append-only de adendas clínicas.
+
+6.5. Registro de consultas veterinarias
+
+Implementa un flujo de atención clínica que permita:
+
+* Seleccionar paciente autorizado.
+* Vincular una cita existente.
+* Iniciar una consulta.
+* Registrar anamnesis.
+* Registrar examen físico.
+* Registrar hallazgos.
+* Asociar diagnósticos.
+* Registrar procedimientos.
+* Crear prescripciones.
+* Solicitar exámenes.
+* Establecer seguimiento.
+* Adjuntar documentación.
+* Guardar borrador.
+* Finalizar consulta.
+* Compartir información autorizada con el propietario.
+
+Incluye recuperación de borradores, prevención de pérdidas accidentales y protección contra registros duplicados.
+
+6.6. Registro de signos vitales
+
+Implementa formularios clínicos estructurados para:
+
+* Peso.
+* Temperatura.
+* Frecuencia cardíaca.
+* Frecuencia respiratoria.
+* Presión arterial.
+* Saturación de oxígeno.
+* Tiempo de llenado capilar.
+* Estado de hidratación.
+* Condición corporal.
+* Nivel de dolor registrado.
+* Observaciones clínicas.
+
+Utiliza unidades de medida explícitas y configuraciones según especie cuando corresponda.
+
+Permite indicar que una medición no fue realizada.
+
+Cualquier rango de referencia o interpretación clínica deberá ser configurado y validado por profesionales.
+
+Integra el peso clínico con Zoovio Health sin sobrescribir los pesajes domésticos del propietario.
+
+6.7. Registro de diagnósticos
+
+Implementa un sistema estructurado de diagnósticos.
+
+Incluye:
+
+* Descripción.
+* Tipo de diagnóstico.
+* Estado de confirmación.
+* Fecha.
+* Evidencias clínicas.
+* Profesional responsable.
+* Exámenes asociados.
+* Tratamientos asociados.
+* Evolución.
+* Estado de resolución.
+
+Diferencia diagnósticos presuntivos, diferenciales y confirmados.
+
+No permitas que PetBot IA confirme diagnósticos autónomamente.
+
+6.8. Antecedentes médicos
+
+Integra el historial longitudinal existente de Zoovio Health.
+
+Permite consultar:
+
+* Enfermedades anteriores.
+* Condiciones crónicas.
+* Alergias.
+* Hospitalizaciones.
+* Procedimientos.
+* Cirugías.
+* Tratamientos anteriores.
+* Vacunación.
+* Medicamentos.
+* Reacciones adversas.
+* Exámenes relevantes.
+
+Conserva la procedencia, estado de verificación y establecimiento responsable de cada registro.
+
+Aplica los permisos específicos sobre categorías de información.
+
+6.9. Agenda profesional
+
+Perfecciona el sistema de citas existente.
+
+Incluye:
+
+* Vista diaria, semanal y mensual.
+* Agenda por profesional.
+* Agenda por especialidad.
+* Agenda por sede.
+* Horarios laborales.
+* Disponibilidad.
+* Duración de consultas.
+* Bloqueo de horarios.
+* Confirmaciones.
+* Reprogramaciones.
+* Cancelaciones.
+* Lista de espera.
+* Estados de atención.
+* Recordatorios.
+
+Sincroniza la agenda con Zoovio Connect y el calendario del propietario.
+
+Utiliza transacciones u otros mecanismos de concurrencia para impedir reservas incompatibles y duplicadas.
+
+Conserva la zona horaria configurada por el establecimiento.
+
+6.10. Triaje veterinario
+
+Implementa un espacio de clasificación inicial de pacientes.
+
+Incluye:
+
+* Motivo de ingreso.
+* Síntomas observados.
+* Signos vitales.
+* Estado general.
+* Nivel de prioridad.
+* Profesional responsable.
+* Hora de ingreso.
+* Reevaluaciones.
+* Tiempo de espera.
+* Observaciones.
+* Estado de atención.
+
+Permite configurar niveles y protocolos de triaje bajo responsabilidad profesional.
+
+La clasificación deberá ser establecida o confirmada por personal autorizado.
+
+No implementes decisiones clínicas autónomas que sustituyan el criterio veterinario.
+
+6.11. Prescripciones digitales
+
+Perfecciona medicationPlans y los modelos relacionados.
+
+Incluye:
+
+* Medicamento.
+* Principio activo.
+* Presentación.
+* Concentración.
+* Dosis prescrita.
+* Unidad.
+* Frecuencia.
+* Vía de administración.
+* Duración.
+* Fecha de inicio.
+* Indicaciones.
+* Advertencias.
+* Profesional responsable.
+* Establecimiento.
+* Estado de la prescripción.
+
+Permite generar una fórmula veterinaria descargable en PDF.
+
+Sincroniza la prescripción autorizada con Zoovio Pet y Zoovio Health.
+
+No generes dosis automáticas sin validación profesional.
+
+Las alertas de alergias deberán basarse en registros existentes y no sustituir la revisión clínica.
+
+6.12. Registro de tratamientos
+
+Implementa seguimiento profesional de tratamientos.
+
+Incluye:
+
+* Tratamiento prescrito.
+* Objetivo clínico.
+* Medicamentos asociados.
+* Fecha de inicio.
+* Fecha prevista de finalización.
+* Indicaciones.
+* Evolución.
+* Estado.
+* Observaciones.
+* Seguimientos programados.
+* Reacciones adversas registradas.
+
+Integra medicationPlans, doseLogs y ownerAdherenceLogs.
+
+Permite al profesional consultar el cumplimiento reportado por el propietario sin confundirlo con administraciones verificadas clínicamente.
+
+Conserva la integridad de las prescripciones originales.
+
+6.13. Vacunación y desparasitación
+
+Implementa registros clínicos estructurados para:
+
+* Vacunas.
+* Refuerzos.
+* Desparasitación interna.
+* Desparasitación externa.
+* Producto administrado.
+* Fabricante.
+* Lote.
+* Fecha.
+* Próxima aplicación indicada.
+* Profesional responsable.
+* Establecimiento.
+* Observaciones.
+* Certificados.
+
+Integra vaccineAlerts y la información longitudinal de Zoovio Health.
+
+Sincroniza automáticamente las vistas autorizadas del carné digital y pasaporte de Zoovio Pet.
+
+No dupliques registros.
+
+6.14. Laboratorio clínico
+
+Implementa un módulo documental y de seguimiento de exámenes.
+
+Incluye:
+
+* Solicitudes de laboratorio.
+* Hematología.
+* Química sanguínea.
+* Uroanálisis.
+* Coprología.
+* Microbiología.
+* Pruebas especializadas.
+* Fecha de solicitud.
+* Fecha de toma de muestra.
+* Estado del examen.
+* Resultados.
+* Unidades.
+* Rangos de referencia.
+* Interpretación profesional.
+* Documentos asociados.
+* Seguimiento.
+
+Permite incorporar resultados de laboratorios externos mediante archivos o registros estructurados.
+
+Los rangos de referencia deberán conservar la fuente, especie y demás condiciones pertinentes.
+
+No simules integraciones con laboratorios externos.
+
+6.15. Diagnóstico por imágenes
+
+Implementa un repositorio para:
+
+* Radiografías.
+* Ecografías.
+* Tomografías.
+* Resonancias.
+* Fotografías clínicas.
+* Otros estudios diagnósticos.
+
+Incluye:
+
+* Tipo de estudio.
+* Fecha.
+* Región anatómica.
+* Profesional responsable.
+* Informe.
+* Archivos.
+* Observaciones.
+* Diagnóstico relacionado.
+* Seguimiento.
+
+Evalúa almacenamiento seguro para imágenes de mayor tamaño.
+
+Prepara una arquitectura extensible para futuras integraciones DICOM cuando corresponda.
+
+No declares compatibilidad DICOM sin implementación y pruebas reales.
+
+6.16. Gestión de hospitalizaciones
+
+Implementa un espacio clínico de hospitalización.
+
+Incluye:
+
+* Admisión del paciente.
+* Motivo de ingreso.
+* Diagnóstico.
+* Fecha y hora.
+* Ubicación clínica interna.
+* Profesional responsable.
+* Estado clínico.
+* Signos vitales.
+* Medicamentos.
+* Alimentación.
+* Hidratación.
+* Fluidoterapia prescrita.
+* Evoluciones.
+* Turnos clínicos.
+* Observaciones.
+* Alta hospitalaria.
+* Recomendaciones.
+* Seguimiento posterior.
+
+Integra la información finalizada con el historial longitudinal de Zoovio Health.
+
+6.17. Kardex clínico veterinario
+
+Implementa una bitácora asistencial para pacientes hospitalizados.
+
+Incluye:
+
+* Indicaciones médicas.
+* Medicamentos programados.
+* Medicamentos administrados.
+* Fecha y hora.
+* Profesional responsable.
+* Procedimientos realizados.
+* Monitoreo de signos vitales.
+* Alimentación.
+* Hidratación.
+* Eventos clínicos.
+* Observaciones.
+* Entrega de turno.
+
+Diferencia las órdenes clínicas de las actividades efectivamente realizadas.
+
+Prevé administraciones duplicadas mediante controles de concurrencia e identificadores consistentes.
+
+No permitas modificar silenciosamente registros clínicos finalizados.
+
+6.18. Cirugías y procedimientos
+
+Implementa un sistema clínico de registro y seguimiento quirúrgico.
+
+Incluye:
+
+* Programación.
+* Tipo de intervención.
+* Motivo.
+* Diagnóstico.
+* Evaluación preoperatoria.
+* Equipo profesional.
+* Consentimiento informado.
+* Lista de verificación.
+* Registro anestésico.
+* Medicamentos administrados.
+* Hallazgos.
+* Complicaciones.
+* Resultado.
+* Documentación.
+* Recomendaciones.
+
+Las decisiones anestésicas y quirúrgicas deberán permanecer bajo responsabilidad profesional.
+
+6.19. Seguimiento preoperatorio y posoperatorio
+
+Implementa registros de:
+
+* Valoración preoperatoria.
+* Exámenes requeridos.
+* Indicaciones previas.
+* Preparación del paciente.
+* Evolución posterior.
+* Control del dolor registrado.
+* Estado de heridas.
+* Medicamentos prescritos.
+* Complicaciones.
+* Próximos controles.
+* Indicaciones de cuidado domiciliario.
+
+Integra las recomendaciones autorizadas con el portal del propietario y el calendario de cuidados.
+
+6.20. Odontograma veterinario interactivo
+
+Desarrolla una interfaz gráfica e interactiva de salud oral.
+
+Incluye:
+
+* Selección de especie.
+* Dentición correspondiente.
+* Identificación individual de piezas dentales.
+* Registro de ausencias.
+* Fracturas.
+* Lesiones.
+* Alteraciones periodontales.
+* Extracciones.
+* Procedimientos.
+* Fotografías.
+* Observaciones.
+* Historial odontológico.
+
+Valida los esquemas dentales con profesionales veterinarios.
+
+Permite guardar y exportar el odontograma como parte de la historia clínica.
+
+6.21. Consentimientos informados digitales
+
+Implementa gestión de documentos de consentimiento para:
+
+* Consultas.
+* Tratamientos.
+* Hospitalizaciones.
+* Cirugías.
+* Anestesia.
+* Procedimientos.
+* Teleorientación.
+* Compartición de información.
+
+Incluye:
+
+* Plantillas versionadas.
+* Identificación de las partes.
+* Identificación del paciente.
+* Procedimiento autorizado.
+* Fecha y hora.
+* Evidencia de aceptación.
+* Mecanismo de firma electrónica cuando esté correctamente implementado.
+* Documentos PDF.
+* Almacenamiento seguro.
+* Trazabilidad.
+
+No atribuyas validez jurídica automática a mecanismos que no hayan sido evaluados.
+
+6.22. Generación de certificados veterinarios
+
+Implementa plantillas configurables para:
+
+* Certificados de atención.
+* Certificados de vacunación.
+* Constancias de procedimientos.
+* Resúmenes clínicos.
+* Certificados de alta.
+* Otros documentos profesionales autorizados.
+
+Incluye:
+
+* Identidad del paciente.
+* Establecimiento.
+* Profesional responsable.
+* Fecha.
+* Identificador documental.
+* Contenido.
+* Estado.
+* Mecanismo de verificación.
+* Exportación PDF.
+
+Los certificados deberán ser emitidos o aprobados por profesionales autorizados.
+
+No presentes documentos generados por Zoovio como certificados oficiales de autoridades sanitarias.
+
+6.23. Seguimiento y evolución clínica
+
+Implementa un sistema de seguimiento longitudinal.
+
+Incluye:
+
+* Controles programados.
+* Evoluciones clínicas.
+* Síntomas reportados.
+* Resultados pendientes.
+* Cumplimiento de tratamientos.
+* Observaciones del propietario.
+* Indicaciones profesionales.
+* Alertas.
+* Próximas acciones.
+
+Integra los registros de bienestar, nutrición, peso y adherencia de Zoovio Pet cuando el propietario haya autorizado su consulta.
+
+Permite coordinar seguimientos mediante Zoovio Connect.
+
+6.24. Gestión de profesionales y especialidades
+
+Implementa perfiles profesionales asociados a establecimientos veterinarios.
+
+Incluye:
+
+* Identidad profesional.
+* Datos de contacto autorizados.
+* Credenciales profesionales.
+* Especialidades.
+* Estado de verificación.
+* Establecimientos asociados.
+* Sedes asignadas.
+* Horarios.
+* Permisos.
+* Estado de acceso.
+
+Permite invitar profesionales mediante mecanismos seguros.
+
+La aprobación de una clínica no deberá conceder automáticamente permisos clínicos ilimitados a sus colaboradores.
+
+No permitas autoverificación profesional ni escalamiento de privilegios.
+
+6.25. Gestión de sedes veterinarias
+
+Permite que un establecimiento veterinario independiente registre diferentes sedes cuando corresponda.
+
+Incluye:
+
+* Nombre de la sede.
+* Ubicación.
+* Contacto.
+* Horarios.
+* Especialidades.
+* Servicios disponibles.
+* Profesionales asociados.
+* Agenda.
+* Permisos.
+* Indicadores clínicos.
+
+Mantén el aislamiento entre organizaciones independientes.
+
+Los permisos de una sede no deberán extenderse automáticamente a otras sedes u organizaciones.
+
+6.26. Informes e indicadores clínicos
+
+Implementa informes basados exclusivamente en información real y autorizada.
+
+Incluye:
+
+* Consultas realizadas.
+* Pacientes atendidos.
+* Vacunas registradas.
+* Tratamientos activos.
+* Seguimientos.
+* Hospitalizaciones.
+* Procedimientos.
+* Exámenes pendientes.
+* Citas confirmadas.
+* Cancelaciones.
+* Tiempos de atención cuando existan registros.
+* Distribución por especialidad.
+* Evolución de actividad clínica.
+
+Permite filtrar por fechas, profesionales, sedes y categorías.
+
+Implementa exportaciones PDF y CSV con minimización de datos personales.
+
+Documenta las fórmulas y fuentes de cada indicador.
+
+6.27. Gestión de permisos profesionales
+
+Implementa permisos granulares para los siguientes perfiles profesionales de referencia:
+
+* Administrador autorizado del establecimiento.
+* Director médico.
+* Médico veterinario.
+* Especialista veterinario.
+* Auxiliar veterinario.
+* Personal de recepción.
+* Personal autorizado de laboratorio.
+* Usuario profesional de consulta.
+
+Reutiliza los mecanismos RBAC y ABAC existentes.
+
+Define permisos específicos para:
+
+* Consultar pacientes.
+* Crear borradores.
+* Registrar signos vitales.
+* Registrar información clínica.
+* Finalizar registros.
+* Emitir prescripciones.
+* Verificar documentos.
+* Crear adendas.
+* Administrar agendas.
+* Consultar informes.
+* Gestionar profesionales.
+* Gestionar sedes.
+* Compartir información.
+
+Comprueba simultáneamente:
+
+* Identidad autenticada.
+* Estado de aprobación de la clínica.
+* Membresía profesional activa.
+* Rol autorizado.
+* Sede correspondiente.
+* Autorización específica sobre el paciente.
+* Categoría del registro.
+* Alcance y vigencia del permiso.
+
+Aplica el principio de mínimo privilegio.
+
+6.28. Auditoría y trazabilidad clínica
+
+Implementa auditoría para operaciones clínicas relevantes:
+
+* Creación de registros.
+* Modificación de borradores.
+* Finalización clínica.
+* Emisión de prescripciones.
+* Verificación documental.
+* Adendas.
+* Cambios de permisos.
+* Incorporación de profesionales.
+* Compartición de expedientes.
+* Exportaciones.
+* Solicitudes y revocaciones de acceso.
+* Descargas cuando sean auditables.
+* Accesos excepcionales autorizados.
+
+Reutiliza healthAuditLogs cuando corresponda.
+
+Los registros deberán ser append-only y estar protegidos frente a modificaciones no autorizadas.
+
+Los eventos de seguridad relevantes deberán generarse mediante mecanismos confiables del backend.
+
+No almacenes credenciales, tokens ni contenido clínico innecesario en logs técnicos.
+
+7. DISEÑO DE INTERFAZ WEB
+
+Conserva estrictamente:
+
+* Logotipo oficial.
+* Eslogan institucional.
+* Tipografía de marca.
+* Colores corporativos actuales.
+* Identidad gráfica.
+* InstitutionalHeader.
+* ModuleDrawer.
+* AppFooter.
+* Selector de módulos.
+* Modo claro y oscuro.
+* Identidad gráfica de PetBot IA.
+
+Organiza la navegación de Zoovio Vet en cinco grupos semánticos.
+
+General
+
+* Dashboard clínico.
+* Pacientes.
+* Agenda profesional.
+
+Atención clínica
+
+* Consultas y triaje.
+* Historia clínica y antecedentes.
+* Vacunación y desparasitación.
+* Prescripciones y tratamientos.
+
+Servicios especializados
+
+* Laboratorio e imágenes diagnósticas.
+* Hospitalización y Kardex.
+* Cirugías y procedimientos.
+* Odontología.
+
+Coordinación
+
+* Mensajes y remisiones.
+* Seguimiento de pacientes.
+* Solicitudes de acceso.
+
+Gestión profesional
+
+* Consentimientos y certificados.
+* Profesionales y sedes.
+* Informes e indicadores.
+* Permisos y auditoría.
+
+Implementa un sistema de navegación contextual con:
+
+* Buscador universal.
+* Selector de paciente activo.
+* Indicadores clínicos.
+* Acciones rápidas.
+* Tablas dinámicas.
+* Formularios organizados.
+* Filtros desplegables.
+* Paginación.
+* Alertas.
+* Estados vacíos.
+* Confirmaciones.
+* Guardado de borradores.
+* Mensajes de error.
+* Navegación por teclado.
+* Diseño web responsive.
+
+Evita interfaces sobrecargadas, desplazamiento vertical excesivo y duplicidad de componentes.
+
+8. INTEGRACIÓN ENTRE LOS SEIS MÓDULOS
+
+Zoovio Pet
+
+Sincroniza la información clínica autorizada con el perfil correspondiente del propietario.
+
+Incluye consultas, vacunas, prescripciones, documentos, recomendaciones y seguimientos.
+
+Zoovio Health
+
+Utiliza el núcleo sanitario como fuente coherente de información longitudinal.
+
+Conserva:
+
+* Identidad universal.
+* Procedencia clínica.
+* Estados de verificación.
+* Adendas.
+* Autorizaciones.
+* Auditoría.
+* Interoperabilidad.
+* Exportación portable.
+
+No crees historias clínicas paralelas.
+
+Zoovio Connect
+
+Integra:
+
+* Citas.
+* Agenda.
+* Mensajería.
+* Remisiones.
+* Solicitudes de acceso.
+* Intercambio documental.
+* Seguimientos.
+* Comunicación con propietarios.
+
+PetBot IA
+
+Permite asistencia documental para profesionales autorizados:
+
+* Resumen de antecedentes.
+* Búsqueda de información.
+* Preparación de borradores clínicos.
+* Organización de notas.
+* Transcripción de voz.
+* Extracción documental.
+* Consulta de información sanitaria autorizada.
+
+Los resultados generados por IA deberán identificarse como borradores cuando corresponda.
+
+Ningún contenido clínico generado por PetBot podrá finalizarse, verificarse o publicarse automáticamente sin intervención profesional autorizada.
+
+Zoovio Admin
+
+Integra:
+
+* Verificación de establecimientos.
+* Gestión de permisos de plataforma.
+* Soporte técnico.
+* Auditoría administrativa.
+* Gestión de incidencias.
+
+No concedas acceso indiscriminado a historias clínicas privadas.
+
+9. MODELO DE DATOS Y COMPATIBILIDAD
+
+Analiza las 29 entidades existentes antes de crear nuevas colecciones.
+
+Evalúa las entidades lógicas necesarias para:
+
+* Establecimientos.
+* Sedes.
+* Profesionales.
+* Membresías profesionales.
+* Pacientes autorizados.
+* Consultas.
+* Signos vitales.
+* Diagnósticos.
+* Triaje.
+* Prescripciones.
+* Tratamientos.
+* Exámenes.
+* Estudios diagnósticos.
+* Hospitalizaciones.
+* Kardex.
+* Cirugías.
+* Odontogramas.
+* Consentimientos.
+* Certificados.
+* Seguimientos.
+* Auditoría.
+
+Estas entidades constituyen una referencia conceptual, no una instrucción para crear colecciones duplicadas.
+
+Reutiliza los modelos de Zoovio Health y Zoovio Pet.
+
+Conserva los identificadores existentes.
+
+Implementa compatibilidad retroactiva, referencias consistentes y migraciones reversibles cuando sean necesarias.
+
+Actualiza firebase-blueprint.json de acuerdo con el modelo efectivamente implementado.
+
+Documenta campos, relaciones, índices, restricciones, estados y permisos.
+
+10. SEGURIDAD CLÍNICA Y AUTORIZACIÓN
+
+Garantiza que ninguna clínica pueda acceder a información sanitaria únicamente por estar aprobada.
+
+Toda operación deberá comprobar también la autorización específica sobre el paciente y recurso solicitado.
+
+Revisa especialmente la regla existente de modificación de Pet.weightKg y confirma que isApprovedClinic() no permita actualizar mascotas ajenas sin autorización adicional.
+
+Verifica:
+
+* Aislamiento entre establecimientos.
+* Acceso por profesional y sede.
+* Autorización por mascota.
+* Permisos por categoría clínica.
+* Vigencia de HealthAccessGrant.
+* Revocación efectiva.
+* Protección de registros finalizados.
+* Integridad de adendas.
+* Separación de prescripciones y adherencia.
+* Protección de documentos.
+* Validaciones de backend.
+* Prevención de escalamiento.
+* Protección de identificadores públicos.
+* Restricciones de exportación.
+* Auditoría.
+
+Comprueba permisos de lectura, escritura, actualización, eliminación y consultas de colecciones.
+
+En endpoints Express verifica tanto el token Firebase como la autorización sobre los recursos solicitados.
+
+No confíes exclusivamente en filtros del cliente.
+
+11. ALMACENAMIENTO DE DOCUMENTOS CLÍNICOS
+
+Revisa los mecanismos actuales:
+
+* Documentos pequeños almacenados en Firestore.
+* Archivos del propietario almacenados en Firebase Storage hasta 5 MB.
+* Limitaciones de la base de datos Firestore nominal.
+* Reglas de acceso de Storage.
+* Archivos adjuntos de conversaciones.
+
+Diseña una estrategia segura para documentos clínicos de mayor tamaño.
+
+Evalúa el almacenamiento de objetos con autorización mediada por el backend cuando sea necesario.
+
+Implementa:
+
+* Validación de tamaño.
+* Validación de formato y contenido.
+* Metadatos.
+* Autorización por paciente y recurso.
+* Prevención de archivos ejecutables o activos peligrosos.
+* Descarga segura.
+* Control de acceso.
+* Auditoría.
+* Compatibilidad con documentos históricos.
+
+No habilites archivos privados mediante enlaces públicos permanentes.
+
+No elimines ni migres irreversiblemente documentos existentes.
+
+12. RENDIMIENTO Y CONTROL DE COSTOS
+
+Implementa:
+
+* Paginación.
+* Consultas eficientes.
+* Carga progresiva.
+* Índices necesarios.
+* Reducción de listeners innecesarios.
+* Carga diferida de herramientas especializadas.
+* Optimización de imágenes.
+* Prevención de solicitudes duplicadas.
+* Gestión de concurrencia.
+* Límites de archivos.
+* Control de cuotas.
+* Manejo de errores.
+* Reutilización de componentes.
+
+Evita cargar simultáneamente todos los expedientes de una clínica.
+
+No introduzcas servicios adicionales de pago sin informar previamente.
+
+13. RESOLUCIÓN DE BLOQUEOS TÉCNICOS HEREDADOS
+
+La implementación anterior reportó:
+
+* 129 pruebas automatizadas aprobadas.
+* 52 casos de políticas documentados.
+* Ausencia de Java.
+* Firebase Emulator Suite sin ejecución en vivo.
+* Reglas de seguridad pendientes de despliegue remoto.
+* Validaciones E2E autenticadas pendientes.
+
+No ignores estos bloqueos.
+
+Determina la versión de Java requerida por la versión real de Firebase CLI y Firebase Emulator Suite utilizada.
+
+Si el entorno lo permite, configura Java y ejecuta el emulador.
+
+Si el entorno no permite instalar Java:
+
+* Prepara scripts reproducibles de pruebas.
+* Configura las dependencias necesarias.
+* Prepara firebase.json para la base de datos nominal.
+* Documenta la ejecución local.
+* Prepara un flujo GitHub Actions para ejecutar las pruebas de seguridad en un entorno compatible.
+* Utiliza datos sintéticos y un proyecto de pruebas aislado.
+* Impide que las pruebas escriban en producción.
+
+Verifica que las reglas se apliquen al identificador correcto de la base de datos nominal.
+
+No ejecutes deploy_firebase ni despliegues remotos sin autorización.
+
+14. PRUEBAS OBLIGATORIAS
+
+Ejecuta las 129 pruebas existentes y agrega pruebas específicas para Zoovio Vet.
+
+Verifica las 28 funcionalidades del módulo.
+
+Incluye pruebas de:
+
+* Registro de pacientes.
+* Vinculación autorizada de propietarios.
+* Búsqueda de pacientes.
+* Historias clínicas.
+* Consultas.
+* Signos vitales.
+* Diagnósticos.
+* Agenda.
+* Triaje.
+* Prescripciones.
+* Tratamientos.
+* Vacunación.
+* Laboratorio.
+* Imágenes diagnósticas.
+* Hospitalización.
+* Kardex.
+* Cirugías.
+* Seguimiento.
+* Odontogramas.
+* Consentimientos.
+* Certificados.
+* Profesionales.
+* Sedes.
+* Informes.
+* Permisos.
+* Auditoría.
+* Integración entre módulos.
+* Compatibilidad con registros históricos.
+* Compilación.
+* TypeScript.
+* Navegación web responsive.
+
+Pruebas negativas de seguridad
+
+Comprueba que:
+
+* Una clínica no aprobada no pueda registrar información clínica.
+* Una clínica aprobada sin autorización no pueda consultar ni modificar una mascota ajena.
+* Una clínica no pueda acceder a pacientes de otra organización sin autorización específica.
+* Un propietario no pueda modificar prescripciones.
+* Un cuidador no pueda finalizar registros clínicos.
+* Un auxiliar no pueda emitir prescripciones sin los permisos profesionales requeridos.
+* Un profesional revocado pierda acceso.
+* Una autorización vencida no permita nuevas operaciones.
+* Un registro finalizado no pueda sobrescribirse.
+* Las adendas no permitan alterar silenciosamente registros originales.
+* Los archivos privados no sean accesibles mediante rutas manipuladas.
+* Los códigos QR públicos no concedan acceso clínico.
+* Los datos generados mediante OCR no se verifiquen automáticamente.
+* PetBot IA no pueda finalizar registros clínicos.
+* Las exportaciones no incluyan información no autorizada.
+
+Ejecuta pruebas concurrentes para reservas, finalización de consultas, administración de medicamentos y creación de adendas.
+
+Diferencia claramente:
+
+* Pruebas unitarias.
+* Pruebas de análisis estático.
+* Pruebas de integración.
+* Pruebas efectivas contra Firebase Emulator Suite.
+* Pruebas de extremo a extremo.
+
+No declares verificada una política de seguridad únicamente porque aparece escrita en firestore.rules.
+
+15. REGLAS INNEGOCIABLES
+
+* Trabaja exclusivamente sobre Zoovio PET existente.
+* Conserva los seis módulos.
+* Conserva los usuarios.
+* Conserva las mascotas.
+* Conserva los identificadores.
+* Conserva los registros clínicos.
+* Conserva los códigos QR.
+* Conserva los métodos de autenticación.
+* Conserva las funcionalidades de Zoovio Pet.
+* Conserva las funcionalidades de Zoovio Health.
+* Conserva la identidad visual.
+* Evita duplicidades.
+* No reconstruyas el software.
+* No generes datos ficticios como información real.
+* No simules operaciones.
+* No implementes botones sin funcionalidad.
+* No permitas decisiones clínicas autónomas de IA.
+* No debilites controles de seguridad.
+* No expongas credenciales.
+* No realices migraciones destructivas.
+* No despliegues modificaciones sin autorización.
+* Mantén exclusivamente el alcance web.
+
+Implementa los cambios de forma incremental, reversible y verificable.
+
+Verifica cada grupo de funcionalidades antes de continuar con el siguiente.
+
+16. INFORME TÉCNICO FINAL OBLIGATORIO
+
+Al finalizar, entrega un informe detallado que incluya:
+
+* Diagnóstico inicial.
+* Funcionalidades existentes.
+* Funcionalidades nuevas.
+* Funcionalidades optimizadas.
+* Estado individual de los 28 requisitos.
+* Archivos creados.
+* Archivos modificados.
+* Modelos de datos.
+* Colecciones e índices.
+* Arquitectura de navegación.
+* Cambios en reglas de seguridad.
+* Integraciones entre módulos.
+* Compatibilidad con registros anteriores.
+* Pruebas unitarias ejecutadas.
+* Pruebas de integración ejecutadas.
+* Pruebas de emulador ejecutadas.
+* Pruebas E2E ejecutadas.
+* Resultados y fallos.
+* Vulnerabilidades identificadas.
+* Correcciones realizadas.
+* Estado de Firebase Emulator Suite.
+* Estado del despliegue remoto.
+* Dependencias externas.
+* Costos potenciales.
+* Riesgos pendientes.
+* Instrucciones reproducibles de validación.
+
+Clasifica cada requisito como:
+
+* Implementado y verificado.
+* Implementado, pendiente de verificación.
+* Pendiente de implementación.
+* Bloqueado por dependencias externas.
+
+Indica los comandos realmente ejecutados y sus resultados.
+
+No declares completada ninguna funcionalidad que no haya sido implementada y comprobada.
+
+El resultado deberá consolidar Zoovio Vet como un portal web clínico profesional, intuitivo, seguro, interoperable y escalable para establecimientos veterinarios independientes, plenamente integrado con Zoovio PET.
