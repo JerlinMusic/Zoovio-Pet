@@ -8830,6 +8830,24 @@ dialog.pp-dialog::backdrop {
   margin-bottom: 18px;
 }
 
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .active-pet-profile-card :is(.pet-profile-photo, .pet-profile-photo-placeholder) {
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .active-pet-profile-card :is(.pet-profile-photo, .pet-profile-photo-placeholder):hover {
+    transform: translateY(-2px) scale(1.035);
+    border-color: var(--zpw-identity-border, rgba(0, 184, 161, 0.45));
+    box-shadow:
+      0 12px 24px -10px rgba(35, 7, 76, 0.2),
+      0 4px 10px -4px rgba(0, 184, 161, 0.14);
+  }
+}
+
 .active-pet-hero-identity {
   display: flex;
   align-items: flex-start;

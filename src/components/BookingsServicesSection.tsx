@@ -12,14 +12,17 @@ import {
   Calendar,
   CalendarClock,
   CalendarPlus,
+  Check,
   Clock,
   LocateFixed,
   MapPin,
   MessageSquare,
   Navigation,
+  Plus,
   Search,
   Sparkles,
   Stethoscope,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -141,7 +144,8 @@ export function BookingsServicesSection({
   const [distanceFilterKm, setDistanceFilterKm] = useState<string>('');
 
   const [selectedClinicId, setSelectedClinicId] = useState<string>(clinics[0]?.id || '');
-  const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [hasUserModifiedSelection, setHasUserModifiedSelection] = useState(false);
 
   // Clinic geocoding cache and user proximity state.
   const [clinicGeoById, setClinicGeoById] = useState<Record<string, GeocodedLocation>>({});
@@ -479,19 +483,38 @@ export function BookingsServicesSection({
     );
   }, [catalogOpenRequest, onCatalogRequestCompleted, selectedClinic?.id]);
 
+  const selectedClinicAllServices = useMemo(
+    () => (selectedClinic ? servicesByClinic[selectedClinic.id] || [] : []),
+    [selectedClinic, servicesByClinic]
+  );
+
   const selectedClinicServices = useMemo(() => {
     if (!selectedClinic) return [];
-    const list = servicesByClinic[selectedClinic.id] || [];
-    if (!categoryFilter) return list;
-    return list.filter((s) => s.category === categoryFilter);
-  }, [selectedClinic, servicesByClinic, categoryFilter]);
+    if (!categoryFilter) return selectedClinicAllServices;
+    return selectedClinicAllServices.filter((s) => s.category === categoryFilter);
+  }, [selectedClinic, selectedClinicAllServices, categoryFilter]);
 
-  const selectedService = useMemo(
-    () =>
-      selectedClinicServices.find((s) => s.id === selectedServiceId) ||
-      selectedClinicServices[0] ||
-      null,
-    [selectedClinicServices, selectedServiceId]
+  const selectedServices = useMemo(() => {
+    if (hasUserModifiedSelection) {
+      const byId = new Map(selectedClinicAllServices.map((s) => [s.id, s]));
+      return selectedServiceIds
+        .map((id) => byId.get(id))
+        .filter((item): item is ClinicService => Boolean(item));
+    }
+    const defaultService = selectedClinicServices[0] || selectedClinicAllServices[0] || null;
+    return defaultService ? [defaultService] : [];
+  }, [hasUserModifiedSelection, selectedClinicAllServices, selectedClinicServices, selectedServiceIds]);
+
+  const selectedService = selectedServices[0] || null;
+
+  const totalSelectedPriceCop = useMemo(
+    () => selectedServices.reduce((sum, srv) => sum + (Number(srv.priceCop) || 0), 0),
+    [selectedServices]
+  );
+
+  const totalSelectedDurationMin = useMemo(
+    () => selectedServices.reduce((sum, srv) => sum + (Number(srv.durationMinutes) || 0), 0),
+    [selectedServices]
   );
 
   const slots = useMemo(
@@ -702,9 +725,43 @@ export function BookingsServicesSection({
     }
   };
 
-  const handleSelectService = (srv: ClinicService) => {
-    setSelectedServiceId(srv.id);
-    setReason(srv.name);
+  const handleRemoveService = (serviceId: string) => {
+    const prevFirst = selectedServices[0] || null;
+    const nextServices = selectedServices.filter((s) => s.id !== serviceId);
+    setHasUserModifiedSelection(true);
+    setSelectedServiceIds(nextServices.map((s) => s.id));
+    if (nextServices.length === 0) {
+      if (!reason.trim() || reason === prevFirst?.name) {
+        setReason('');
+      }
+    } else if (prevFirst?.id === serviceId || !reason.trim() || reason === prevFirst?.name) {
+      setReason(nextServices[0].name);
+    }
+  };
+
+  const handleToggleService = (srv: ClinicService) => {
+    const exists = selectedServices.some((s) => s.id === srv.id);
+    if (exists) {
+      handleRemoveService(srv.id);
+      return;
+    }
+    const nextServices = [...selectedServices, srv];
+    setHasUserModifiedSelection(true);
+    setSelectedServiceIds(nextServices.map((s) => s.id));
+    if (selectedServices.length === 0 || !reason.trim()) {
+      setReason(nextServices[0].name);
+    }
+  };
+
+  const handleSelectNearbyService = (clinic: Clinic, srv: ClinicService) => {
+    if (selectedClinic?.id !== clinic.id) {
+      setSelectedClinicId(clinic.id);
+      setHasUserModifiedSelection(true);
+      setSelectedServiceIds([srv.id]);
+      setReason(srv.name);
+      return;
+    }
+    handleToggleService(srv);
   };
 
   const openConflictRescheduler = (conflict: AppointmentConflictResult) => {
@@ -803,6 +860,17 @@ export function BookingsServicesSection({
         ? `${SERVICE_CATEGORY_META[selectedService.category].shortLabel} · ${selectedService.name}`
         : 'Consulta veterinaria');
 
+    const extraServicesSummary =
+      selectedServices.length > 1
+        ? `Servicios solicitados: ${selectedServices
+            .map((srv) => `${srv.name} (${formatCop(srv.priceCop)})`)
+            .join(' + ')} · Total estimado: ${formatCop(totalSelectedPriceCop)}`
+        : '';
+    const trimmedNotes = ownerNotes.trim();
+    const combinedNotes = extraServicesSummary
+      ? (trimmedNotes ? `${trimmedNotes}\n${extraServicesSummary}` : extraServicesSummary).slice(0, 500)
+      : trimmedNotes;
+
     submittingRef.current = true;
     setBookingFieldError(null);
     setSubmitting(true);
@@ -815,12 +883,14 @@ export function BookingsServicesSection({
         requestedDate,
         requestedTime,
         reason: finalReason,
-        ownerNotes: ownerNotes.trim(),
+        ownerNotes: combinedNotes,
         packetId: attachPacketId || undefined,
       });
       setReason('');
       setOwnerNotes('');
       setAttachPacketId('');
+      setSelectedServiceIds([]);
+      setHasUserModifiedSelection(false);
       setFeedback(
         `Cita solicitada en ${selectedClinic.name} para el ${formatClinicalDate(requestedDate)} a las ${requestedTime}. El aviso al chat directo se procesa por separado.`
       );
@@ -947,8 +1017,12 @@ export function BookingsServicesSection({
                   type="button"
                   className={`pp-btn ${isSelected ? '' : 'alt'}`}
                   onClick={() => {
-                    setSelectedClinicId(clinic.id);
-                    setSelectedServiceId('');
+                    if (selectedClinic?.id !== clinic.id) {
+                      setSelectedClinicId(clinic.id);
+                      setSelectedServiceIds([]);
+                      setHasUserModifiedSelection(false);
+                      setReason('');
+                    }
                   }}
                 >
                   {isSelected ? `Seleccionada (${srvCount} servicios)` : `Ver servicios (${srvCount})`}
@@ -1256,14 +1330,11 @@ export function BookingsServicesSection({
                   key={`${clinic.id}_${service.id}`}
                   type="button"
                   className={`care-nearby-service-item ${
-                    selectedClinic?.id === clinic.id && selectedService?.id === service.id
+                    selectedClinic?.id === clinic.id && selectedServices.some((s) => s.id === service.id)
                       ? 'active'
                       : ''
                   }`}
-                  onClick={() => {
-                    setSelectedClinicId(clinic.id);
-                    handleSelectService(service);
-                  }}
+                  onClick={() => handleSelectNearbyService(clinic, service)}
                 >
                   <div className="care-service-top">
                     <span className="care-service-cat">
@@ -1294,7 +1365,7 @@ export function BookingsServicesSection({
                 {selectedClinicDistance !== null ? ` (${formatDistanceKm(selectedClinicDistance)})` : ''}
               </h2>
               <p className="muted completeness-meta">
-                Elige un servicio ofrecido por el establecimiento y selecciona una fecha y hora disponible.
+                Puedes elegir uno o más servicios ofrecidos por el establecimiento y seleccionar una fecha y hora disponible.
               </p>
             </div>
             <button
@@ -1316,13 +1387,14 @@ export function BookingsServicesSection({
               )}
               <div className="care-service-list">
                 {selectedClinicServices.map((srv) => {
-                  const active = selectedService?.id === srv.id;
+                  const active = selectedServices.some((s) => s.id === srv.id);
                   return (
                     <button
                       key={srv.id}
                       type="button"
+                      aria-pressed={active}
                       className={`care-service-item ${active ? 'active' : ''}`}
-                      onClick={() => handleSelectService(srv)}
+                      onClick={() => handleToggleService(srv)}
                     >
                       <div className="care-service-top">
                         <span className="care-service-cat">
@@ -1334,9 +1406,24 @@ export function BookingsServicesSection({
                       </div>
                       <strong className="care-service-name">{srv.name}</strong>
                       <p className="care-service-desc">{srv.description}</p>
-                      <small className="muted tabular-nums">
-                        Duración estimada: {srv.durationMinutes} min
-                      </small>
+                      <div className="care-service-footer-row">
+                        <small className="muted tabular-nums">
+                          Duración estimada: {srv.durationMinutes} min
+                        </small>
+                        <span className={`care-service-toggle-label ${active ? 'is-added' : ''}`}>
+                          {active ? (
+                            <>
+                              <Check size={13} aria-hidden="true" />
+                              Agregado
+                            </>
+                          ) : (
+                            <>
+                              <Plus size={13} aria-hidden="true" />
+                              Agregar
+                            </>
+                          )}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
@@ -1609,14 +1696,49 @@ export function BookingsServicesSection({
               </label>
 
               </fieldset>
-              <div className="care-summary-line">
-                <span>
-                  Mascota: <strong>{activePetName}</strong> · Servicio:{' '}
-                  <strong>{selectedService?.name || 'Consulta'}</strong>
-                </span>
-                <span className="tabular-nums">
-                  {selectedService ? formatCop(selectedService.priceCop) : ''}
-                </span>
+              <div className="care-selected-services-box care-selected-services-box--summary" aria-live="polite">
+                <div className="care-selected-services-head">
+                  <span>
+                    Mascota: <strong>{activePetName}</strong> ·{' '}
+                    {selectedServices.length > 1 ? 'Servicios:' : 'Servicio:'}{' '}
+                    <strong>
+                      {selectedServices.length > 0
+                        ? selectedServices.map((srv) => srv.name).join(', ')
+                        : 'Sin servicios seleccionados'}
+                    </strong>
+                  </span>
+                  <span className="tabular-nums">
+                    Total: <strong>{formatCop(totalSelectedPriceCop)}</strong>
+                  </span>
+                </div>
+                {selectedServices.length > 0 ? (
+                  <>
+                    <div className="care-selected-services-chips">
+                      {selectedServices.map((srv, idx) => (
+                        <div key={srv.id} className="care-selected-service-chip">
+                          <span className="care-selected-service-name">
+                            {idx === 0 ? 'Principal: ' : ''}
+                            <strong>{srv.name}</strong>
+                            <span className="tabular-nums muted"> · {formatCop(srv.priceCop)}</span>
+                          </span>
+                          <button
+                            type="button"
+                            className="care-selected-service-remove"
+                            aria-label={`Quitar servicio ${srv.name}`}
+                            title={`Quitar ${srv.name}`}
+                            onClick={() => handleRemoveService(srv.id)}
+                          >
+                            <X size={13} aria-hidden="true" />
+                            <span>Quitar</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <small className="muted tabular-nums">
+                      Duración total estimada: {totalSelectedDurationMin} min
+                    </small>
+                  </>
+                ) : null}
               </div>
 
               <button type="submit" className="pp-btn" disabled={submitting}>
