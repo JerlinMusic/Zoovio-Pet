@@ -2,6 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { BarChart3, FileCheck2, Lock, ShieldCheck, Users } from 'lucide-react';
 import { AdminVetApprovalPanel } from './AdminVetApprovalPanel';
 import { AdminPilotConsole } from './pilot/AdminPilotConsole';
+import { AdminAiCoreSummaryCard } from './AdminAiCoreSummaryCard';
 import './admin-console-polish.css';
 
 interface AdminConsoleViewProps {
@@ -102,11 +103,14 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
         {activeTab === 'clinics' ? (
           <AdminVetApprovalPanel adminUid={adminUid} />
         ) : (
-          <AdminPilotConsole
-            adminUid={adminUid}
-            adminEmail={adminEmail}
-            section={activeTab}
-          />
+          <>
+            <AdminPilotConsole
+              adminUid={adminUid}
+              adminEmail={adminEmail}
+              section={activeTab}
+            />
+            {activeTab === 'metrics' ? <AdminAiCoreSummaryCard /> : null}
+          </>
         )}
       </div>
     </div>

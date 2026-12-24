@@ -1066,14 +1066,18 @@ export function AuthRegistrationModal({
           ) : null}
 
           {errorMsg ? (
-            <div className="auth-feedback-error" role="alert" aria-live="assertive">
+            <div
+              className={isPopupBlockedMessage(errorMsg) ? 'auth-feedback-info' : 'auth-feedback-error'}
+              role="alert"
+              aria-live="assertive"
+            >
               <p>{errorMsg}</p>
               {isEmbeddedFrame() && isPopupBlockedMessage(errorMsg) && getSafeStandaloneAppUrl() ? (
                 <a
                   href={getSafeStandaloneAppUrl() || '#'}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="pp-btn alt auth-login-btn mt-2 inline-flex items-center justify-center gap-2"
+                  className="pp-btn auth-login-btn mt-2 inline-flex items-center justify-center gap-2"
                 >
                   <ExternalLink size={15} aria-hidden="true" />
                   <span>Abrir en pestaña nueva</span>

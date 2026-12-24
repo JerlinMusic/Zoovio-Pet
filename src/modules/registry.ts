@@ -6,6 +6,7 @@ export type ZoovioModuleId =
   | 'zoovio_pet'
   | 'zoovio_health'
   | 'zoovio_connect'
+  | 'zoovio_tiendas'
   | 'petbot_ia'
   | 'zoovio_vet'
   | 'zoovio_admin';
@@ -38,6 +39,13 @@ export const ZOOVIO_MODULES: ReadonlyArray<ZoovioModuleDefinition> = [
     name: 'Zoovio Connect',
     shortLabel: 'Connect',
     tagline: 'Reservas, mapa de clínicas, tratamientos y chat directo',
+    audience: 'shared',
+  },
+  {
+    id: 'zoovio_tiendas',
+    name: 'Zoovio Market',
+    shortLabel: 'Market',
+    tagline: 'Comida, ropa, accesorios y servicios no veterinarios para mascotas',
     audience: 'shared',
   },
   {
@@ -77,6 +85,7 @@ export function canAccessModule(
       return accessDecision.canAccessOwnerWorkspace;
     case 'zoovio_health':
     case 'zoovio_connect':
+    case 'zoovio_tiendas':
       return accessDecision.canAccessOwnerWorkspace || accessDecision.canAccessVetWorkspace;
     case 'petbot_ia':
       return accessDecision.showPetBot;
@@ -94,6 +103,7 @@ export function getAuthorizedModules(
 
 export function resolveActiveModuleId(params: {
   adminConsoleOpen: boolean;
+  tiendasOpen?: boolean;
   isAdminUser: boolean;
   portalMode: PortalMode;
   ownerTab: OwnerWorkspaceTab;
@@ -103,6 +113,9 @@ export function resolveActiveModuleId(params: {
 }): ZoovioModuleId {
   if (params.adminConsoleOpen && params.isAdminUser) {
     return 'zoovio_admin';
+  }
+  if (params.tiendasOpen) {
+    return 'zoovio_tiendas';
   }
   if (params.portalMode === 'vet') {
     if (params.vetSection === 'historia') return 'zoovio_health';

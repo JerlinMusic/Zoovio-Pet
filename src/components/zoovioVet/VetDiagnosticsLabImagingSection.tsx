@@ -26,6 +26,7 @@ import type {
   VeterinaryLabOrder,
 } from '../../types/zoovioPet';
 import type { VetWorkspaceSharedProps } from './vetWorkspaceTypes';
+import { SmartExamAnalysisPanel } from './SmartExamAnalysisPanel';
 
 interface Props extends VetWorkspaceSharedProps {
   mode: 'laboratorio' | 'imagenologia';
@@ -673,6 +674,22 @@ export const VetDiagnosticsLabImagingSection: React.FC<Props> = ({
             {CLINICAL_STANDARDS_DVM_REVIEW_NOTICE}
           </p>
         </section>
+
+        {activePatient ? (
+          <SmartExamAnalysisPanel
+            portalMode="vet"
+            petId={activePatient.petId}
+            petName={activePatient.petName}
+            species={activePatient.species}
+            labOrders={labOrders}
+            imagingStudies={imagingStudies}
+            clinicId={activeClinic?.id}
+            branchId={accessHelpers.activeBranchId || 'main'}
+            defaultTab="resumen"
+            getIdToken={getIdToken}
+            onStatusFeedback={onStatusFeedback}
+          />
+        ) : null}
       </div>
     );
   }
@@ -1047,6 +1064,22 @@ export const VetDiagnosticsLabImagingSection: React.FC<Props> = ({
           )}
         </div>
       </section>
+
+      {activePatient ? (
+        <SmartExamAnalysisPanel
+          portalMode="vet"
+          petId={activePatient.petId}
+          petName={activePatient.petName}
+          species={activePatient.species}
+          labOrders={labOrders}
+          imagingStudies={imagingStudies}
+          clinicId={activeClinic?.id}
+          branchId={accessHelpers.activeBranchId || 'main'}
+          defaultTab="interpretar"
+          getIdToken={getIdToken}
+          onStatusFeedback={onStatusFeedback}
+        />
+      ) : null}
     </div>
   );
 };

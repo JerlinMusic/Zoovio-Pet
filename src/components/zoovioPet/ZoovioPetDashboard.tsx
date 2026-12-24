@@ -2,6 +2,7 @@ import './owner-dashboard-polish.css';
 import './owner-dashboard-layout.css';
 import { QuickLogModal, type QuickLogMode } from './QuickLogModal';
 import { PetDigitalTwinPanel } from './PetDigitalTwinPanel';
+import { EcosystemPillarsPanel } from '../EcosystemPillarsPanel';
 import {
   buildPetDigitalTwin,
   type DigitalTwinClinicalPoint,
@@ -1388,6 +1389,36 @@ const ZoovioPetDashboardBase = ({
           </section>
         </aside>
       </div>
+
+      {activePet && (
+        <EcosystemPillarsPanel
+          portalMode="owner"
+          petId={activePet.id}
+          petName={activePet.name}
+          todayIso={localDateIso(new Date())}
+          sanitarySummary={sanitarySummary}
+          historyEvents={digitalTwinContext?.historyEvents}
+          activeMedPlans={activeMedPlans}
+          clinicalFollowUps={clinicalFollowUps}
+          appointments={appointments ?? todayAppointments}
+          clinicalWeightKg={activePet.weightKg ?? null}
+          latestHomeWeightKg={latestHomeWeightKg ?? null}
+          allergiesConfirmed={
+            Boolean(digitalTwinContext?.noKnownAllergies) ||
+            Boolean(digitalTwinContext?.allergies && digitalTwinContext.allergies.length > 0) ||
+            Boolean(sanitarySummary && sanitarySummary.allergiesStatus !== 'desconocida')
+          }
+          onAction={(target) => {
+            if (target === 'memoria_historial') onNavigateSection('expediente');
+            else if (target === 'memoria_permisos') onNavigateSection('documentos_seguros');
+            else if (target === 'prevencion_vacunas') onNavigateSection('prevencion');
+            else if (target === 'prevencion_seguimiento') onNavigateSection('calendario');
+            else if (target === 'colaboracion_tratamientos') onNavigateSection('tratamientos');
+            else if (target === 'colaboracion_consulta') onNavigateSection('reservas_chat');
+            else onNavigateSection('peso_bienestar');
+          }}
+        />
+      )}
 
       {activePet && (
         <PetDigitalTwinPanel

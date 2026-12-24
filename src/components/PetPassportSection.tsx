@@ -3,12 +3,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Ban,
   Camera,
+  CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   FileText,
   History,
   IdCard,
+  Phone,
   QrCode,
   ShieldCheck,
 } from 'lucide-react';
@@ -390,7 +392,7 @@ export function PetPassportSection({
     <section className="card passport-section" aria-labelledby="passportTitle">
       <div className="bar">
         <div>
-          <h2 id="passportTitle" ref={titleRef} tabIndex={-1}>Identificación QR de {petName}</h2>
+          <h2 id="passportTitle" ref={titleRef} tabIndex={-1}>Pasaporte digital inteligente de {petName}</h2>
           <p className="muted passport-code-line">
             ID único: <strong className="tabular-nums">{passport.passportCode}</strong> · Última modificación:{' '}
             {passport.lastModifiedByName}
@@ -460,7 +462,104 @@ export function PetPassportSection({
       ) : null}
 
       {tab === 'card' ? (
-        <div className="passport-card-tab-panel">
+        <div className="passport-card-tab-panel space-y-5">
+          {(() => {
+            const pillars = [
+              {
+                id: 'id',
+                label: 'Identificación',
+                ready: Boolean(breed && breed !== 'Por completar' && (microchip || passport.physicalTraits)),
+                detail: microchip ? `Microchip ${microchip}` : 'Microchip opcional pendiente',
+                action: () => setTab('edit'),
+              },
+              {
+                id: 'vax',
+                label: 'Vacunación',
+                ready: vaccinesList.length > 0,
+                detail: vaccinesList.length > 0 ? `${vaccinesList.length} registrada${vaccinesList.length === 1 ? '' : 's'}` : 'Sin vacunas aún',
+                action: () => setTab('card'),
+              },
+              {
+                id: 'bg',
+                label: 'Alergias y antecedentes',
+                ready: passport.allergies.length > 0 || passport.noKnownAllergies || passport.chronicConditions.length > 0,
+                detail: passport.allergies.length > 0
+                  ? `${passport.allergies.length} alergia${passport.allergies.length === 1 ? '' : 's'}`
+                  : passport.noKnownAllergies
+                  ? 'Sin alergias conocidas'
+                  : 'Por confirmar',
+                action: () => setTab('edit'),
+              },
+              {
+                id: 'emg',
+                label: 'Contacto emergencia',
+                ready: Boolean(passport.emergencyContactPhone || passport.emergencyContactName),
+                detail: passport.emergencyContactPhone || passport.emergencyContactName || 'Sin contacto',
+                action: () => setTab('edit'),
+              },
+              {
+                id: 'hist',
+                label: 'Historial autorizado QR',
+                ready: activeTokens.length > 0,
+                detail: activeTokens.length > 0
+                  ? `${activeTokens.length} enlace${activeTokens.length === 1 ? '' : 's'} activo${activeTokens.length === 1 ? '' : 's'}`
+                  : 'Sin QR activo',
+                action: () => setTab('share'),
+              },
+            ];
+            const readyCount = pillars.filter((p) => p.ready).length;
+            const emergencyDigits = (passport.emergencyContactPhone || '').replace(/[^\d+]/g, '');
+            return (
+              <div className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-medium text-[#520077] dark:text-[#c9b4ff]">
+                      Identidad digital verificable
+                    </div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                      {readyCount} de 5 secciones completas del pasaporte digital
+                    </p>
+                  </div>
+                  {emergencyDigits ? (
+                    <a
+                      href={`tel:${emergencyDigits}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Phone size={13} aria-hidden="true" />
+                      Llamar emergencia
+                    </a>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  {pillars.map((pillar) => (
+                    <button
+                      key={pillar.id}
+                      type="button"
+                      onClick={pillar.action}
+                      className="text-left rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 hover:border-[#520077]/45 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-900 dark:text-slate-100">
+                        <CheckCircle2
+                          size={13}
+                          aria-hidden="true"
+                          className={
+                            pillar.ready
+                              ? 'text-emerald-600 dark:text-emerald-400 shrink-0'
+                              : 'text-slate-300 dark:text-slate-600 shrink-0'
+                          }
+                        />
+                        <span className="truncate">{pillar.label}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                        {pillar.detail}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="passport-grid">
           <div className="passport-id-card">
             <div className="passport-identity-header">

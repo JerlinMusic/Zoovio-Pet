@@ -1,0 +1,296 @@
+/* Ecosystem 3-pillar overview & AI-assisted clinical documentation styles. */
+
+.zeco-section {
+  display: grid;
+  gap: 16px;
+}
+
+.zeco-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zeco-head-copy {
+  display: grid;
+  gap: 4px;
+  max-width: 68ch;
+}
+
+.zeco-eyebrow {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--accent-text);
+}
+
+.zeco-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.zeco-head p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.zeco-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.zeco-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-subtle);
+}
+
+.zeco-col-top {
+  display: grid;
+  gap: 4px;
+}
+
+.zeco-col-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.zeco-state-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.zeco-state-text.is-al_dia {
+  color: var(--accent-text);
+}
+
+.zeco-state-text.is-atencion {
+  color: #b45309;
+}
+
+.dark .zeco-state-text.is-atencion {
+  color: #fcd34d;
+}
+
+.zeco-column h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.zeco-col-summary {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.zeco-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--border-row);
+  border-bottom: 1px solid var(--border-row);
+}
+
+.zeco-metric {
+  display: grid;
+  gap: 1px;
+}
+
+.zeco-metric dt {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.zeco-metric dd {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.zeco-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zeco-actions .pp-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.79rem;
+  white-space: nowrap;
+}
+
+.zeco-text-link {
+  background: transparent;
+  border: 0;
+  padding: 6px 4px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.zeco-text-link:hover {
+  text-decoration: underline;
+}
+
+.zeco-text-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* AI Clinical Documentation Assistant inside Vet Consultation */
+
+.zeco-ai-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+
+.zeco-ai-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.zeco-ai-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.zeco-ai-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.zeco-ai-focus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zeco-ai-focus-btn {
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.zeco-ai-focus-btn.is-active {
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text, #ffffff);
+}
+
+.zeco-ai-focus-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.zeco-antecedents {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  border-radius: 10px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-card);
+  display: grid;
+  gap: 3px;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+}
+
+.zeco-soap-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.zeco-soap-item {
+  display: grid;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-row);
+  background: var(--bg-card);
+}
+
+.zeco-soap-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zeco-soap-item strong {
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.zeco-soap-item p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--text-muted);
+  white-space: pre-line;
+}
+
+.zeco-ai-validation-note {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+@media (max-width: 1024px) {
+  .zeco-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .zeco-grid,
+  .zeco-soap-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,3 +1,4 @@
+import '../zoovio-ecosystem.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -21,6 +22,11 @@ import { buildProactiveCareTasks, type CareKind } from '../../lib/proactiveCare'
 import { formatClinicalDate, localDateIso } from '../../lib/zoovioDesign';
 import { isValidCareDate } from '../../lib/intelligentContinuity';
 import { resolveJourneyContext } from '../../lib/unifiedJourney';
+import {
+  buildClinicalDocumentationDraft,
+  type ClinicalDocumentationDraft,
+  type ClinicalDraftFocus,
+} from '../../lib/ecosystemPillars';
 import {
   calculateWaitMinutes,
   clearConsultationDraft,
@@ -156,6 +162,9 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
   const [consultValidationError, setConsultValidationError] = useState('');
   const [savingConsult, setSavingConsult] = useState(false);
   const [petBotSuggestion, setPetBotSuggestion] = useState('');
+  const [aiDraftFocus, setAiDraftFocus] = useState<ClinicalDraftFocus>('general');
+  const [aiDocDraft, setAiDocDraft] = useState<ClinicalDocumentationDraft | null>(null);
+  const [aiAssistApplied, setAiAssistApplied] = useState(false);
 
   // ============================================================================
   // Structured Vitals State (§6.7)
@@ -696,16 +705,104 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
       onStatusFeedback(`Borrador local descartado para ${activePatient.petName}.`);
     };
 
-    const handleGeneratePetBotAssist = () => {
+    const handleGeneratePetBotAssist = (focusOverride?: ClinicalDraftFocus) => {
       if (!activePatient) return;
-      const raw = [
-        `Motivo / anamnesis: ${consultForm.chiefComplaint || 'Control clínico veterinario'}.`,
-        activePatient.allergies?.length
-          ? `Alergias reportadas: ${activePatient.allergies.join(', ')}.`
-          : 'Estado alérgico no confirmado; verificar con el historial y el responsable.',
-        `Estructura sugerida SOAP: evaluar estado general, constantes fisiológicas (${activePatient.species}), diagnósticos diferenciales y plan de seguimiento para validación del médico veterinario.`,
-      ].join(' ');
-      setPetBotSuggestion(formatPetBotVetDraftSuggestion(raw));
+      const targetFocus = focusOverride || aiDraftFocus;
+      setAiDraftFocus(targetFocus);
+      const patientEvents = timelineEventsByPet[activePatient.petId] || [];
+      const lastVerifiedConsult = patientEvents
+        .filter(
+          (ev) =>
+            ['consulta', 'control'].includes(ev.category) &&
+            !ev.sample &&
+            ['registro_clinico_verificado', 'corregido_adenda'].includes(
+              ev.verificationStatus || ''
+            )
+        )
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
+      const activeMeds = medicationPlans
+        .filter((m) => m.petId === activePatient.petId && m.status === 'activo')
+        .map((m) => m.medicationName);
+      const openLabsCount = labOrders.filter(
+        (l) => l.petId === activePatient.petId && l.status !== 'completado'
+      ).length;
+
+      const generated = buildClinicalDocumentationDraft({
+        petName: activePatient.petName,
+        species: activePatient.species,
+        breed: activePatient.breed,
+        weightKg: consultForm.weightKg || activePatient.weightKg || null,
+        allergies: activePatient.allergies,
+        chiefComplaint: consultForm.chiefComplaint,
+        currentSubjective: consultForm.subjectiveAnamnesis,
+        currentObjective: consultForm.objectiveExam,
+        currentAssessment: consultForm.assessmentDiagnosis,
+        currentPlan: consultForm.planTreatment,
+        focus: targetFocus,
+        lastConsultation: lastVerifiedConsult
+          ? {
+              title: lastVerifiedConsult.title,
+              date: lastVerifiedConsult.date,
+              followUpDate: lastVerifiedConsult.followUpDate,
+            }
+          : undefined,
+        activeMedications: activeMeds,
+        openLabsCount,
+      });
+      setAiDocDraft(generated);
+      setPetBotSuggestion(formatPetBotVetDraftSuggestion(generated.subjective));
+    };
+
+    const applyAiDraftField = (
+      field:
+        | 'subjectiveAnamnesis'
+        | 'objectiveExam'
+        | 'assessmentDiagnosis'
+        | 'planTreatment',
+      value: string,
+      label: string
+    ) => {
+      setConsultForm((prev) => ({
+        ...prev,
+        [field]: prev[field].trim() ? `${prev[field].trim()}\n${value}` : value,
+      }));
+      setAiAssistApplied(true);
+      onStatusFeedback(`Borrador añadido en ${label} para revisión y validación médica.`);
+    };
+
+    const applyAiDraftToEmptyFields = () => {
+      if (!aiDocDraft) return;
+      let count = 0;
+      setConsultForm((prev) => {
+        const next = { ...prev };
+        if (!next.subjectiveAnamnesis.trim()) {
+          next.subjectiveAnamnesis = aiDocDraft.subjective;
+          count += 1;
+        }
+        if (!next.objectiveExam.trim()) {
+          next.objectiveExam = aiDocDraft.objective;
+          count += 1;
+        }
+        if (!next.assessmentDiagnosis.trim()) {
+          next.assessmentDiagnosis = aiDocDraft.assessment;
+          count += 1;
+        }
+        if (!next.planTreatment.trim()) {
+          next.planTreatment = aiDocDraft.plan;
+          count += 1;
+        }
+        return next;
+      });
+      if (count > 0) {
+        setAiAssistApplied(true);
+        onStatusFeedback(
+          `Se completaron ${count} sección(es) vacía(s) con borrador de apoyo. Revísalas antes de validar.`
+        );
+      } else {
+        onStatusFeedback(
+          'Todas las secciones SOAP ya tienen contenido; usa los botones individuales si deseas añadir texto.'
+        );
+      }
     };
 
     const handleSubmitConsultation = async (e: React.FormEvent) => {
@@ -780,7 +877,9 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
           consultForm.objectiveExam ? `Examen físico (O): ${consultForm.objectiveExam}` : '',
           consultForm.assessmentDiagnosis ? `Análisis / Diagnóstico (A): ${consultForm.assessmentDiagnosis}` : '',
           consultForm.planTreatment ? `Plan terapéutico (P): ${consultForm.planTreatment}` : '',
-          `[Estado: Finalizado · Firmado por ${accessHelpers.activeOperatorName}]`,
+          aiAssistApplied
+            ? `[Estado: Finalizado · Asistido por IA · Validado y firmado por ${accessHelpers.activeOperatorName}]`
+            : `[Estado: Finalizado · Firmado por ${accessHelpers.activeOperatorName}]`,
         ]
           .filter(Boolean)
           .join(' | ');
@@ -809,6 +908,8 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
         setTemplate('');
         setReviewConfirmed(false);
         setPetBotSuggestion('');
+        setAiDocDraft(null);
+        setAiAssistApplied(false);
         setSavedConsultation({petId:activePatient.petId,title:draft.title,followUpDate:draft.nextDueDate});
         onStatusFeedback(`Consulta guardada para ${activePatient.petName}. Cualquier corrección posterior requiere adenda.`);
       } catch (err) {
@@ -878,10 +979,10 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
               <button
                 type="button"
                 className="pp-btn alt"
-                onClick={handleGeneratePetBotAssist}
+                onClick={() => handleGeneratePetBotAssist()}
                 disabled={!activePatient}
               >
-                <Bot size={15} aria-hidden="true" /> Borrador asistido PetBot IA
+                <Bot size={15} aria-hidden="true" /> Asistente de documentación IA
               </button>
               {savedDraftTimestamp ? (
                 <>
@@ -930,30 +1031,179 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
             </details>
           )}
 
-          {petBotSuggestion ? (
-            <div className="zv-vet-ai-draft-box" role="region" aria-label="Borrador asistido por PetBot IA">
-              <p className="zv-vet-ai-draft-text">{petBotSuggestion}</p>
-              <div className="controls">
-                <button
-                  type="button"
-                  className="pp-btn alt"
-                  onClick={() => {
-                    setConsultForm((prev) => ({
-                      ...prev,
-                      subjectiveAnamnesis: prev.subjectiveAnamnesis
-                        ? `${prev.subjectiveAnamnesis}\n${petBotSuggestion}`
-                        : petBotSuggestion,
-                    }));
-                    onStatusFeedback('Borrador insertado para revisión y firma del médico veterinario.');
-                  }}
-                >
-                  Insertar en anamnesis para editar
-                </button>
-                <button type="button" className="pp-btn alt" onClick={() => setPetBotSuggestion('')}>
-                  Descartar
-                </button>
+          {aiDocDraft || petBotSuggestion ? (
+            <section
+              className="zeco-ai-panel"
+              role="region"
+              aria-label="Asistente de documentación clínica asistida por IA"
+            >
+              <div className="zeco-ai-head">
+                <div>
+                  <h4>Asistente de documentación clínica (S/O/A/P)</h4>
+                  <p className="zeco-ai-meta">
+                    Síntesis estructurada con base en antecedentes autorizados. No sustituye el criterio ni la firma profesional.
+                  </p>
+                </div>
+                <div className="controls">
+                  {aiDocDraft ? (
+                    <button
+                      type="button"
+                      className="pp-btn alt"
+                      onClick={applyAiDraftToEmptyFields}
+                    >
+                      Aplicar a campos vacíos
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="pp-btn alt"
+                    onClick={() => {
+                      setAiDocDraft(null);
+                      setPetBotSuggestion('');
+                    }}
+                  >
+                    Cerrar asistente
+                  </button>
+                </div>
               </div>
-            </div>
+
+              <div className="zeco-ai-focus-bar" role="tablist" aria-label="Enfoque del borrador clínico">
+                {(
+                  [
+                    { id: 'general', label: 'Consulta general' },
+                    { id: 'seguimiento', label: 'Seguimiento' },
+                    { id: 'preventiva', label: 'Preventiva' },
+                    { id: 'resumen_propietario', label: 'Resumen al propietario' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={aiDraftFocus === opt.id}
+                    className={`zeco-ai-focus-btn ${aiDraftFocus === opt.id ? 'is-active' : ''}`}
+                    onClick={() => handleGeneratePetBotAssist(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {aiDocDraft ? (
+                <>
+                  <ul className="zeco-antecedents" aria-label="Antecedentes consultados">
+                    {aiDocDraft.antecedentsConsulted.map((line, idx) => (
+                      <li key={idx}>{line}</li>
+                    ))}
+                  </ul>
+
+                  {aiDraftFocus === 'resumen_propietario' ? (
+                    <div className="zeco-soap-item">
+                      <div className="zeco-soap-item-head">
+                        <strong>Resumen comprensible para el propietario</strong>
+                        <button
+                          type="button"
+                          className="zeco-text-link"
+                          onClick={() =>
+                            applyAiDraftField(
+                              'planTreatment',
+                              aiDocDraft.ownerSummary,
+                              'Plan terapéutico (P)'
+                            )
+                          }
+                        >
+                          Añadir a Plan (P)
+                        </button>
+                      </div>
+                      <p>{aiDocDraft.ownerSummary}</p>
+                    </div>
+                  ) : (
+                    <div className="zeco-soap-preview">
+                      <div className="zeco-soap-item">
+                        <div className="zeco-soap-item-head">
+                          <strong>S · Anamnesis / Subjetivo</strong>
+                          <button
+                            type="button"
+                            className="zeco-text-link"
+                            onClick={() =>
+                              applyAiDraftField(
+                                'subjectiveAnamnesis',
+                                aiDocDraft.subjective,
+                                'Anamnesis (S)'
+                              )
+                            }
+                          >
+                            Aplicar a S
+                          </button>
+                        </div>
+                        <p>{aiDocDraft.subjective}</p>
+                      </div>
+                      <div className="zeco-soap-item">
+                        <div className="zeco-soap-item-head">
+                          <strong>O · Examen físico</strong>
+                          <button
+                            type="button"
+                            className="zeco-text-link"
+                            onClick={() =>
+                              applyAiDraftField(
+                                'objectiveExam',
+                                aiDocDraft.objective,
+                                'Examen físico (O)'
+                              )
+                            }
+                          >
+                            Aplicar a O
+                          </button>
+                        </div>
+                        <p>{aiDocDraft.objective}</p>
+                      </div>
+                      <div className="zeco-soap-item">
+                        <div className="zeco-soap-item-head">
+                          <strong>A · Evaluación clínica</strong>
+                          <button
+                            type="button"
+                            className="zeco-text-link"
+                            onClick={() =>
+                              applyAiDraftField(
+                                'assessmentDiagnosis',
+                                aiDocDraft.assessment,
+                                'Evaluación (A)'
+                              )
+                            }
+                          >
+                            Aplicar a A
+                          </button>
+                        </div>
+                        <p>{aiDocDraft.assessment}</p>
+                      </div>
+                      <div className="zeco-soap-item">
+                        <div className="zeco-soap-item-head">
+                          <strong>P · Plan e indicaciones</strong>
+                          <button
+                            type="button"
+                            className="zeco-text-link"
+                            onClick={() =>
+                              applyAiDraftField(
+                                'planTreatment',
+                                aiDocDraft.plan,
+                                'Plan terapéutico (P)'
+                              )
+                            }
+                          >
+                            Aplicar a P
+                          </button>
+                        </div>
+                        <p>{aiDocDraft.plan}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="zeco-ai-validation-note">{aiDocDraft.validationNotice}</p>
+                </>
+              ) : (
+                <p className="zv-vet-ai-draft-text">{petBotSuggestion}</p>
+              )}
+            </section>
           ) : null}
 
           {savedConsultation && activePatient?.petId === savedConsultation.petId && clinicalWriteAccess.allowed && (
@@ -1168,7 +1418,7 @@ export const VetConsultationsTriageHistorySection: React.FC<Props> = ({
               </div>
 
               </div>
-              {consultStep===3&&<div className="zds-consult-review"><h3>Vista previa · {activePatient.petName}</h3><nav className="zds-review-edit" aria-label="Editar datos de consulta">{stages.slice(0,3).map((stage,i)=><button type="button" className="pp-btn alt" key={stage.title} onClick={()=>navigateConsultStep(i)}>Editar {stage.title.toLowerCase()}</button>)}</nav><dl>{[['Fecha',formatClinicalDate(consultForm.consultationDate)],['Tipo',consultForm.consultationType],['Título',consultForm.title],['Motivo',consultForm.chiefComplaint],['Anamnesis',consultForm.subjectiveAnamnesis],['Examen',consultForm.objectiveExam],['Diagnóstico',consultForm.assessmentDiagnosis],['Plan',consultForm.planTreatment],['Peso (kg)',consultForm.weightKg],['Control',consultForm.followUpDate],['Estado',CONSULTATION_STATE_LABELS[consultForm.state]]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'Sin registrar'}</dd></div>)}</dl>{consultForm.state === 'finalizado' ? <label className="zds-review-confirmation"><input type="checkbox" checked={reviewConfirmed} onChange={e=>setReviewConfirmed(e.target.checked)}/> Confirmo que revisé la información del paciente.</label> : <p className="zpr-draft-note"><Clock size={16} aria-hidden="true"/> <span><strong>Borrador local · No publicado.</strong> Para publicar, selecciona Finalizado en Datos básicos.</span></p>}</div>}
+              {consultStep===3&&<div className="zds-consult-review"><h3>Vista previa · {activePatient.petName}</h3><nav className="zds-review-edit" aria-label="Editar datos de consulta">{stages.slice(0,3).map((stage,i)=><button type="button" className="pp-btn alt" key={stage.title} onClick={()=>navigateConsultStep(i)}>Editar {stage.title.toLowerCase()}</button>)}</nav><dl>{[['Fecha',formatClinicalDate(consultForm.consultationDate)],['Tipo',consultForm.consultationType],['Título',consultForm.title],['Motivo',consultForm.chiefComplaint],['Anamnesis',consultForm.subjectiveAnamnesis],['Examen',consultForm.objectiveExam],['Diagnóstico',consultForm.assessmentDiagnosis],['Plan',consultForm.planTreatment],['Peso (kg)',consultForm.weightKg],['Control',consultForm.followUpDate],['Estado',CONSULTATION_STATE_LABELS[consultForm.state]],...(aiAssistApplied?[['Trazabilidad','Asistencia IA aplicada · Requiere validación médica']]:[])].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'Sin registrar'}</dd></div>)}</dl>{consultForm.state === 'finalizado' ? <label className="zds-review-confirmation"><input type="checkbox" checked={reviewConfirmed} onChange={e=>setReviewConfirmed(e.target.checked)}/> {aiAssistApplied ? 'Confirmo que revisé, edité y validé profesionalmente este registro (incluidos los borradores de apoyo IA) antes de firmarlo.' : 'Confirmo que revisé la información del paciente.'}</label> : <p className="zpr-draft-note"><Clock size={16} aria-hidden="true"/> <span><strong>Borrador local · No publicado.</strong> Para publicar, selecciona Finalizado en Datos básicos.</span></p>}</div>}
               <div className="zws-consult-actions zds-interaction-actions zpr-consult-actions" role="group" aria-label="Acciones de la etapa">
                 {consultStep > 0 && <button type="button" className="pp-btn alt" onClick={()=>navigateConsultStep(consultStep-1)}>Anterior</button>}
                 {(consultStep < 3 || consultForm.state === 'finalizado') && <button type="button" className="pp-btn alt" onClick={handleSaveDraftLocally}>Guardar borrador local</button>}

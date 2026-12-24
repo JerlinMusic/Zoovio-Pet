@@ -11,14 +11,15 @@ import {
 import type { Clinic } from '../types/zoovioPet.ts';
 import { Timestamp } from 'firebase/firestore';
 
-describe('Zoovio 6-module registry & access matrix', () => {
-  it('defines exactly 6 canonical platform modules', () => {
+describe('Zoovio 7-module registry & access matrix', () => {
+  it('defines exactly 7 canonical platform modules including Zoovio Market', () => {
     assert.deepEqual(
       ZOOVIO_MODULES.map((m) => m.id),
       [
         'zoovio_pet',
         'zoovio_health',
         'zoovio_connect',
+        'zoovio_tiendas',
         'petbot_ia',
         'zoovio_vet',
         'zoovio_admin',
@@ -26,7 +27,7 @@ describe('Zoovio 6-module registry & access matrix', () => {
     );
   });
 
-  it('grants owners Zoovio Pet, Health, Connect & PetBot IA — never Vet or Admin', () => {
+  it('grants owners Zoovio Pet, Health, Connect, Market & PetBot IA — never Vet or Admin', () => {
     const decision = resolveAccessDecision({
       authReady: true,
       hasUser: true,
@@ -41,7 +42,7 @@ describe('Zoovio 6-module registry & access matrix', () => {
     });
 
     const ids = getAuthorizedModules(decision, false).map((m) => m.id);
-    assert.deepEqual(ids, ['zoovio_pet', 'zoovio_health', 'zoovio_connect', 'petbot_ia']);
+    assert.deepEqual(ids, ['zoovio_pet', 'zoovio_health', 'zoovio_connect', 'zoovio_tiendas', 'petbot_ia']);
     assert.equal(canAccessModule('zoovio_vet', decision, false), false);
     assert.equal(canAccessModule('zoovio_admin', decision, false), false);
   });
@@ -65,7 +66,7 @@ describe('Zoovio 6-module registry & access matrix', () => {
     assert.equal(canAccessModule('zoovio_pet', decision, false), false);
   });
 
-  it('grants approved veterinary clinic access to Zoovio Vet, Health, Connect & PetBot IA', () => {
+  it('grants approved veterinary clinic access to Zoovio Vet, Health, Connect, Market & PetBot IA', () => {
     const decision = resolveAccessDecision({
       authReady: true,
       hasUser: true,
@@ -83,11 +84,12 @@ describe('Zoovio 6-module registry & access matrix', () => {
     assert.ok(ids.includes('zoovio_vet'));
     assert.ok(ids.includes('zoovio_health'));
     assert.ok(ids.includes('zoovio_connect'));
+    assert.ok(ids.includes('zoovio_tiendas'));
     assert.ok(ids.includes('petbot_ia'));
     assert.equal(ids.includes('zoovio_admin'), false);
   });
 
-  it('grants verified admin access to all 6 modules including Zoovio Admin', () => {
+  it('grants verified admin access to all 7 modules including Zoovio Admin', () => {
     const decision = resolveAccessDecision({
       authReady: true,
       hasUser: true,
@@ -102,7 +104,7 @@ describe('Zoovio 6-module registry & access matrix', () => {
     });
 
     const ids = getAuthorizedModules(decision, true).map((m) => m.id);
-    assert.equal(ids.length, 6);
+    assert.equal(ids.length, 7);
     assert.equal(canAccessModule('zoovio_admin', decision, true), true);
   });
 
@@ -124,6 +126,16 @@ describe('Zoovio 6-module registry & access matrix', () => {
         ownerTab: 'inicio',
       }),
       'zoovio_admin'
+    );
+    assert.equal(
+      resolveActiveModuleId({
+        adminConsoleOpen: false,
+        tiendasOpen: true,
+        isAdminUser: false,
+        portalMode: 'owner',
+        ownerTab: 'inicio',
+      }),
+      'zoovio_tiendas'
     );
   });
 });

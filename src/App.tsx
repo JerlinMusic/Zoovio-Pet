@@ -117,6 +117,10 @@ import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
 const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('./components/PrepareConsultModal')['PrepareConsultModal']>>(async () => ({ default: (await import('./components/PrepareConsultModal')).PrepareConsultModal }));
 import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then(m=>({default:m.AdminConsoleView})));
+const ZoovioTiendasWorkspace = React.lazy(() => import('./components/zoovioTiendas/ZoovioTiendasWorkspace').then(m=>({default:m.ZoovioTiendasWorkspace})));
+const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
+const ZoovioIntelligenceEnginePanel = React.lazy(() => import('./components/zoovioVet/ZoovioIntelligenceEnginePanel').then(m=>({default:m.ZoovioIntelligenceEnginePanel})));
+const PredictiveAlertsPanel = React.lazy(() => import('./components/zoovioPet/PredictiveAlertsPanel').then(m=>({default:m.PredictiveAlertsPanel})));
 import { QuickClinicalActions } from './components/QuickClinicalActions';
 const PredictiveHistorySearch = deferWorkspace<React.ComponentProps<typeof import('./components/PredictiveHistorySearch')['PredictiveHistorySearch']>>(async () => ({ default: (await import('./components/PredictiveHistorySearch')).PredictiveHistorySearch }));
 import { DocumentPreviewAction } from './components/DocumentPreviewAction';
@@ -844,6 +848,7 @@ function ZoovioPetApp() {
   const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
   const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
   const [adminConsoleOpen, setAdminConsoleOpen] = useState(false);
+  const [tiendasOpen, setTiendasOpen] = useState(false);
   const [ownerIntentModule, setOwnerIntentModule] = useState<'zoovio_pet' | 'zoovio_health' | null>(
     null
   );
@@ -974,6 +979,7 @@ function ZoovioPetApp() {
       setCatalogOpenRequest(0);
       setChatOpenRequest(0);
       setAdminConsoleOpen(false);
+      setTiendasOpen(false);
       setPortalMode('owner');
       setZoovioPetSection(section);
       if (section === 'expediente') {
@@ -13069,6 +13075,7 @@ function ZoovioPetApp() {
   const authorizedModules = getAuthorizedModules(accessDecision, isAdminUser);
   const activeModuleId = resolveActiveModuleId({
     adminConsoleOpen,
+    tiendasOpen,
     isAdminUser,
     portalMode,
     ownerTab,
@@ -13088,10 +13095,16 @@ function ZoovioPetApp() {
     }
     if (moduleId === 'zoovio_admin') {
       if (!isAdminUser) return;
+      setTiendasOpen(false);
       setAdminConsoleOpen(true);
       return;
     }
     setAdminConsoleOpen(false);
+    if (moduleId === 'zoovio_tiendas') {
+      setTiendasOpen(true);
+      return;
+    }
+    setTiendasOpen(false);
     if (moduleId === 'zoovio_vet') {
       if (!accessDecision.canAccessVetWorkspace && !accessDecision.canSwitchPortals) return;
       setPortalMode('vet');
@@ -13136,6 +13149,7 @@ function ZoovioPetApp() {
       setPetBotMinimizeNonce((prev) => prev + 1);
     }
     setAdminConsoleOpen(false);
+    setTiendasOpen(false);
     setPortalMode('owner');
     if (target === 'catalogo') {
       setOwnerIntentModule(null);
@@ -13282,6 +13296,7 @@ function ZoovioPetApp() {
             setPetBotMinimizeNonce((prev) => prev + 1);
           }
           setAdminConsoleOpen(false);
+          setTiendasOpen(false);
           setPortalMode(nextMode);
         }}
         theme={theme}
@@ -13300,7 +13315,7 @@ function ZoovioPetApp() {
         onSignOut={() => void handleSignOut()}
       />
 
-      <UniversalSearchModal open={universalSearchOpen && !adminConsoleOpen && portalMode==="owner"} onClose={()=>setUniversalSearchOpen(false)} results={universalSearchResults} />
+      <UniversalSearchModal open={universalSearchOpen && !adminConsoleOpen && !tiendasOpen && portalMode==="owner"} onClose={()=>setUniversalSearchOpen(false)} results={universalSearchResults} />
 
       <ModuleDrawer
         petBotOpen={petBotModuleOpen}
@@ -13321,6 +13336,7 @@ function ZoovioPetApp() {
             setPetBotMinimizeNonce((prev) => prev + 1);
           }
           setAdminConsoleOpen(false);
+          setTiendasOpen(false);
           setPortalMode('vet');
           setZoovioVetSection(sec);
           scrollElementIntoViewCleanly('vetOverviewTitle');
@@ -13340,7 +13356,7 @@ function ZoovioPetApp() {
       />
 
       <main className="zoovio-main zoovio-workspace-main" id="main-content" tabIndex={-1}>
-        <WorkspaceMotion route={[activeModuleId, portalMode, portalMode === "vet" ? zoovioVetSection : zoovioPetSection, ownerTab, expedienteViewMode, adminConsoleOpen].join(":")} />
+        <WorkspaceMotion route={[activeModuleId, portalMode, portalMode === "vet" ? zoovioVetSection : zoovioPetSection, ownerTab, expedienteViewMode, adminConsoleOpen, tiendasOpen].join(":")} />
         {user && userClinicInvites.some((inv) => inv.status === 'pendiente') ? (
           <section className="card zv-vet-invite-inbox" role="region" aria-label="Invitaciones clínicas pendientes">
             {userClinicInvites
@@ -13437,12 +13453,16 @@ function ZoovioPetApp() {
                   <div className="tag">
                     {adminConsoleOpen && isAdminUser
                       ? 'Módulo Zoovio Admin · Administración interna'
+                      : tiendasOpen
+                      ? 'Zoovio Market · Productos y servicios para mascotas'
                       : portalMode === 'vet'
                       ? 'Zoovio Vet · Portal de Clínica Veterinaria'
                       : 'Zoovio Pet · Historial veterinario de tu mascota'}
                   </div>
                   <h1>
-                    {portalMode === 'vet'
+                    {tiendasOpen
+                      ? 'Todo para consentir a tu mascota.'
+                      : portalMode === 'vet'
                       ? 'Agenda y pacientes al día.'
                       : 'Su historia, en orden.'}
                   </h1>
@@ -13456,6 +13476,8 @@ function ZoovioPetApp() {
               <p className="hero-compact-desc">
                 {adminConsoleOpen && isAdminUser
                   ? 'Supervisa solicitudes empresariales, documentos de soporte y habilitación de privilegios clínicos.'
+                  : tiendasOpen
+                  ? 'Comida, ropa, accesorios, descanso y servicios no veterinarios en tiendas especializadas.'
                   : portalMode === 'vet'
                   ? 'Toda tu actividad clínica en un solo lugar: pacientes, citas e historiales de salud.'
                   : 'La salud y el historial de tu mascota, organizada en un solo lugar.'}
@@ -13493,6 +13515,16 @@ function ZoovioPetApp() {
                     adminUid={user.uid}
                     adminEmail={user.email || user.phoneNumber || user.uid}
                   />
+                  </React.Suspense>
+                </div>
+              ) : tiendasOpen ? (
+                <div className="portal-transition-panel" data-workspace-content>
+                  <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Market…" />}>
+                    <ZoovioTiendasWorkspace
+                      activePetName={currentPetSummary?.name}
+                      userDisplayName={user?.displayName || undefined}
+                      onStatusMessage={(msg) => setStatusMessage(msg)}
+                    />
                   </React.Suspense>
                 </div>
               ) : accessDecision.screen === 'vet_workspace' && user ? (
@@ -14086,6 +14118,7 @@ function ZoovioPetApp() {
                   ) : null}
 
                   {zoovioPetSection === 'prevencion' ? (
+                    <>
                     <OwnerPreventiveHealthView
                       petId={currentPetSummary.id}
                       petName={currentPetSummary.name}
@@ -14120,6 +14153,40 @@ function ZoovioPetApp() {
                       }}
                       onChatHabitualClinic={(topic) => void handleShareWellnessSummaryWithClinic(topic)}
                     />
+                    <React.Suspense fallback={<WorkspaceLoading label="Cargando análisis de exámenes…" />}>
+                      <SmartExamAnalysisPanel
+                        portalMode="owner"
+                        petId={currentPetSummary.id}
+                        petName={currentPetSummary.name}
+                        species={displaySpecies(currentPetSummary.species)}
+                        labOrders={[]}
+                        imagingStudies={[]}
+                        defaultTab="interpretar"
+                        getIdToken={async () => (auth.currentUser ? auth.currentUser.getIdToken() : null)}
+                        onStatusFeedback={(msg) => setStatusMessage(msg)}
+                      />
+                    </React.Suspense>
+                    <React.Suspense fallback={<WorkspaceLoading label="Cargando alertas predictivas…" />}>
+                      <PredictiveAlertsPanel
+                        portalMode="owner"
+                        petId={currentPetSummary.id}
+                        petName={currentPetSummary.name}
+                        species={displaySpecies(currentPetSummary.species)}
+                        birthDate={currentPetSummary.birth}
+                        currentWeightKg={typeof currentPetSummary.weightKg === 'number' ? currentPetSummary.weightKg : null}
+                        chronicConditions={activePassport?.chronicConditions}
+                        timelineEvents={timelineEvents}
+                        medicationPlans={effectiveMedPlans.filter((m) => m.petId === currentPetSummary.id)}
+                        appointments={effectiveOwnerAppointments.filter((a) => a.petId === currentPetSummary.id)}
+                        onAction={(kind) => {
+                          if (kind === 'agendar') handleSelectZoovioPetSection('reservas_chat');
+                          else if (kind === 'tratamiento') handleSelectZoovioPetSection('tratamientos');
+                          else if (kind === 'examenes') handleSelectZoovioPetSection('prevencion');
+                          else handleSelectZoovioPetSection('expediente');
+                        }}
+                      />
+                    </React.Suspense>
+                    </>
                   ) : null}
 
                   {zoovioPetSection === 'nutricion' || zoovioPetSection === 'peso_bienestar' ? (
@@ -15048,6 +15115,7 @@ function ZoovioPetApp() {
                           embedded
                           petName={currentPetSummary.name}
                           petSpecies={currentPetSummary.species}
+                          petBirthDate={currentPetSummary.birth}
                           events={timelineEvents}
                           pendingRecordIds={pendingHistoryIds}
                           externalSearch={timelineExternalSearch}
@@ -15079,6 +15147,26 @@ function ZoovioPetApp() {
                             }
                           }}
                         />
+
+                        <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Intelligence…" />}>
+                          <ZoovioIntelligenceEnginePanel
+                            portalMode="owner"
+                            petId={currentPetSummary.id}
+                            petName={currentPetSummary.name}
+                            species={displaySpecies(currentPetSummary.species)}
+                            weightKg={typeof currentPetSummary.weightKg === 'number' ? currentPetSummary.weightKg : null}
+                            allergies={activePassport?.allergies}
+                            noKnownAllergies={activePassport?.noKnownAllergies}
+                            chronicConditions={activePassport?.chronicConditions}
+                            timelineEvents={timelineEvents}
+                            medicationPlans={effectiveMedPlans.filter((m) => m.petId === currentPetSummary.id)}
+                            labOrders={[]}
+                            imagingStudies={[]}
+                            appointments={effectiveOwnerAppointments.filter((a) => a.petId === currentPetSummary.id)}
+                            getIdToken={async () => (auth.currentUser ? auth.currentUser.getIdToken() : null)}
+                            onStatusFeedback={(msg) => setStatusMessage(msg)}
+                          />
+                        </React.Suspense>
                       </div>
                     ) : null}
                   </section>
@@ -16075,6 +16163,7 @@ function ZoovioPetApp() {
         <PetBotWidget
           key={JSON.stringify([user?.uid || 'guest', portalMode, portalMode === 'vet' ? effectiveClinicOwnerUid : ''])}
           portalMode={portalMode}
+          userDisplayName={user?.displayName || undefined}
           onVetToolsHostChange={portalMode === 'vet' ? setPetBotToolsHost : undefined}
           petPassContext={petBotContext}
           ownerPets={displayedPets.map((p) => ({

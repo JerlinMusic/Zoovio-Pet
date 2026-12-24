@@ -842,6 +842,13 @@ export interface ClinicAnalyticsSpecialtyRow {
   specialty: string;
   count: number;
   completed: number;
+  sharePct: number;
+  completionPct: number;
+}
+
+export interface ClinicAnalyticsWeekdayRow {
+  day: string;
+  count: number;
 }
 
 export interface ClinicAnalyticsStatusRow {
@@ -850,21 +857,28 @@ export interface ClinicAnalyticsStatusRow {
   count: number;
 }
 
+export type AnalyticsRangeDays = 30 | 90 | 365 | 'all';
+
 export interface ClinicAnalyticsReport {
   totalAppointments: number;
   patientsServed: number;
+  returningPatientsCount: number;
   completedCount: number;
   confirmedCount: number;
   pendingCount: number;
   cancelledCount: number;
   noShowCount: number;
+  completedRate: number;
   confirmationRate: number;
   cancellationRate: number;
   noShowRate: number;
   followUpRate: number;
+  documentedClosureRate: number;
+  activePlansCount: number;
   productivityPerDay: number;
   qualityContinuityScore: number;
   consultationsBySpecialty: ClinicAnalyticsSpecialtyRow[];
+  weekdayLoad: ClinicAnalyticsWeekdayRow[];
   statusBreakdown: ClinicAnalyticsStatusRow[];
 }
 
@@ -886,15 +900,25 @@ export function buildClinicAnalytics(params: {
   appointments: Appointment[];
   activeMedPlans?: MedicationPlan[];
   todayIso?: string;
+  rangeDays?: AnalyticsRangeDays;
 }): ClinicAnalyticsReport {
   const todayIso = params.todayIso || localDateIso(new Date());
-  const appointments = params.appointments;
+  const rangeDays = params.rangeDays ?? 'all';
+  const appointments =
+    rangeDays === 'all'
+      ? params.appointments
+      : params.appointments.filter((appt) => {
+          if (!appt.requestedDate) return false;
+          const diff = daysBetween(appt.requestedDate, todayIso);
+          return diff <= rangeDays && diff >= -365;
+        });
   const totalAppointments = appointments.length;
 
   const uniquePets = new Set<string>();
   const uniqueDates = new Set<string>();
   const visitsPerPet = new Map<string, number>();
-  const specialtyMap = new Map<string, ClinicAnalyticsSpecialtyRow>();
+  const specialtyMap = new Map<string, { specialty: string; count: number; completed: number }>();
+  const weekdayBuckets = [0, 0, 0, 0, 0, 0, 0]; // Lun..Dom
 
   let completedCount = 0;
   let confirmedCount = 0;
@@ -908,7 +932,14 @@ export function buildClinicAnalytics(params: {
       uniquePets.add(appt.petId);
       visitsPerPet.set(appt.petId, (visitsPerPet.get(appt.petId) || 0) + 1);
     }
-    if (appt.requestedDate) uniqueDates.add(appt.requestedDate);
+    if (appt.requestedDate) {
+      uniqueDates.add(appt.requestedDate);
+      const parsed = Date.parse(`${appt.requestedDate.slice(0, 10)}T12:00:00Z`);
+      if (Number.isFinite(parsed)) {
+        const jsDay = new Date(parsed).getUTCDay();
+        weekdayBuckets[(jsDay + 6) % 7] += 1;
+      }
+    }
 
     if (appt.status === 'completada') completedCount += 1;
     else if (appt.status === 'confirmada') confirmedCount += 1;
@@ -937,6 +968,7 @@ export function buildClinicAnalytics(params: {
 
   const petsWithFollowUp = Array.from(visitsPerPet.values()).filter((c) => c >= 2).length;
   const followUpRate = pct(petsWithFollowUp, uniquePets.size);
+  const completedRate = pct(completedCount, totalAppointments);
   const confirmationRate = pct(confirmedCount + completedCount, totalAppointments);
   const cancellationRate = pct(cancelledCount, totalAppointments);
   const noShowRate = pct(noShowCount, totalAppointments);
@@ -944,16 +976,34 @@ export function buildClinicAnalytics(params: {
     ? Number((totalAppointments / uniqueDates.size).toFixed(1))
     : 0;
 
-  const docQuality = pct(documentedNotesCount, totalAppointments);
+  const documentedClosureRate = pct(documentedNotesCount, totalAppointments);
   const activePlansCount = (params.activeMedPlans || []).filter((m) => m.status === 'activo').length;
   const continuityBonus = activePlansCount > 0 ? Math.min(10, Math.round(followUpRate / 10)) : 0;
   const qualityContinuityScore = totalAppointments
-    ? Math.min(100, Math.round(docQuality * 0.45 + confirmationRate * 0.35 + (100 - noShowRate) * 0.2 + continuityBonus))
+    ? Math.min(
+        100,
+        Math.round(
+          documentedClosureRate * 0.45 +
+            confirmationRate * 0.35 +
+            (100 - noShowRate) * 0.2 +
+            continuityBonus
+        )
+      )
     : 0;
 
-  const consultationsBySpecialty = Array.from(specialtyMap.values()).sort(
-    (a, b) => b.count - a.count
-  );
+  const consultationsBySpecialty: ClinicAnalyticsSpecialtyRow[] = Array.from(specialtyMap.values())
+    .map((row) => ({
+      ...row,
+      sharePct: pct(row.count, totalAppointments),
+      completionPct: pct(row.completed, row.count),
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const weekdayLoad: ClinicAnalyticsWeekdayRow[] = dayNames.map((day, idx) => ({
+    day,
+    count: weekdayBuckets[idx],
+  }));
 
   const statusBreakdown: ClinicAnalyticsStatusRow[] = [
     { status: 'completada', label: 'Completadas', count: completedCount },
@@ -966,20 +1016,58 @@ export function buildClinicAnalytics(params: {
   return {
     totalAppointments,
     patientsServed: uniquePets.size,
+    returningPatientsCount: petsWithFollowUp,
     completedCount,
     confirmedCount,
     pendingCount,
     cancelledCount,
     noShowCount,
+    completedRate,
     confirmationRate,
     cancellationRate,
     noShowRate,
     followUpRate,
+    documentedClosureRate,
+    activePlansCount,
     productivityPerDay,
     qualityContinuityScore,
     consultationsBySpecialty,
+    weekdayLoad,
     statusBreakdown,
   };
+}
+
+export function buildClinicAnalyticsCsv(
+  report: ClinicAnalyticsReport,
+  rangeLabel: string
+): string {
+  const esc = (v: string | number) => {
+    const s = String(v);
+    const safe = /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/u.test(s) ? `'${s}` : s;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const rows: Array<Array<string | number>> = [
+    ['seccion', 'indicador', 'valor', 'detalle'],
+    ['resumen', 'rango_analizado', rangeLabel, 'Datos agregados sin PII individual'],
+    ['resumen', 'pacientes_atendidos', report.patientsServed, 'Pacientes únicos'],
+    ['resumen', 'total_citas', report.totalAppointments, 'Total de citas'],
+    ['resumen', 'pacientes_con_seguimiento', report.returningPatientsCount, `${report.followUpRate}% del total`],
+    ['resumen', 'productividad_citas_dia', report.productivityPerDay, `Confirmación ${report.confirmationRate}%`],
+    ['resumen', 'citas_completadas', report.completedCount, `${report.completedRate}% del total`],
+    ['resumen', 'citas_canceladas', report.cancelledCount, `${report.cancellationRate}%`],
+    ['resumen', 'posibles_inasistencias', report.noShowCount, `${report.noShowRate}%`],
+    ['resumen', 'cierre_documentado_pct', report.documentedClosureRate, 'Calidad asistencial'],
+    ['resumen', 'planes_tratamiento_activos', report.activePlansCount, 'Continuidad terapéutica'],
+    ['resumen', 'indice_calidad_continuidad', report.qualityContinuityScore, 'Escala 0-100'],
+    ...report.consultationsBySpecialty.map((s) => [
+      'especialidad',
+      s.specialty,
+      s.count,
+      `${s.completed} completadas (${s.completionPct}%) · ${s.sharePct}% del total`,
+    ]),
+    ...report.weekdayLoad.map((d) => ['demanda_dia', d.day, d.count, 'Citas registradas']),
+  ];
+  return '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\r\n');
 }
 
 /* -------------------------------------------------------------------------- */
@@ -998,6 +1086,7 @@ export interface SmartNoShowCandidate {
   daysOverdue: number;
   suggestedDate: string;
   suggestedTime: string;
+  repeatNoShowCount: number;
 }
 
 export interface SmartScheduleAnalysis {
@@ -1006,6 +1095,8 @@ export interface SmartScheduleAnalysis {
   freeSlots: SmartSlotSuggestion[];
   utilizationPercent: number;
   totalBookedMinutes: number;
+  freeMinutes: number;
+  nextRecommendedDate: string;
 }
 
 const DEFAULT_DAILY_SLOTS = [
@@ -1066,14 +1157,20 @@ export function buildSmartScheduleAnalysis(params: {
   targetDate: string;
   specialty?: string;
   patientNeed?: 'rutina' | 'seguimiento' | 'posoperatorio' | 'urgente';
+  customDurationMinutes?: number;
+  preferredWindow?: 'cualquiera' | 'manana' | 'tarde';
   todayIso?: string;
 }): SmartScheduleAnalysis {
   const todayIso = params.todayIso || localDateIso(new Date());
   const need = params.patientNeed || 'rutina';
-  const durationMinutes = estimateAppointmentDuration(
-    params.specialty || (need === 'posoperatorio' ? 'posoperatorio' : 'consulta'),
-    params.services
-  );
+  const preferredWindow = params.preferredWindow || 'cualquiera';
+  const durationMinutes =
+    typeof params.customDurationMinutes === 'number' && params.customDurationMinutes >= 10
+      ? Math.min(240, Math.round(params.customDurationMinutes))
+      : estimateAppointmentDuration(
+          params.specialty || (need === 'posoperatorio' ? 'posoperatorio' : 'consulta'),
+          params.services
+        );
 
   const dayAppointments = params.appointments.filter(
     (a) =>
@@ -1108,11 +1205,16 @@ export function buildSmartScheduleAnalysis(params: {
     100,
     Math.round((totalBookedMinutes / clinicDayCapacityMinutes) * 100)
   );
+  const freeMinutes = Math.max(0, clinicDayCapacityMinutes - totalBookedMinutes);
 
   const freeSlots: SmartSlotSuggestion[] = [];
   for (const slotTime of DEFAULT_DAILY_SLOTS) {
     const start = timeToMinutes(slotTime);
     const end = start + durationMinutes;
+    const isMorning = start < 13 * 60;
+    if (preferredWindow === 'manana' && !isMorning) continue;
+    if (preferredWindow === 'tarde' && isMorning) continue;
+
     const overlaps = occupiedRanges.some((r) => start < r.end && end > r.start);
     if (overlaps) continue;
 
@@ -1132,6 +1234,9 @@ export function buildSmartScheduleAnalysis(params: {
       reason = 'Reduce tiempos muertos entre citas contiguas';
     }
 
+    if (preferredWindow === 'manana' && isMorning) score += 6;
+    if (preferredWindow === 'tarde' && !isMorning) score += 6;
+
     freeSlots.push({ time: slotTime, durationMinutes, score: Math.min(100, score), reason });
   }
   freeSlots.sort((a, b) => b.score - a.score || a.time.localeCompare(b.time));
@@ -1140,13 +1245,21 @@ export function buildSmartScheduleAnalysis(params: {
     params.targetDate < todayIso ? todayIso : params.targetDate,
     1
   );
-  const noShowCandidates: SmartNoShowCandidate[] = params.appointments
-    .filter(
-      (a) =>
-        a.requestedDate < todayIso &&
-        a.status !== 'completada' &&
-        a.status !== 'cancelada'
-    )
+
+  const overdueAppointments = params.appointments.filter(
+    (a) =>
+      a.requestedDate < todayIso &&
+      a.status !== 'completada' &&
+      a.status !== 'cancelada'
+  );
+  const noShowCountByPet = new Map<string, number>();
+  for (const appt of overdueAppointments) {
+    if (appt.petId) {
+      noShowCountByPet.set(appt.petId, (noShowCountByPet.get(appt.petId) || 0) + 1);
+    }
+  }
+
+  const noShowCandidates: SmartNoShowCandidate[] = overdueAppointments
     .sort((a, b) => b.requestedDate.localeCompare(a.requestedDate))
     .slice(0, 6)
     .map((appointment, idx) => ({
@@ -1154,6 +1267,7 @@ export function buildSmartScheduleAnalysis(params: {
       daysOverdue: Math.max(1, daysBetween(appointment.requestedDate, todayIso)),
       suggestedDate: nextAvailableDate,
       suggestedTime: freeSlots[idx % Math.max(1, freeSlots.length)]?.time || '10:00',
+      repeatNoShowCount: noShowCountByPet.get(appointment.petId) || 1,
     }));
 
   return {
@@ -1162,5 +1276,7 @@ export function buildSmartScheduleAnalysis(params: {
     freeSlots: freeSlots.slice(0, 6),
     utilizationPercent,
     totalBookedMinutes,
+    freeMinutes,
+    nextRecommendedDate: nextAvailableDate,
   };
 }

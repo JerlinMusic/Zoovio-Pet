@@ -164,7 +164,7 @@ test('computePilotMetricsSummary devuelve ceros exactos sin datos y calcula KPIs
   assert.equal(empty.activationRatePercent, 0);
   assert.equal(empty.day1RetentionPercent, 0);
   assert.equal(empty.day7RetentionPercent, 0);
-  assert.equal(empty.moduleUtilization.length, 6);
+  assert.equal(empty.moduleUtilization.length, 7);
   assert.equal(empty.moduleUtilization.every((m) => m.eventCount === 0), true);
 
   const participants: PilotParticipant[] = [

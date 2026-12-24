@@ -23,10 +23,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  buildPersonalizedPetBotGreeting,
   getPetBotQuickPrompts,
   isSafeHttpUrl,
   PETBOT_LANGUAGE_OPTIONS,
-  PETBOT_WELCOME_BY_LANG,
   type PetBotChatMessage,
   type PetBotContextPayload,
   type PetBotLanguage,
@@ -36,6 +36,7 @@ import {
   type PetBotOwnerPetOption,
   type PetBotReminderDraft,
   type PetBotRoleMode,
+  type PetBotTriageLevel,
 } from '../lib/petbot';
 import type { TreatmentReminderCategory } from '../types/zoovioPet';
 
@@ -55,6 +56,7 @@ interface PetBotWidgetProps {
   onViewOpenChange?: (open: boolean) => void;
   onVetToolsHostChange?: (element: HTMLDivElement | null) => void;
   localToolsOnly?: boolean;
+  userDisplayName?: string;
 }
 
 type WidgetViewState = 'closed' | 'minimized' | 'open';
@@ -258,6 +260,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   onViewOpenChange,
   onVetToolsHostChange,
   localToolsOnly = false,
+  userDisplayName,
 }) => {
   const [viewState, setViewState] = useState<WidgetViewState>('closed');
   const [vetTab, setVetTab] = useState<'tools' | 'general'>('tools');
@@ -312,6 +315,32 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const [quotaPaused, setQuotaPaused] = useState(false);
   const [serviceUnavailable, setServiceUnavailable] = useState(false);
   const requestInFlight = useRef(false);
+  const authStorageKey = `zoovio:petbot-history-auth:v1:${activePetId || petPassContext.activePet?.id || 'default'}`;
+  const [historyAuthorized, setHistoryAuthorized] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(authStorageKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      setHistoryAuthorized(window.localStorage.getItem(authStorageKey) === 'true');
+    } catch {
+      setHistoryAuthorized(false);
+    }
+  }, [authStorageKey]);
+  const toggleHistoryAuthorized = () => {
+    setHistoryAuthorized((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(authStorageKey, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   useEffect(() => { if (!quotaPaused) return; const timer=window.setTimeout(()=>setQuotaPaused(false),60000); return ()=>window.clearTimeout(timer); },[quotaPaused]);
   const [useSearchGrounding, setUseSearchGrounding] = useState(false);
   const [subPanel, setSubPanel] = useState<ActiveSubPanel>('none');
@@ -345,7 +374,13 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const panelId = useId();
 
   const labels = UI_TEXT[language];
-  const welcomeText = PETBOT_WELCOME_BY_LANG[language];
+  const welcomeText = buildPersonalizedPetBotGreeting({
+    roleMode: portalMode,
+    language,
+    context: petPassContext,
+    userDisplayName,
+    historyAuthorized,
+  });
   const quickPrompts = getPetBotQuickPrompts(
     portalMode,
     language,
@@ -425,6 +460,20 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         headers.Authorization = `Bearer ${token}`;
       }
 
+      const outboundContext: PetBotContextPayload =
+        portalMode === 'vet'
+          ? { portalMode: 'vet', vetClinic: null, historyAuthorized: true }
+          : historyAuthorized
+          ? { ...petPassContext, historyAuthorized: true }
+          : {
+              portalMode: 'owner',
+              historyAuthorized: false,
+              activePet: null,
+              otherPets: [],
+              upcomingAppointments: [],
+              activeMedications: [],
+            };
+
       const response = await fetch('/api/petbot/chat', {
         method: 'POST',
         headers,
@@ -432,8 +481,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
           portalMode,
           language,
           useSearchGrounding,
-          // General veterinary questions do not include private clinic, schedule or patient context.
-          petPassContext: portalMode === 'vet' ? { portalMode: 'vet', vetClinic: null } : petPassContext,
+          petPassContext: outboundContext,
           messages: nextMessages.map((m) => ({ role: m.role, text: m.text })),
         }),
       });
@@ -442,6 +490,8 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         reply?: string;
         isUrgency?: boolean;
         isVetDraft?: boolean;
+        triageLevel?: PetBotTriageLevel;
+        usedAuthorizedHistory?: boolean;
         usedSearchGrounding?: boolean;
         sources?: Array<{ title: string; uri: string }>;
         error?: string;
@@ -477,9 +527,12 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         id: `pb_m_${Date.now()}`,
         role: 'model',
         text: data.reply,
-        isUrgency: Boolean(data.isUrgency),
+        isUrgency: Boolean(data.isUrgency || data.triageLevel === 'atencion_inmediata'),
         isVetDraft: Boolean(data.isVetDraft),
+        triageLevel:
+          data.triageLevel || (data.isUrgency ? 'atencion_inmediata' : 'orientacion_general'),
         usedSearchGrounding: Boolean(data.usedSearchGrounding),
+        usedAuthorizedHistory: Boolean(data.usedAuthorizedHistory),
         sources: safeSources,
         createdAtIso: new Date().toISOString(),
       };
@@ -742,7 +795,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               <div>
                 <div className="petbot-header-title-row">
                   <h2 ref={headingRef} tabIndex={-1} id={titleId} className="petbot-title">
-                    PetBot
+                    PetBot IA
                   </h2>
                   <span className="petbot-role-tag">
                     {portalMode === 'vet' ? labels.vetRoleBadge : labels.ownerRoleBadge}
@@ -874,6 +927,36 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               </>
             ) : null}
           </div> : null}
+
+          {portalMode === 'owner' && petPassContext.activePet?.name ? (
+            <div className="px-3.5 py-2 border-b border-[var(--border-row)] bg-[#f6f4fe]/80 dark:bg-violet-950/30 flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <strong className="block text-[var(--text-primary)] truncate">
+                  {historyAuthorized
+                    ? `Historial autorizado: ${petPassContext.activePet.name}`
+                    : `Sin acceso al historial de ${petPassContext.activePet.name}`}
+                </strong>
+                <span className="text-[11px] text-[var(--text-muted)] block truncate">
+                  {historyAuthorized
+                    ? 'Consulta vacunas, tratamientos y controles.'
+                    : 'Autoriza para respuestas personalizadas.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={historyAuthorized}
+                onClick={toggleHistoryAuthorized}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
+                  historyAuthorized
+                    ? 'bg-[#520077] text-white border-[#520077]'
+                    : 'bg-white dark:bg-slate-900 text-[#3a2366] dark:text-violet-200 border-[#d6cef2] dark:border-violet-700'
+                }`}
+              >
+                {historyAuthorized ? 'Autorizado' : 'Autorizar'}
+              </button>
+            </div>
+          ) : null}
 
           {/* Sub-panel: OCR Document Digitization + Pre-save Verification */}
           {subPanel === 'ocr' && ocrEnabled ? (
@@ -1256,7 +1339,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             {/* Welcome Message */}
             <article className="petbot-msg petbot-msg-model">
               <div className="petbot-msg-meta">
-                <span className="petbot-msg-author">PetBot</span>
+                <span className="petbot-msg-author">PetBot IA</span>
               </div>
               <div className="petbot-msg-body">
                 <p className="petbot-msg-para">{welcomeText}</p>
@@ -1295,8 +1378,14 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                       ? portalMode === 'vet'
                         ? 'Veterinaria'
                         : 'Tú'
-                      : 'PetBot'}
+                      : 'PetBot IA'}
                   </span>
+                  {msg.role === 'model' && msg.usedAuthorizedHistory ? (
+                    <span className="petbot-grounded-badge">
+                      <CheckCircle2 size={11} aria-hidden="true" />
+                      Con historial autorizado
+                    </span>
+                  ) : null}
                   {msg.usedSearchGrounding ? (
                     <span className="petbot-grounded-badge">
                       <Globe size={11} aria-hidden="true" />
@@ -1305,10 +1394,23 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                   ) : null}
                 </div>
 
-                {msg.isUrgency ? (
+                {msg.role === 'model' && (msg.triageLevel === 'atencion_inmediata' || msg.isUrgency) ? (
                   <div className="petbot-alert-banner" role="alert">
                     <ShieldAlert size={16} aria-hidden="true" />
-                    <span>{labels.urgencyBanner}</span>
+                    <span><strong>Atención veterinaria inmediata:</strong> {labels.urgencyBanner}</span>
+                  </div>
+                ) : msg.role === 'model' && msg.triageLevel === 'senal_alarma' ? (
+                  <div
+                    role="status"
+                    className="mb-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200"
+                  >
+                    <AlertTriangle size={15} aria-hidden="true" />
+                    <span><strong>Señal de alarma:</strong> Vigila evolución y agenda revisión veterinaria prioritaria.</span>
+                  </div>
+                ) : msg.role === 'model' && msg.triageLevel === 'orientacion_general' ? (
+                  <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#006e65] dark:text-teal-300">
+                    <CheckCircle2 size={12} aria-hidden="true" />
+                    <span>Orientación general</span>
                   </div>
                 ) : null}
 
@@ -1320,6 +1422,27 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 ) : null}
 
                 <div className="petbot-msg-body">{renderSafeFormattedLines(msg.text)}</div>
+
+                {msg.role === 'model' && portalMode === 'owner' && (msg.triageLevel === 'senal_alarma' || msg.triageLevel === 'atencion_inmediata' || /control|vacuna|refuerzo|cita|recordatorio/i.test(msg.text)) ? (
+                  <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-[var(--border-row)]">
+                    <button
+                      type="button"
+                      className="petbot-tool-btn"
+                      onClick={() => setSubPanel('reminder')}
+                    >
+                      <BellPlus size={12} aria-hidden="true" />
+                      <span>Crear recordatorio</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="petbot-tool-btn"
+                      onClick={() => onNavigateOwnerTab('reservas')}
+                    >
+                      <CalendarPlus size={12} aria-hidden="true" />
+                      <span>Agendar cita</span>
+                    </button>
+                  </div>
+                ) : null}
 
                 {msg.sources && msg.sources.length > 0 ? (
                   <div className="petbot-sources">

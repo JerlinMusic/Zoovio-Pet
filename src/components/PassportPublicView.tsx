@@ -1,6 +1,6 @@
 import { SafeImage } from './SafeImage';
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Phone, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { safeLookupId } from '../lib/signatureExperience';
 import { db } from '../lib/firebase';
@@ -27,6 +27,18 @@ export function PassportPublicView({
   const [loading, setLoading] = useState(true);
   const [tokenData, setTokenData] = useState<QrAccessToken | null>(null);
   const [errorReason, setErrorReason] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleCopyVerifiedLink = async () => {
+    if (typeof window === 'undefined' || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -151,10 +163,18 @@ export function PassportPublicView({
               {tokenData ? `Identificación QR de ${tokenData.petName}` : 'Verificación de acceso'}
             </h1>
           </div>
-          <button type="button" className="pp-btn alt" onClick={onExitPublicView}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            Volver a Zoovio Pet
-          </button>
+          <div className="controls">
+            {tokenData ? (
+              <button type="button" className="pp-btn alt" onClick={() => void handleCopyVerifiedLink()}>
+                {copiedLink ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                {copiedLink ? 'Enlace copiado' : 'Copiar enlace'}
+              </button>
+            ) : null}
+            <button type="button" className="pp-btn alt" onClick={onExitPublicView}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              Volver a Zoovio Pet
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -174,6 +194,56 @@ export function PassportPublicView({
               ID: <span className="tabular-nums">{tokenData.passportCode}</span> · Vigente hasta:{' '}
               {new Date(tokenData.expiresAtIso).toLocaleString('es-CO')}
             </p>
+
+            {(() => {
+              const effVis = resolveEffectiveQrVisibility(tokenData.publicVisibility);
+              const isLimited = tokenData.accessLevel === 'publico_limitado';
+              const isVet = tokenData.accessLevel === 'veterinario';
+              const publicPillars = [
+                {
+                  id: 'id',
+                  label: 'Identificación',
+                  value: tokenData.microchip && !isLimited ? `Microchip ${tokenData.microchip}` : `${tokenData.petName} · ${tokenData.petSpecies}`,
+                },
+                {
+                  id: 'vax',
+                  label: 'Vacunación',
+                  value: isLimited ? 'Protegido por privacidad' : `${tokenData.vaccinesSummary.length} registrada(s)`,
+                },
+                {
+                  id: 'bg',
+                  label: 'Alergias y antecedentes',
+                  value: isLimited && !effVis.showAllergies
+                    ? 'Protegido por privacidad'
+                    : tokenData.allergiesSummary.length > 0
+                    ? `${tokenData.allergiesSummary.length} alerta(s)`
+                    : 'Sin alergias declaradas',
+                },
+                {
+                  id: 'emg',
+                  label: 'Contacto emergencia',
+                  value: isLimited && !effVis.showEmergencyContact ? 'Protegido por privacidad' : 'Disponible',
+                },
+                {
+                  id: 'hist',
+                  label: 'Historial autorizado',
+                  value: isVet ? `${tokenData.recentClinicalSummary.length} evento(s)` : 'Solo acceso veterinario',
+                },
+              ];
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
+                  {publicPillars.map((p) => (
+                    <div
+                      key={p.id}
+                      className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-3 py-2"
+                    >
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{p.label}</div>
+                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate tabular-nums">{p.value}</div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {(() => {
               const effVis = resolveEffectiveQrVisibility(tokenData.publicVisibility);
@@ -211,7 +281,22 @@ export function PassportPublicView({
                     {!isLimited || effVis.showEmergencyContact ? (
                       <div>
                         <dt>Contacto de emergencia autorizado</dt>
-                        <dd>{tokenData.emergencyContactLine}</dd>
+                        <dd className="flex flex-wrap items-center gap-2">
+                          <span>{tokenData.emergencyContactLine}</span>
+                          {(() => {
+                            const match = tokenData.emergencyContactLine.match(/\+?\d[\d\s\-()]{6,}\d/);
+                            const digits = match ? match[0].replace(/[^\d+]/g, '') : '';
+                            return digits ? (
+                              <a
+                                href={`tel:${digits}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white transition-colors whitespace-nowrap shrink-0"
+                              >
+                                <Phone size={12} aria-hidden="true" />
+                                Llamar ahora
+                              </a>
+                            ) : null;
+                          })()}
+                        </dd>
                       </div>
                     ) : null}
                     {tokenData.habitualClinic && (!isLimited || effVis.showHabitualClinic) ? (

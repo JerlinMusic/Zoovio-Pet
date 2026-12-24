@@ -38,6 +38,7 @@ import {
 } from '../lib/vetFacilityType';
 import { ClinicalPermissionAlert } from './ClinicalPermissionAlert';
 import { VaccineSuggestionPanel } from './VaccineSuggestionPanel';
+import { LifeTimelineVisual } from './LifeTimelineVisual';
 import { CANONICAL_VERIFICATION_META, isClinicVerifiedStatus } from '../lib/zoovioHealth';
 import type {
   CanonicalVerificationStatus,
@@ -64,6 +65,7 @@ export interface ClinicalEventDraft {
 interface PetTimelinePanelProps {
   petName: string;
   petSpecies?: PetSpecies;
+  petBirthDate?: string;
   events: TimelineEvent[];
   pendingRecordIds?: Set<string>;
   focusedEventId?: string;
@@ -149,6 +151,7 @@ export function getTimelineMarkerVariant(category: TimelineCategory): TimelineMa
 export function PetTimelinePanel({
   petName,
   petSpecies,
+  petBirthDate,
   events,
   pendingRecordIds,
   focusedEventId,
@@ -162,6 +165,7 @@ export function PetTimelinePanel({
   onOpenAddendumModal,
   onVerifyPendingRecord,
 }: PetTimelinePanelProps) {
+  const [viewMode, setViewMode] = useState<'list' | 'visual'>('list');
   const [search, setSearch] = useState('');
   const timelineSearchRef = useRef<HTMLInputElement>(null);
   const [yearFilter, setYearFilter] = useState('');
@@ -416,6 +420,51 @@ export function PetTimelinePanel({
         />
       ) : null}
 
+      <div
+        className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 mb-4"
+        role="tablist"
+        aria-label="Modo de visualización del historial"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'list'}
+          onClick={() => setViewMode('list')}
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+            viewMode === 'list'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Lista clínica
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'visual'}
+          onClick={() => setViewMode('visual')}
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+            viewMode === 'visual'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Línea de vida visual
+        </button>
+      </div>
+
+      {viewMode === 'visual' ? (
+        <LifeTimelineVisual
+          petName={petName}
+          birthDate={petBirthDate}
+          events={events}
+          onInspectEvent={(ev) => {
+            setSelectedEvent(ev);
+            detailDialogRef.current?.showModal();
+          }}
+        />
+      ) : (
+      <>
       <div className="timeline-toolbar-top">
         <label className="pp-label timeline-search-wide">
           Buscar en el historial de salud
@@ -732,6 +781,8 @@ export function PetTimelinePanel({
             </div>
           ) : null}
         </>
+      )}
+      </>
       )}
 
       {/* Event detail modal */}

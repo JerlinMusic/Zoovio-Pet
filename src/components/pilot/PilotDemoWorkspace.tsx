@@ -8,6 +8,9 @@ import { buildClinicalFollowUps, type ClinicalFollowUp } from '../../lib/intelli
 import { queueWorkspaceReveal } from '../../lib/workspaceViewport';
 import { useModuleDrawerOpen } from '../../hooks/useModuleDrawerOpen';
 import { WorkspaceMotion } from '../shell/WorkspaceMotion';
+const DemoZoovioTiendasWorkspace = React.lazy(() =>
+  import('../zoovioTiendas/ZoovioTiendasWorkspace').then((m) => ({ default: m.ZoovioTiendasWorkspace }))
+);
 import { UniversalSearchModal } from '../shell/UniversalSearchModal';
 import { buildOwnerSearchSections } from '../../lib/workspaceSearchSections';
 import { CareCalendarNotificationsSection } from '../zoovioPet/CareCalendarNotificationsSection';
@@ -108,6 +111,13 @@ const DEMO_MODULES_OWNER: ZoovioModuleDefinition[] = [
     tagline: 'Citas, tratamientos y chat directo',
     audience: 'shared',
   },
+  {
+    id: 'zoovio_tiendas',
+    name: 'Zoovio Market',
+    shortLabel: 'Market',
+    tagline: 'Comida, ropa, accesorios y servicios no veterinarios',
+    audience: 'shared',
+  },
 ];
 
 const DEMO_MODULES_VET: ZoovioModuleDefinition[] = [
@@ -130,6 +140,13 @@ const DEMO_MODULES_VET: ZoovioModuleDefinition[] = [
     name: 'Zoovio Connect',
     shortLabel: 'Connect',
     tagline: 'Agenda y mensajes directos',
+    audience: 'shared',
+  },
+  {
+    id: 'zoovio_tiendas',
+    name: 'Zoovio Market',
+    shortLabel: 'Market',
+    tagline: 'Comida, ropa, accesorios y servicios no veterinarios',
     audience: 'shared',
   },
 ];
@@ -248,18 +265,20 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
   const [helpOpen, setHelpOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [demoNotice, setDemoNotice] = useState('');
+  const [tiendasOpen, setTiendasOpen] = useState(false);
 
   const authorizedModules =
     demoRole === 'vet' ? DEMO_MODULES_VET : DEMO_MODULES_OWNER;
 
   const activeModuleId: ZoovioModuleId = useMemo(() => {
+    if (tiendasOpen) return 'zoovio_tiendas';
     if (demoRole === 'vet') return vetSection === 'historia' ? 'zoovio_health' : ['mensajes', 'seguimientos'].includes(vetSection) ? 'zoovio_connect' : 'zoovio_vet';
     if (ownerSection === 'expediente') return 'zoovio_health';
     if (ownerTab === 'reservas' || ownerTab === 'tratamientos' || ownerTab === 'chat') {
       return 'zoovio_connect';
     }
     return 'zoovio_pet';
-  }, [demoRole, ownerSection, ownerTab, vetSection]);
+  }, [tiendasOpen, demoRole, ownerSection, ownerTab, vetSection]);
 
   const activePet = useMemo(
     () => demoState.pets.find((p) => p.id === activePetId) || demoState.pets[0],
@@ -567,6 +586,11 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
   };
 
   const handleSelectModule = (modId: ZoovioModuleId) => {
+    if (modId === 'zoovio_tiendas') {
+      setTiendasOpen(true);
+      return;
+    }
+    setTiendasOpen(false);
     if (modId === 'zoovio_vet') {
       setDemoRole('vet');
       setVetSection('dashboard');
@@ -597,6 +621,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
     setOwnerHealthShortcut(null);
     setDemoChatWindowOpen(false);
     setDemoVetChatOpen(false);
+    setTiendasOpen(false);
   };
   const switchDemoRole = (role: PilotDemoRole) => {
     if (role === demoRole) return;
@@ -892,7 +917,15 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
         <PilotUsabilityPanel role={demoRole} resetEpoch={studyResetEpoch}/>
         <p id="demoStatusNotice" className="zrf-demo-notice" role="status">{demoNotice}</p>
 
-        {demoRole === 'vet' ? (
+        {tiendasOpen ? (
+          <React.Suspense fallback={<div className="p-6 text-sm text-[var(--text-muted)]">Cargando Zoovio Market…</div>}>
+            <DemoZoovioTiendasWorkspace
+              activePetName={activePet?.name}
+              userDisplayName={demoRole === 'vet' ? demoState.demoVetName : demoState.demoOwnerName}
+              onStatusMessage={(msg) => setDemoNotice(msg)}
+            />
+          </React.Suspense>
+        ) : demoRole === 'vet' ? (
           <div className="vet-workspace-stack">
             <VetWorkspaceSection demo key={studyResetEpoch}
               signedIn={true}

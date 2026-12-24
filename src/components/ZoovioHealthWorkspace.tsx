@@ -13,6 +13,7 @@ import {
   Download,
   Eye,
   FileBadge2,
+  FileJson,
   FilePlus2,
   HeartPulse,
   Hospital,
@@ -27,6 +28,7 @@ import {
   Stethoscope,
   Syringe,
   Trash2,
+  Upload,
   UserCheck,
   XCircle,
 } from 'lucide-react';
@@ -50,6 +52,12 @@ import {
   detectDuplicateClinicalImport,
   type ZoovioHealthProfile,
 } from '../lib/zoovioHealth';
+import {
+  INTEROPERABILITY_TECHNICAL_DOC,
+  buildInteroperabilityBundleV1,
+  buildVeterinaryFhirCompatibleBundle,
+  validateInteroperabilityBundleV1,
+} from '../lib/interoperability';
 import type { UnifiedTreatmentEvent } from '../lib/careHub';
 import type { TimelineEvent } from '../lib/timeline';
 import { matchesClinicalFollowUp, type ClinicalFollowUp } from '../lib/intelligentContinuity';
@@ -195,7 +203,10 @@ function computeAgeLabel(birthDate?: string): string {
 
 export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
   pet,
+  passport,
   profile,
+  records,
+  documents,
   timelineEvents,
   treatmentEvents,
   weightPoints,
@@ -251,6 +262,104 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
     'alimentaria' | 'farmacologica' | 'ambiental' | 'contacto' | 'otra'
   >('alimentaria');
   const [allergyBusy, setAllergyBusy] = useState(false);
+  const [interopNotice, setInteropNotice] = useState('');
+  const [validatedBundle, setValidatedBundle] = useState<{
+    fileName: string;
+    valid: boolean;
+    errors: string[];
+    schemaVersion?: string;
+    zoovioId?: string;
+    petName?: string;
+    includedCategories?: string[];
+    counts?: { events: number; medications: number; documents: number };
+  } | null>(null);
+  const bundleInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportFhirBundle = () => {
+    try {
+      const bundle = buildInteroperabilityBundleV1({
+        pet,
+        passport,
+        records,
+        documents,
+        medicationPlans,
+      });
+      const fhirBundle = buildVeterinaryFhirCompatibleBundle(bundle);
+      const blob = new Blob([JSON.stringify(fhirBundle, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slug = pet.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      link.href = url;
+      link.download = `zoovio-fhir-${slug || 'mascota'}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setInteropNotice(
+        `Paquete JSON inspirado en HL7 FHIR R4 generado con ${fhirBundle.entry.length} recursos estructurados.`
+      );
+    } catch (err) {
+      setInteropNotice(
+        err instanceof Error
+          ? err.message
+          : 'No fue posible generar el paquete FHIR compatible.'
+      );
+    }
+  };
+
+  const handleValidateImportedBundle = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const parsed: unknown = JSON.parse(rawText);
+      const result = validateInteroperabilityBundleV1(parsed);
+      if (result.valid && parsed && typeof parsed === 'object') {
+        const obj = parsed as {
+          schemaVersion?: string;
+          patient?: { zoovioId?: string; name?: string };
+          scopeSummary?: { includedCategories?: string[] };
+          events?: unknown[];
+          medications?: unknown[];
+          documents?: unknown[];
+        };
+        setValidatedBundle({
+          fileName: file.name,
+          valid: true,
+          errors: [],
+          schemaVersion: obj.schemaVersion,
+          zoovioId: obj.patient?.zoovioId,
+          petName: obj.patient?.name,
+          includedCategories: obj.scopeSummary?.includedCategories || [],
+          counts: {
+            events: Array.isArray(obj.events) ? obj.events.length : 0,
+            medications: Array.isArray(obj.medications) ? obj.medications.length : 0,
+            documents: Array.isArray(obj.documents) ? obj.documents.length : 0,
+          },
+        });
+      } else {
+        setValidatedBundle({
+          fileName: file.name,
+          valid: false,
+          errors: result.errors,
+        });
+      }
+    } catch {
+      setValidatedBundle({
+        fileName: file.name,
+        valid: false,
+        errors: ['El archivo seleccionado no es un JSON válido legible.'],
+      });
+    }
+  };
 
   const summary = profile.sanitarySummary;
   const focusedEvent = focusedFollowUp?.petId === pet.id
@@ -1658,6 +1767,145 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
               )}
             </div>
           </div>
+
+          <section
+            className="zh-panel-card zi-interop-card"
+            aria-labelledby="zhInteropTransferTitle"
+          >
+            <div className="zh-panel-head">
+              <div>
+                <h4 id="zhInteropTransferTitle">
+                  <FileJson size={16} aria-hidden="true" /> Interoperabilidad y transferencia entre clínicas
+                </h4>
+                <p className="zh-muted-copy">
+                  Comparte el historial clínico estructurado de {pet.name} si cambias de veterinaria o solicitas una segunda opinión, sin reconstruir datos desde cero.
+                </p>
+              </div>
+              <span className="zh-verif-tag is-verified tabular-nums">
+                {INTEROPERABILITY_TECHNICAL_DOC.schemaVersion}
+              </span>
+            </div>
+
+            <ol className="zi-transfer-steps">
+              <li>
+                <strong>1. Define alcance</strong>
+                <span>Autoriza qué categorías puede consultar la nueva clínica y por cuánto tiempo.</span>
+              </li>
+              <li>
+                <strong>2. Exporta formato estructurado</strong>
+                <span>Descarga en JSON Zoovio v1.0, JSON inspirado en HL7 FHIR R4, CSV o PDF clínico.</span>
+              </li>
+              <li>
+                <strong>3. Verifica antes de importar</strong>
+                <span>La clínica receptora puede validar el paquete .json sin alterar tu expediente.</span>
+              </li>
+            </ol>
+
+            <div className="zh-inline-actions">
+              <button
+                type="button"
+                className="pp-btn pp-btn-primary"
+                onClick={() => void onExportQuickFormat('json')}
+              >
+                <Download size={14} aria-hidden="true" /> JSON Zoovio v1.0
+              </button>
+              <button
+                type="button"
+                className="pp-btn pp-btn-secondary"
+                onClick={handleExportFhirBundle}
+              >
+                <FileJson size={14} aria-hidden="true" /> JSON estándar FHIR
+              </button>
+              <button
+                type="button"
+                className="pp-btn pp-btn-secondary"
+                onClick={() => void onExportQuickFormat('csv')}
+              >
+                CSV estructurado
+              </button>
+              <button
+                type="button"
+                className="pp-btn pp-btn-secondary"
+                onClick={() => void onExportQuickFormat('pdf')}
+              >
+                PDF clínico
+              </button>
+              <input
+                ref={bundleInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="zi-sr-only"
+                aria-label="Seleccionar paquete JSON para validar interoperabilidad"
+                onChange={(e) => void handleValidateImportedBundle(e)}
+              />
+              <button
+                type="button"
+                className="pp-btn pp-btn-secondary"
+                onClick={() => bundleInputRef.current?.click()}
+              >
+                <Upload size={14} aria-hidden="true" /> Validar paquete .json
+              </button>
+            </div>
+
+            <p className="zi-disclaimer">
+              El formato JSON estándar FHIR usa una estructura de Bundle inspirada en recursos HL7 FHIR R4 (Patient, Immunization, AllergyIntolerance, Encounter, MedicationStatement y DocumentReference) con fechas ISO-8601 y unidades métricas (kg) para facilitar la lectura clínica; no declara certificación externa HL7 oficial.
+            </p>
+
+            {interopNotice ? (
+              <p className="zi-status-feedback" role="status">
+                {interopNotice}
+              </p>
+            ) : null}
+
+            {validatedBundle ? (
+              <div
+                className={`zi-validator-result ${
+                  validatedBundle.valid ? 'is-valid' : 'is-invalid'
+                }`}
+                role="status"
+              >
+                <div className="zi-subhead-row">
+                  <strong>
+                    {validatedBundle.valid
+                      ? 'Paquete interoperable válido'
+                      : 'Paquete con observaciones'} · {validatedBundle.fileName}
+                  </strong>
+                  <button
+                    type="button"
+                    className="zh-text-action"
+                    onClick={() => setValidatedBundle(null)}
+                  >
+                    Cerrar verificación
+                  </button>
+                </div>
+                {validatedBundle.valid ? (
+                  <div className="zi-validator-meta tabular-nums">
+                    <span>Esquema: {validatedBundle.schemaVersion}</span>
+                    <span>Paciente: {validatedBundle.petName} ({validatedBundle.zoovioId})</span>
+                    <span>
+                      Contenido: {validatedBundle.counts?.events ?? 0} evento(s) ·{' '}
+                      {validatedBundle.counts?.medications ?? 0} tratamiento(s) ·{' '}
+                      {validatedBundle.counts?.documents ?? 0} documento(s)
+                    </span>
+                    {validatedBundle.includedCategories && validatedBundle.includedCategories.length > 0 ? (
+                      <span>
+                        Categorías autorizadas:{' '}
+                        {validatedBundle.includedCategories
+                          .map((c) => getCategoryLabel(c as HealthAccessCategory))
+                          .join(', ')}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : (
+                  <ul className="zi-validator-errors">
+                    {validatedBundle.errors.slice(0, 8).map((err, idx) => (
+                      <li key={idx}>{err}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </section>
         </div>
       ) : null}
     </section>

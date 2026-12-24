@@ -15,6 +15,7 @@ import {
   ZOOVIO_HEALTH_SCHEMA_VERSION,
   buildInteroperabilityBundleV1,
   buildScopedHealthCsv,
+  buildVeterinaryFhirCompatibleBundle,
   resolveExportCategoriesForScope,
   validateInteroperabilityBundleV1,
 } from './interoperability.ts';
@@ -525,4 +526,58 @@ test('Interoperability zoovio.health/1.0 bundle enforces scoped grant filtering,
       now: NOW,
     })
   );
+});
+
+test('buildVeterinaryFhirCompatibleBundle maps zoovio.health/1.0 records into FHIR R4-inspired resources', () => {
+  const bundle = buildInteroperabilityBundleV1({
+    pet: {
+      id: 'pet_luna',
+      ownerId: 'owner_1',
+      name: 'Luna',
+      species: 'Perro',
+      breed: 'Beagle',
+      microchip: '982000111222333',
+      neutered: true,
+    },
+    records: [
+      makeRecord({ id: 'r_vac', category: 'vacuna', title: 'Polivalente', nextDueDate: '2027-11-27' }),
+      makeRecord({ id: 'r_alg', category: 'alergia', title: 'Alergia a pollo' }),
+      makeRecord({ id: 'r_con', category: 'consulta', title: 'Control anual' }),
+    ],
+    documents: [
+      makeDoc({ id: 'd_lab', docType: 'laboratorio', title: 'Hemograma', fileName: 'hemograma.pdf' }),
+    ],
+    medicationPlans: [
+      {
+        id: 'm_1',
+        ownerId: 'owner_1',
+        petId: 'pet_luna',
+        petName: 'Luna',
+        medicationName: 'Amoxicilina',
+        dosage: '250 mg',
+        timesPerDay: 2,
+        dailyTimes: ['08:00', '20:00'],
+        startDate: '2026-11-20',
+        durationDays: 7,
+        instructions: 'Con comida',
+        prescribedBy: 'Clínica Norte',
+        status: 'activo',
+      },
+    ],
+    now: NOW,
+  });
+
+  const fhir = buildVeterinaryFhirCompatibleBundle(bundle);
+  assert.equal(fhir.resourceType, 'Bundle');
+  assert.equal(fhir.type, 'collection');
+  assert.equal(fhir.meta.sourceSchema, ZOOVIO_HEALTH_SCHEMA_VERSION);
+  assert.match(fhir.meta.standardsNote, /sin declarar certificación externa HL7/i);
+
+  const types = fhir.entry.map((item) => item.resource.resourceType);
+  assert.ok(types.includes('Patient'));
+  assert.ok(types.includes('Immunization'));
+  assert.ok(types.includes('AllergyIntolerance'));
+  assert.ok(types.includes('Encounter'));
+  assert.ok(types.includes('MedicationStatement'));
+  assert.ok(types.includes('DocumentReference'));
 });

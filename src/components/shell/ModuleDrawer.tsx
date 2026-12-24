@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Compass,
   FileText,
+  Headphones,
   IdCard,
   LayoutDashboard,
   ListChecks,
@@ -14,7 +15,9 @@ import {
   MessageSquareWarning,
   Pill,
   Search,
+  Settings,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Stethoscope,
   X,
@@ -270,6 +273,9 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   const showConnectGroup =
     hasModule('zoovio_connect') && (showConnectReservas || showConnectCatalog || showConnectTratamientos || showVetConnect);
 
+  const showTiendasGroup =
+    hasModule('zoovio_tiendas') && matchesFilter('Zoovio Market Tiendas Comida Ropa Juguetes Accesorios Peluquería Guardería Paseos');
+
   const showPetBotGroup =
     hasModule('petbot_ia') && matchesFilter('PetBot IA Asistente Abrir PetBot');
 
@@ -281,6 +287,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
     (portalMode === 'owner' && hasModule('zoovio_pet') && (!onSelectZoovioPetSection || filteredPetGroups.length > 0)) ||
     showHealthGroup ||
     showConnectGroup ||
+    showTiendasGroup ||
     showPetBotGroup ||
     (portalMode === 'vet' && hasModule('zoovio_vet') && (!onSelectZoovioVetSection || filteredVetGroups.length > 0)) ||
     showAdminGroup;
@@ -368,20 +375,35 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
               <p className="module-drawer-group-title">Tus módulos</p>
               <div className="zds-module-grid">
                 {(deferredQuery ? matchingModules : authorizedModules).map(mod => {
-                  const Icon = {zoovio_pet: PawPrint, zoovio_health: HeartPulse, zoovio_connect: MessageSquare, petbot_ia: Sparkles, zoovio_vet: Stethoscope, zoovio_admin: ShieldCheck}[mod.id];
+                  const Icon = {
+                    zoovio_pet: PawPrint,
+                    zoovio_health: HeartPulse,
+                    zoovio_connect: MessageSquare,
+                    zoovio_tiendas: ShoppingBag,
+                    petbot_ia: Sparkles,
+                    zoovio_vet: Stethoscope,
+                    zoovio_admin: ShieldCheck,
+                  }[mod.id];
                   const active = mod.id === 'petbot_ia' ? petBotOpen : mod.id === activeModuleId;
                   return (
                     <button key={mod.id} type="button" className={`module-drawer-link zds-module-tile${active ? ' is-active' : ''}`}
                       aria-current={active ? 'true' : undefined} aria-label={mod.name}
                       title={mod.tagline} onClick={() => { onSelectModule(mod.id); if (!desktop) onClose(); }}>
-                      <Icon size={18} aria-hidden="true" />
-                      <span><strong>{mod.shortLabel}</strong><small>{({zoovio_pet:'Mis mascotas',zoovio_health:'Historial de salud',zoovio_connect:portalMode === 'owner' ? 'Citas y reservas' : 'Seguimiento y chat',petbot_ia:'Asistente',zoovio_vet:'Atención clínica',zoovio_admin:'Gestión de plataforma'})[mod.id]}</small></span>
+                      <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+                      <span><strong>{mod.id === 'zoovio_tiendas' ? 'Zoovio Market' : mod.shortLabel}</strong><small>{({
+                        zoovio_pet: 'Mis mascotas',
+                        zoovio_health: 'Historial de salud',
+                        zoovio_connect: portalMode === 'owner' ? 'Citas y reservas' : 'Seguimiento y chat',
+                        zoovio_tiendas: 'Comida, ropa y servicios',
+                        petbot_ia: 'Asistente',
+                        zoovio_vet: 'Atención clínica',
+                        zoovio_admin: 'Gestión de plataforma',
+                      })[mod.id]}</small></span>
                       {mod.id === 'zoovio_connect' && activeModuleId !== 'zoovio_connect' && unreadChatCount > 0 && <span className="module-drawer-badge tabular-nums" aria-label={`${unreadChatCount} mensajes sin leer`}>{unreadChatCount}</span>}
                     </button>
                   );
                 })}
               </div>
-              <p className="zds-module-hint">Elige un espacio para ver sus herramientas.</p>
             </section>
           )}
           {!hasAnyMatches ? (
@@ -595,6 +617,24 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
             </div>
           ) : null}
 
+          {showTiendasGroup && (compact || !!deferredQuery) ? (
+            <div className="module-drawer-group">
+              <p className="module-drawer-group-title">Zoovio Market · Productos</p>
+              <button
+                type="button"
+                className={`module-drawer-link${activeModuleId === 'zoovio_tiendas' ? ' is-active' : ''}`}
+                aria-current={activeModuleId === 'zoovio_tiendas' ? 'page' : undefined}
+                onClick={() => {
+                  onSelectModule('zoovio_tiendas');
+                  if (!desktop) onClose();
+                }}
+              >
+                <ShoppingBag size={17} aria-hidden="true" />
+                <span>Zoovio Market</span>
+              </button>
+            </div>
+          ) : null}
+
           {showPetBotGroup && (compact || !!deferredQuery) ? (
             <div className="module-drawer-group">
               <p className="module-drawer-group-title">PetBot IA · Asistente</p>
@@ -686,7 +726,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
             </div>
           ) : null}
 
-          {(onStartGuidedTour || onOpenSetupWizard || onOpenHelpCenter || onOpenFeedbackModal) ? (
+          {(onStartGuidedTour || onOpenFeedbackModal) ? (
             <div className="module-drawer-group">
               <p className="module-drawer-group-title">Piloto y Soporte</p>
               {onStartGuidedTour ? (
@@ -700,32 +740,6 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
                 >
                   <Compass size={16} aria-hidden="true" />
                   <span>Recorrido guiado</span>
-                </button>
-              ) : null}
-              {onOpenSetupWizard ? (
-                <button
-                  type="button"
-                  className="module-drawer-link"
-                  onClick={() => {
-                    if (!desktop) onClose();
-                    onOpenSetupWizard();
-                  }}
-                >
-                  <ListChecks size={16} aria-hidden="true" />
-                  <span>Asistente de configuración</span>
-                </button>
-              ) : null}
-              {onOpenHelpCenter ? (
-                <button
-                  type="button"
-                  className="module-drawer-link"
-                  onClick={() => {
-                    if (!desktop) onClose();
-                    onOpenHelpCenter();
-                  }}
-                >
-                  <BookOpen size={16} aria-hidden="true" />
-                  <span>Centro de ayuda y FAQ</span>
                 </button>
               ) : null}
               {onOpenFeedbackModal ? (
@@ -744,15 +758,49 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
             </div>
           ) : null}
         </div>
-        {!compact && (userDisplayName || userRoleLabel) ? (
-          <div className="module-drawer-profile-card" aria-label="Perfil de usuario activo">
-            <span className="module-drawer-profile-avatar" aria-hidden="true">
-              <AvatarInitial name={userDisplayName || 'Zoovio'} />
-            </span>
-            <div className="module-drawer-profile-copy">
-              <strong>{userDisplayName || 'Mi cuenta'}</strong>
-              <small>{userRoleLabel || (portalMode === 'vet' ? 'Veterinaria' : 'Propietario')}</small>
-            </div>
+        {!compact && (userDisplayName || userRoleLabel || onOpenSetupWizard || onOpenHelpCenter) ? (
+          <div className="module-drawer-profile-card" aria-label="Perfil y soporte rápido">
+            {(userDisplayName || userRoleLabel) ? (
+              <div className="module-drawer-profile-top">
+                <span className="module-drawer-profile-avatar" aria-hidden="true">
+                  <AvatarInitial name={userDisplayName || 'Zoovio'} />
+                </span>
+                <div className="module-drawer-profile-copy">
+                  <strong>{userDisplayName || 'Mi cuenta'}</strong>
+                  <small>{userRoleLabel || (portalMode === 'vet' ? 'Veterinaria' : 'Propietario')}</small>
+                </div>
+              </div>
+            ) : null}
+            {(onOpenSetupWizard || onOpenHelpCenter) ? (
+              <div className="module-drawer-profile-actions">
+                {onOpenSetupWizard ? (
+                  <button
+                    type="button"
+                    className="module-drawer-profile-btn"
+                    onClick={() => {
+                      if (!desktop) onClose();
+                      onOpenSetupWizard();
+                    }}
+                  >
+                    <Settings size={16} aria-hidden="true" />
+                    <span>Configuración</span>
+                  </button>
+                ) : null}
+                {onOpenHelpCenter ? (
+                  <button
+                    type="button"
+                    className="module-drawer-profile-btn"
+                    onClick={() => {
+                      if (!desktop) onClose();
+                      onOpenHelpCenter();
+                    }}
+                  >
+                    <Headphones size={16} aria-hidden="true" />
+                    <span>Ayuda y soporte</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </aside>

@@ -194,9 +194,10 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/popup-closed-by-user':
       return 'Cerraste la ventana de autenticación antes de completar el proceso.';
     case 'auth/popup-blocked':
+    case 'auth/operation-not-supported-in-this-environment':
       return isEmbeddedFrame()
-        ? 'Tu navegador bloqueó la ventana emergente de acceso. Permite las ventanas emergentes para este sitio, abre la app en una pestaña nueva o inicia sesión con correo o SMS.'
-        : 'Tu navegador bloqueó la ventana emergente. Permítela o intenta nuevamente para continuar en la misma pestaña.';
+        ? 'Esta vista previa integrada bloquea la ventana emergente de Google. Abre Zoovio Pet en una pestaña nueva para iniciar sesión con Google de forma segura, o continúa con correo o SMS aquí.'
+        : 'Tu navegador bloqueó la ventana emergente de Google. Permite las ventanas emergentes para este sitio o vuelve a intentarlo para continuar en esta misma pestaña.';
     case 'auth/cancelled-popup-request':
       return 'Se canceló la solicitud anterior porque se abrió una nueva ventana.';
     case 'auth/account-exists-with-different-credential':
@@ -267,7 +268,7 @@ export function getSafeStandaloneAppUrl(): string | null {
 }
 
 export function isPopupBlockedMessage(message: string): boolean {
-  return /bloqueó la ventana emergente/i.test(message);
+  return /bloque[oó] la ventana emergente|bloquea la ventana emergente/i.test(message);
 }
 
 function saveOAuthRedirectIntent(providerName: OAuthProviderKey, role: 'owner' | 'vet'): void {
@@ -306,6 +307,15 @@ export function consumeOAuthRedirectIntent(): OAuthRedirectIntent | null {
   }
 }
 
+function clearOAuthRedirectIntent(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(OAUTH_REDIRECT_INTENT_KEY);
+  } catch {
+    // Ignore storage unavailability in strict privacy contexts
+  }
+}
+
 export async function signInWithProviderSafe(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
   options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' }
@@ -313,6 +323,7 @@ export async function signInWithProviderSafe(
   try {
     // Always invoke popup synchronously inside the user gesture to avoid popup blockers.
     const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+    clearOAuthRedirectIntent();
     return { credential, redirected: false };
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';

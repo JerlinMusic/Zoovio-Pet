@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildClinicAnalytics,
+  buildClinicAnalyticsCsv,
   buildPetDigitalTwin,
   buildPredictiveAlerts,
   buildSmartScheduleAnalysis,
@@ -187,11 +188,37 @@ test('buildClinicAnalytics aggregates patients, specialties, cancellations, and 
   });
 
   assert.equal(report.patientsServed, 3);
+  assert.equal(report.returningPatientsCount, 1);
   assert.equal(report.completedCount, 1);
+  assert.equal(report.completedRate, 25);
   assert.equal(report.cancelledCount, 1);
   assert.equal(report.noShowCount, 1);
   assert.equal(report.followUpRate, 33);
-  assert.ok(report.consultationsBySpecialty.some((row) => row.specialty === 'Vacunación'));
+  assert.equal(report.weekdayLoad.length, 7);
+  assert.equal(
+    report.weekdayLoad.reduce((sum, row) => sum + row.count, 0),
+    4
+  );
+  const vaxRow = report.consultationsBySpecialty.find((row) => row.specialty === 'Vacunación');
+  assert.ok(vaxRow);
+  assert.equal(vaxRow.sharePct, 25);
+  assert.equal(vaxRow.completionPct, 100);
+
+  const recentOnly = buildClinicAnalytics({
+    todayIso: '2026-12-22',
+    rangeDays: 30,
+    appointments: [
+      makeAppt({ id: 'old1', petId: 'p9', requestedDate: '2026-09-01', status: 'completada' }),
+      makeAppt({ id: 'new1', petId: 'p1', requestedDate: '2026-12-10', status: 'completada', clinicNotes: 'Control OK' }),
+    ],
+  });
+  assert.equal(recentOnly.totalAppointments, 1);
+  assert.equal(recentOnly.documentedClosureRate, 100);
+
+  const csv = buildClinicAnalyticsCsv(recentOnly, '30 días');
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.match(csv, /rango_analizado,30 días/);
+  assert.equal(/Luna|Ana/.test(csv), false);
 });
 
 test('buildSmartScheduleAnalysis estimates duration, detects no-shows, and recommends conflict-free slots', () => {
@@ -205,12 +232,27 @@ test('buildSmartScheduleAnalysis estimates duration, detects no-shows, and recom
     patientNeed: 'posoperatorio',
     appointments: [
       makeAppt({ id: 'b1', requestedDate: '2026-12-22', requestedTime: '09:00', status: 'confirmada' }),
-      makeAppt({ id: 'ns1', requestedDate: '2026-12-19', requestedTime: '10:00', status: 'confirmada' }),
+      makeAppt({ id: 'ns1', petId: 'pet-repeat', requestedDate: '2026-12-19', requestedTime: '10:00', status: 'confirmada' }),
+      makeAppt({ id: 'ns2', petId: 'pet-repeat', requestedDate: '2026-12-14', requestedTime: '11:00', status: 'solicitada' }),
     ],
   });
 
   assert.equal(analysis.estimatedDurationMinutes, 25);
-  assert.equal(analysis.noShowCandidates.length, 1);
+  assert.equal(analysis.noShowCandidates.length, 2);
+  assert.equal(analysis.noShowCandidates[0].repeatNoShowCount, 2);
+  assert.equal(analysis.nextRecommendedDate, '2026-12-23');
+  assert.ok(analysis.freeMinutes >= 0);
   assert.ok(analysis.freeSlots.length > 0);
   assert.ok(!analysis.freeSlots.some((slot) => slot.time === '09:00'));
+
+  const afternoonCustom = buildSmartScheduleAnalysis({
+    todayIso: '2026-12-22',
+    targetDate: '2026-12-22',
+    customDurationMinutes: 60,
+    preferredWindow: 'tarde',
+    appointments: [],
+  });
+  assert.equal(afternoonCustom.estimatedDurationMinutes, 60);
+  assert.ok(afternoonCustom.freeSlots.length > 0);
+  assert.ok(afternoonCustom.freeSlots.every((slot) => slot.time >= '14:00'));
 });

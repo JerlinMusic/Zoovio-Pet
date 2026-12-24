@@ -481,18 +481,35 @@ export function AuthLanding({
             </div>
 
             {displayError ? (
-              <div className="auth-feedback-error" role="alert" id="zop-auth-error" aria-live="assertive">
+              <div
+                className={isPopupBlockedMessage(displayError) ? 'auth-feedback-info' : 'auth-feedback-error'}
+                role="alert"
+                id="zop-auth-error"
+                aria-live="assertive"
+              >
                 <p>{displayError}</p>
-                {isEmbeddedFrame() && isPopupBlockedMessage(displayError) && getSafeStandaloneAppUrl() ? (
-                  <a
-                    href={getSafeStandaloneAppUrl() || '#'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pp-btn alt auth-login-btn mt-2 inline-flex items-center justify-center gap-2"
-                  >
-                    <ExternalLink size={15} aria-hidden="true" />
-                    <span>Abrir en pestaña nueva</span>
-                  </a>
+                {isPopupBlockedMessage(displayError) ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {isEmbeddedFrame() && getSafeStandaloneAppUrl() ? (
+                      <a
+                        href={getSafeStandaloneAppUrl() || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="pp-btn auth-login-btn inline-flex items-center justify-center gap-2"
+                      >
+                        <ExternalLink size={15} aria-hidden="true" />
+                        <span>Abrir en pestaña nueva</span>
+                      </a>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="pp-btn alt auth-login-btn inline-flex items-center justify-center gap-2"
+                      disabled={isBusy}
+                      onClick={() => void handleGoogleProviderClick()}
+                    >
+                      <span>Reintentar con Google</span>
+                    </button>
+                  </div>
                 ) : null}
               </div>
             ) : null}

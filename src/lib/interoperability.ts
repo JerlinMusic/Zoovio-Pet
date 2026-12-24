@@ -425,3 +425,171 @@ export function buildScopedHealthCsv(bundle: InteroperabilityBundleV1): {
     rowCount: rows.length,
   };
 }
+
+export interface FhirCompatibleVeterinaryBundle {
+  resourceType: 'Bundle';
+  type: 'collection';
+  id: string;
+  timestamp: string;
+  meta: {
+    profile: string[];
+    sourceSchema: typeof ZOOVIO_HEALTH_SCHEMA_VERSION;
+    standardsNote: string;
+  };
+  entry: Array<{
+    fullUrl: string;
+    resource: Record<string, unknown>;
+  }>;
+}
+
+/**
+ * Convierte un paquete interoperable Zoovio v1.0 en un JSON Bundle estructurado
+ * inspirado en recursos HL7 FHIR R4 (Patient, Immunization, AllergyIntolerance,
+ * MedicationStatement, Encounter y DocumentReference) para facilitar la lectura
+ * por otras clínicas veterinarias. No declara certificación formal externa HL7.
+ */
+export function buildVeterinaryFhirCompatibleBundle(
+  bundle: InteroperabilityBundleV1
+): FhirCompatibleVeterinaryBundle {
+  const patientRef = `Patient/${bundle.patient.zoovioId}`;
+  const entries: FhirCompatibleVeterinaryBundle['entry'] = [
+    {
+      fullUrl: `urn:uuid:patient-${bundle.patient.zoovioId}`,
+      resource: {
+        resourceType: 'Patient',
+        id: bundle.patient.zoovioId,
+        identifier: [
+          ...(bundle.patient.passportCode
+            ? [{ system: 'urn:zoovio:passport', value: bundle.patient.passportCode }]
+            : []),
+          ...(bundle.patient.microchip
+            ? [{ system: 'urn:iso:11784:microchip', value: bundle.patient.microchip }]
+            : []),
+          ...bundle.patient.externalIds.map((ex) => ({
+            system: `urn:external:${ex.systemName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            value: ex.code,
+          })),
+        ],
+        name: [{ text: bundle.patient.name }],
+        ...(bundle.patient.birthDate ? { birthDate: bundle.patient.birthDate } : {}),
+        extension: [
+          { url: 'http://zooviopet.app/fhir/StructureDefinition/species', valueString: bundle.patient.species },
+          ...(bundle.patient.breed
+            ? [{ url: 'http://zooviopet.app/fhir/StructureDefinition/breed', valueString: bundle.patient.breed }]
+            : []),
+          { url: 'http://zooviopet.app/fhir/StructureDefinition/neutered', valueBoolean: bundle.patient.neutered },
+        ],
+      },
+    },
+  ];
+
+  for (const ev of bundle.events) {
+    if (ev.category === 'vacuna') {
+      entries.push({
+        fullUrl: `urn:uuid:immunization-${ev.recordId}`,
+        resource: {
+          resourceType: 'Immunization',
+          id: ev.recordId,
+          status: 'completed',
+          vaccineCode: { text: ev.title },
+          patient: { reference: patientRef },
+          ...(ev.eventDateIso ? { occurrenceDateTime: ev.eventDateIso } : {}),
+          ...(ev.doseOrMeasurement ? { doseQuantity: { unit: ev.doseOrMeasurement } } : {}),
+          note: ev.notes ? [{ text: ev.notes }] : [],
+          performer: ev.clinicName ? [{ actor: { display: ev.clinicName } }] : [],
+          ...(ev.nextDueDateIso
+            ? { protocolApplied: [{ doseNumberString: `Próximo refuerzo: ${ev.nextDueDateIso}` }] }
+            : {}),
+        },
+      });
+    } else if (ev.category === 'alergia') {
+      entries.push({
+        fullUrl: `urn:uuid:allergy-${ev.recordId}`,
+        resource: {
+          resourceType: 'AllergyIntolerance',
+          id: ev.recordId,
+          clinicalStatus: { text: ev.status || 'active' },
+          code: { text: ev.title },
+          patient: { reference: patientRef },
+          ...(ev.eventDateIso ? { recordedDate: ev.eventDateIso } : {}),
+          note: ev.notes ? [{ text: ev.notes }] : [],
+        },
+      });
+    } else {
+      entries.push({
+        fullUrl: `urn:uuid:encounter-${ev.recordId}`,
+        resource: {
+          resourceType: 'Encounter',
+          id: ev.recordId,
+          status: 'finished',
+          class: { code: ev.category === 'hospitalizacion' ? 'IMP' : 'AMB', display: ev.category },
+          subject: { reference: patientRef },
+          reasonCode: [{ text: ev.title }],
+          ...(ev.eventDateIso ? { period: { start: ev.eventDateIso } } : {}),
+          ...(ev.clinicName ? { serviceProvider: { display: ev.clinicName } } : {}),
+          ...(ev.notes ? { note: [{ text: ev.notes }] } : {}),
+        },
+      });
+    }
+  }
+
+  for (const med of bundle.medications) {
+    entries.push({
+      fullUrl: `urn:uuid:med-${med.planId}`,
+      resource: {
+        resourceType: 'MedicationStatement',
+        id: med.planId,
+        status: med.status === 'activo' ? 'active' : 'completed',
+        subject: { reference: patientRef },
+        medicationCodeableConcept: {
+          text: med.activeIngredient ? `${med.name} (${med.activeIngredient})` : med.name,
+        },
+        ...(med.startDateIso ? { effectiveDateTime: med.startDateIso } : {}),
+        dosage: [
+          {
+            text: `${med.dosage} · ${med.frequencyPerDay} vez/veces al día · ${med.durationDays} día(s)`,
+            ...(med.route ? { route: { text: med.route } } : {}),
+          },
+        ],
+      },
+    });
+  }
+
+  for (const docItem of bundle.documents) {
+    entries.push({
+      fullUrl: `urn:uuid:doc-${docItem.documentId}`,
+      resource: {
+        resourceType: 'DocumentReference',
+        id: docItem.documentId,
+        status: 'current',
+        type: { text: docItem.docType },
+        subject: { reference: patientRef },
+        ...(docItem.dateIso ? { date: docItem.dateIso } : {}),
+        description: docItem.title,
+        content: [
+          {
+            attachment: {
+              title: docItem.fileName || docItem.title,
+              contentType: docItem.mimeType || 'application/octet-stream',
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  return {
+    resourceType: 'Bundle',
+    type: 'collection',
+    id: `fhir-${bundle.bundleId}`,
+    timestamp: bundle.generatedAtIso,
+    meta: {
+      profile: ['http://zooviopet.app/fhir/StructureDefinition/veterinary-history-bundle'],
+      sourceSchema: bundle.schemaVersion,
+      standardsNote:
+        'Estructura inspirada en HL7 FHIR R4 con fechas ISO-8601 y unidades métricas (kg). Facilita intercambio entre clínicas sin declarar certificación externa HL7.',
+    },
+    entry: entries,
+  };
+}
+

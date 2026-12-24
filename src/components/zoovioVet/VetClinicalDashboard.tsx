@@ -27,6 +27,9 @@ import type { VetWorkspaceSharedProps } from './vetWorkspaceTypes';
 import { AppointmentStatusBadge } from '../AppointmentStatusBadge';
 import { ZoovioTeleVetPanel } from '../ZoovioTeleVetPanel';
 import { ZoovioAnalyticsPanel } from './ZoovioAnalyticsPanel';
+import { ZoovioIntelligenceEnginePanel } from './ZoovioIntelligenceEnginePanel';
+import { PredictiveAlertsPanel } from '../zoovioPet/PredictiveAlertsPanel';
+import { EcosystemPillarsPanel } from '../EcosystemPillarsPanel';
 import './clinic-agenda-polish.css';
 
 const TRIAGE_STATUS_LABELS: Record<string, string> = {
@@ -41,9 +44,11 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
   triageEntries,
   hospitalizations,
   labOrders,
+  imagingStudies,
   medicationPlans,
   doseLogs,
   ownerAdherenceLogs,
+  getIdToken,
   timelineEventsByPet,
   patients,
   activePatient,
@@ -480,6 +485,85 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
           ))}
         </div>
       </details>
+
+      {activePatient ? (
+        <EcosystemPillarsPanel
+          portalMode="vet"
+          petId={activePatient.petId}
+          petName={activePatient.petName}
+          todayIso={todayIso}
+          historyEvents={(timelineEventsByPet[activePatient.petId] || []).map((ev) => ({
+            date: ev.date,
+            clinic: ev.clinicName,
+            verified:
+              ev.verificationStatus === 'registro_clinico_verificado' ||
+              ev.verificationStatus === 'corregido_adenda',
+            category: ev.category,
+          }))}
+          activeMedPlans={medicationPlans}
+          appointments={appointments}
+          clinicalWeightKg={activePatient.weightKg ?? null}
+          openLabsCount={
+            labOrders.filter(
+              (l) => l.petId === activePatient.petId && l.status !== 'completado'
+            ).length
+          }
+          allergiesConfirmed={Boolean(
+            activePatient.allergies && activePatient.allergies.length > 0
+          )}
+          onAction={(target) => {
+            if (target === 'memoria_historial') onNavigateSection('historia');
+            else if (target === 'memoria_permisos') onNavigateSection('pacientes');
+            else if (target === 'prevencion_vacunas') onNavigateSection('vacunacion');
+            else if (target === 'prevencion_seguimiento') onNavigateSection('agenda');
+            else if (target === 'colaboracion_tratamientos') onNavigateSection('prescripciones');
+            else if (target === 'colaboracion_consulta') onNavigateSection('consultas');
+            else onNavigateSection('historia');
+          }}
+        />
+      ) : null}
+
+      {activePatient ? (
+        <ZoovioIntelligenceEnginePanel
+          portalMode="vet"
+          petId={activePatient.petId}
+          petName={activePatient.petName}
+          species={activePatient.species}
+          weightKg={activePatient.weightKg ?? null}
+          allergies={activePatient.allergies}
+          timelineEvents={timelineEventsByPet[activePatient.petId] || []}
+          medicationPlans={medicationPlans}
+          labOrders={labOrders}
+          imagingStudies={imagingStudies}
+          appointments={appointments}
+          clinicId={activeClinic?.id}
+          branchId={accessHelpers.activeBranchId || 'main'}
+          getIdToken={getIdToken}
+          onNavigateSection={(sec) => onNavigateSection(sec)}
+          onStatusFeedback={onStatusFeedback}
+        />
+      ) : null}
+
+      {activePatient ? (
+        <PredictiveAlertsPanel
+          portalMode="vet"
+          petId={activePatient.petId}
+          petName={activePatient.petName}
+          species={activePatient.species}
+          currentWeightKg={activePatient.weightKg ?? null}
+          timelineEvents={timelineEventsByPet[activePatient.petId] || []}
+          medicationPlans={medicationPlans}
+          labOrders={labOrders}
+          imagingStudies={imagingStudies}
+          appointments={appointments}
+          onAction={(kind) => {
+            if (kind === 'agendar') onNavigateSection('agenda');
+            else if (kind === 'examenes') onNavigateSection('laboratorio');
+            else if (kind === 'tratamiento') onNavigateSection('prescripciones');
+            else onNavigateSection('historia');
+          }}
+        />
+      ) : null}
 
       <ZoovioAnalyticsPanel
         appointments={appointments}

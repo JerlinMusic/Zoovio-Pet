@@ -16,6 +16,7 @@ import {
   CLINICAL_STANDARDS_DVM_REVIEW_NOTICE,
 } from '../../lib/zoovioVet';
 import { defaultDailyTimesForFrequency } from '../../lib/careHub';
+import { buildHomeAdherenceSummary } from '../../lib/treatmentTracking';
 import { TreatmentsRemindersSection } from '../TreatmentsRemindersSection';
 import type { MedicationPlan } from '../../types/zoovioPet';
 import type { VetWorkspaceSharedProps } from './vetWorkspaceTypes';
@@ -226,6 +227,10 @@ export const VetPrescriptionsSection: React.FC<VetWorkspaceSharedProps> = ({
   const ownerLogsForPet = useMemo(
     () => ownerAdherenceLogs.filter((l) => activePetPlanIds.has(l.planId)),
     [ownerAdherenceLogs, activePetPlanIds]
+  );
+  const homeAdherenceSummary = useMemo(
+    () => buildHomeAdherenceSummary(activePetPlans, ownerLogsForPet),
+    [activePetPlans, ownerLogsForPet]
   );
 
   return (
@@ -558,8 +563,63 @@ export const VetPrescriptionsSection: React.FC<VetWorkspaceSharedProps> = ({
           <CheckCircle2 size={17} aria-hidden="true" /> Comparativa: prescripción clínica vs. adherencia reportada en casa
         </h3>
         <p className="muted completeness-meta">
-          Los reportes diarios del propietario en Zoovio Pet se muestran en modo de lectura informativa y no alteran la prescripción médica firmada.
+          Los reportes diarios y novedades del propietario en Zoovio Pet se muestran en modo de lectura informativa y no alteran la prescripción médica firmada.
         </p>
+
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 my-3 border-y border-slate-200/80 dark:border-slate-800">
+          <div>
+            <dt className="text-[11px] text-slate-500 dark:text-slate-400">Adherencia en casa</dt>
+            <dd className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+              {homeAdherenceSummary.compliancePct !== null ? `${homeAdherenceSummary.compliancePct}%` : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-slate-500 dark:text-slate-400">Tomas confirmadas</dt>
+            <dd className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+              {homeAdherenceSummary.reportedTaken}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-slate-500 dark:text-slate-400">Tomas omitidas</dt>
+            <dd className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+              {homeAdherenceSummary.reportedOmitted}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-slate-500 dark:text-slate-400">Novedades con alerta</dt>
+            <dd className={`text-lg font-semibold tabular-nums ${homeAdherenceSummary.alertNotesCount > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-slate-100'}`}>
+              {homeAdherenceSummary.alertNotesCount} / {homeAdherenceSummary.notesCount}
+            </dd>
+          </div>
+        </dl>
+
+        {homeAdherenceSummary.recentNotes.length > 0 ? (
+          <div className="mb-4 space-y-1.5">
+            <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Novedades recientes reportadas por el propietario
+            </h4>
+            <ul className="divide-y divide-slate-200/70 dark:divide-slate-800 border-y border-slate-200/70 dark:border-slate-800 text-xs">
+              {homeAdherenceSummary.recentNotes.slice(0, 6).map((note) => (
+                <li key={note.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-slate-700 dark:text-slate-200">
+                    <strong className="font-medium">{note.medicationName}</strong>{' '}
+                    <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                      ({note.doseDate} {note.scheduledTime})
+                    </span>
+                    : {note.note}
+                  </span>
+                  {note.isAlert ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap shrink-0">
+                      <AlertTriangle size={12} aria-hidden="true" />
+                      Revisar novedad
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="vet-two-col">
           <div className="zv-vet-subpanel">
             <h4>Registros clínicos de dosis ({clinicalLogsForPet.length})</h4>

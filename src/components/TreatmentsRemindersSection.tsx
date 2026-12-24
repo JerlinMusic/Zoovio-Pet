@@ -1,6 +1,7 @@
 import { formatClinicalDate } from '../lib/zoovioDesign';
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
   BellRing,
   CalendarDays,
@@ -29,6 +30,11 @@ import {
   type MedicationLeadMinutes,
   type NextScheduledMedicationDose,
 } from '../lib/medicationReminders';
+import {
+  OWNER_DOSE_OBSERVATION_PRESETS,
+  buildHomeAdherenceSummary,
+  buildReminderOverviewCounts,
+} from '../lib/treatmentTracking';
 import { NotificationPermissionGuide } from './NotificationPermissionGuide';
 import { resolveClinicForMedicationPlan } from '../modules/registry';
 import {
@@ -189,6 +195,10 @@ export function TreatmentsRemindersSection({
   const [sendingTestPush, setSendingTestPush] = useState(false);
   const [busyDoseKey, setBusyDoseKey] = useState<string | null>(null);
   const [contactingPlanId, setContactingPlanId] = useState<string | null>(null);
+  const [notePlanId, setNotePlanId] = useState<string | null>(null);
+  const [noteSlotIndex, setNoteSlotIndex] = useState<number>(0);
+  const [noteText, setNoteText] = useState<string>('');
+  const [savingNote, setSavingNote] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   const scopedEvents = useMemo(() => {
@@ -246,6 +256,16 @@ export function TreatmentsRemindersSection({
         ? dueMedicationAlerts
         : dueMedicationAlerts.filter((item) => item.petId === activePetId),
     [dueMedicationAlerts, scopeAllPets, activePetId]
+  );
+
+  const reminderCounts = useMemo(
+    () => buildReminderOverviewCounts(scopedEvents),
+    [scopedEvents]
+  );
+
+  const homeAdherence = useMemo(
+    () => buildHomeAdherenceSummary(scopedPlans, ownerAdherenceLogs),
+    [scopedPlans, ownerAdherenceLogs]
   );
 
   const planById = useMemo(() => {
@@ -720,6 +740,41 @@ export function TreatmentsRemindersSection({
           </p>
         ) : null}
 
+        {showCalendarSection || !canEdit ? (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-3 border-y border-slate-200/80 dark:border-slate-800 mb-4">
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Medicamentos</div>
+              <div className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {reminderCounts.medicamentos}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Vacunas</div>
+              <div className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {reminderCounts.vacunas}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Citas</div>
+              <div className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {reminderCounts.citas}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Controles</div>
+              <div className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {reminderCounts.controles}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Adherencia en casa</div>
+              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                {homeAdherence.compliancePct !== null ? `${homeAdherence.compliancePct}%` : '—'}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {scopedPlans.length === 0 ? (
           <p className="muted">
             {canEdit
@@ -950,6 +1005,162 @@ export function TreatmentsRemindersSection({
                                 </span>
                               );
                             })}
+                          </div>
+
+                          {/* Inline owner observation reporter (visible to the clinic in read-only mode) */}
+                          <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs text-slate-600 dark:text-slate-300">
+                                Comparte reacciones, dificultad para administrar o mejoría directamente con la clínica.
+                              </span>
+                              <button
+                                type="button"
+                                className="pp-btn alt"
+                                onClick={() => {
+                                  if (notePlanId === plan.id) {
+                                    setNotePlanId(null);
+                                  } else {
+                                    const defaultSlot = firstPendingOwnerDose ?? summary.todaySlots[0]?.slotIndex ?? 0;
+                                    const existing = ownerAdherenceLogs.find(
+                                      (l) =>
+                                        l.planId === plan.id &&
+                                        l.doseDate === todayIso &&
+                                        l.slotIndex === defaultSlot
+                                    );
+                                    setNotePlanId(plan.id);
+                                    setNoteSlotIndex(defaultSlot);
+                                    setNoteText(
+                                      existing?.notes && existing.notes !== 'Marcada como omitida por tutor en casa'
+                                        ? existing.notes
+                                        : ''
+                                    );
+                                  }
+                                }}
+                              >
+                                {notePlanId === plan.id ? 'Cerrar novedad' : 'Reportar novedad'}
+                              </button>
+                            </div>
+
+                            {notePlanId === plan.id ? (
+                              <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/70 p-3 space-y-2.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {OWNER_DOSE_OBSERVATION_PRESETS.map((preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() =>
+                                        setNoteText((prev) =>
+                                          prev.trim()
+                                            ? prev.includes(preset)
+                                              ? prev
+                                              : `${prev.trim()} · ${preset}`.slice(0, 200)
+                                            : preset
+                                        )
+                                      }
+                                      className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#520077]/50 transition-colors cursor-pointer"
+                                    >
+                                      {preset}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2">
+                                  <select
+                                    className="pp-select"
+                                    aria-label="Seleccionar toma del día"
+                                    value={noteSlotIndex}
+                                    onChange={(e) => setNoteSlotIndex(Number(e.target.value))}
+                                  >
+                                    {summary.todaySlots.map((slot) => (
+                                      <option key={slot.slotIndex} value={slot.slotIndex}>
+                                        Toma {slot.scheduledTime}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="text"
+                                    className="pp-input"
+                                    maxLength={200}
+                                    placeholder="Describe la observación para la clínica (máx. 200 caracteres)…"
+                                    value={noteText}
+                                    onChange={(e) => setNoteText(e.target.value)}
+                                  />
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    className="pp-btn"
+                                    disabled={savingNote || !noteText.trim()}
+                                    onClick={async () => {
+                                      const slot =
+                                        summary.todaySlots.find((s) => s.slotIndex === noteSlotIndex) ||
+                                        summary.todaySlots[0];
+                                      if (!slot) return;
+                                      const existing = ownerAdherenceLogs.find(
+                                        (l) =>
+                                          l.planId === plan.id &&
+                                          l.doseDate === todayIso &&
+                                          l.slotIndex === slot.slotIndex
+                                      );
+                                      setSavingNote(true);
+                                      setFeedback('');
+                                      try {
+                                        await onToggleOwnerAdherence({
+                                          plan,
+                                          doseDate: todayIso,
+                                          slotIndex: slot.slotIndex,
+                                          scheduledTime: slot.scheduledTime,
+                                          taken: Boolean(existing?.takenByOwnerReport),
+                                          adherenceStatus:
+                                            existing?.adherenceStatus ||
+                                            (existing?.takenByOwnerReport ? 'tomada' : undefined),
+                                          notes: noteText.trim().slice(0, 200),
+                                        });
+                                        setNotePlanId(null);
+                                        setNoteText('');
+                                        setFeedback('Novedad guardada y visible para la clínica veterinaria.');
+                                      } catch (err) {
+                                        setFeedback(
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'No se pudo guardar la novedad.'
+                                        );
+                                      } finally {
+                                        setSavingNote(false);
+                                      }
+                                    }}
+                                  >
+                                    <Send size={14} aria-hidden="true" />
+                                    {savingNote ? 'Guardando…' : 'Compartir con clínica'}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {(() => {
+                              const planNotes = homeAdherence.recentNotes
+                                .filter((n) => n.planId === plan.id)
+                                .slice(0, 3);
+                              if (planNotes.length === 0) return null;
+                              return (
+                                <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                  {planNotes.map((n) => (
+                                    <li key={n.id} className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                                      {n.isAlert ? (
+                                        <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-300">
+                                          <AlertTriangle size={12} aria-hidden="true" />
+                                          Atención
+                                        </span>
+                                      ) : null}
+                                      <span>
+                                        {n.doseDate} {n.scheduledTime}: {n.note}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              );
+                            })()}
                           </div>
                         </div>
                       ) : null}
