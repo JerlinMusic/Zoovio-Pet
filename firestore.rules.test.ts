@@ -581,6 +581,22 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     rationale: '/market_payments is restricted to the buyer or Admin; providers never read payment records.',
   },
+  {
+    id: 71,
+    name: 'Client Write to Zoovio Market Brands',
+    collection: 'market_brands/brand_hack',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_brands denies all client writes; brand catalog mutations go through the authenticated Express market API.',
+  },
+  {
+    id: 72,
+    name: 'Cross-Buyer Market Return Read',
+    collection: 'market_returns/ret1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_returns is readable only by the requesting buyer or Admin; providers never read another actor return.',
+  },
 ];
 
 

@@ -2,7 +2,10 @@ import busboy from 'busboy';
 import express from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { requireAdmittedFirebaseSession } from '../lib/firebaseSession.ts';
-import { filterCatalogProducts, getRelatedProducts, listCatalogBrands } from './catalog.ts';
+import { filterCatalogProducts, getRelatedProducts, isBrandPubliclyVisible, listCatalogBrands, mergeCatalogBrandNames } from './catalog.ts';
+import { registerMarketAdminOpsRoutes } from './adminRoutes.ts';
+import { filterAuditLogs } from './adminOps.ts';
+import { buildMarketSuggestions } from './predictiveSearch.ts';
 import {
   addCartItem,
   applyCartCoupon,
@@ -260,17 +263,57 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
           return { ...product, stock };
         })
       );
-      const filtered = filterCatalogProducts(withAvailability, providersById, readQuery(req));
+      const managedBrands = await deps.store.listBrands();
+      const visible = withAvailability.filter((product) => isBrandPubliclyVisible(product.brand, managedBrands));
+      const filtered = filterCatalogProducts(visible, providersById, readQuery(req));
       const publicProviders = [...providersById.values()]
         .filter((provider) => provider.status === 'aprobado')
         .map(toPublicProvider);
       res.json({
         products: filtered,
         providers: publicProviders,
-        brands: listCatalogBrands(filtered),
+        brands: mergeCatalogBrandNames(listCatalogBrands(filtered), managedBrands),
       });
     } catch {
       res.json({ products: [], providers: [], brands: [], degraded: true });
+    }
+  }));
+
+  router.get('/suggest', asyncHandler(async (req, res) => {
+    try {
+      const q = sanitizeMarketText(req.query.q, 80);
+      const { products, providersById } = await loadCatalogContext();
+      const [categories, managedBrands] = await Promise.all([deps.store.listCategories(), deps.store.listBrands()]);
+      const publicProducts = filterCatalogProducts(
+        products.filter((product) => isBrandPubliclyVisible(product.brand, managedBrands)),
+        providersById,
+        {}
+      );
+      const brands = mergeCatalogBrandNames(listCatalogBrands(publicProducts), managedBrands);
+      const suggestions = buildMarketSuggestions({
+        query: q,
+        products: publicProducts,
+        categories: categories.filter((category) => category.active),
+        brands,
+        providers: [...providersById.values()]
+          .filter((provider) => provider.status === 'aprobado')
+          .map((provider) => ({ id: provider.id, commercialName: provider.commercialName })),
+      });
+      res.json({ suggestions, source: 'catalog' });
+    } catch {
+      res.json({ suggestions: [], source: 'catalog', degraded: true });
+    }
+  }));
+
+  router.get('/brands', asyncHandler(async (_req, res) => {
+    try {
+      const [products, managedBrands] = await Promise.all([deps.store.listProducts(), deps.store.listBrands()]);
+      res.json({
+        brands: managedBrands.filter((brand) => brand.active),
+        names: mergeCatalogBrandNames(listCatalogBrands(products), managedBrands),
+      });
+    } catch {
+      res.json({ brands: [], names: [], degraded: true });
     }
   }));
 
@@ -1070,7 +1113,15 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     const admin = await requireAdmin(req, res);
     if (!admin) return;
     try {
-      res.json({ logs: await deps.store.listAuditLogs(100) });
+      const logs = await deps.store.listAuditLogs(200);
+      res.json({
+        logs: filterAuditLogs(logs, {
+          action: sanitizeMarketText(req.query.action, 80),
+          targetType: sanitizeMarketText(req.query.targetType, 80),
+          actorRole: sanitizeMarketText(req.query.actorRole, 24),
+          q: sanitizeMarketText(req.query.q, 80),
+        }),
+      });
     } catch {
       res.status(503).json({ error: 'Audit logs are temporarily unavailable' });
     }
@@ -1444,6 +1495,12 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     } catch {
       res.status(503).json({ error: 'No se pudo guardar la promoción.' });
     }
+  });
+
+  registerMarketAdminOpsRoutes(router, {
+    store: deps.store,
+    requireAdmin,
+    requireUser,
   });
 
   registerMarketAiRoutes(router, {

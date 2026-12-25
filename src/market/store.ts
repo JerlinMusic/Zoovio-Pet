@@ -2,6 +2,7 @@ import {
   DEFAULT_MARKET_CATEGORIES,
   DEFAULT_MARKET_PROMOTIONS,
   type MarketAuditLogRecord,
+  type MarketBrandRecord,
   type MarketCartRecord,
   type MarketCategoryRecord,
   type MarketIdempotencyRecord,
@@ -12,6 +13,7 @@ import {
   type MarketProductRecord,
   type MarketPromotionRecord,
   type MarketProviderRecord,
+  type MarketReturnRecord,
   type MarketServiceRecord,
   type MarketShipmentRecord,
 } from './types.ts';
@@ -38,6 +40,14 @@ export interface MarketStore {
   getInventory(productId: string): Promise<MarketInventoryRecord | null>;
   upsertInventory(inventory: MarketInventoryRecord): Promise<void>;
   listInventoryByProvider(providerId: string): Promise<MarketInventoryRecord[]>;
+  listInventory(): Promise<MarketInventoryRecord[]>;
+  listBrands(): Promise<MarketBrandRecord[]>;
+  getBrand(id: string): Promise<MarketBrandRecord | null>;
+  upsertBrand(brand: MarketBrandRecord): Promise<void>;
+  listReturns(): Promise<MarketReturnRecord[]>;
+  getReturn(id: string): Promise<MarketReturnRecord | null>;
+  upsertReturn(record: MarketReturnRecord): Promise<void>;
+  listReturnsByBuyer(buyerUid: string): Promise<MarketReturnRecord[]>;
   listServices(): Promise<MarketServiceRecord[]>;
   getService(id: string): Promise<MarketServiceRecord | null>;
   upsertService(service: MarketServiceRecord): Promise<void>;
@@ -99,6 +109,8 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
   const shipments = new Map<string, MarketShipmentRecord>();
   const payments = new Map<string, MarketPaymentRecord>();
   const processedEvents = new Map<string, string>();
+  const brands = new Map<string, MarketBrandRecord>();
+  const returns = new Map<string, MarketReturnRecord>();
   let lock: Promise<void> = Promise.resolve();
 
   function withLock<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -252,6 +264,32 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
     },
     async listInventoryByProvider(providerId) {
       return [...inventory.values()].filter((item) => item.providerId === providerId);
+    },
+    async listInventory() {
+      return [...inventory.values()].map((item) => ({ ...item }));
+    },
+    async listBrands() {
+      return [...brands.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    },
+    async getBrand(id) {
+      const item = brands.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertBrand(brand) {
+      brands.set(brand.id, { ...brand });
+    },
+    async listReturns() {
+      return [...returns.values()].map((item) => ({ ...item }));
+    },
+    async getReturn(id) {
+      const item = returns.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertReturn(record) {
+      returns.set(record.id, { ...record });
+    },
+    async listReturnsByBuyer(buyerUid) {
+      return [...returns.values()].filter((item) => item.buyerUid === buyerUid).map((item) => ({ ...item }));
     },
     async listServices() {
       return [...services.values()];
