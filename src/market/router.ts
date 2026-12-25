@@ -19,7 +19,7 @@ import {
   updateCartItem,
 } from './commerce.ts';
 import { registerMarketAiRoutes, type MarketAiJsonGenerator } from './aiRoutes.ts';
-import { isMarketAdminAccount } from './firestoreStore.ts';
+import { isMarketAdminAccount, MARKET_PERSISTENCE_UNAVAILABLE } from './firestoreStore.ts';
 import { availableStock } from './pricing.ts';
 import { readWompiConfig, type WompiEventPayload } from './payments.ts';
 import { newMarketId, type MarketStore } from './store.ts';
@@ -50,11 +50,17 @@ import {
 
 export interface MarketApiRouterDeps {
   store: MarketStore;
+  persistenceAvailable?: boolean;
   requireSession?: (authHeader: string | undefined) => Promise<DecodedIdToken>;
   isAdminAccount?: (uid: string, email: string | undefined, emailVerified: boolean) => Promise<boolean>;
   checkRateLimit?: (bucketKey: string, maxRequests: number, windowMs: number) => boolean;
   generateMarketAiJson?: MarketAiJsonGenerator;
 }
+
+const MARKET_UNAVAILABLE_BODY = {
+  error: 'Zoovio Market no está disponible temporalmente.',
+  code: MARKET_PERSISTENCE_UNAVAILABLE,
+};
 
 interface AuthedMarketRequest extends express.Request {
   marketUser?: DecodedIdToken;
@@ -152,9 +158,15 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
   for (const method of ['get', 'post', 'patch'] as const) {
     const original = router[method].bind(router);
     router[method] = ((path: string, handler: express.RequestHandler) =>
-      original(path, asyncHandler(async (req, res) => {
-        await Promise.resolve(handler(req, res, () => undefined));
-      }))) as typeof router.get;
+      original(path, (req, res, next) => {
+        void Promise.resolve(handler(req, res, next)).catch(next);
+      })) as typeof router.get;
+  }
+  if (deps.persistenceAvailable === false) {
+    router.use((_req, res) => {
+      res.status(503).json(MARKET_UNAVAILABLE_BODY);
+    });
+    return router;
   }
   const requireSession = deps.requireSession ?? requireAdmittedFirebaseSession;
   const isAdminAccount = deps.isAdminAccount ?? isMarketAdminAccount;
@@ -1441,8 +1453,21 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     generateJson: deps.generateMarketAiJson,
   });
 
-  router.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    if (res.headersSent) return;
+  router.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : err instanceof Error
+          ? err.message
+          : '';
+    if (code === MARKET_PERSISTENCE_UNAVAILABLE) {
+      res.status(503).json(MARKET_UNAVAILABLE_BODY);
+      return;
+    }
     res.status(503).json({ error: 'Market service is temporarily unavailable' });
   });
 
