@@ -99,6 +99,11 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
+@media (max-height: 560px) {
+  .owner-floating-chat .is-floating-docked.has-active-conversation .direct-chat-composer-options {
+    max-block-size: min(64px, 12dvh);
+  }
+}
 
 .owner-floating-chat .is-floating-docked .direct-chat-send-actions > .pp-btn {
   min-inline-size: 44px;
@@ -335,6 +340,7 @@
   max-block-size: clamp(86px, calc(100dvh - 335px), 390px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   scroll-padding-block: 3px;
 }
 /* The expanded field matches the conversation header; the close action sits inside. */

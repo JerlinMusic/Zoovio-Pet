@@ -31,7 +31,7 @@ test('Smart Experience filters, read receipts and clear empty states',async({pag
  if(await mark.count()){await mark.click();await expect(rows.first()).toHaveAttribute('data-unread','false');}
  await filters.getByRole('button',{name:'Salud y alertas',exact:true}).click();
  await expect(rows.first()).toBeVisible();
- await dialog.getByText('Preferencias de recordatorios (demo)',{exact:true}).click();
+ await expect(dialog.getByLabel('Recordatorios de vacunas',{exact:true})).toBeVisible();
  await dialog.getByLabel('Recordatorios de vacunas',{exact:true}).uncheck();
  await expect(dialog.getByText('No hay avisos en esta categoría')).toBeVisible();
  await dialog.getByRole('button',{name:'Ver todas',exact:true}).click();
