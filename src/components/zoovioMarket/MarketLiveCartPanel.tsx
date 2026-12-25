@@ -7,6 +7,7 @@ import {
   fetchBuyerMarketOrders,
   fetchMarketCart,
   initMarketPayment,
+  requestMarketReturn,
   updateMarketCartItem,
   type MarketOrderBundle,
 } from '../../market/marketApi.ts';
@@ -214,7 +215,7 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
             </button>
           </div>
           {quote ? (
-            <p className="zml-price">
+            <p className="zml-price zml-cart-total">
               Subtotal {formatMarketCop(quote.merchandiseSubtotalCop)} · Descuento {formatMarketCop(quote.discountCop)} · Envíos {formatMarketCop(quote.shippingCop)} · Total {formatMarketCop(quote.totalCop)}
             </p>
           ) : null}
@@ -259,7 +260,7 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
           <label>Dirección<input className="zml-input" value={shippingAddress} onChange={(event) => setShippingAddress(event.target.value)} required /></label>
           <label>Ciudad<input className="zml-input" value={shippingCity} onChange={(event) => setShippingCity(event.target.value)} required /></label>
           <label>Teléfono<input className="zml-input" value={shippingPhone} onChange={(event) => setShippingPhone(event.target.value)} required /></label>
-          {quote ? <p className="zml-price">Total a pagar {formatMarketCop(quote.totalCop)}</p> : null}
+          {quote ? <p className="zml-price zml-cart-total">Total a pagar {formatMarketCop(quote.totalCop)}</p> : null}
           <button className="pp-btn" type="submit" disabled={busy}>Crear pedido e iniciar pago</button>
         </form>
       ) : null}
@@ -312,6 +313,22 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
                     }}
                   >
                     Cancelar y liberar inventario
+                  </button>
+                ) : null}
+                {['pagado', 'en_preparacion', 'parcialmente_enviado', 'completado'].includes(String(bundle.order.status)) ? (
+                  <button
+                    type="button"
+                    className="pp-btn alt"
+                    onClick={async () => {
+                      try {
+                        await requestMarketReturn(getIdToken, { orderId: bundle.order.id, reason: 'Solicitud de devolución desde el panel del propietario' });
+                        setNotice('Devolución solicitada. El reembolso espera confirmación de la pasarela.');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'No se pudo solicitar la devolución.');
+                      }
+                    }}
+                  >
+                    Solicitar devolución
                   </button>
                 ) : null}
               </article>

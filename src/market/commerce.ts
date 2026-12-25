@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import { quoteCart, settlementForSuborder } from './pricing.ts';
+import { loadShippingConfigMap } from './logistics.ts';
+import { awardRewardsForPaidOrder } from './rewards.ts';
+import { notifyBuyer } from './logistics.ts';
+import { scanMarketTrust } from './trust.ts';
 import {
   initWompiCheckout,
   mapWompiTransactionStatus,
@@ -84,10 +88,11 @@ export async function getOrCreateCart(store: MarketStore, buyerUid: string): Pro
 export async function quoteBuyerCart(store: MarketStore, buyerUid: string): Promise<MarketCartQuote | { error: string }> {
   await expireStaleOrders(store);
   const cart = await getOrCreateCart(store, buyerUid);
-  const [products, providers, promotions] = await Promise.all([
+  const [products, providers, promotions, shippingByProvider] = await Promise.all([
     store.listProducts(),
     store.listProviders(),
     loadPromotions(store),
+    loadShippingConfigMap(store),
   ]);
   return quoteCart({
     buyerUid,
@@ -96,6 +101,7 @@ export async function quoteBuyerCart(store: MarketStore, buyerUid: string): Prom
     productsById: new Map(products.map((product) => [product.id, product])),
     providersById: new Map(providers.map((provider) => [provider.id, provider])),
     promotions,
+    shippingByProvider,
   });
 }
 
@@ -337,6 +343,15 @@ export async function checkoutCart(
     details: `Pedido multivendedor ${order.id} por ${order.totalCop} COP`,
     createdAtIso: stamp,
   });
+  await notifyBuyer(store, {
+    buyerUid,
+    providerId: '',
+    orderId: order.id,
+    kind: 'pedido',
+    title: 'Pedido creado',
+    body: `Tu pedido ${order.id} quedó pendiente de pago. El total lo calcula el servidor.`,
+  });
+  await scanMarketTrust(store);
 
   return { order, suborders, shipments, quote: quoted, replayed: false };
 }
@@ -519,6 +534,16 @@ export async function processPaymentWebhook(
           await store.upsertOrder({ ...suborder, status: 'pagado', paymentStatus: 'aprobado', paymentId: payment.id, updatedAtIso: stamp });
         }
       }
+      const paidOrder = await store.getOrder(order.id);
+      if (paidOrder) await awardRewardsForPaidOrder(store, paidOrder);
+      await notifyBuyer(store, {
+        buyerUid: order.buyerUid,
+        providerId: '',
+        orderId: order.id,
+        kind: 'pedido',
+        title: 'Pago confirmado',
+        body: `El pedido ${order.id} quedó pagado. Los puntos Rewards se calcularon en el servidor.`,
+      });
     }
     await store.upsertPayment({
       ...payment,

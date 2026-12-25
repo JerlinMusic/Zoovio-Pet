@@ -1466,7 +1466,8 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
                 }}
                 onRevokeCollaborator={async collaborator => setDemoCollaborators(prev => prev.map(item =>
                   item.id === collaborator.id ? { ...item, status: 'revocado' } : item))}
-                onRespondCollaboratorInvite={async () => {}} />
+                onRespondCollaboratorInvite={async () => {}}
+                onOpenMarket={() => setTiendasOpen(true)} />
             ) : ownerSection === 'nutricion' || ownerSection === 'peso_bienestar' ? (
               <PetWellnessWorkspace key={activePet.id + ':' + ownerSection} mode={ownerSection}
                 petId={activePet.id} petName={activePet.name} unitSystem={demoState.privacySettings.unitSystem}

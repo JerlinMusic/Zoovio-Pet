@@ -471,6 +471,150 @@ export async function postMarketAi<T>(
   );
 }
 
+export async function fetchMarketSubscriptions(getIdToken: MarketApiOptions['getIdToken']) {
+  return parseJson<{
+    subscriptions: Array<Record<string, unknown>>;
+    reminders: Array<Record<string, unknown>>;
+    history: Array<Record<string, unknown>>;
+    autoCharge: boolean;
+  }>(await fetch('/api/market/subscriptions', { headers: await authHeaders(getIdToken, false) }));
+}
+
+export async function createMarketSubscription(
+  getIdToken: MarketApiOptions['getIdToken'],
+  payload: Record<string, unknown>
+) {
+  return parseJson(await fetch('/api/market/subscriptions', {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function patchMarketSubscription(
+  getIdToken: MarketApiOptions['getIdToken'],
+  subscriptionId: string,
+  payload: Record<string, unknown>
+) {
+  return parseJson(await fetch(`/api/market/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    method: 'PATCH',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function confirmMarketReminder(getIdToken: MarketApiOptions['getIdToken'], reminderId: string) {
+  return parseJson(await fetch(`/api/market/reminders/${encodeURIComponent(reminderId)}/confirm`, {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify({}),
+  }));
+}
+
+export async function skipMarketReminder(getIdToken: MarketApiOptions['getIdToken'], reminderId: string) {
+  return parseJson(await fetch(`/api/market/reminders/${encodeURIComponent(reminderId)}/skip`, {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify({}),
+  }));
+}
+
+export async function fetchMarketRewards(getIdToken: MarketApiOptions['getIdToken']) {
+  return parseJson<{
+    account: { points: number; lifetimePoints: number; tier: string };
+    ledger: Array<Record<string, unknown>>;
+    catalog: Array<{ id: string; name: string; pointsCost: number }>;
+  }>(await fetch('/api/market/rewards', { headers: await authHeaders(getIdToken, false) }));
+}
+
+export async function redeemMarketReward(getIdToken: MarketApiOptions['getIdToken'], rewardId: string) {
+  return parseJson(await fetch('/api/market/rewards/redeem', {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify({ rewardId }),
+  }));
+}
+
+export async function fetchMarketNotifications(getIdToken: MarketApiOptions['getIdToken']) {
+  const data = await parseJson<{ notifications: Array<Record<string, unknown>> }>(
+    await fetch('/api/market/notifications', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.notifications || [];
+}
+
+export async function requestMarketReturn(
+  getIdToken: MarketApiOptions['getIdToken'],
+  payload: { orderId: string; reason: string }
+) {
+  return parseJson(await fetch('/api/market/returns', {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function fetchProviderShippingConfig(getIdToken: MarketApiOptions['getIdToken']) {
+  const data = await parseJson<{ config: Record<string, unknown> }>(
+    await fetch('/api/market/provider/shipping', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.config;
+}
+
+export async function saveProviderShippingConfig(
+  getIdToken: MarketApiOptions['getIdToken'],
+  payload: Record<string, unknown>
+) {
+  return parseJson(await fetch('/api/market/provider/shipping', {
+    method: 'PATCH',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify(payload),
+  }));
+}
+
+export async function fetchProviderAnalytics(getIdToken: MarketApiOptions['getIdToken']) {
+  const data = await parseJson<{ analytics: Record<string, unknown> }>(
+    await fetch('/api/market/provider/analytics', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.analytics;
+}
+
+export async function fetchAdminMarketAnalytics(getIdToken: MarketApiOptions['getIdToken']) {
+  const data = await parseJson<{ analytics: Record<string, unknown> }>(
+    await fetch('/api/market/admin/analytics', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.analytics;
+}
+
+export async function fetchAdminTrustAlerts(getIdToken: MarketApiOptions['getIdToken']) {
+  const data = await parseJson<{ alerts: Array<Record<string, unknown>> }>(
+    await fetch('/api/market/admin/trust-alerts', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.alerts || [];
+}
+
+export async function resolveAdminTrustAlert(
+  getIdToken: MarketApiOptions['getIdToken'],
+  alertId: string,
+  notes: string
+) {
+  return parseJson(await fetch(`/api/market/admin/trust-alerts/${encodeURIComponent(alertId)}/resolve`, {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify({ notes }),
+  }));
+}
+
+export async function moderateAdminTrustTarget(
+  getIdToken: MarketApiOptions['getIdToken'],
+  payload: { action: 'pausar_producto' | 'suspender_proveedor'; targetId: string; notes?: string }
+) {
+  return parseJson(await fetch('/api/market/admin/trust/moderate', {
+    method: 'POST',
+    headers: await authHeaders(getIdToken),
+    body: JSON.stringify(payload),
+  }));
+}
+
 export async function fetchAdminMarketPromotions(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketPromotionRecord[]> {
   const data = await parseJson<{ promotions: MarketPromotionRecord[] }>(
     await fetch('/api/market/admin/promotions', { headers: await authHeaders(getIdToken, false) })

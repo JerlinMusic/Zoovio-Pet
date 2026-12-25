@@ -115,6 +115,41 @@
       "fields": [
         { "fieldPath": "orderId", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "market_subscriptions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "buyerUid", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "market_replenishment_reminders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "buyerUid", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "market_reward_ledger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "buyerUid", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "market_notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "buyerUid", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "market_returns",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "buyerUid", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

@@ -34,6 +34,12 @@ import {
   MARKET_CLINICAL_REFERRAL_ES,
   sanitizeMarketAiOutput,
 } from './src/market/intelligence.ts';
+import {
+  answerOwnerMarketSupport,
+  buildOwnerMarketSupportSnapshot,
+  detectMarketSupportTopic,
+  serializeOwnerMarketSupport,
+} from './src/market/petbotOrders.ts';
 import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID } from './src/lib/firebaseAdmin.ts';
 import {
   requireVerifiedFirebaseBearerToken,
@@ -937,6 +943,31 @@ async function startServer() {
       });
       return;
     }
+    if (roleMode === 'owner' && detectMarketSupportTopic(lastMessage.text)) {
+      try {
+        const support = await answerOwnerMarketSupport({
+          store: marketStore,
+          buyerUid: authUser.uid,
+          message: lastMessage.text,
+        });
+        if (support.handled) {
+          res.json({
+            reply: support.reply,
+            model: 'market-support',
+            isUrgency: false,
+            isVetDraft: false,
+            triageLevel: 'orientacion_general',
+            usedAuthorizedHistory: false,
+            usedSearchGrounding: false,
+            sources: [],
+            marketGuardrail: support.blocked,
+          });
+          return;
+        }
+      } catch {
+        // Si el historial de pedidos no está disponible, PetBot continúa con el flujo habitual.
+      }
+    }
     const historyAuthorized =
       roleMode === 'vet' ? true : body?.petPassContext?.historyAuthorized !== false;
     const contextSummary = historyAuthorized
@@ -948,6 +979,12 @@ async function startServer() {
         shoppingSummary = `CATÁLOGO OFICIAL COMPACTO DE ZOOVIO MARKET (solo productos publicados y aprobados; sin datos clínicos):\n${await buildOfficialShoppingPromptContext(marketStore, lastMessage.text)}`;
       } catch {
         shoppingSummary = serializeShoppingContextForPrompt(body?.petPassContext?.shoppingContext);
+      }
+    } else if (roleMode === 'owner' && detectMarketSupportTopic(lastMessage.text)) {
+      try {
+        shoppingSummary = serializeOwnerMarketSupport(await buildOwnerMarketSupportSnapshot(marketStore, authUser.uid));
+      } catch {
+        shoppingSummary = 'Historial de pedidos no disponible. No inventes estados de pedidos ajenos.';
       }
     } else if (roleMode === 'owner' && detectShoppingTopic(lastMessage.text) && !detectClinicalMarketRequest(lastMessage.text)) {
       try {

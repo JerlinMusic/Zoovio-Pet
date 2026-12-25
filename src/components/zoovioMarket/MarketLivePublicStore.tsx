@@ -5,6 +5,7 @@ import { readMarketFavorites, toggleMarketFavorite } from '../../market/favorite
 import { addMarketCartItem, fetchMarketCategories, fetchMarketProductDetail, fetchMarketProducts } from '../../market/marketApi.ts';
 import { MarketLiveCartPanel } from './MarketLiveCartPanel';
 import { MarketLiveAiPanel } from './MarketLiveAiPanel';
+import { MarketLiveGrowthPanel } from './MarketLiveGrowthPanel';
 import type { MarketPetProfileInput } from '../../market/intelligence.ts';
 import {
   MARKET_SPECIES_LABELS,
@@ -206,6 +207,13 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
         onToggleCompare={toggleCompare}
         onOpenProduct={setSelectedId}
         onDemoAdd={addDemoItem}
+        onStatusMessage={onStatusMessage}
+      />
+
+      <MarketLiveGrowthPanel
+        getIdToken={getIdToken}
+        demoCommerce={demoCommerce}
+        products={products}
         onStatusMessage={onStatusMessage}
       />
 

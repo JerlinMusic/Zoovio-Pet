@@ -15,8 +15,17 @@ import {
   type MarketProductRecord,
   type MarketPromotionRecord,
   type MarketProviderRecord,
+  type MarketReplenishmentReminderRecord,
+  type MarketReturnRecord,
+  type MarketRewardAccountRecord,
+  type MarketRewardLedgerRecord,
   type MarketServiceRecord,
   type MarketShipmentRecord,
+  type MarketShippingConfigRecord,
+  type MarketSubscriptionRecord,
+  type MarketTrustAlertRecord,
+  type MarketNotificationRecord,
+  type MarketCarrierId,
 } from './types.ts';
 import { createMemoryMarketStore, type MarketCheckoutWrite, type MarketStore } from './store.ts';
 
@@ -254,6 +263,128 @@ function mapPayment(id: string, data: Record<string, unknown>): MarketPaymentRec
     refundAmountCop: asNumber(data.refundAmountCop),
     settlementStatus: (asString(data.settlementStatus, 'pendiente') as MarketPaymentRecord['settlementStatus']),
     rawStatus: asString(data.rawStatus),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapSubscription(id: string, data: Record<string, unknown>): MarketSubscriptionRecord {
+  return {
+    id,
+    buyerUid: asString(data.buyerUid),
+    productId: asString(data.productId),
+    providerId: asString(data.providerId),
+    productName: asString(data.productName),
+    quantity: asNumber(data.quantity, 1),
+    frequencyDays: (asNumber(data.frequencyDays, 30) as MarketSubscriptionRecord['frequencyDays']),
+    status: (asString(data.status, 'activa') as MarketSubscriptionRecord['status']),
+    nextRunAtIso: asString(data.nextRunAtIso),
+    lastDraftOrderId: asString(data.lastDraftOrderId),
+    voluntary: true,
+    autoCharge: false,
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapReminder(id: string, data: Record<string, unknown>): MarketReplenishmentReminderRecord {
+  return {
+    id,
+    buyerUid: asString(data.buyerUid),
+    subscriptionId: asString(data.subscriptionId),
+    productId: asString(data.productId),
+    providerId: asString(data.providerId),
+    productName: asString(data.productName),
+    quantity: asNumber(data.quantity, 1),
+    status: (asString(data.status, 'pendiente') as MarketReplenishmentReminderRecord['status']),
+    dueAtIso: asString(data.dueAtIso),
+    draftOrderId: asString(data.draftOrderId),
+    message: asString(data.message),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapRewardAccount(id: string, data: Record<string, unknown>): MarketRewardAccountRecord {
+  return {
+    id,
+    buyerUid: asString(data.buyerUid, id),
+    points: asNumber(data.points),
+    lifetimePoints: asNumber(data.lifetimePoints),
+    tier: (asString(data.tier, 'bronce') as MarketRewardAccountRecord['tier']),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapRewardLedger(id: string, data: Record<string, unknown>): MarketRewardLedgerRecord {
+  return {
+    id,
+    buyerUid: asString(data.buyerUid),
+    kind: (asString(data.kind, 'earn') as MarketRewardLedgerRecord['kind']),
+    points: asNumber(data.points),
+    balanceAfter: asNumber(data.balanceAfter),
+    orderId: asString(data.orderId),
+    rewardId: asString(data.rewardId),
+    details: asString(data.details),
+    createdAtIso: asString(data.createdAtIso),
+  };
+}
+
+function mapNotification(id: string, data: Record<string, unknown>): MarketNotificationRecord {
+  return {
+    id,
+    buyerUid: asString(data.buyerUid),
+    providerId: asString(data.providerId),
+    orderId: asString(data.orderId),
+    kind: (asString(data.kind, 'pedido') as MarketNotificationRecord['kind']),
+    title: asString(data.title),
+    body: asString(data.body),
+    read: asBoolean(data.read),
+    createdAtIso: asString(data.createdAtIso),
+  };
+}
+
+function mapShippingConfig(id: string, data: Record<string, unknown>): MarketShippingConfigRecord {
+  return {
+    id,
+    providerId: asString(data.providerId, id),
+    carriers: asStringArray(data.carriers) as MarketCarrierId[],
+    defaultCarrier: (asString(data.defaultCarrier, 'servientrega') as MarketCarrierId),
+    shippingCop: asNumber(data.shippingCop, 8900),
+    freeShippingMinCop: asNumber(data.freeShippingMinCop, 150000),
+    localDeliveryEnabled: asBoolean(data.localDeliveryEnabled, true),
+    localDeliveryCop: asNumber(data.localDeliveryCop, 5000),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapTrustAlert(id: string, data: Record<string, unknown>): MarketTrustAlertRecord {
+  return {
+    id,
+    kind: (asString(data.kind, 'operacion_sospechosa') as MarketTrustAlertRecord['kind']),
+    status: (asString(data.status, 'abierta') as MarketTrustAlertRecord['status']),
+    severity: (asString(data.severity, 'media') as MarketTrustAlertRecord['severity']),
+    targetType: asString(data.targetType),
+    targetId: asString(data.targetId),
+    providerId: asString(data.providerId),
+    buyerUid: asString(data.buyerUid),
+    details: asString(data.details),
+    resolvedByUid: asString(data.resolvedByUid),
+    resolutionNotes: asString(data.resolutionNotes),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapReturn(id: string, data: Record<string, unknown>): MarketReturnRecord {
+  return {
+    id,
+    buyerUid: asString(data.buyerUid),
+    orderId: asString(data.orderId),
+    suborderId: asString(data.suborderId),
+    providerId: asString(data.providerId),
+    reason: asString(data.reason),
+    status: (asString(data.status, 'solicitada') as MarketReturnRecord['status']),
     createdAtIso: asString(data.createdAtIso),
     updatedAtIso: asString(data.updatedAtIso),
   };
@@ -599,6 +730,92 @@ export function createFirestoreMarketStore(): MarketStore {
           existingOrderId,
         };
       }
+    },
+    async listSubscriptions() {
+      const snap = await db().collection(MARKET_COLLECTIONS.subscriptions).limit(300).get();
+      return snap.docs.map((doc) => mapSubscription(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listSubscriptionsByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.subscriptions).where('buyerUid', '==', buyerUid).limit(100).get();
+      return snap.docs.map((doc) => mapSubscription(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getSubscription(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.subscriptions).doc(id).get();
+      return snap.exists ? mapSubscription(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertSubscription(subscription) {
+      await db().collection(MARKET_COLLECTIONS.subscriptions).doc(subscription.id).set(subscription);
+    },
+    async listRemindersByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.replenishmentReminders).where('buyerUid', '==', buyerUid).limit(100).get();
+      return snap.docs.map((doc) => mapReminder(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getReminder(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.replenishmentReminders).doc(id).get();
+      return snap.exists ? mapReminder(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertReminder(reminder) {
+      await db().collection(MARKET_COLLECTIONS.replenishmentReminders).doc(reminder.id).set(reminder);
+    },
+    async getRewardAccount(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.rewards).doc(buyerUid).get();
+      return snap.exists ? mapRewardAccount(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertRewardAccount(account) {
+      await db().collection(MARKET_COLLECTIONS.rewards).doc(account.buyerUid).set(account);
+    },
+    async appendRewardLedger(entry) {
+      await db().collection(MARKET_COLLECTIONS.rewardLedger).doc(entry.id).set(entry);
+    },
+    async listRewardLedgerByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.rewardLedger).where('buyerUid', '==', buyerUid).limit(200).get();
+      return snap.docs
+        .map((doc) => mapRewardLedger(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async listNotificationsByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.notifications).where('buyerUid', '==', buyerUid).limit(100).get();
+      return snap.docs
+        .map((doc) => mapNotification(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async upsertNotification(notification) {
+      await db().collection(MARKET_COLLECTIONS.notifications).doc(notification.id).set(notification);
+    },
+    async getShippingConfig(providerId) {
+      const snap = await db().collection(MARKET_COLLECTIONS.shippingConfigs).doc(providerId).get();
+      return snap.exists ? mapShippingConfig(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async listShippingConfigs() {
+      const snap = await db().collection(MARKET_COLLECTIONS.shippingConfigs).limit(300).get();
+      return snap.docs.map((doc) => mapShippingConfig(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async upsertShippingConfig(config) {
+      await db().collection(MARKET_COLLECTIONS.shippingConfigs).doc(config.providerId).set(config);
+    },
+    async listTrustAlerts() {
+      const snap = await db().collection(MARKET_COLLECTIONS.trustAlerts).limit(200).get();
+      return snap.docs
+        .map((doc) => mapTrustAlert(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async getTrustAlert(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.trustAlerts).doc(id).get();
+      return snap.exists ? mapTrustAlert(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertTrustAlert(alert) {
+      await db().collection(MARKET_COLLECTIONS.trustAlerts).doc(alert.id).set(alert);
+    },
+    async listReturnsByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).where('buyerUid', '==', buyerUid).limit(100).get();
+      return snap.docs.map((doc) => mapReturn(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getReturn(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).doc(id).get();
+      return snap.exists ? mapReturn(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertReturn(record) {
+      await db().collection(MARKET_COLLECTIONS.returns).doc(record.id).set(record);
     },
     async saveMedia(path, buffer, contentType) {
       await getAdminStorageBucket().file(path).save(buffer, {

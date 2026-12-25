@@ -13,6 +13,14 @@ export const MARKET_COLLECTIONS = {
   reviews: 'market_reviews',
   promotions: 'market_promotions',
   services: 'market_services',
+  subscriptions: 'market_subscriptions',
+  replenishmentReminders: 'market_replenishment_reminders',
+  rewards: 'market_rewards',
+  rewardLedger: 'market_reward_ledger',
+  notifications: 'market_notifications',
+  shippingConfigs: 'market_shipping_configs',
+  trustAlerts: 'market_trust_alerts',
+  returns: 'market_returns',
 } as const;
 
 export const MARKET_PROVIDER_STATUSES = [
@@ -443,6 +451,185 @@ export const MARKET_PUBLICATION_STATUS_LABELS: Record<MarketPublicationStatus, s
   archivado: 'Archivado',
   pausado: 'Pausado',
 };
+
+export const MARKET_SUBSCRIPTION_STATUSES = ['activa', 'pausada', 'cancelada'] as const;
+export type MarketSubscriptionStatus = (typeof MARKET_SUBSCRIPTION_STATUSES)[number];
+
+export const MARKET_SUBSCRIPTION_FREQUENCIES = [15, 30, 45, 60, 90] as const;
+export type MarketSubscriptionFrequency = (typeof MARKET_SUBSCRIPTION_FREQUENCIES)[number];
+
+export const MARKET_REMINDER_STATUSES = ['pendiente', 'confirmado', 'omitido', 'expirado'] as const;
+export type MarketReminderStatus = (typeof MARKET_REMINDER_STATUSES)[number];
+
+export const MARKET_REWARD_TIERS = ['bronce', 'plata', 'oro', 'platino'] as const;
+export type MarketRewardTier = (typeof MARKET_REWARD_TIERS)[number];
+
+export const MARKET_REWARD_LEDGER_KINDS = ['earn', 'redeem', 'adjust', 'expire'] as const;
+export type MarketRewardLedgerKind = (typeof MARKET_REWARD_LEDGER_KINDS)[number];
+
+export const MARKET_CARRIERS = [
+  'envia',
+  'servientrega',
+  'coordinadora',
+  'interrapidisimo',
+  'entrega_local',
+] as const;
+export type MarketCarrierId = (typeof MARKET_CARRIERS)[number];
+
+export const MARKET_CARRIER_LABELS: Record<MarketCarrierId, string> = {
+  envia: 'Envía',
+  servientrega: 'Servientrega',
+  coordinadora: 'Coordinadora',
+  interrapidisimo: 'Inter Rapidísimo',
+  entrega_local: 'Entrega local',
+};
+
+export const MARKET_TRUST_ALERT_STATUSES = ['abierta', 'resuelta'] as const;
+export type MarketTrustAlertStatus = (typeof MARKET_TRUST_ALERT_STATUSES)[number];
+
+export const MARKET_TRUST_ALERT_KINDS = [
+  'pico_pedidos',
+  'precio_irregular',
+  'reportes_repetidos',
+  'intentos_anormales',
+  'operacion_sospechosa',
+] as const;
+export type MarketTrustAlertKind = (typeof MARKET_TRUST_ALERT_KINDS)[number];
+
+export const MARKET_RETURN_STATUSES = ['solicitada', 'en_revision', 'aprobada', 'rechazada'] as const;
+export type MarketReturnStatus = (typeof MARKET_RETURN_STATUSES)[number];
+
+export const MARKET_NOTIFICATION_KINDS = [
+  'pedido',
+  'envio',
+  'reposicion',
+  'recompensa',
+  'devolucion',
+  'suscripcion',
+] as const;
+export type MarketNotificationKind = (typeof MARKET_NOTIFICATION_KINDS)[number];
+
+export interface MarketSubscriptionRecord {
+  id: string;
+  buyerUid: string;
+  productId: string;
+  providerId: string;
+  productName: string;
+  quantity: number;
+  frequencyDays: MarketSubscriptionFrequency;
+  status: MarketSubscriptionStatus;
+  nextRunAtIso: string;
+  lastDraftOrderId: string;
+  voluntary: true;
+  autoCharge: false;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketReplenishmentReminderRecord {
+  id: string;
+  buyerUid: string;
+  subscriptionId: string;
+  productId: string;
+  providerId: string;
+  productName: string;
+  quantity: number;
+  status: MarketReminderStatus;
+  dueAtIso: string;
+  draftOrderId: string;
+  message: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketRewardAccountRecord {
+  id: string;
+  buyerUid: string;
+  points: number;
+  lifetimePoints: number;
+  tier: MarketRewardTier;
+  updatedAtIso: string;
+}
+
+export interface MarketRewardLedgerRecord {
+  id: string;
+  buyerUid: string;
+  kind: MarketRewardLedgerKind;
+  points: number;
+  balanceAfter: number;
+  orderId: string;
+  rewardId: string;
+  details: string;
+  createdAtIso: string;
+}
+
+export interface MarketNotificationRecord {
+  id: string;
+  buyerUid: string;
+  providerId: string;
+  orderId: string;
+  kind: MarketNotificationKind;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAtIso: string;
+}
+
+export interface MarketShippingConfigRecord {
+  id: string;
+  providerId: string;
+  carriers: MarketCarrierId[];
+  defaultCarrier: MarketCarrierId;
+  shippingCop: number;
+  freeShippingMinCop: number;
+  localDeliveryEnabled: boolean;
+  localDeliveryCop: number;
+  updatedAtIso: string;
+}
+
+export interface MarketTrustAlertRecord {
+  id: string;
+  kind: MarketTrustAlertKind;
+  status: MarketTrustAlertStatus;
+  severity: 'baja' | 'media' | 'alta';
+  targetType: string;
+  targetId: string;
+  providerId: string;
+  buyerUid: string;
+  details: string;
+  resolvedByUid: string;
+  resolutionNotes: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketReturnRecord {
+  id: string;
+  buyerUid: string;
+  orderId: string;
+  suborderId: string;
+  providerId: string;
+  reason: string;
+  status: MarketReturnStatus;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export const MARKET_REWARD_CATALOG = [
+  { id: 'envio_gratis', name: 'Envío gratis en el próximo pedido', pointsCost: 150, type: 'fixed' as const, value: 8900 },
+  { id: 'descuento_5k', name: 'Descuento de $5.000 COP', pointsCost: 200, type: 'fixed' as const, value: 5000 },
+  { id: 'descuento_10', name: '10% de descuento', pointsCost: 400, type: 'percent' as const, value: 10 },
+] as const;
+
+export const MARKET_TIER_THRESHOLDS: Record<MarketRewardTier, number> = {
+  bronce: 0,
+  plata: 200,
+  oro: 600,
+  platino: 1500,
+};
+
+export const MARKET_LOW_STOCK_THRESHOLD = 4;
+export const MARKET_POINTS_PER_1000_COP = 1;
 
 export function toPublicProvider(provider: MarketProviderRecord): MarketProviderPublic {
   return {

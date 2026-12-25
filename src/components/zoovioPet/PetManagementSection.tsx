@@ -85,6 +85,7 @@ interface PetManagementSectionProps {
     collab: PetCollaborator,
     decision: 'activo' | 'rechazado'
   ) => Promise<void>;
+  onOpenMarket?: () => void;
 }
 
 const SIZE_LABELS: Record<PetSizeCategory, string> = {
@@ -112,6 +113,7 @@ export function PetManagementSection({
   onInviteCollaborator,
   onRevokeCollaborator,
   onRespondCollaboratorInvite,
+  onOpenMarket,
 }: PetManagementSectionProps) {
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaSize, setMetaSize] = useState<PetSizeCategory>(activePet?.size || 'mediano');
@@ -256,6 +258,28 @@ export function PetManagementSection({
         <p className="quick-summary-status" role="status">
           {feedback}
         </p>
+      ) : null}
+
+      {activePet ? (
+        <section className="card" aria-labelledby="zpMarketCompatTitle">
+          <div className="bar">
+            <div>
+              <h2 id="zpMarketCompatTitle">Zoovio Market para {activePet.name}</h2>
+              <p className="muted completeness-meta">
+                Productos compatibles según especie, tamaño y etapa. Esta vista no comparte alergias, diagnósticos ni medicamentos con proveedores.
+              </p>
+            </div>
+            {onOpenMarket ? (
+              <button type="button" className="pp-btn" onClick={onOpenMarket}>
+                Ver productos y recompra
+              </button>
+            ) : null}
+          </div>
+          <p className="muted">
+            Perfil de compra: {activePet.species} · {activePet.size || 'tamaño por completar'} · {activePet.breed}.
+            Puedes reponer alimento e higiene desde Zoovio Market sin exponer el expediente clínico.
+          </p>
+        </section>
       ) : null}
 
       {/* 1. Multi-Pet Cards + Quick Status Switch */}

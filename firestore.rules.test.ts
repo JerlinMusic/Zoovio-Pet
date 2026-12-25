@@ -573,6 +573,22 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     rationale: '/market_payments is restricted to the buyer or Admin; providers never read payment records.',
   },
+  {
+    id: 71,
+    name: 'Cross-Buyer Market Rewards Read',
+    collection: 'market_rewards/owner1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_rewards is readable only by the owning buyer or Admin; points cannot be written by clients.',
+  },
+  {
+    id: 72,
+    name: 'Non-Admin Market Trust Alert Read',
+    collection: 'market_trust_alerts/alt1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_trust_alerts is restricted to verified Zoovio Admin reviewers.',
+  },
 ];
 
 

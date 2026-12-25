@@ -118,6 +118,14 @@ test.beforeEach(async () => {
       code: 'ZOOVIO10',
       active: true,
     });
+    await setDoc(doc(db, 'market_subscriptions', 'subsc1'), { buyerUid: 'owner1', productId: 'prodA', status: 'activa' });
+    await setDoc(doc(db, 'market_replenishment_reminders', 'rem1'), { buyerUid: 'owner1', status: 'pendiente' });
+    await setDoc(doc(db, 'market_rewards', 'owner1'), { buyerUid: 'owner1', points: 40, tier: 'bronce' });
+    await setDoc(doc(db, 'market_reward_ledger', 'led1'), { buyerUid: 'owner1', points: 40, kind: 'earn' });
+    await setDoc(doc(db, 'market_notifications', 'ntf1'), { buyerUid: 'owner1', title: 'Pedido', kind: 'pedido' });
+    await setDoc(doc(db, 'market_shipping_configs', 'providerA'), { providerId: 'providerA', shippingCop: 8900 });
+    await setDoc(doc(db, 'market_trust_alerts', 'alt1'), { kind: 'pico_pedidos', status: 'abierta' });
+    await setDoc(doc(db, 'market_returns', 'ret1'), { buyerUid: 'owner1', providerId: 'providerA', orderId: 'ord1', status: 'solicitada' });
   });
 });
 
@@ -203,6 +211,30 @@ test('phase 3 keeps providers away from clinical pets and buyer carts used by Ma
   await assertFails(getDoc(doc(providerA, 'market_carts', 'owner1')));
   await assertFails(getDoc(doc(providerA, 'market_orders', 'ord1')));
   await assertSucceeds(getDoc(doc(owner, 'market_products', 'prodA')));
+});
+
+test('phase 4 rewards, subscriptions, logistics and trust alerts stay least privilege', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const other = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext('admin_emu', { email_verified: true }).firestore();
+
+  await assertSucceeds(getDoc(doc(owner, 'market_subscriptions', 'subsc1')));
+  await assertFails(getDoc(doc(other, 'market_subscriptions', 'subsc1')));
+  await assertSucceeds(getDoc(doc(owner, 'market_rewards', 'owner1')));
+  await assertFails(getDoc(doc(other, 'market_rewards', 'owner1')));
+  await assertSucceeds(getDoc(doc(owner, 'market_reward_ledger', 'led1')));
+  await assertFails(getDoc(doc(providerA, 'market_reward_ledger', 'led1')));
+  await assertSucceeds(getDoc(doc(owner, 'market_notifications', 'ntf1')));
+  await assertFails(getDoc(doc(other, 'market_notifications', 'ntf1')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_shipping_configs', 'providerA')));
+  await assertFails(getDoc(doc(other, 'market_shipping_configs', 'providerA')));
+  await assertFails(getDoc(doc(owner, 'market_trust_alerts', 'alt1')));
+  await assertSucceeds(getDoc(doc(admin, 'market_trust_alerts', 'alt1')));
+  await assertSucceeds(getDoc(doc(owner, 'market_returns', 'ret1')));
+  await assertFails(getDoc(doc(other, 'market_returns', 'ret1')));
+  await assertFails(setDoc(doc(owner, 'market_rewards', 'owner1'), { buyerUid: 'owner1', points: 9999 }));
+  await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
 });
 
 test('market product images cannot be uploaded directly by clients', async () => {
