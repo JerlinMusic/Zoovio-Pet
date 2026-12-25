@@ -281,3 +281,102 @@ test('isBootstrapAdminSessionUser requires strictly emailVerified == true matchi
     true
   );
 });
+
+test('verified store account routes exclusively to store_workspace without owner or vet clinical permissions', () => {
+  const portal = resolveInitialPortalMode({
+    selectedLoginProfile: 'owner',
+    userAccountType: 'store',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: false,
+  });
+  assert.equal(portal, 'store');
+
+  const decision = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: true,
+    portalMode: portal,
+    userAccountType: 'store',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: false,
+  });
+  assert.equal(decision.screen, 'store_workspace');
+  assert.equal(decision.canAccessStoreWorkspace, true);
+  assert.equal(decision.canAccessOwnerWorkspace, false);
+  assert.equal(decision.canAccessVetWorkspace, false);
+  assert.equal(decision.canSwitchPortals, false);
+  assert.equal(decision.showPetBot, true);
+
+  // Tampering portalMode to vet or owner must still keep store-only account inside store_workspace
+  const forcedVet = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: true,
+    portalMode: 'vet',
+    userAccountType: 'store',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: false,
+  });
+  assert.equal(forcedVet.screen, 'store_workspace');
+  assert.equal(forcedVet.canAccessVetWorkspace, false);
+
+  const forcedOwner = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: true,
+    portalMode: 'owner',
+    userAccountType: 'store',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: false,
+  });
+  assert.equal(forcedOwner.screen, 'store_workspace');
+  assert.equal(forcedOwner.canAccessOwnerWorkspace, false);
+});
+
+test('owner-only account cannot escalate into store_workspace portal', () => {
+  const decision = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: true,
+    portalMode: 'store',
+    userAccountType: 'owner',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: false,
+  });
+  assert.equal(decision.screen, 'owner_workspace');
+  assert.equal(decision.canAccessStoreWorkspace, false);
+});
+
+test('admin user can switch cleanly across owner, vet, and store portals', () => {
+  const decision = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: true,
+    portalMode: 'store',
+    userAccountType: 'owner',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: true,
+  });
+  assert.equal(decision.screen, 'store_workspace');
+  assert.equal(decision.canAccessOwnerWorkspace, true);
+  assert.equal(decision.canAccessVetWorkspace, true);
+  assert.equal(decision.canAccessStoreWorkspace, true);
+  assert.equal(decision.canSwitchPortals, true);
+});

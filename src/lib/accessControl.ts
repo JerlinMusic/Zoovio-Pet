@@ -22,12 +22,14 @@ export interface AccessDecisionInput {
   hasActiveClinicMembership?: boolean;
   isClinicActive?: boolean;
   isAdminUser: boolean;
+  hasStoreAccess?: boolean;
 }
 
 export interface AccessDecision {
   screen: AccessScreen;
   canAccessOwnerWorkspace: boolean;
   canAccessVetWorkspace: boolean;
+  canAccessStoreWorkspace: boolean;
   canSwitchPortals: boolean;
   showPetBot: boolean;
 }
@@ -41,6 +43,7 @@ export function resolveInitialPortalMode(params: {
   hasActiveClinicMembership?: boolean;
   isClinicActive?: boolean;
   isAdminUser: boolean;
+  hasStoreAccess?: boolean;
 }): PortalMode {
   const clinicActive = params.isClinicActive !== false;
   const hasApprovedVetAccess =
@@ -48,6 +51,18 @@ export function resolveInitialPortalMode(params: {
     (clinicActive &&
       (params.vetApprovalStatus === 'aprobado' ||
         params.hasActiveClinicMembership === true));
+  const hasStoreAccess =
+    params.isAdminUser ||
+    params.userAccountType === 'store' ||
+    params.hasStoreAccess === true;
+
+  if (params.userAccountType === 'store' && !hasApprovedVetAccess && !params.isAdminUser) {
+    return 'store';
+  }
+
+  if (params.selectedLoginProfile === 'store' && hasStoreAccess) {
+    return 'store';
+  }
 
   if (hasApprovedVetAccess) {
     if (
@@ -105,6 +120,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'loading',
       canAccessOwnerWorkspace: false,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: false,
       canSwitchPortals: false,
       showPetBot: false,
     };
@@ -115,6 +131,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'login',
       canAccessOwnerWorkspace: false,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: false,
       canSwitchPortals: false,
       showPetBot: false,
     };
@@ -125,6 +142,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'email_verification',
       canAccessOwnerWorkspace: false,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: false,
       canSwitchPortals: false,
       showPetBot: false,
     };
@@ -135,6 +153,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'loading',
       canAccessOwnerWorkspace: false,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: false,
       canSwitchPortals: false,
       showPetBot: false,
     };
@@ -146,15 +165,62 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
     (clinicActive &&
       (input.vetApprovalStatus === 'aprobado' ||
         input.hasActiveClinicMembership === true));
+  const canAccessStoreWorkspace =
+    input.isAdminUser ||
+    input.userAccountType === 'store' ||
+    input.hasStoreAccess === true;
   const canAccessOwnerWorkspace =
     input.isAdminUser ||
-    input.userAccountType !== 'vet' ||
+    (input.userAccountType !== 'vet' && input.userAccountType !== 'store') ||
     canAccessVetWorkspace;
   const canSwitchPortals =
     input.isAdminUser ||
     canAccessVetWorkspace ||
     input.userAccountType === 'vet' ||
-    input.hasVetRegistration;
+    input.hasVetRegistration ||
+    (canAccessStoreWorkspace && (canAccessOwnerWorkspace || canAccessVetWorkspace));
+
+  if (input.portalMode === 'store') {
+    if (canAccessStoreWorkspace) {
+      return {
+        screen: 'store_workspace',
+        canAccessOwnerWorkspace,
+        canAccessVetWorkspace,
+        canAccessStoreWorkspace: true,
+        canSwitchPortals,
+        showPetBot: true,
+      };
+    }
+    // Unauthorized store portal attempt falls back strictly to owner/vet permitted workspace
+    if (canAccessVetWorkspace && input.userAccountType === 'vet') {
+      return {
+        screen: 'vet_workspace',
+        canAccessOwnerWorkspace,
+        canAccessVetWorkspace: true,
+        canAccessStoreWorkspace: false,
+        canSwitchPortals,
+        showPetBot: true,
+      };
+    }
+    if (canAccessOwnerWorkspace) {
+      return {
+        screen: 'owner_workspace',
+        canAccessOwnerWorkspace: true,
+        canAccessVetWorkspace,
+        canAccessStoreWorkspace: false,
+        canSwitchPortals,
+        showPetBot: true,
+      };
+    }
+    return {
+      screen: 'vet_status_gate',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: false,
+      canSwitchPortals,
+      showPetBot: false,
+    };
+  }
 
   if (input.userAccountType === 'store' && !input.isAdminUser) {
     return {
@@ -172,7 +238,20 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
         screen: 'vet_workspace',
         canAccessOwnerWorkspace,
         canAccessVetWorkspace: true,
+        canAccessStoreWorkspace,
         canSwitchPortals,
+        showPetBot: true,
+      };
+    }
+
+    // Store-only accounts cannot open vet workspace or vet_status_gate; return to store workspace
+    if (input.userAccountType === 'store' && canAccessStoreWorkspace && !input.isAdminUser) {
+      return {
+        screen: 'store_workspace',
+        canAccessOwnerWorkspace: false,
+        canAccessVetWorkspace: false,
+        canAccessStoreWorkspace: true,
+        canSwitchPortals: false,
         showPetBot: true,
       };
     }
@@ -181,8 +260,21 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'vet_status_gate',
       canAccessOwnerWorkspace,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace,
       canSwitchPortals,
       showPetBot: false,
+    };
+  }
+
+  // Store-only accounts cannot enter owner clinical/pet workspace
+  if (input.userAccountType === 'store' && !canAccessOwnerWorkspace && !input.isAdminUser) {
+    return {
+      screen: 'store_workspace',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: true,
+      canSwitchPortals: false,
+      showPetBot: true,
     };
   }
 
@@ -193,6 +285,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'vet_status_gate',
       canAccessOwnerWorkspace: false,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace,
       canSwitchPortals: false,
       showPetBot: false,
     };
@@ -202,6 +295,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
     screen: 'owner_workspace',
     canAccessOwnerWorkspace: true,
     canAccessVetWorkspace,
+    canAccessStoreWorkspace,
     canSwitchPortals,
     showPetBot: true,
   };

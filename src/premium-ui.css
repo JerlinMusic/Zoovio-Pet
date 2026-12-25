@@ -583,16 +583,28 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
 .auth-gate-role-selector { gap: 10px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .auth-gate-role-selector .account-type-card {
   min-width: 0;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--border-card);
   border-radius: 15px;
   background: var(--bg-card);
-  gap: 10px;
+  gap: 8px;
 }
 .auth-gate-role-selector .account-type-card > svg { flex-shrink: 0; color: var(--accent-text); margin-top: 2px; }
+.auth-gate-role-selector .account-type-card.is-store-role > svg { color: #6a1b9a; }
+.auth-gate-role-selector .account-type-card.is-store-role.active {
+  border-color: #6a1b9a;
+  box-shadow: inset 0 0 0 1px #6a1b9a;
+  background: rgba(106, 27, 154, 0.06);
+}
+[data-theme="dark"] .auth-gate-role-selector .account-type-card.is-store-role > svg { color: #ce93d8; }
+[data-theme="dark"] .auth-gate-role-selector .account-type-card.is-store-role.active {
+  border-color: #ce93d8;
+  box-shadow: inset 0 0 0 1px #ce93d8;
+  background: rgba(206, 147, 216, 0.12);
+}
 .auth-gate-role-selector .account-type-card > div { min-width: 0; overflow-wrap: anywhere; }
-.auth-gate-role-selector .account-type-card strong { font-size: .91rem; line-height: 1.4; font-weight: 650; }
-.auth-gate-role-selector .account-type-card span { line-height: 1.5; }
+.auth-gate-role-selector .account-type-card strong { font-size: .88rem; line-height: 1.35; font-weight: 650; }
+.auth-gate-role-selector .account-type-card span { font-size: .78rem; line-height: 1.4; }
 .auth-gate-role-selector .account-type-card.active { background: var(--bg-hero); border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
 .auth-gate-role-selector .account-type-card:hover:not(.active) { background: var(--bg-subtle); border-color: var(--border-input); }
 .auth-gate-card .auth-form-grid { gap: 12px; }

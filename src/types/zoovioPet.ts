@@ -1,6 +1,7 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type PortalMode = 'owner' | 'vet';
+export type PortalMode = 'owner' | 'vet' | 'store';
+export type ChatRole = 'owner' | 'vet';
 
 export type PetSpecies = 'Perro' | 'Gato' | 'Conejo' | 'Otro';
 export type PetSex = 'Hembra' | 'Macho' | 'No especificado';
@@ -685,7 +686,7 @@ export interface ChatThread {
   clinicName: string;
   clinicOwnerId: string;
   lastMessage: string;
-  lastSenderRole: PortalMode;
+  lastSenderRole: ChatRole;
   archivedByOwner?: boolean;
   archivedByVet?: boolean;
   unreadOwnerCount?: number;
@@ -713,7 +714,7 @@ export interface ChatMessage {
   clinicOwnerId: string;
   senderId: string;
   senderName: string;
-  senderRole: PortalMode;
+  senderRole: ChatRole;
   messageType?: ChatMessageType;
   healthStatus?: ChatHealthStatus;
   text: string;

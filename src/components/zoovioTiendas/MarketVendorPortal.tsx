@@ -4,6 +4,8 @@ import {
   computeVendorMetrics,
   formatMarketCop,
   getNextOrderStatus,
+  isProviderApproved,
+  MARKET_APPROVAL_STATUS_LABELS,
   MARKET_CATEGORY_SHORT_LABELS,
   MARKET_ORDER_STATUS_LABELS,
   MARKET_VENDOR_TYPE_LABELS,
@@ -249,6 +251,19 @@ export const MarketVendorPortal: React.FC<MarketVendorPortalProps> = ({
           ))}
         </div>
       </section>
+
+      {activeVendor && !isProviderApproved(activeVendor) ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700/60 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+        >
+          <strong>
+            Estado del proveedor:{' '}
+            {MARKET_APPROVAL_STATUS_LABELS[activeVendor.approvalStatus || 'pendiente_revision']}.
+          </strong>{' '}
+          Los productos creados quedarán en revisión hasta que Zoovio Admin apruebe este comercio.
+        </div>
+      ) : null}
 
       {/* Inline ally registration */}
       {showRegister ? (

@@ -3,7 +3,7 @@ export function normalizeAdmissionCode(value: string): string {
   return value.trim().toUpperCase();
 }
 export function validAdmissionCode(value: string, role: AccountType): boolean {
-  const prefix = role === 'vet' ? 'ZV-VET-' : 'ZV-TUT-';
+  const prefix = role === 'vet' ? 'ZV-VET-' : role === 'store' ? 'ZV-STR-' : 'ZV-TUT-';
   const code = normalizeAdmissionCode(value);
   return code.startsWith(prefix) && /^[A-HJ-NP-Z2-9]{16}$/.test(code.slice(prefix.length));
 }

@@ -19,12 +19,12 @@ import {
   type ChatMessageType,
   type ChatThread,
   type Clinic,
-  type PortalMode,
+  type ChatRole,
   type SharedPacket,
 } from '../types/zoovioPet';
 
 interface RealTimeChatPanelProps {
-  viewerRole: PortalMode;
+  viewerRole: ChatRole;
   threads: ChatThread[];
   selectedThreadId: string | null;
   onSelectThread: (threadId: string) => void;

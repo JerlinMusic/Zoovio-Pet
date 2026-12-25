@@ -443,6 +443,7 @@ import {
   type PetProfileStatus,
   type PetSizeCategory,
   type PetSpecies,
+  type ChatRole,
   type PortalMode,
   type ProvisionalLinkVerificationOptions,
   type ProvisionalPatientRecord,
@@ -7760,7 +7761,7 @@ function ZoovioPetApp() {
     clinic: Clinic,
     petId: string,
     petName: string,
-    initialSenderRole: PortalMode = 'owner',
+    initialSenderRole: ChatRole = 'owner',
     initialMessage = 'Canal directo abierto en Zoovio Pet.',
     isSelectionCurrent = () => true
   ): Promise<string> => {
@@ -7905,10 +7906,10 @@ function ZoovioPetApp() {
     attachmentPacketId?: string;
     attachmentTitle?: string;
     uploadedFile?: ProcessedFileResult;
-    senderRoleOverride?: PortalMode;
+    senderRoleOverride?: ChatRole;
     onConfirmed?: () => void;
   }) => {
-    const senderRole: PortalMode =
+    const senderRole: ChatRole =
       params.senderRoleOverride || (portalMode === 'vet' ? 'vet' : 'owner');
     const safeText = params.text.trim().slice(0, FIELD_LIMITS.CHAT_TEXT_MAX);
     if (!safeText) return;
@@ -8079,9 +8080,9 @@ function ZoovioPetApp() {
   const handleToggleArchiveChatThread = async (
     thread: ChatThread,
     archived: boolean,
-    roleOverride?: PortalMode
+    roleOverride?: ChatRole
   ) => {
-    const role: PortalMode = roleOverride || (portalMode === 'vet' ? 'vet' : 'owner');
+    const role: ChatRole = roleOverride || (portalMode === 'vet' ? 'vet' : 'owner');
     const archiveField = role === 'vet' ? 'archivedByVet' : 'archivedByOwner';
 
     if (!isCloudMode || !user) {
@@ -8130,9 +8131,9 @@ function ZoovioPetApp() {
 
   const handleMarkChatThreadRead = async (
     thread: ChatThread,
-    roleOverride?: PortalMode
+    roleOverride?: ChatRole
   ) => {
-    const role: PortalMode = roleOverride || (portalMode === 'vet' ? 'vet' : 'owner');
+    const role: ChatRole = roleOverride || (portalMode === 'vet' ? 'vet' : 'owner');
     const unreadField = role === 'vet' ? 'unreadVetCount' : 'unreadOwnerCount';
     setChatReadVersion((v) => v + 1);
 
@@ -8196,7 +8197,7 @@ function ZoovioPetApp() {
         isActive: true,
       } as Clinic);
 
-    const safeRole: PortalMode =
+    const safeRole: ChatRole =
       actorRole === 'vet' && (!isCloudMode || appt.clinicOwnerId === (effectiveClinicOwnerUid || user?.uid))
         ? 'vet'
         : 'owner';
@@ -13302,6 +13303,8 @@ function ZoovioPetApp() {
 
   const userRoleLabel = isAdminUser
     ? 'Administrador Zoovio Pet'
+    : portalMode === 'store'
+    ? 'Tienda · Zoovio Market'
     : portalMode === 'vet'
     ? institutionalMembership.membership
       ? `Zoovio Vet · ${institutionalMembership.authoritativeRole}`
@@ -13367,14 +13370,19 @@ function ZoovioPetApp() {
         onOpenAlerts={() => setPushAlertsOpen(true)}
         canSwitchPortals={accessDecision.canSwitchPortals}
         canAccessOwnerWorkspace={accessDecision.canAccessOwnerWorkspace}
+        canAccessVetWorkspace={accessDecision.canAccessVetWorkspace}
+        canAccessStoreWorkspace={accessDecision.canAccessStoreWorkspace}
         portalMode={portalMode}
         onSwitchPortal={(nextMode) => {
+          if (nextMode === 'owner' && !accessDecision.canAccessOwnerWorkspace) return;
+          if (nextMode === 'vet' && !accessDecision.canAccessVetWorkspace && !accessDecision.canSwitchPortals) return;
+          if (nextMode === 'store' && !accessDecision.canAccessStoreWorkspace) return;
           setPetBotTriggerNonce(0);
           if (petBotModuleOpen) {
             setPetBotMinimizeNonce((prev) => prev + 1);
           }
           setAdminConsoleOpen(false);
-          setTiendasOpen(false);
+          setTiendasOpen(nextMode === 'store');
           setPortalMode(nextMode);
         }}
         theme={theme}
@@ -13531,6 +13539,8 @@ function ZoovioPetApp() {
                   <div className="tag">
                     {adminConsoleOpen && isAdminUser
                       ? 'Módulo Zoovio Admin · Administración interna'
+                      : portalMode === 'store'
+                      ? 'Zoovio Market · Portal de Tiendas y Comercios Aliados'
                       : tiendasOpen
                       ? 'Zoovio Market · Productos y servicios para mascotas'
                       : portalMode === 'vet'
@@ -13538,7 +13548,9 @@ function ZoovioPetApp() {
                       : 'Zoovio Pet · Historial veterinario de tu mascota'}
                   </div>
                   <h1>
-                    {tiendasOpen
+                    {portalMode === 'store'
+                      ? 'Tu tienda en Zoovio Market.'
+                      : tiendasOpen
                       ? 'Todo para consentir a tu mascota.'
                       : portalMode === 'vet'
                       ? 'Agenda y pacientes al día.'
@@ -13554,6 +13566,8 @@ function ZoovioPetApp() {
               <p className="hero-compact-desc">
                 {adminConsoleOpen && isAdminUser
                   ? 'Supervisa solicitudes empresariales, documentos de soporte y habilitación de privilegios clínicos.'
+                  : portalMode === 'store'
+                  ? 'Administra tu catálogo, inventario, pedidos y entregas sin acceso a historiales clínicos.'
                   : tiendasOpen
                   ? 'Comida, ropa, accesorios, descanso y servicios no veterinarios en tiendas especializadas.'
                   : portalMode === 'vet'
@@ -13596,24 +13610,27 @@ function ZoovioPetApp() {
                   />
                   </React.Suspense>
                 </div>
-              ) : tiendasOpen ? (
+              ) : tiendasOpen || accessDecision.screen === 'store_workspace' ? (
                 <div className="portal-transition-panel" data-workspace-content>
                   <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Market…" />}>
                     <ZoovioTiendasWorkspace
-                      activePetName={currentPetSummary?.name}
-                      activePetSpecies={currentPetSummary?.species}
-                      activePetBirth={currentPetSummary?.birth}
-                      activePetWeightKg={currentPetSummary?.weightKg}
+                      key={accessDecision.screen === 'store_workspace' ? 'store-portal' : 'market-buyer'}
+                      defaultTab={accessDecision.screen === 'store_workspace' ? 'proveedores' : 'catalogo'}
+                      storePortalOnly={accessDecision.screen === 'store_workspace'}
+                      activePetName={accessDecision.screen === 'store_workspace' ? undefined : currentPetSummary?.name}
+                      activePetSpecies={accessDecision.screen === 'store_workspace' ? undefined : currentPetSummary?.species}
+                      activePetBirth={accessDecision.screen === 'store_workspace' ? undefined : currentPetSummary?.birth}
+                      activePetWeightKg={accessDecision.screen === 'store_workspace' ? undefined : currentPetSummary?.weightKg}
                       healthProfile={
-                        currentPetSummary
-                          ? {
+                        accessDecision.screen === 'store_workspace' || !currentPetSummary
+                          ? null
+                          : {
                               petId: currentPetSummary.id,
                               petName: currentPetSummary.name,
                               species: currentPetSummary.species,
                               birth: currentPetSummary.birth,
                               weightKg: currentPetSummary.weightKg,
                             }
-                          : null
                       }
                       userDisplayName={user?.displayName || undefined}
                       userUid={user?.uid}
@@ -16260,9 +16277,9 @@ function ZoovioPetApp() {
       {accessDecision.showPetBot ? (
         <PetBotWidget
           key={JSON.stringify([user?.uid || 'guest', portalMode, portalMode === 'vet' ? effectiveClinicOwnerUid : ''])}
-          portalMode={portalMode}
-          shoppingMode={tiendasOpen && portalMode === 'owner'}
-          shoppingContext={tiendasOpen ? marketShoppingContext : null}
+          portalMode={portalMode === 'vet' ? 'vet' : 'owner'}
+          shoppingMode={tiendasOpen || portalMode === 'store'}
+          shoppingContext={tiendasOpen || portalMode === 'store' ? marketShoppingContext : null}
           userDisplayName={user?.displayName || undefined}
           onVetToolsHostChange={portalMode === 'vet' ? setPetBotToolsHost : undefined}
           petPassContext={petBotContext}
@@ -16398,7 +16415,7 @@ function ZoovioPetApp() {
             key={user.uid + ':' + portalMode}
             open={pilotFeedbackOpen}
             defaultModuleId={activeModuleId}
-            portalMode={adminConsoleOpen && isAdminUser ? 'admin' : portalMode}
+            portalMode={adminConsoleOpen && isAdminUser ? 'admin' : portalMode === 'vet' ? 'vet' : 'owner'}
             isDemoMode={false}
             recentFeedback={cloudUserFeedback}
             onSubmitFeedback={async (draft) => {
@@ -16408,7 +16425,7 @@ function ZoovioPetApp() {
               await setDoc(doc(db, 'pilotFeedback', fbId), {
                 authorUid: user.uid,
                 authorName: (user.displayName || user.email || 'Participante Zoovio').slice(0, 80),
-                portalMode: adminConsoleOpen && isAdminUser ? 'admin' : portalMode,
+                portalMode: adminConsoleOpen && isAdminUser ? 'admin' : portalMode === 'vet' ? 'vet' : 'owner',
                 moduleId: draft.moduleId,
                 category: draft.category,
                 severity: draft.severity,
@@ -16423,7 +16440,7 @@ function ZoovioPetApp() {
               });
               if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, Boolean(demoRole))) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
                 uid: user.uid,
-                roleContext: adminConsoleOpen && isAdminUser ? 'admin' : portalMode,
+                roleContext: adminConsoleOpen && isAdminUser ? 'admin' : portalMode === 'vet' ? 'vet' : 'owner',
                 moduleId: draft.moduleId,
                 eventType: 'feedback_submit',
                 actionName: draft.category,
@@ -16459,7 +16476,7 @@ function ZoovioPetApp() {
                   docId: dItem.id,
                   docType: dItem.docType,
                   version: dItem.version,
-                  roleContext: adminConsoleOpen && isAdminUser ? 'admin' : portalMode,
+                  roleContext: adminConsoleOpen && isAdminUser ? 'admin' : portalMode === 'vet' ? 'vet' : 'owner',
                   acceptedAtIso: nowIso,
                   createdAt: serverTimestamp(),
                 });

@@ -35,7 +35,7 @@ import type {
   PetDocument,
   PetPassport,
   PetSpecies,
-  PortalMode,
+  ChatRole,
   QrAccessToken,
   RecordCategory,
   RecordStatus,
@@ -238,7 +238,7 @@ export type SyncOperation =
         clinicOwnerId: string;
         senderId: string;
         senderName: string;
-        senderRole: PortalMode;
+        senderRole: ChatRole;
         messageType: ChatMessageType;
         healthStatus: ChatHealthStatus;
         text: string;
@@ -875,7 +875,7 @@ export function getPendingThreadsFromOutbox(outbox: SyncOperation[]): ChatThread
   const threads: ChatThread[] = [];
   const lastMsgByThread = new Map<
     string,
-    { text: string; role: PortalMode }
+    { text: string; role: ChatRole }
   >();
 
   for (const op of outbox) {

@@ -5,7 +5,7 @@ import type {
   ChatMessage,
   ChatThread,
   Clinic,
-  PortalMode,
+  ChatRole,
 } from '../types/zoovioPet';
 
 export type ChatQuickFilter = 'todos' | 'medicos' | 'avisos_citas' | 'pendientes_lectura';
@@ -22,7 +22,7 @@ const CHAT_READ_STORAGE_PREFIX = 'zoovio_chat_read_v1_';
 
 export function isThreadArchivedForRole(
   thread: Pick<ChatThread, 'archivedByOwner' | 'archivedByVet'>,
-  viewerRole: PortalMode
+  viewerRole: ChatRole
 ): boolean {
   return viewerRole === 'vet' ? Boolean(thread.archivedByVet) : Boolean(thread.archivedByOwner);
 }
@@ -96,7 +96,7 @@ export function saveChatReadState(storageKeySuffix: string, state: ThreadReadSta
 
 function countTrailingUnreadMessages(
   msgs: ChatMessage[],
-  viewerRole: PortalMode,
+  viewerRole: ChatRole,
   entry?: ThreadReadStateEntry
 ): number {
   if (msgs.length === 0) return 0;
@@ -117,7 +117,7 @@ function countTrailingUnreadMessages(
 
 export function getThreadUnreadCount(params: {
   thread: ChatThread;
-  viewerRole: PortalMode;
+  viewerRole: ChatRole;
   threadMessages?: ChatMessage[];
   readStateMap: ThreadReadStateMap;
 }): number {
@@ -159,7 +159,7 @@ export function getThreadUnreadCount(params: {
 
 export function countTotalUnreadForThreads(params: {
   threads: ChatThread[];
-  viewerRole: PortalMode;
+  viewerRole: ChatRole;
   messagesByThread?: Record<string, ChatMessage[]>;
   readStateMap: ThreadReadStateMap;
   includeArchived?: boolean;
@@ -186,7 +186,7 @@ export function countTotalUnreadForThreads(params: {
 
 export function isThreadPendingRead(params: {
   thread: ChatThread;
-  viewerRole: PortalMode;
+  viewerRole: ChatRole;
   threadMessages?: ChatMessage[];
   readStateMap: ThreadReadStateMap;
 }): boolean {
@@ -237,7 +237,7 @@ export function hasAppointmentNoticeInThread(params: {
 export function filterMessagesByQuickFilter(
   messages: ChatMessage[],
   quickFilter: ChatQuickFilter,
-  viewerRole: PortalMode
+  viewerRole: ChatRole
 ): ChatMessage[] {
   if (quickFilter === 'medicos') {
     return messages.filter((m) => m.senderRole === 'vet');

@@ -43,6 +43,53 @@ export interface MarketReview {
   verifiedPurchase?: boolean;
 }
 
+export type MarketProviderApprovalStatus =
+  | 'pendiente_revision'
+  | 'aprobado'
+  | 'rechazado'
+  | 'observado';
+
+export type MarketProductPublicationStatus =
+  | 'borrador'
+  | 'pendiente_revision'
+  | 'publicado'
+  | 'pausado'
+  | 'rechazado';
+
+export type MarketReturnStatus =
+  | 'ninguna'
+  | 'solicitada'
+  | 'en_revision'
+  | 'aprobada'
+  | 'rechazada'
+  | 'reembolsada';
+
+export interface MarketManagedCategory {
+  id: string;
+  slug: MarketCategory;
+  name: string;
+  subcategories: string[];
+  active: boolean;
+}
+
+export interface MarketManagedBrand {
+  id: string;
+  name: string;
+  specialty: string;
+  active: boolean;
+}
+
+export interface MarketAuditEntry {
+  id: string;
+  atIso: string;
+  actorName: string;
+  actorRole: 'admin' | 'provider' | 'buyer' | 'system';
+  action: string;
+  entityType: 'product' | 'category' | 'brand' | 'provider' | 'inventory' | 'order' | 'return' | 'promotion';
+  entityId: string;
+  summary: string;
+}
+
 export interface MarketVendor {
   id: string;
   name: string;
@@ -63,6 +110,9 @@ export interface MarketVendor {
   commissionRatePercent: number;
   verified: boolean;
   active: boolean;
+  approvalStatus?: MarketProviderApprovalStatus;
+  reviewNotes?: string;
+  reviewedAtIso?: string;
   settlementAccountHint: string;
   isCustom?: boolean;
 }
@@ -106,6 +156,7 @@ export interface MarketProduct {
   visualKey: MarketVisualKey;
   ratingAverage: number;
   reviewCount: number;
+  publicationStatus?: MarketProductPublicationStatus;
   isCustom?: boolean;
 }
 
@@ -180,6 +231,8 @@ export interface MarketOrder {
   vendorNetTotalCop: number;
   status: MarketOrderStatus;
   statusHistory: MarketOrderStatusEvent[];
+  returnStatus?: MarketReturnStatus;
+  returnReason?: string;
   simulatedCheckout: true;
 }
 
@@ -247,6 +300,10 @@ export interface MarketStateSnapshot {
   favorites: string[];
   orders: MarketOrder[];
   serviceBookings: MarketServiceBooking[];
+  categories?: MarketManagedCategory[];
+  brands?: MarketManagedBrand[];
+  promotions?: MarketCoupon[];
+  auditLogs?: MarketAuditEntry[];
 }
 
 export const FREE_SHIPPING_THRESHOLD_COP = 120000;
@@ -324,6 +381,58 @@ export const MARKET_ORDER_STATUS_LABELS: Record<MarketOrderStatus, string> = {
   en_camino: 'En camino',
   entregado: 'Entregado',
 };
+
+export const MARKET_APPROVAL_STATUS_LABELS: Record<MarketProviderApprovalStatus, string> = {
+  pendiente_revision: 'Pendiente revisión',
+  aprobado: 'Aprobado',
+  observado: 'Observado',
+  rechazado: 'Rechazado',
+};
+
+export const MARKET_RETURN_STATUS_LABELS: Record<MarketReturnStatus, string> = {
+  ninguna: 'Sin novedad',
+  solicitada: 'Devolución solicitada',
+  en_revision: 'En revisión',
+  aprobada: 'Aprobada',
+  rechazada: 'Rechazada',
+  reembolsada: 'Reembolsada',
+};
+
+export function isProviderApproved(vendor?: MarketVendor | null): boolean {
+  if (!vendor || !vendor.active) return false;
+  if (vendor.approvalStatus) return vendor.approvalStatus === 'aprobado';
+  return vendor.verified;
+}
+
+export function createMarketAuditEntry(
+  input: Omit<MarketAuditEntry, 'id' | 'atIso'>
+): MarketAuditEntry {
+  return {
+    ...input,
+    id: `maud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    atIso: new Date().toISOString(),
+  };
+}
+
+export const DEFAULT_MARKET_CATEGORIES: ReadonlyArray<MarketManagedCategory> = [
+  { id: 'cat-alimentacion', slug: 'alimentacion', name: 'Alimentación y nutrición', subcategories: ['Alimento seco', 'Snacks y premios', 'Pequeños mamíferos'], active: true },
+  { id: 'cat-accesorios', slug: 'accesorios', name: 'Accesorios y bienestar', subcategories: ['Ropa y paseo', 'Juguetes y enriquecimiento', 'Descanso y hogar'], active: true },
+  { id: 'cat-higiene', slug: 'higiene', name: 'Higiene y cuidado', subcategories: ['Baño y pelaje', 'Cuidado dermatológico'], active: true },
+  { id: 'cat-veterinario', slug: 'veterinario', name: 'Productos veterinarios', subcategories: ['Suplementos regulados', 'Uso bajo receta'], active: true },
+  { id: 'cat-servicios', slug: 'servicios_clinicos', name: 'Servicios clínicos y cuidado', subcategories: ['Atención clínica', 'Estética y bienestar', 'Guardería y paseos'], active: true },
+];
+
+export const DEFAULT_MARKET_BRANDS: ReadonlyArray<MarketManagedBrand> = [
+  { id: 'br-origen-vivo', name: 'Origen Vivo', specialty: 'Nutrición balanceada natural', active: true },
+  { id: 'br-huella-artesanal', name: 'Huella Artesanal', specialty: 'Snacks saludables horneados', active: true },
+  { id: 'br-pradera-viva', name: 'Pradera Viva', specialty: 'Pequeños mamíferos y heno', active: true },
+  { id: 'br-atelier-patitas', name: 'Atelier Patitas', specialty: 'Accesorios técnicos y paseo', active: true },
+  { id: 'br-nido-juego', name: 'Nido & Juego', specialty: 'Enriquecimiento y descanso', active: true },
+  { id: 'br-descanso-pet', name: 'Descanso Pet', specialty: 'Camas ortopédicas lavables', active: true },
+  { id: 'br-bruma-pet', name: 'Bruma Pet', specialty: 'Cosmética pet hipoalergénica', active: true },
+  { id: 'br-biovet', name: 'BioVet Balance', specialty: 'Suplementos veterinarios OTC', active: true },
+  { id: 'br-dermavet', name: 'DermaVet Clinical', specialty: 'Dermatología bajo receta', active: true },
+];
 
 export const MARKET_COUPONS: ReadonlyArray<MarketCoupon> = [
   {
@@ -1238,7 +1347,8 @@ export function computeMarketCartSummary(
   vendorsById: ReadonlyMap<string, MarketVendor>,
   deliveryMode: MarketDeliveryMode,
   rawCouponCode: string,
-  nowIso: string = new Date().toISOString()
+  nowIso: string = new Date().toISOString(),
+  coupons: ReadonlyArray<MarketCoupon> = MARKET_COUPONS
 ): MarketCartSummary {
   const splitMap = new Map<string, MarketOrderVendorSplit>();
   let subtotalCop = 0;
@@ -1271,7 +1381,7 @@ export function computeMarketCartSummary(
     }
   }
 
-  const { coupon, error } = validateMarketCoupon(rawCouponCode, subtotalCop, MARKET_COUPONS, nowIso);
+  const { coupon, error } = validateMarketCoupon(rawCouponCode, subtotalCop, coupons, nowIso);
   let discountCop = 0;
   let shippingFeeCop =
     deliveryMode === 'domicilio' && subtotalCop > 0 && subtotalCop < FREE_SHIPPING_THRESHOLD_COP
@@ -1417,13 +1527,23 @@ export function computeProductRating(
 
 export function createInitialMarketState(): MarketStateSnapshot {
   return {
-    vendors: DEFAULT_MARKET_VENDORS.map((v) => ({ ...v })),
-    products: DEFAULT_MARKET_PRODUCTS.map((p) => ({ ...p })),
+    vendors: DEFAULT_MARKET_VENDORS.map((v) => ({
+      ...v,
+      approvalStatus: v.approvalStatus || (v.verified ? 'aprobado' : 'pendiente_revision'),
+    })),
+    products: DEFAULT_MARKET_PRODUCTS.map((p) => ({
+      ...p,
+      publicationStatus: p.publicationStatus || (p.active ? 'publicado' : 'pausado'),
+    })),
     reviews: DEFAULT_MARKET_REVIEWS.map((r) => ({ ...r })),
     cart: [],
     favorites: [],
     orders: [],
     serviceBookings: [],
+    categories: DEFAULT_MARKET_CATEGORIES.map((c) => ({ ...c, subcategories: [...c.subcategories] })),
+    brands: DEFAULT_MARKET_BRANDS.map((b) => ({ ...b })),
+    promotions: MARKET_COUPONS.map((c) => ({ ...c })),
+    auditLogs: [],
   };
 }
 
@@ -1442,13 +1562,29 @@ export function readMarketState(storageKey: string = MARKET_STORAGE_KEYS.workspa
     const favorites = Array.isArray(parsed.favorites) ? parsed.favorites : [];
     const orders = Array.isArray(parsed.orders) ? parsed.orders : [];
     const serviceBookings = Array.isArray(parsed.serviceBookings) ? parsed.serviceBookings : [];
+    const categories = Array.isArray(parsed.categories) && parsed.categories.length > 0 ? parsed.categories : fallback.categories;
+    const brands = Array.isArray(parsed.brands) && parsed.brands.length > 0 ? parsed.brands : fallback.brands;
+    const promotions = Array.isArray(parsed.promotions) && parsed.promotions.length > 0 ? parsed.promotions : fallback.promotions;
+    const auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
 
     // Ensure newly added default vendors/products remain present alongside saved edits.
     const existingVendorIds = new Set(vendors.map((v) => v.id));
-    const mergedVendors = [...vendors, ...fallback.vendors.filter((v) => !existingVendorIds.has(v.id))];
+    const mergedVendors = [
+      ...vendors.map((v) => ({
+        ...v,
+        approvalStatus: v.approvalStatus || (v.verified ? 'aprobado' : 'pendiente_revision'),
+      })),
+      ...fallback.vendors.filter((v) => !existingVendorIds.has(v.id)),
+    ];
 
     const existingProductIds = new Set(products.map((p) => p.id));
-    const mergedProducts = [...products, ...fallback.products.filter((p) => !existingProductIds.has(p.id))];
+    const mergedProducts = [
+      ...products.map((p) => ({
+        ...p,
+        publicationStatus: p.publicationStatus || (p.active ? 'publicado' : 'pausado'),
+      })),
+      ...fallback.products.filter((p) => !existingProductIds.has(p.id)),
+    ];
 
     return {
       vendors: mergedVendors,
@@ -1458,6 +1594,10 @@ export function readMarketState(storageKey: string = MARKET_STORAGE_KEYS.workspa
       favorites,
       orders,
       serviceBookings,
+      categories,
+      brands,
+      promotions,
+      auditLogs,
     };
   } catch {
     return fallback;
@@ -1466,10 +1606,12 @@ export function readMarketState(storageKey: string = MARKET_STORAGE_KEYS.workspa
 
 export function writeMarketState(
   state: MarketStateSnapshot,
-  storageKey: string = MARKET_STORAGE_KEYS.workspace
+  storageKey: string = MARKET_STORAGE_KEYS.workspace,
+  source: 'workspace' | 'admin' = 'workspace'
 ): void {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(state));
+    window.dispatchEvent(new CustomEvent('zoovio:market-updated', { detail: { source } }));
   } catch {
     // Gracefully ignore storage quota issues in restricted browsers.
   }

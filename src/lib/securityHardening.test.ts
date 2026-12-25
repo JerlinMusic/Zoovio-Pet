@@ -205,10 +205,10 @@ test('firestore.rules & zoovioPet enforce owner entries isolation, collaborator 
   const firestoreRules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
   const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 
-  // 1. OwnerPetEntries require ownerId == auth.uid, parent pet ownership, immutable sourceOrigin & entryType
+  // 1. OwnerPetEntries require ownerId == auth.uid, parent pet ownership, immutable sourceOrigin & entryType (via affectedKeys allowlist)
   assert.match(
     firestoreRules,
-    /match \/ownerPetEntries\/\{entryId\}[\s\S]*isValidOwnerPetEntry\(incoming\(\)\)[\s\S]*incoming\(\)\.ownerId == existing\(\)\.ownerId[\s\S]*incoming\(\)\.entryType == existing\(\)\.entryType[\s\S]*incoming\(\)\.sourceOrigin == existing\(\)\.sourceOrigin/
+    /match \/ownerPetEntries\/\{entryId\}[\s\S]*isValidOwnerPetEntry\(incoming\(\)\)[\s\S]*existing\(\)\.ownerId == request\.auth\.uid[\s\S]*incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(\[\s*'entryDate', 'title', 'notes', 'payloadJson',\s*'storagePath', 'fileName', 'mimeType', 'fileSizeBytes',\s*'updatedAtIso', 'updatedAt'\s*\]\)/
   );
   assert.match(
     firestoreRules,

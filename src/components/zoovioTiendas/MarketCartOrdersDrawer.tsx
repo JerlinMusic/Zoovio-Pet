@@ -22,6 +22,7 @@ import {
   type MarketOrder,
   type MarketPaymentMethod,
   type MarketProduct,
+  type MarketCoupon,
   type MarketVendor,
 } from '../../lib/zoovioMarket';
 import { SafeMarketImage } from './marketMedia';
@@ -32,6 +33,7 @@ export interface MarketCartOrdersDrawerProps {
   productsById: ReadonlyMap<string, MarketProduct>;
   vendorsById: ReadonlyMap<string, MarketVendor>;
   orders: ReadonlyArray<MarketOrder>;
+  promotions?: ReadonlyArray<MarketCoupon>;
   userDisplayName?: string;
   activePetName?: string;
   onClose: () => void;
@@ -55,6 +57,7 @@ export const MarketCartOrdersDrawer: React.FC<MarketCartOrdersDrawerProps> = ({
   productsById,
   vendorsById,
   orders,
+  promotions,
   userDisplayName,
   activePetName,
   onClose,
@@ -75,6 +78,8 @@ export const MarketCartOrdersDrawer: React.FC<MarketCartOrdersDrawerProps> = ({
   const [checkoutError, setCheckoutError] = useState('');
   const [latestOrder, setLatestOrder] = useState<MarketOrder | null>(null);
 
+  const activeCoupons = promotions && promotions.length > 0 ? promotions : MARKET_COUPONS;
+
   const summary = useMemo(
     () =>
       computeMarketCartSummary(
@@ -82,9 +87,11 @@ export const MarketCartOrdersDrawer: React.FC<MarketCartOrdersDrawerProps> = ({
         productsById,
         vendorsById,
         deliveryMode,
-        appliedCouponCode
+        appliedCouponCode,
+        new Date().toISOString(),
+        activeCoupons
       ),
-    [cart, productsById, vendorsById, deliveryMode, appliedCouponCode]
+    [cart, productsById, vendorsById, deliveryMode, appliedCouponCode, activeCoupons]
   );
 
   const cartRows = useMemo(
@@ -295,7 +302,7 @@ export const MarketCartOrdersDrawer: React.FC<MarketCartOrdersDrawerProps> = ({
                       </p>
                     ) : (
                       <p className="text-xs text-[var(--text-muted)] m-0">
-                        Cupones activos: {MARKET_COUPONS.map((c) => c.code).join(' · ')}
+                        Cupones activos: {activeCoupons.filter((c) => c.active).map((c) => c.code).join(' · ')}
                       </p>
                     )}
                   </div>

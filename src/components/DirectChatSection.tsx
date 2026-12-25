@@ -68,7 +68,7 @@ import {
   type ChatMessageType,
   type ChatThread,
   type Clinic,
-  type PortalMode,
+  type ChatRole,
   type SharedPacket,
 } from '../types/zoovioPet';
 
@@ -93,7 +93,7 @@ interface SharedChatComposer {
 
 interface DirectChatSectionProps {
   demo?: boolean;
-  viewerRole: PortalMode;
+  viewerRole: ChatRole;
   isCloudMode: boolean;
   isOnline?: boolean;
   isSyncingOutbox?: boolean;

@@ -825,7 +825,9 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
         canSwitchPortals={true}
         canAccessOwnerWorkspace={true}
         portalMode={demoRole}
-        onSwitchPortal={switchDemoRole}
+        onSwitchPortal={(mode) => {
+          if (mode === 'owner' || mode === 'vet') switchDemoRole(mode);
+        }}
         theme={theme}
         onToggleTheme={onToggleTheme}
         userDisplayName={demoRole === 'vet' ? demoState.demoVetName : demoState.demoOwnerName}

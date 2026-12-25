@@ -31,6 +31,8 @@ interface InstitutionalHeaderProps {
   onOpenAlerts: () => void;
   canSwitchPortals: boolean;
   canAccessOwnerWorkspace: boolean;
+  canAccessVetWorkspace?: boolean;
+  canAccessStoreWorkspace?: boolean;
   portalMode: PortalMode;
   onSwitchPortal: (mode: PortalMode) => void;
   theme: 'light' | 'dark';
@@ -60,6 +62,8 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
   onOpenAlerts,
   canSwitchPortals,
   canAccessOwnerWorkspace,
+  canAccessVetWorkspace = false,
+  canAccessStoreWorkspace = false,
   portalMode,
   onSwitchPortal,
   theme,
@@ -277,38 +281,70 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
                   </span>
                 </div>
 
-                {canSwitchPortals ? (
-                  <div className="header-user-dropdown-section">
-                    <span className="header-user-dropdown-label">Portal activo</span>
-                    <div className="header-user-portal-row">
-                      <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={portalMode === 'owner'}
-                        disabled={!canAccessOwnerWorkspace}
-                        className={`pp-btn ${portalMode === 'owner' ? '' : 'alt'}`}
-                        onClick={() => {
-                          onSwitchPortal('owner');
-                          setUserMenuOpen(false);
-                        }}
-                      >
-                        Propietario
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={portalMode === 'vet'}
-                        className={`pp-btn ${portalMode === 'vet' ? '' : 'alt'}`}
-                        onClick={() => {
-                          onSwitchPortal('vet');
-                          setUserMenuOpen(false);
-                        }}
-                      >
-                        Veterinaria
-                      </button>
-                    </div>
+                <div className="header-user-dropdown-section">
+                  <span className="header-user-dropdown-label">Portal activo</span>
+                  <div className="header-user-portal-row">
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      id="portalSwitchOwnerBtn"
+                      aria-checked={portalMode === 'owner'}
+                      disabled={!canAccessOwnerWorkspace}
+                      title={
+                        canAccessOwnerWorkspace
+                          ? 'Cambiar al portal de propietarios'
+                          : 'No habilitado para este perfil'
+                      }
+                      className={`pp-btn ${portalMode === 'owner' ? '' : 'alt'}`}
+                      onClick={() => {
+                        onSwitchPortal('owner');
+                        setUserMenuOpen(false);
+                      }}
+                    >
+                      Propietarios
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      id="portalSwitchVetBtn"
+                      aria-checked={portalMode === 'vet'}
+                      disabled={!canAccessVetWorkspace && !canSwitchPortals}
+                      title={
+                        canAccessVetWorkspace
+                          ? 'Cambiar al portal veterinario'
+                          : canSwitchPortals
+                          ? 'Ver estado de habilitación veterinaria'
+                          : 'Requiere perfil de clínica veterinaria'
+                      }
+                      className={`pp-btn ${portalMode === 'vet' ? '' : 'alt'}`}
+                      onClick={() => {
+                        onSwitchPortal('vet');
+                        setUserMenuOpen(false);
+                      }}
+                    >
+                      Veterinaria
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      id="portalSwitchStoreBtn"
+                      aria-checked={portalMode === 'store'}
+                      disabled={!canAccessStoreWorkspace}
+                      title={
+                        canAccessStoreWorkspace
+                          ? 'Cambiar al portal de tiendas (Zoovio Market)'
+                          : 'Requiere cuenta registrada como tienda'
+                      }
+                      className={`pp-btn ${portalMode === 'store' ? '' : 'alt'}`}
+                      onClick={() => {
+                        onSwitchPortal('store');
+                        setUserMenuOpen(false);
+                      }}
+                    >
+                      Tiendas
+                    </button>
                   </div>
-                ) : null}
+                </div>
 
                 <div className="header-user-dropdown-actions">
                   {onStartGuidedTour ? (
