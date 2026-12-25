@@ -53,6 +53,7 @@ export const MarketLiveAiPanel: React.FC<MarketLiveAiPanelProps> = ({
             provider.id,
             {
               ...provider,
+              ownerUid: '',
               nit: '',
               contactName: '',
               contactEmail: '',
