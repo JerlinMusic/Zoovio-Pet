@@ -506,6 +506,9 @@ export function BookingsServicesSection({
   }, [hasUserModifiedSelection, selectedClinicAllServices, selectedClinicServices, selectedServiceIds]);
 
   const selectedService = selectedServices[0] || null;
+  useEffect(() => {
+    if (!reason.trim() && selectedService?.name) setReason(selectedService.name);
+  }, [draftKey, selectedService?.name]);
 
   const totalSelectedPriceCop = useMemo(
     () => selectedServices.reduce((sum, srv) => sum + (Number(srv.priceCop) || 0), 0),

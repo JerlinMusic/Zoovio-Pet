@@ -36,7 +36,8 @@ test('a pending request is distinguishable and can be cancelled within the shown
   await page.getByRole('region', { name: 'Accesos rápidos', exact: true })
     .getByRole('button', { name: /^Citas y chat con la clínica/ }).click();
   const catalog = page.locator('[aria-labelledby="serviceCatalogTitle"]');
-  await catalog.getByRole('button', { name: /Consulta médica general/ }).click();
+  const generalConsult = catalog.locator('button.care-service-item').filter({ hasText: 'Consulta médica general' });
+  if (await generalConsult.getAttribute('aria-pressed') !== 'true') await generalConsult.click();
   await catalog.getByLabel('Fecha deseada').fill('2026-12-08');
   const reason = 'Solicitud sintética del plazo de cancelación';
   await catalog.getByLabel('Motivo / detalle de la reserva').fill(reason);

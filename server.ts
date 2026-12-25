@@ -26,7 +26,7 @@ import {
 import { createFirestoreRestDeps, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
 import { createVetApiRouter } from './src/lib/vetApiRouter.ts';
 import { createMarketApiRouter } from './src/market/router.ts';
-import { createRuntimeMarketStore } from './src/market/firestoreStore.ts';
+import { createRuntimeMarketStore, isMarketPersistenceAvailable } from './src/market/firestoreStore.ts';
 import { buildOfficialShoppingPromptContext } from './src/market/aiRoutes.ts';
 import {
   detectClinicalMarketRequest,
@@ -47,6 +47,14 @@ import {
   type VerifiedFirebaseCaller,
 } from './src/lib/firebaseSession.ts';
 import { zoovioAiCore } from './src/lib/zoovioAiCore.ts';
+import {
+  isLiveQrAccessToken,
+  isValidQrTokenId,
+  qrAccessRequiresAuthentication,
+  toAuthorizedQrPassport,
+  toPublicLimitedQrPassport,
+} from './src/lib/qrPassportAccess.ts';
+import { loadQrAccessTokenRecord } from './src/lib/qrPassportRedemption.ts';
 import {
   serializeShoppingContextForPrompt,
   type PetBotShoppingContextPayload,
@@ -197,6 +205,31 @@ function sanitizeStringArray(value: unknown, maxItems: number, maxItemLen: numbe
 function logServerError(scope: string, status: number, err: unknown): void {
   console.error(JSON.stringify(serverErrorDiagnostic(scope, status, err)));
 }
+
+function sanitizeUnhandledRejectionCode(reason: unknown): string {
+  if (reason && typeof reason === 'object') {
+    try {
+      const code = Object.getOwnPropertyDescriptor(reason, 'code')?.value;
+      if (typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code) && code !== 'NO_ADC_FOUND') {
+        return code;
+      }
+    } catch {
+      // Keep the rejection log free of credential material.
+    }
+  }
+  const message = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : '';
+  if (/NO_ADC_FOUND|Could not load the default credentials|GOOGLE_APPLICATION_CREDENTIALS/i.test(message)) {
+    return 'ADMIN_CREDENTIALS_UNAVAILABLE';
+  }
+  return 'UNHANDLED_REJECTION';
+}
+
+process.on('unhandledRejection', (reason) => {
+  console.error(JSON.stringify({
+    event: 'unhandled_rejection',
+    code: sanitizeUnhandledRejectionCode(reason),
+  }));
+});
 
 // Sliding-window rate limiter per UID or client IP
 const rateBuckets = new Map<string, number[]>();
@@ -605,6 +638,7 @@ ${contextText}`;
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
+  const marketPersistenceAvailable = isMarketPersistenceAvailable();
   const marketStore = createRuntimeMarketStore();
   const isProd = process.env.NODE_ENV === 'production';
   const trustProxyHops = getConfiguredTrustProxyHops();
@@ -943,7 +977,7 @@ async function startServer() {
       });
       return;
     }
-    if (roleMode === 'owner' && detectMarketSupportTopic(lastMessage.text)) {
+    if (marketPersistenceAvailable && roleMode === 'owner' && detectMarketSupportTopic(lastMessage.text)) {
       try {
         const support = await answerOwnerMarketSupport({
           store: marketStore,
@@ -974,7 +1008,12 @@ async function startServer() {
       ? serializePetBotContext(roleMode, body?.petPassContext)
       : 'LECTURA DE HISTORIAL NO AUTORIZADA POR EL PROPIETARIO en esta consulta. No supongas datos médicos específicos de la mascota; responde con orientación general segura y explica que puede activar el botón "Autorizar historial" si desea respuestas personalizadas.';
     let shoppingSummary = '';
-    if (assistantMode === 'shopping') {
+    if (!marketPersistenceAvailable) {
+      shoppingSummary =
+        assistantMode === 'shopping'
+          ? serializeShoppingContextForPrompt(body?.petPassContext?.shoppingContext)
+          : '';
+    } else if (assistantMode === 'shopping') {
       try {
         shoppingSummary = `CATÁLOGO OFICIAL COMPACTO DE ZOOVIO MARKET (solo productos publicados y aprobados; sin datos clínicos):\n${await buildOfficialShoppingPromptContext(marketStore, lastMessage.text)}`;
       } catch {
@@ -2412,6 +2451,85 @@ REGLAS DE SEGURIDAD CRÍTICAS:
     }
   });
 
+  app.get('/api/pet/qr-passport/:tokenId', async (req, res) => {
+    const clientIp = (trustProxyHops ? req.ip : req.socket.remoteAddress) || 'unknown';
+    if (!checkRateLimit(`qr-passport:ip:${clientIp}`, 40, 60_000)) {
+      res.status(429).json({ error: 'Too many QR passport requests' });
+      return;
+    }
+
+    const tokenId = sanitizeText(req.params?.tokenId, 128);
+    if (!isValidQrTokenId(tokenId)) {
+      res.status(400).json({ error: 'Invalid QR token identifier.' });
+      return;
+    }
+
+    let verifiedCaller: VerifiedFirebaseCaller | null = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader) {
+      try {
+        verifiedCaller = await requireVerifiedFirebaseBearerToken(authHeader);
+      } catch (err) {
+        const code = err instanceof Error ? err.message : 'UNAUTHORIZED';
+        const status = code === 'UNVERIFIED_ACCOUNT' ? 403 : 401;
+        res.status(status).json({ error: 'Authentication with verified account required.' });
+        return;
+      }
+    }
+
+    try {
+      const loaded = await loadQrAccessTokenRecord(tokenId, authHeader);
+      if (loaded.status === 'unavailable') {
+        res.status(503).json({ error: 'QR passport lookup is temporarily unavailable.' });
+        return;
+      }
+      if (loaded.status === 'denied') {
+        if (!verifiedCaller) {
+          res.status(401).json({
+            requiresAuth: true,
+            error: 'Este enlace requiere iniciar sesión con una cuenta verificada.',
+          });
+          return;
+        }
+        res.status(404).json({ error: 'La identificación solicitada no existe, fue revocada o ha expirado.' });
+        return;
+      }
+      if (loaded.status === 'missing') {
+        res.status(404).json({ error: 'La identificación solicitada no existe, fue revocada o ha expirado.' });
+        return;
+      }
+
+      const data = loaded.data;
+      if (!isLiveQrAccessToken(data)) {
+        res.status(404).json({ error: 'La identificación solicitada no existe, fue revocada o ha expirado.' });
+        return;
+      }
+
+      const accessLevel = typeof data.accessLevel === 'string' ? data.accessLevel : '';
+      if (qrAccessRequiresAuthentication(accessLevel) && !verifiedCaller) {
+        res.status(401).json({
+          requiresAuth: true,
+          accessLevel,
+          petName: typeof data.petName === 'string' ? data.petName.slice(0, 60) : '',
+          error: 'Este enlace de cuidador o veterinario requiere iniciar sesión con una cuenta verificada.',
+        });
+        return;
+      }
+
+      if (accessLevel === 'publico_limitado' && !verifiedCaller) {
+        res.json({ token: toPublicLimitedQrPassport(tokenId, data) });
+        return;
+      }
+
+      const includeOwnerIdentifiers = Boolean(verifiedCaller && data.ownerId === verifiedCaller.uid);
+      res.json({
+        token: toAuthorizedQrPassport(tokenId, data, { includeOwnerIdentifiers }),
+      });
+    } catch {
+      res.status(503).json({ error: 'QR passport lookup is temporarily unavailable.' });
+    }
+  });
+
   app.post('/api/pet/qr-scan', (req, res) => {
     // Only uses Express req.ip when TRUST_PROXY_HOPS is explicitly verified; otherwise remoteAddress.
     const clientIp = (trustProxyHops ? req.ip : req.socket.remoteAddress) || 'unknown';
@@ -2497,6 +2615,7 @@ REGLAS DE SEGURIDAD CRÍTICAS:
     '/api/market',
     createMarketApiRouter({
       store: marketStore,
+      persistenceAvailable: marketPersistenceAvailable,
       checkRateLimit,
       generateMarketAiJson,
     })

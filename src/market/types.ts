@@ -13,6 +13,7 @@ export const MARKET_COLLECTIONS = {
   reviews: 'market_reviews',
   promotions: 'market_promotions',
   services: 'market_services',
+  brands: 'market_brands',
   subscriptions: 'market_subscriptions',
   replenishmentReminders: 'market_replenishment_reminders',
   rewards: 'market_rewards',
@@ -28,6 +29,7 @@ export const MARKET_PROVIDER_STATUSES = [
   'aprobado',
   'rechazado',
   'observado',
+  'suspendido',
 ] as const;
 export type MarketProviderStatus = (typeof MARKET_PROVIDER_STATUSES)[number];
 
@@ -441,7 +443,65 @@ export const MARKET_PROVIDER_STATUS_LABELS: Record<MarketProviderStatus, string>
   aprobado: 'Aprobado',
   rechazado: 'Rechazado',
   observado: 'Observado',
+  suspendido: 'Suspendido',
 };
+
+export interface MarketBrandRecord {
+  id: string;
+  name: string;
+  slug: string;
+  active: boolean;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export const MARKET_RETURN_STATUSES = ['solicitada', 'aprobada', 'rechazada', 'reembolsada'] as const;
+export type MarketReturnStatus = (typeof MARKET_RETURN_STATUSES)[number];
+
+export interface MarketReturnRecord {
+  id: string;
+  orderId: string;
+  buyerUid: string;
+  providerId: string;
+  reason: string;
+  status: MarketReturnStatus;
+  reviewNotes: string;
+  reviewedByUid: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export const MARKET_RETURN_STATUS_LABELS: Record<MarketReturnStatus, string> = {
+  solicitada: 'Solicitada',
+  aprobada: 'Aprobada',
+  rechazada: 'Rechazada',
+  reembolsada: 'Reembolsada',
+};
+
+export interface MarketAdminStats {
+  productsTotal: number;
+  productsPublished: number;
+  productsPending: number;
+  providersTotal: number;
+  providersApproved: number;
+  providersPending: number;
+  ordersTotal: number;
+  ordersPaid: number;
+  salesCop: number;
+  commissionCop: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+  returnsOpen: number;
+  promotionsActive: number;
+  providerPerformance: Array<{
+    providerId: string;
+    commercialName: string;
+    status: MarketProviderStatus;
+    productsPublished: number;
+    ordersCount: number;
+    salesCop: number;
+  }>;
+}
 
 export const MARKET_PUBLICATION_STATUS_LABELS: Record<MarketPublicationStatus, string> = {
   borrador: 'Borrador',
@@ -495,9 +555,6 @@ export const MARKET_TRUST_ALERT_KINDS = [
   'operacion_sospechosa',
 ] as const;
 export type MarketTrustAlertKind = (typeof MARKET_TRUST_ALERT_KINDS)[number];
-
-export const MARKET_RETURN_STATUSES = ['solicitada', 'en_revision', 'aprobada', 'rechazada'] as const;
-export type MarketReturnStatus = (typeof MARKET_RETURN_STATUSES)[number];
 
 export const MARKET_NOTIFICATION_KINDS = [
   'pedido',
@@ -599,18 +656,6 @@ export interface MarketTrustAlertRecord {
   details: string;
   resolvedByUid: string;
   resolutionNotes: string;
-  createdAtIso: string;
-  updatedAtIso: string;
-}
-
-export interface MarketReturnRecord {
-  id: string;
-  buyerUid: string;
-  orderId: string;
-  suborderId: string;
-  providerId: string;
-  reason: string;
-  status: MarketReturnStatus;
   createdAtIso: string;
   updatedAtIso: string;
 }

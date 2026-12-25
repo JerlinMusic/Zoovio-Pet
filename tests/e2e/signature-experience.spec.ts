@@ -2,12 +2,9 @@ import {test,expect} from '@playwright/test';
 
 test('Signature surfaces, bento hierarchy and responsive controls',async({page})=>{
  await page.goto('/');await page.locator('#launchOwnerDemoBtn').click();
- const grid=page.locator('.zsig-bento-owner');
- await expect(grid).toBeVisible();
- await expect(grid.locator('.zp-kpi-card')).toHaveCount(4);
- await expect(grid.locator('.zsig-kpi-emphasis')).toHaveCount(2);
- const widths=await grid.locator('.zp-kpi-card').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
- if((page.viewportSize()?.width||0)>=1200)expect(widths[0]).toBeGreaterThan(widths[3]);
+ const glance=page.getByRole('region', { name: 'Salud de un vistazo' });
+ await expect(glance).toBeVisible();
+ await expect(glance.locator('.zp-ref-glance-row')).toHaveCount(5);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);
  await page.locator('#openPushAlertsBtn').click();
  const modal=page.getByRole('dialog',{name:'Centro de notificaciones'});

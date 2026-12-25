@@ -10,6 +10,8 @@ import {
   type MarketServiceInput,
   type MarketProviderStatus,
   type MarketPublicationStatus,
+  type MarketReturnStatus,
+  MARKET_RETURN_STATUSES,
 } from './types.ts';
 
 const ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -282,6 +284,22 @@ export function validateUploadedPhoto(params: {
   }
   const extension = detected === 'image/jpeg' ? 'jpg' : detected === 'image/png' ? 'png' : 'webp';
   return { mime: detected, extension };
+}
+
+export function validateBrandInput(input: Record<string, unknown>): {
+  name: string;
+  slug: string;
+  active: boolean;
+} | { error: string } {
+  const name = sanitizeMarketText(input.name, 80);
+  const slug = sanitizeMarketText(input.slug, 80).toLowerCase() || slugifyMarketName(name);
+  if (name.length < 2) return { error: 'El nombre de la marca es obligatorio.' };
+  if (!SLUG_RE.test(slug)) return { error: 'El slug de la marca no es válido.' };
+  return { name, slug, active: input.active !== false };
+}
+
+export function isReturnStatus(value: unknown): value is MarketReturnStatus {
+  return typeof value === 'string' && (MARKET_RETURN_STATUSES as readonly string[]).includes(value);
 }
 
 export function slugifyMarketName(name: string): string {

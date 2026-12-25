@@ -2694,11 +2694,23 @@ service cloud.firestore {
     }
 
     match /qrAccessTokens/{tokenId} {
+      // Unauthenticated get is limited to live publico_limitado emergency tokens.
+      // cuidador / veterinario documents require a verified signed-in user.
       allow get: if isValidId(tokenId)
         && tokenId.size() >= 16
         && (
           (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
-          (existing().revoked == false && existing().expiresAt > request.time)
+          (
+            existing().revoked == false
+            && existing().expiresAt > request.time
+            && existing().accessLevel == 'publico_limitado'
+          ) ||
+          (
+            isVerifiedUser()
+            && existing().revoked == false
+            && existing().expiresAt > request.time
+            && existing().accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
+          )
         );
       allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
       // Keep the existing legacy path as-is. The bounded emergency validator
@@ -3802,6 +3814,22 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /market_brands/{brandId} {
+      allow get: if isValidId(brandId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create, update, delete: if false;
+    }
+    match /market_returns/{returnId} {
+      allow get: if isValidId(returnId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && existing().buyerUid == request.auth.uid)
+        );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
     match /market_services/{serviceId} {
       allow get: if isValidId(serviceId)
         && (
@@ -3852,18 +3880,6 @@ service cloud.firestore {
     }
     match /market_trust_alerts/{alertId} {
       allow get, list: if isAdmin() && isValidId(alertId);
-      allow create, update, delete: if false;
-    }
-    match /market_returns/{returnId} {
-      allow get: if isValidId(returnId)
-        && (
-          isAdmin()
-          || (isVerifiedUser() && existing().buyerUid == request.auth.uid)
-          || (isVerifiedUser() && existing().providerId == request.auth.uid && existing().providerId != '')
-        );
-      allow list: if isAdmin()
-        || (isVerifiedUser() && existing().buyerUid == request.auth.uid)
-        || (isVerifiedUser() && existing().providerId == request.auth.uid && existing().providerId != '');
       allow create, update, delete: if false;
     }
   }

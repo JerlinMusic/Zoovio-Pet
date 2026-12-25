@@ -100,8 +100,29 @@ test('firestore.rules enforces chat attachment safety, clinic approval revocatio
   // Revoked or expired QR access tokens cannot be read publicly
   assert.match(
     firestoreRules,
-    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*existing\(\)\.revoked == false && existing\(\)\.expiresAt > request\.time/
+    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*existing\(\)\.revoked == false[\s\S]*existing\(\)\.expiresAt > request\.time/
   );
+  // Unauthenticated public get is limited to emergency publico_limitado tokens
+  assert.match(
+    firestoreRules,
+    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*existing\(\)\.accessLevel == 'publico_limitado'/
+  );
+  assert.match(
+    firestoreRules,
+    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*isVerifiedUser\(\)[\s\S]*existing\(\)\.accessLevel in \['publico_limitado', 'cuidador', 'veterinario'\]/
+  );
+
+  const publicView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/PassportPublicView.tsx'), 'utf8');
+  assert.equal(/if \(!isAuthenticated\) \{\s*const localFallback/.test(publicView), false);
+  assert.match(publicView, /\/api\/pet\/qr-passport\//);
+  assert.match(publicView, /Inicia sesión para ver este enlace/);
+  assert.match(publicView, /loadLocalQrTokens\(\)/);
+  assert.match(publicView, /if \(isAuthenticated\) \{\s*const localFound = loadLocalQrTokens/);
+
+  const serverSource = fs.readFileSync(path.resolve(process.cwd(), 'server.ts'), 'utf8');
+  assert.match(serverSource, /app\.get\('\/api\/pet\/qr-passport\/:tokenId'/);
+  assert.match(serverSource, /toPublicLimitedQrPassport/);
+  assert.match(serverSource, /qrAccessRequiresAuthentication\(accessLevel\) && !verifiedCaller/);
 });
 
 test('firestore.rules enforces Zoovio Health addendum immutability, creator-only draft edits, scoped clinic grants, and owner adherence isolation', () => {

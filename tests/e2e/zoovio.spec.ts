@@ -219,8 +219,18 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(page.locator('#publicPassportHeading')).toBeVisible();
     await expect(page.locator('[role="alert"]')).toContainText(/no es válido/i);
 
+    await page.route('**/api/pet/qr-passport/qr_revoked_e2e_token_001', async (route) => {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'La identificación solicitada no existe, fue revocada o ha expirado.',
+        }),
+      });
+    });
+
     await page.goto('/?passport=qr_revoked_e2e_token_001');
-    await expect(page.locator('[role="alert"]')).toContainText(/revocado|no disponible/i);
+    await expect(page.locator('[role="alert"]')).toContainText(/revocado|no disponible|no existe/i);
 
     await page.getByRole('button', { name: /Volver a Zoovio Pet/i }).click();
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
@@ -268,6 +278,41 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
       { key: LOCAL_QR_TOKENS_KEY }
     );
 
+    await page.route('**/api/pet/qr-passport/qr_public_e2e_token_0001', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          token: {
+            id: 'qr_public_e2e_token_0001',
+            tokenId: 'qr_public_e2e_token_0001',
+            passportCode: 'PP-CO-LUNA-2026',
+            accessLevel: 'publico_limitado',
+            recipientLabel: 'Collar QR',
+            revoked: false,
+            expiresAtIso: '2029-12-31T00:00:00.000Z',
+            petName: 'Luna',
+            petSpecies: 'Perro',
+            petBreed: '',
+            petSex: '',
+            petBirthDate: '',
+            petWeightLabel: '',
+            petPhotoUrl: '',
+            physicalTraits: 'Mancha blanca en pata izquierda',
+            microchip: '',
+            habitualClinic: 'Clínica Veterinaria Alfa · 6015550101',
+            emergencyContactLine: 'Carlos (Tutor) +573001234567',
+            allergiesSummary: ['Penicilina'],
+            chronicSummary: [],
+            medicationsSummary: [],
+            vaccinesSummary: [],
+            recentClinicalSummary: [],
+            createdByName: 'Tutor E2E',
+          },
+        }),
+      });
+    });
+
     await page.goto('/?passport=qr_public_e2e_token_0001');
     await expect(page.locator('#publicPassportHeading')).toContainText('Luna');
     await expect(page.getByText('Mancha blanca en pata izquierda')).toBeVisible();
@@ -277,6 +322,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(page.getByText('900111222333444')).toHaveCount(0);
     await expect(page.getByText('Oclacitinib 16mg')).toHaveCount(0);
     await expect(page.getByText('Consulta general 2026-11-10')).toHaveCount(0);
+    await expect(page.getByText('owner_e2e_1')).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
   });
 
@@ -322,11 +368,87 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
       { key: LOCAL_QR_TOKENS_KEY }
     );
 
+    await page.route('**/api/pet/qr-passport/qr_vet_e2e_token_000001', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          requiresAuth: true,
+          accessLevel: 'veterinario',
+          petName: 'Milo',
+          error: 'Este enlace de cuidador o veterinario requiere iniciar sesión con una cuenta verificada.',
+        }),
+      });
+    });
+
     await page.goto('/?passport=qr_vet_e2e_token_000001');
-    await expect(page.locator('#publicPassportHeading')).toContainText('Milo');
-    await expect(page.getByText('900999888777666')).toBeVisible();
-    await expect(page.getByText('Triple felina vigente hasta 2027-03')).toBeVisible();
-    await expect(page.getByText('Control respiratorio estable (2026-11-15)')).toBeVisible();
+    await expect(page.getByText(/Inicia sesión para ver este enlace/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Iniciar sesión/i })).toBeVisible();
+    await expect(page.getByText('900999888777666')).toHaveCount(0);
+    await expect(page.getByText('Triple felina vigente hasta 2027-03')).toHaveCount(0);
+    await expect(page.getByText('Control respiratorio estable (2026-11-15)')).toHaveCount(0);
+    await expect(page.getByText('Fluticasona inhalada')).toHaveCount(0);
+  });
+
+  test('9b. Vista pública QR no filtra tokens clínicos desde localStorage en un dispositivo compartido', async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ key }) => {
+        localStorage.setItem(
+          key,
+          JSON.stringify([
+            {
+              tokenId: 'qr_shared_device_token01',
+              petId: 'pet_e2e_1',
+              ownerId: 'owner_e2e_1',
+              passportCode: 'PP-CO-NALA-2026',
+              accessLevel: 'cuidador',
+              recipientLabel: 'Cuidador',
+              revoked: false,
+              expiresAtIso: '2029-12-31T00:00:00.000Z',
+              petName: 'Nala',
+              petSpecies: 'Perro',
+              petBreed: 'Mestizo',
+              petSex: 'Hembra',
+              petBirthDate: '2020-01-01',
+              petWeightLabel: '18 kg',
+              petPhotoUrl: '',
+              physicalTraits: 'Collar rojo',
+              microchip: '900123123123123',
+              habitualClinic: 'Clínica Veterinaria Alfa',
+              emergencyContactLine: 'Luis +573001112233',
+              allergiesSummary: ['Polen'],
+              chronicSummary: ['Artrosis'],
+              medicationsSummary: ['Carprofeno'],
+              vaccinesSummary: ['Rabia 2026'],
+              recentClinicalSummary: [],
+              createdByName: 'Tutor E2E',
+              createdAtIso: '2026-11-28T00:00:00.000Z',
+            },
+          ])
+        );
+      },
+      { key: LOCAL_QR_TOKENS_KEY }
+    );
+
+    await page.route('**/api/pet/qr-passport/qr_shared_device_token01', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          requiresAuth: true,
+          accessLevel: 'cuidador',
+          petName: 'Nala',
+        }),
+      });
+    });
+
+    await page.goto('/?passport=qr_shared_device_token01');
+    await expect(page.getByText(/Inicia sesión para ver este enlace/i)).toBeVisible();
+    await expect(page.getByText('900123123123123')).toHaveCount(0);
+    await expect(page.getByText('Carprofeno')).toHaveCount(0);
+    await expect(page.getByText('Artrosis')).toHaveCount(0);
   });
 
   test('10. Alerta pública de mascota extraviada (?lost=...) falla cerrado en ID corto y omite PII en alerta activa', async ({
@@ -520,7 +642,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
     const visibleLogo = page.locator('.auth-gate-header .zoovio-brand-logo');
     await expect(visibleLogo).toBeVisible();
-    await expect(visibleLogo).toHaveAttribute('src', '/assets/zoovio-barra-isotipo-header.png');
+    await expect(visibleLogo).toHaveAttribute('src', '/assets/zoovio-isotipo-transparent.png');
     await expect.poll(() => visibleLogo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await assertNoHorizontalOverflow(page);
   });

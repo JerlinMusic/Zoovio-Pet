@@ -29,5 +29,5 @@ test('Native search preserves authorized workspace and mobile input sizing',asyn
  if((page.viewportSize()?.width||0)<=600) expect(parseFloat(await input.evaluate(el=>getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
  await search.getByRole('button',{name:'Cerrar búsqueda'}).click();
  await expect(search).toHaveCount(0);
- await expect(page.locator('.zsig-bento-owner')).toBeVisible();
+ await expect(page.getByRole('region', { name: 'Salud de un vistazo' })).toBeVisible();
 });

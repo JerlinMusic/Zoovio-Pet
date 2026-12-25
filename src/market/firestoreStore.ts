@@ -1,9 +1,9 @@
-import fs from 'node:fs';
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore';
-import { getAdminFirestore, getAdminStorageBucket } from '../lib/firebaseAdmin.ts';
+import { getAdminFirestore, getAdminStorageBucket, hasAdminCredentials } from '../lib/firebaseAdmin.ts';
 import {
   MARKET_COLLECTIONS,
   type MarketAuditLogRecord,
+  type MarketBrandRecord,
   type MarketCartRecord,
   type MarketCategoryRecord,
   type MarketIdempotencyRecord,
@@ -130,6 +130,32 @@ function mapInventory(id: string, data: Record<string, unknown>): MarketInventor
     productId: asString(data.productId, id),
     stock: asNumber(data.stock),
     reservedStock: asNumber(data.reservedStock),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapBrand(id: string, data: Record<string, unknown>): MarketBrandRecord {
+  return {
+    id,
+    name: asString(data.name),
+    slug: asString(data.slug),
+    active: asBoolean(data.active, true),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapReturn(id: string, data: Record<string, unknown>): MarketReturnRecord {
+  return {
+    id,
+    orderId: asString(data.orderId),
+    buyerUid: asString(data.buyerUid),
+    providerId: asString(data.providerId),
+    reason: asString(data.reason),
+    status: (asString(data.status, 'solicitada') as MarketReturnRecord['status']),
+    reviewNotes: asString(data.reviewNotes),
+    reviewedByUid: asString(data.reviewedByUid),
+    createdAtIso: asString(data.createdAtIso),
     updatedAtIso: asString(data.updatedAtIso),
   };
 }
@@ -376,20 +402,6 @@ function mapTrustAlert(id: string, data: Record<string, unknown>): MarketTrustAl
   };
 }
 
-function mapReturn(id: string, data: Record<string, unknown>): MarketReturnRecord {
-  return {
-    id,
-    buyerUid: asString(data.buyerUid),
-    orderId: asString(data.orderId),
-    suborderId: asString(data.suborderId),
-    providerId: asString(data.providerId),
-    reason: asString(data.reason),
-    status: (asString(data.status, 'solicitada') as MarketReturnRecord['status']),
-    createdAtIso: asString(data.createdAtIso),
-    updatedAtIso: asString(data.updatedAtIso),
-  };
-}
-
 function mapIdempotency(id: string, data: Record<string, unknown>): MarketIdempotencyRecord {
   return {
     id,
@@ -491,6 +503,38 @@ export function createFirestoreMarketStore(): MarketStore {
         .limit(300)
         .get();
       return snap.docs.map((doc) => mapInventory(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listInventory() {
+      const snap = await db().collection(MARKET_COLLECTIONS.inventory).limit(500).get();
+      return snap.docs.map((doc) => mapInventory(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listBrands() {
+      const snap = await db().collection(MARKET_COLLECTIONS.brands).limit(300).get();
+      return snap.docs
+        .map((doc) => mapBrand(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    },
+    async getBrand(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.brands).doc(id).get();
+      return snap.exists ? mapBrand(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertBrand(brand) {
+      await db().collection(MARKET_COLLECTIONS.brands).doc(brand.id).set(brand);
+    },
+    async listReturns() {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).limit(300).get();
+      return snap.docs.map((doc) => mapReturn(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getReturn(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).doc(id).get();
+      return snap.exists ? mapReturn(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertReturn(record) {
+      await db().collection(MARKET_COLLECTIONS.returns).doc(record.id).set(record);
+    },
+    async listReturnsByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).where('buyerUid', '==', buyerUid).limit(100).get();
+      return snap.docs.map((doc) => mapReturn(doc.id, doc.data() as Record<string, unknown>));
     },
     async listServices() {
       const snap = await db().collection(MARKET_COLLECTIONS.services).limit(500).get();
@@ -806,17 +850,6 @@ export function createFirestoreMarketStore(): MarketStore {
     async upsertTrustAlert(alert) {
       await db().collection(MARKET_COLLECTIONS.trustAlerts).doc(alert.id).set(alert);
     },
-    async listReturnsByBuyer(buyerUid) {
-      const snap = await db().collection(MARKET_COLLECTIONS.returns).where('buyerUid', '==', buyerUid).limit(100).get();
-      return snap.docs.map((doc) => mapReturn(doc.id, doc.data() as Record<string, unknown>));
-    },
-    async getReturn(id) {
-      const snap = await db().collection(MARKET_COLLECTIONS.returns).doc(id).get();
-      return snap.exists ? mapReturn(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
-    },
-    async upsertReturn(record) {
-      await db().collection(MARKET_COLLECTIONS.returns).doc(record.id).set(record);
-    },
     async saveMedia(path, buffer, contentType) {
       await getAdminStorageBucket().file(path).save(buffer, {
         resumable: false,
@@ -835,15 +868,41 @@ export function createFirestoreMarketStore(): MarketStore {
   };
 }
 
+export const MARKET_PERSISTENCE_UNAVAILABLE = 'MARKET_PERSISTENCE_UNAVAILABLE';
+
 export function canUseAdminFirestore(): boolean {
-  if (process.env.FIRESTORE_EMULATOR_HOST) return true;
-  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  if (credentialsPath && fs.existsSync(credentialsPath)) return true;
-  return process.env.NODE_ENV === 'production';
+  return hasAdminCredentials();
+}
+
+export function isMarketPersistenceAvailable(): boolean {
+  if (canUseAdminFirestore()) return true;
+  return process.env.NODE_ENV !== 'production';
+}
+
+export function createUnavailableMarketStore(): MarketStore {
+  const unavailable = async (): Promise<never> => {
+    throw Object.assign(new Error(MARKET_PERSISTENCE_UNAVAILABLE), {
+      code: MARKET_PERSISTENCE_UNAVAILABLE,
+    });
+  };
+  return new Proxy({} as MarketStore, {
+    get(_target, property) {
+      if (property === 'then') return undefined;
+      return unavailable;
+    },
+  });
 }
 
 export function createRuntimeMarketStore(): MarketStore {
   if (canUseAdminFirestore()) return createFirestoreMarketStore();
+  if (process.env.NODE_ENV === 'production') {
+    console.warn(JSON.stringify({
+      scope: 'market/store',
+      mode: 'unavailable',
+      reason: 'Admin Firestore credentials are not configured in production',
+    }));
+    return createUnavailableMarketStore();
+  }
   console.warn(JSON.stringify({
     scope: 'market/store',
     mode: 'memory',

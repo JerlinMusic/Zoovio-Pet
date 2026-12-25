@@ -84,6 +84,28 @@ export function listCatalogBrands(products: readonly MarketProductRecord[]): str
   );
 }
 
+export function isBrandPubliclyVisible(
+  brandName: string,
+  brands: ReadonlyArray<{ name: string; active: boolean }>
+): boolean {
+  const match = brands.find((brand) => normalize(brand.name) === normalize(brandName));
+  return match ? match.active : true;
+}
+
+export function mergeCatalogBrandNames(
+  productBrands: readonly string[],
+  managedBrands: ReadonlyArray<{ name: string; active: boolean }>
+): string[] {
+  const names = new Set<string>();
+  for (const brand of managedBrands) {
+    if (brand.active && brand.name) names.add(brand.name);
+  }
+  for (const name of productBrands) {
+    if (name && isBrandPubliclyVisible(name, managedBrands)) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
 export function formatMarketCop(value: number): string {
   return new Intl.NumberFormat('es-CO', {
     style: 'currency',

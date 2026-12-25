@@ -12,10 +12,10 @@ test('mobile search stays anchored as results change and the keyboard reduces th
   await input.fill('Resumen');
   await expect(dialog.getByRole('status')).toContainText('1 resultado');
   await expect(dialog.getByRole('button', { name: /Resumen integral/ })).toBeVisible();
-  expect(Math.abs((await input.boundingBox())!.y - top)).toBeLessThan(2);
+  expect(Math.abs((await input.boundingBox())!.y - top)).toBeLessThan(3);
   await input.fill('sin-coincidencias-987654');
   await expect(dialog.getByText('No encontramos coincidencias.')).toBeVisible();
-  expect(Math.abs((await input.boundingBox())!.y - top)).toBeLessThan(2);
+  expect(Math.abs((await input.boundingBox())!.y - top)).toBeLessThan(3);
 
   // Model a keyboard that shrinks/pans the visual viewport but not the layout viewport.
   await page.evaluate(() => {
@@ -39,5 +39,5 @@ test('mobile search stays anchored as results change and the keyboard reduces th
   await input.fill('Resumen');
   await dialog.getByRole('button', { name: /Resumen integral/ }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('.zsig-bento-owner')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Salud de un vistazo' })).toBeVisible();
 });

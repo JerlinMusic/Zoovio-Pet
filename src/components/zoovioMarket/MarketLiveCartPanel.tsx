@@ -7,7 +7,7 @@ import {
   fetchBuyerMarketOrders,
   fetchMarketCart,
   initMarketPayment,
-  requestMarketReturn,
+  requestBuyerMarketReturn,
   updateMarketCartItem,
   type MarketOrderBundle,
 } from '../../market/marketApi.ts';
@@ -21,6 +21,7 @@ interface MarketLiveCartPanelProps {
   demoItems?: Array<{ productId: string; quantity: number }>;
   onDemoAdd?: (productId: string) => void;
   onStatusMessage?: (msg: string) => void;
+  requestedView?: 'carrito' | 'checkout' | 'pedidos';
 }
 
 interface DemoCartItem {
@@ -36,11 +37,12 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
   demoItems: controlledDemoItems,
   onDemoAdd,
   onStatusMessage,
+  requestedView,
 }) => {
   const [quote, setQuote] = useState<MarketCartQuote | null>(null);
   const [orders, setOrders] = useState<MarketOrderBundle[]>([]);
   const [coupon, setCoupon] = useState('');
-  const [view, setView] = useState<'carrito' | 'checkout' | 'pedidos'>('carrito');
+  const [view, setView] = useState<'carrito' | 'checkout' | 'pedidos'>(requestedView || 'carrito');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -122,6 +124,10 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
     reload().catch((err: unknown) => setError(err instanceof Error ? err.message : 'No se pudo cargar el carrito.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoItems, demoCommerce]);
+
+  useEffect(() => {
+    if (requestedView) setView(requestedView);
+  }, [requestedView]);
 
   const addDemoProduct = (productId: string) => {
     if (onDemoAdd) {
@@ -320,9 +326,11 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
                     type="button"
                     className="pp-btn alt"
                     onClick={async () => {
+                      const reason = window.prompt('Motivo de la devolución');
+                      if (!reason) return;
                       try {
-                        await requestMarketReturn(getIdToken, { orderId: bundle.order.id, reason: 'Solicitud de devolución desde el panel del propietario' });
-                        setNotice('Devolución solicitada. El reembolso espera confirmación de la pasarela.');
+                        await requestBuyerMarketReturn(getIdToken, bundle.order.id, reason);
+                        setNotice('Solicitud de devolución registrada para revisión administrativa.');
                       } catch (err) {
                         setError(err instanceof Error ? err.message : 'No se pudo solicitar la devolución.');
                       }

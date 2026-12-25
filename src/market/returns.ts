@@ -29,10 +29,11 @@ export async function requestOrderReturn(
     id: newMarketId('mktret'),
     buyerUid,
     orderId,
-    suborderId: order.suborderIds[0] || '',
     providerId: '',
     reason,
     status: 'solicitada',
+    reviewNotes: '',
+    reviewedByUid: '',
     createdAtIso: stamp,
     updatedAtIso: stamp,
   };

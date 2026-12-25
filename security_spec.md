@@ -35,6 +35,7 @@
 17. **Orphaned Passport Write**: User A creates `/petPassports/nonexistentPet` -> `PERMISSION_DENIED`.
 18. **Short/Guessable QR Token Create**: User A creates `/qrAccessTokens/short123` (under 16 chars) -> `PERMISSION_DENIED`.
 19. **Revoked or Expired QR Token Public Read**: Unauthenticated client runs `getDoc('/qrAccessTokens/revokedOrExpiredToken')` -> `PERMISSION_DENIED`.
+19b. **Unauthenticated Clinical QR Token Read**: Unauthenticated client runs `getDoc` on a live `cuidador` or `veterinario` token -> `PERMISSION_DENIED`. Unauthenticated get is limited to live `publico_limitado` tokens.
 20. **Immutable Audit Log Tampering**: User A attempts to `updateDoc` or `deleteDoc` `/auditLogs/log1` -> `PERMISSION_DENIED`.
 21. **QR Token List Enumeration**: Unauthenticated or non-owner user runs `getDocs(collection(db, 'qrAccessTokens'))` -> `PERMISSION_DENIED`.
 22. **Unauthorized Clinic Service Creation**: Non-owner of `clinic1` attempts to create `/clinicServices/srv1` for `clinic1` -> `PERMISSION_DENIED`.

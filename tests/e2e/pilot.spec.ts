@@ -63,7 +63,7 @@ test.describe('Zoovio PET — Piloto Controlado: Demo Aislada, Onboarding, Ayuda
     await page.locator('#openHelpFromLandingBtn').click();
     await expect(page.locator('#pilotHelpCenterModal')).toBeVisible();
     await page.locator('#helpCenterSearchInput').fill('pasaporte');
-    await expect(page.locator('.pilot-faq-item')).toHaveCount(2);
+    await expect(page.locator('.pilot-faq-item')).toHaveCount(1);
     await page.locator('#helpTabLegalBtn').click();
     await expect(page.locator('#pilotHelpCenterModal')).toBeVisible();
     await page.getByRole('button', { name: 'Cerrar centro de ayuda' }).click();
@@ -277,12 +277,12 @@ test('Excelencia operativa: borrador sintético se recupera sin cruzar pacientes
   if (await page.getByRole('button',{name:'Modo consulta',exact:true}).isVisible()) {
     await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   }
-  await page.getByRole('button',{name:'Continuar borrador'}).click();
+  await page.getByRole('button',{name:'Continuar consulta'}).click();
   await expect(title).toHaveValue('Borrador de prueba Luna');
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_milo');
   await expect(title).toHaveValue('');
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
-  await page.getByRole('button',{name:'Continuar borrador'}).click();
+  await page.getByRole('button',{name:'Continuar consulta'}).click();
   await expect(title).toHaveValue('Borrador de prueba Luna');
   await page.locator('#demoResetBtn').click();
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
@@ -484,12 +484,12 @@ test('Adaptive Workspace: tareas de la mascota activa y agenda clínica contextu
   await page.locator('#launchOwnerDemoBtn').click();
   const today = page.getByRole('region',{name:'Tu día con tu mascota'});
   await expect(today.getByRole('button',{name:/Consultar 1 tratamiento activo/})).toBeVisible();
-  await expect(today.getByRole('button',{name:/Cita de hoy/})).toBeVisible();
+  await expect(today.getByRole('button',{name:/Ver cita de hoy/})).toBeVisible();
   await measureTask(page, 'owner-switch-pet', 1, async action => {
     await action(() => page.locator('.zp-dashboard .zp-list-row').filter({hasText:'Milo Demo'}).getByRole('button',{name:'Cambiar',exact:true}).click());
     await expect(today).toContainText('Milo Demo');
     await expect(today.getByRole('button',{name:/Consultar 1 tratamiento activo/})).toHaveCount(0);
-    await expect(today.getByRole('button',{name:/Cita de hoy/})).toHaveCount(0);
+    await expect(today.getByRole('button',{name:/Ver cita de hoy/})).toHaveCount(0);
   });
   await page.locator('#demoSwitchVetBtn').click();
   const queue = page.getByRole('region',{name:'Agenda de atención'});
@@ -566,10 +566,10 @@ test('Intelligent Continuity: calendar navigates to the pet that owns a selected
 test('Anticipatory Experience: preparation follows the selected patient and consultation stage', async ({page})=>{
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const note=page.getByText(/Tu cita confirmada de Luna Demo es el/);
-  await expect(note).toBeVisible();
+  const todayVisit=page.getByRole('region',{name:'Tu día con tu mascota'}).getByRole('button',{name:/Ver cita de hoy/});
+  await expect(todayVisit).toBeVisible();
   await page.locator('.zp-dashboard .zp-list-row').filter({hasText:'Milo Demo'}).getByRole('button',{name:'Cambiar',exact:true}).click();
-  await expect(note).toHaveCount(0);
+  await expect(todayVisit).toHaveCount(0);
   await page.locator('#demoSwitchVetBtn').click();
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
@@ -640,14 +640,14 @@ test('Contextual Intelligence: operational scope and clinical references adapt w
 test('Intelligent Flow: owner identifies the next clinical care without a new screen or duplicated indication', async ({page})=>{
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const summary=page.locator('.zp-dashboard-overview');
-  const care=summary.getByRole('group',{name:'Próximo cuidado indicado'});
+  const summary=page.locator('.zp-dashboard');
+  const care=page.getByRole('group',{name:'Próximo cuidado indicado'});
   await expect(care).toBeVisible();
   await expect(care).toContainText('Luna Demo');
   await expect(care).toContainText('No equivale a una cita reservada');
-  await expect(summary.locator('button.pp-btn:not(.alt)')).toHaveCount(1);
+  await expect(page.locator('.zp-dashboard-overview button.pp-btn:not(.alt)')).toHaveCount(0);
   const indication=await care.locator('strong').innerText();
-  await expect(summary.getByRole('button',{name:new RegExp(indication)})).toHaveCount(1);
+  await expect(care.getByRole('button',{name:new RegExp(indication.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))})).toHaveCount(1);
   await expect(page.getByRole('region',{name:'Accesos rápidos',exact:true}).getByRole('button',{name:'Personalizar accesos rápidos'})).toBeVisible();
   await expect(summary.getByRole('group',{name:'Acciones de salud'}).locator('summary')).toHaveCount(0);
   await page.locator('#themeToggleBtn').click();
@@ -711,14 +711,14 @@ test('SQA home: both profiles, long synthetic names, critical notices and direct
     await page.locator('#launchOwnerDemoBtn').click();
     await ensureTheme(dark,'#themeToggleBtn');
     await expect(page.locator('#demoPetProfileTitle')).toHaveText(longName);
-    const owner=page.locator('.zsq-owner-home');
-    const alert=owner.getByRole('button',{name:/Vacuna vencida · prueba sintética/});
+    const owner=page.locator('.zp-dashboard');
+    const alert=owner.locator('button.zaw-task-row').filter({hasText:'Vacuna vencida · prueba sintética'});
     const care=owner.getByRole('group',{name:'Próximo cuidado indicado'});
     await expect(alert).toBeVisible();
     await expect(alert.locator('svg').first()).toBeVisible();
     await expect(alert).toContainText('Alerta prioritaria');
     await expect(care).toBeVisible();
-    await expect(care.locator('.zsq-care-date')).toContainText(/\d{1,2} [a-záéíóúñ]{3,4}\. \d{4}/i);
+    await expect(care.locator('time')).toContainText(/\d{1,2} [a-záéíóúñ]{3,4}\.? \d{4}/i);
     await assertNoHorizontalOverflow(page);
     await focusVisible(care.getByRole('button'));
     await care.getByRole('button').click();
@@ -753,7 +753,10 @@ test('SQA home: both profiles, long synthetic names, critical notices and direct
     await expect(resume).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await resume.click();
-    await expect(page.getByRole('button',{name:'Continuar borrador',exact:true})).toBeVisible();
+    const draftResume=page.getByRole('region',{name:'Borrador de consulta disponible'}).getByRole('button',{name:'Continuar consulta',exact:true});
+    if (await draftResume.isVisible()) await draftResume.click();
+    await expect(page.locator('.zws-consult-form')).toBeVisible();
+    await expect(page.getByLabel(/Título clínico de la consulta/)).toHaveValue('Borrador sintético SQA');
     await page.locator('#demoResetBtn').click();
     await page.locator('#demoExitBtn').click();
   }

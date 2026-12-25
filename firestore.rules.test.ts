@@ -163,7 +163,15 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     collection: 'qrAccessTokens/revokedToken12345678',
     operation: 'get',
     expectedResult: 'PERMISSION_DENIED',
-    rationale: 'Public get requires revoked == false && expiresAt > request.time.',
+    rationale: 'Public get requires revoked == false && expiresAt > request.time && accessLevel == publico_limitado.',
+  },
+  {
+    id: 19_1,
+    name: 'Unauthenticated cuidador or veterinario QR Token Get',
+    collection: 'qrAccessTokens/clinicalToken123456',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: 'Unauthenticated get is limited to publico_limitado; cuidador and veterinario require isVerifiedUser().',
   },
   {
     id: 20,
@@ -575,6 +583,22 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
   },
   {
     id: 71,
+    name: 'Client Write to Zoovio Market Brands',
+    collection: 'market_brands/brand_hack',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_brands denies all client writes; brand catalog mutations go through the authenticated Express market API.',
+  },
+  {
+    id: 72,
+    name: 'Cross-Buyer Market Return Read',
+    collection: 'market_returns/ret1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_returns is readable only by the requesting buyer or Admin; providers never read another actor return.',
+  },
+  {
+    id: 73,
     name: 'Cross-Buyer Market Rewards Read',
     collection: 'market_rewards/owner1',
     operation: 'get',
@@ -582,7 +606,7 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     rationale: '/market_rewards is readable only by the owning buyer or Admin; points cannot be written by clients.',
   },
   {
-    id: 72,
+    id: 74,
     name: 'Non-Admin Market Trust Alert Read',
     collection: 'market_trust_alerts/alt1',
     operation: 'get',

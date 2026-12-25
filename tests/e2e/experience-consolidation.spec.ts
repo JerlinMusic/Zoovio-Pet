@@ -8,7 +8,7 @@ test('Experience Consolidation: preparation, follow-up and consultation retain p
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
   const day=page.getByRole('region',{name:'Tu día con tu mascota'});
-  await expect(day.getByRole('button',{name:/Cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
+  await expect(day.getByRole('button',{name:/Ver cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
   await page.locator('.zp-dashboard').getByRole('button',{name:'Preparar consulta',exact:true}).click();
   const modal=page.getByRole('dialog',{name:/Preparar consulta/});
   await modal.getByRole('button',{name:/Usar motivo de la cita:/}).click();

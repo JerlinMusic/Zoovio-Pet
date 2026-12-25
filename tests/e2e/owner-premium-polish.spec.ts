@@ -4,14 +4,14 @@ test('health overview visibly follows the active pet and keeps one primary actio
   await page.goto('/');
   await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
 
-  const dashboard = page.getByRole('region', { name: 'Resumen de salud', exact: true });
-  const context = dashboard.locator('.zpw-active-pet');
+  await expect(page.getByRole('heading', { name: 'Resumen de salud', exact: true })).toBeVisible();
+  const context = page.locator('.zpw-active-pet');
   await expect(context).toContainText('Luna Demo');
   await expect(context.getByText('Perfil activo', { exact: true })).toBeVisible();
-  const actions = dashboard.getByRole('group', { name: 'Acciones de salud' });
+  const actions = page.getByRole('group', { name: 'Acciones de salud' });
   await expect(actions.getByRole('button')).toHaveCount(1);
   await expect(actions.getByRole('button', { name: 'Preparar consulta', exact: true })).not.toHaveClass(/\balt\b/);
-  await expect(dashboard.locator('.zaw-task-list .pp-btn:not(.alt)')).toHaveCount(0);
+  await expect(page.locator('.zp-dashboard .zaw-task-list .pp-btn:not(.alt)')).toHaveCount(0);
 
   const pets = page.getByRole('region', { name: 'Mis mascotas (2)' });
   await pets.locator('.zp-list-row').filter({ hasText: 'Milo Demo' }).getByRole('button', { name: 'Cambiar', exact: true }).click();

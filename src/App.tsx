@@ -1345,6 +1345,13 @@ function ZoovioPetApp() {
     return isVerifiedAuthUser(activeUser);
   }, [user, verificationCheckVersion]);
 
+  useEffect(() => {
+    if (!authReady || !user || !isEmailVerified || publicPassportTokenId) return;
+    if (typeof window === 'undefined') return;
+    const token = new URLSearchParams(window.location.search).get('passport')?.trim() || '';
+    if (token) setPublicPassportTokenId(token);
+  }, [authReady, user, isEmailVerified, publicPassportTokenId]);
+
   // Complete any OAuth redirect sign-in fallback (used when browsers block popups in top-level windows)
   const redirectCheckedRef = useRef(false);
   useEffect(() => {
@@ -5906,6 +5913,10 @@ function ZoovioPetApp() {
     if (typeof window !== 'undefined') {
       window.history.pushState({}, '', window.location.pathname);
     }
+  };
+
+  const requestPublicPassportSignIn = () => {
+    setPublicPassportTokenId('');
   };
 
   const openLostReportPublicPreview = (reportId: string) => {
@@ -12824,6 +12835,8 @@ function ZoovioPetApp() {
           key={publicPassportTokenId}
           tokenId={publicPassportTokenId}
           isAuthenticated={Boolean(user && isEmailVerified)}
+          getIdToken={getAuthIdToken}
+          onRequestSignIn={requestPublicPassportSignIn}
           onExitPublicView={exitPublicPassportPreview}
         />
       </>

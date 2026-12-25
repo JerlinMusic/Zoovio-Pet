@@ -1,6 +1,6 @@
 import { SafeImage } from './SafeImage';
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Copy, Phone, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, Copy, LogIn, Phone, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { safeLookupId } from '../lib/signatureExperience';
 import { db } from '../lib/firebase';
@@ -9,6 +9,11 @@ import {
   loadLocalQrTokens,
   resolveEffectiveQrVisibility,
 } from '../lib/passport';
+import {
+  qrAccessRequiresAuthentication,
+  toAuthorizedQrPassport,
+  toPublicLimitedQrPassport,
+} from '../lib/qrPassportAccess';
 import { calculateAgeLabel } from '../lib/files';
 import type { QrAccessToken } from '../types/zoovioPet';
 import { AppFooter } from './shell/AppFooter';
@@ -16,17 +21,27 @@ import { AppFooter } from './shell/AppFooter';
 interface PassportPublicViewProps {
   tokenId: string;
   isAuthenticated?: boolean;
+  getIdToken?: () => Promise<string | null | undefined>;
+  onRequestSignIn?: () => void;
   onExitPublicView: () => void;
+}
+
+function asTokenRecord(data: Record<string, unknown>, tokenId: string): QrAccessToken {
+  return toAuthorizedQrPassport(tokenId, data, { includeOwnerIdentifiers: true });
 }
 
 export function PassportPublicView({
   tokenId,
   isAuthenticated = false,
+  getIdToken,
+  onRequestSignIn,
   onExitPublicView,
 }: PassportPublicViewProps) {
   const [loading, setLoading] = useState(true);
   const [tokenData, setTokenData] = useState<QrAccessToken | null>(null);
   const [errorReason, setErrorReason] = useState('');
+  const [requiresAuth, setRequiresAuth] = useState(false);
+  const [authPetName, setAuthPetName] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
   const handleCopyVerifiedLink = async () => {
@@ -46,6 +61,8 @@ export function PassportPublicView({
       setLoading(true);
       setErrorReason('');
       setTokenData(null);
+      setRequiresAuth(false);
+      setAuthPetName('');
 
       if (!safeLookupId(tokenId, 16)) {
         setErrorReason('El enlace de verificación no es válido o está incompleto.');
@@ -54,66 +71,151 @@ export function PassportPublicView({
         return;
       }
 
+      const applyLiveToken = (raw: Record<string, unknown>, sourceId: string) => {
+        if (raw.revoked === true) {
+          setErrorReason('Este código QR fue revocado por el propietario.');
+          setTokenData(null);
+          return;
+        }
+        if (!(Date.parse(String(raw.expiresAtIso || '')) > Date.now())) {
+          setErrorReason('Este enlace temporal ha expirado.');
+          setTokenData(null);
+          return;
+        }
+        if (!isAuthenticated && qrAccessRequiresAuthentication(raw.accessLevel)) {
+          setRequiresAuth(true);
+          setAuthPetName(typeof raw.petName === 'string' ? raw.petName : '');
+          setTokenData(null);
+          return;
+        }
+        if (!isAuthenticated) {
+          const publicToken = toPublicLimitedQrPassport(sourceId, raw);
+          setTokenData({
+            ...publicToken,
+            petId: '',
+            ownerId: '',
+          });
+          return;
+        }
+        setTokenData(asTokenRecord(raw, sourceId));
+      };
+
       if (isAuthenticated) {
         const localFound = loadLocalQrTokens().find((t) => t.tokenId === tokenId);
         if (localFound) {
           if (!active) return;
-          if (localFound.revoked) {
-            setErrorReason('Este código QR fue revocado por el propietario.');
-            setTokenData(null);
-          } else if (!(Date.parse(localFound.expiresAtIso) > Date.now())) {
-            setErrorReason('Este enlace temporal ha expirado.');
-            setTokenData(null);
-          } else {
-            setTokenData(localFound);
-          }
+          applyLiveToken(localFound as unknown as Record<string, unknown>, tokenId);
           setLoading(false);
           return;
         }
       }
 
-      // Resolve from Firestore public verification collection (enforces >=16 char tokenId, !revoked, !expired)
+      if (!isAuthenticated) {
+        try {
+          const response = await fetch(`/api/pet/qr-passport/${encodeURIComponent(tokenId)}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          if (!active) return;
+          if (response.status === 401) {
+            const body = (await response.json().catch(() => ({}))) as {
+              requiresAuth?: boolean;
+              petName?: string;
+            };
+            setRequiresAuth(true);
+            setAuthPetName(typeof body.petName === 'string' ? body.petName : '');
+            setTokenData(null);
+            setLoading(false);
+            return;
+          }
+          if (!response.ok) {
+            setErrorReason('La identificación solicitada no existe, fue revocada o ha expirado.');
+            setTokenData(null);
+            setLoading(false);
+            return;
+          }
+          const body = (await response.json()) as { token?: Record<string, unknown> };
+          if (!body.token) {
+            setErrorReason('La identificación solicitada no existe, fue revocada o ha expirado.');
+            setTokenData(null);
+          } else {
+            applyLiveToken(body.token, tokenId);
+          }
+        } catch {
+          if (!active) return;
+          setErrorReason(
+            'Acceso no disponible: el código QR fue revocado, expiró o no cuentas con autorización para verlo.'
+          );
+        } finally {
+          if (active) setLoading(false);
+        }
+        return;
+      }
+
       try {
         const snap = await getDocFromServer(doc(db, 'qrAccessTokens', tokenId));
         if (!active) return;
         if (!snap.exists()) {
-          const localFallback = !isAuthenticated
-            ? loadLocalQrTokens().find((t) => t.tokenId === tokenId)
-            : undefined;
-          if (localFallback) {
-            if (localFallback.revoked) {
-              setErrorReason('Este código QR fue revocado por el propietario.');
-              setTokenData(null);
-            } else if (!(Date.parse(localFallback.expiresAtIso) > Date.now())) {
-              setErrorReason('Este enlace temporal ha expirado.');
-              setTokenData(null);
-            } else {
-              setTokenData(localFallback);
-            }
-          } else {
+          const idToken = getIdToken ? await getIdToken() : null;
+          const response = await fetch(`/api/pet/qr-passport/${encodeURIComponent(tokenId)}`, {
+            method: 'GET',
+            headers: {
+              Accept: 'application/json',
+              ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+            },
+            cache: 'no-store',
+          });
+          if (!active) return;
+          if (response.status === 401) {
+            setRequiresAuth(true);
+            setTokenData(null);
+          } else if (!response.ok) {
             setErrorReason('La identificación solicitada no existe, fue revocada o ha expirado.');
             setTokenData(null);
+          } else {
+            const body = (await response.json()) as { token?: Record<string, unknown> };
+            if (!body.token) {
+              setErrorReason('La identificación solicitada no existe, fue revocada o ha expirado.');
+              setTokenData(null);
+            } else {
+              applyLiveToken(body.token, tokenId);
+            }
           }
         } else {
-          const data = snap.data() as Omit<QrAccessToken, 'id'>;
-          if (data.revoked) {
-            setErrorReason('Este código QR fue revocado por el propietario.');
-            setTokenData(null);
-          } else if (!(Date.parse(data.expiresAtIso) > Date.now())) {
-            setErrorReason('Este enlace temporal ha expirado.');
-            setTokenData(null);
-          } else {
-            setTokenData({ id: snap.id, ...data });
-          }
+          applyLiveToken(snap.data() as Record<string, unknown>, snap.id);
         }
       } catch {
         if (!active) return;
-        const localFallback = !isAuthenticated
-          ? loadLocalQrTokens().find((t) => t.tokenId === tokenId)
-          : undefined;
-        if (localFallback && !localFallback.revoked && new Date(localFallback.expiresAtIso).getTime() > Date.now()) {
-          setTokenData(localFallback);
-        } else {
+        try {
+          const idToken = getIdToken ? await getIdToken() : null;
+          const response = await fetch(`/api/pet/qr-passport/${encodeURIComponent(tokenId)}`, {
+            method: 'GET',
+            headers: {
+              Accept: 'application/json',
+              ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+            },
+            cache: 'no-store',
+          });
+          if (!active) return;
+          if (response.status === 401) {
+            setRequiresAuth(true);
+            setTokenData(null);
+          } else if (response.ok) {
+            const body = (await response.json()) as { token?: Record<string, unknown> };
+            if (body.token) applyLiveToken(body.token, tokenId);
+            else {
+              setErrorReason(
+                'Acceso no disponible: el código QR fue revocado, expiró o no cuentas con autorización para verlo.'
+              );
+            }
+          } else {
+            setErrorReason(
+              'Acceso no disponible: el código QR fue revocado, expiró o no cuentas con autorización para verlo.'
+            );
+          }
+        } catch {
+          if (!active) return;
           setErrorReason(
             'Acceso no disponible: el código QR fue revocado, expiró o no cuentas con autorización para verlo.'
           );
@@ -127,7 +229,7 @@ export function PassportPublicView({
     return () => {
       active = false;
     };
-  }, [tokenId, isAuthenticated]);
+  }, [tokenId, isAuthenticated, getIdToken]);
 
   useEffect(() => {
     if (!tokenData) return;
@@ -160,7 +262,11 @@ export function PassportPublicView({
           <div>
             <div className="tag">Verificación de Identificación QR · Zoovio Pet</div>
             <h1 id="publicPassportHeading" className="public-passport-title">
-              {tokenData ? `Identificación QR de ${tokenData.petName}` : 'Verificación de acceso'}
+              {tokenData
+                ? `Identificación QR de ${tokenData.petName}`
+                : requiresAuth
+                ? `Acceso protegido${authPetName ? ` · ${authPetName}` : ''}`
+                : 'Verificación de acceso'}
             </h1>
           </div>
           <div className="controls">
@@ -179,6 +285,29 @@ export function PassportPublicView({
 
         {loading ? (
           <p className="muted">Verificando vigencia y permisos del enlace seguro…</p>
+        ) : requiresAuth ? (
+          <div className="vaccine-alert-panel" role="status">
+            <p className="vaccine-alert-heading">
+              <ShieldAlert size={18} aria-hidden="true" /> Inicia sesión para ver este enlace
+            </p>
+            <p className="vaccine-alert-subtitle">
+              Los códigos QR de cuidador y veterinario incluyen datos clínicos y solo se abren con una cuenta verificada.
+              Inicia sesión para continuar. El modo público de emergencia sigue disponible sin cuenta.
+            </p>
+            <div className="controls" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="pp-btn"
+                onClick={() => {
+                  if (onRequestSignIn) onRequestSignIn();
+                  else onExitPublicView();
+                }}
+              >
+                <LogIn size={16} aria-hidden="true" />
+                Iniciar sesión
+              </button>
+            </div>
+          </div>
         ) : errorReason || !tokenData ? (
           <div className="vaccine-alert-panel" role="alert">
             <p className="vaccine-alert-heading">

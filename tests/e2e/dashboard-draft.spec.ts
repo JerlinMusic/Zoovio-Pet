@@ -84,11 +84,12 @@ test('legacy settings cannot hide quick links after reload', async ({ page }) =>
 test('owner shortcuts sit directly below the health summary without crowding its header', async ({page}) => {
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const summary = page.getByRole('region', { name: 'Resumen de salud', exact: true });
-  const actions = summary.getByRole('group', { name: 'Acciones de salud' });
+  const summary = page.locator('.zp-dashboard-overview');
+  const actions = page.getByRole('group', { name: 'Acciones de salud' });
   const prepare = actions.getByRole('button', { name: 'Preparar consulta', exact: true });
   const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
   const customize = quick.getByRole('button', { name: 'Personalizar accesos rápidos', exact: true });
+  await expect(page.getByRole('heading', { name: 'Resumen de salud', exact: true })).toBeVisible();
   await expect(actions.getByRole('button')).toHaveCount(1);
   await expect(summary.getByRole('button', { name: 'Personalizar accesos rápidos' })).toHaveCount(0);
   await expect(page.locator('.zp-dashboard-overview + section')).toHaveAccessibleName('Accesos rápidos');

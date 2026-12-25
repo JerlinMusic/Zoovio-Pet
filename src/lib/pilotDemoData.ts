@@ -87,6 +87,7 @@ export function createIsolatedPilotDemoState(): IsolatedPilotDemoState {
   nextDemoVaccineDate.setDate(nextDemoVaccineDate.getDate() + 5);
   const nextDemoVaccine = [nextDemoVaccineDate.getFullYear(), nextDemoVaccineDate.getMonth() + 1, nextDemoVaccineDate.getDate()]
     .map(part => String(part).padStart(2, '0')).join('-');
+  const nextDemoFollowUp = '2027-12-20';
   const nowIso = new Date().toISOString();
   const tsNow = makeSyntheticTimestamp(nowIso);
 
@@ -250,7 +251,7 @@ export function createIsolatedPilotDemoState(): IsolatedPilotDemoState {
         date: '2026-06-05',
         clinicOrVet: `${demoClinic.name} · Dr. Mateo Demo`,
         severityOrDose: '13.9 kg · Control periódico',
-        nextDueDate: '2026-12-20',
+        nextDueDate: nextDemoFollowUp,
         status: 'completado',
         notes: 'Mejoría cutánea con dieta hipoalergénica y baño medicado semanal.',
         clinicId: demoClinicId,
