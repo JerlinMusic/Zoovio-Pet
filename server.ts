@@ -26,7 +26,7 @@ import {
 import { createFirestoreRestDeps, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
 import { createVetApiRouter } from './src/lib/vetApiRouter.ts';
 import { createMarketApiRouter } from './src/market/router.ts';
-import { createRuntimeMarketStore } from './src/market/firestoreStore.ts';
+import { createRuntimeMarketStore, isMarketPersistenceAvailable } from './src/market/firestoreStore.ts';
 import { buildOfficialShoppingPromptContext } from './src/market/aiRoutes.ts';
 import {
   detectClinicalMarketRequest,
@@ -199,6 +199,31 @@ function sanitizeStringArray(value: unknown, maxItems: number, maxItemLen: numbe
 function logServerError(scope: string, status: number, err: unknown): void {
   console.error(JSON.stringify(serverErrorDiagnostic(scope, status, err)));
 }
+
+function sanitizeUnhandledRejectionCode(reason: unknown): string {
+  if (reason && typeof reason === 'object') {
+    try {
+      const code = Object.getOwnPropertyDescriptor(reason, 'code')?.value;
+      if (typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code) && code !== 'NO_ADC_FOUND') {
+        return code;
+      }
+    } catch {
+      // Keep the rejection log free of credential material.
+    }
+  }
+  const message = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : '';
+  if (/NO_ADC_FOUND|Could not load the default credentials|GOOGLE_APPLICATION_CREDENTIALS/i.test(message)) {
+    return 'ADMIN_CREDENTIALS_UNAVAILABLE';
+  }
+  return 'UNHANDLED_REJECTION';
+}
+
+process.on('unhandledRejection', (reason) => {
+  console.error(JSON.stringify({
+    event: 'unhandled_rejection',
+    code: sanitizeUnhandledRejectionCode(reason),
+  }));
+});
 
 // Sliding-window rate limiter per UID or client IP
 const rateBuckets = new Map<string, number[]>();
@@ -607,6 +632,7 @@ ${contextText}`;
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
+  const marketPersistenceAvailable = isMarketPersistenceAvailable();
   const marketStore = createRuntimeMarketStore();
   const isProd = process.env.NODE_ENV === 'production';
   const trustProxyHops = getConfiguredTrustProxyHops();
@@ -951,7 +977,12 @@ async function startServer() {
       ? serializePetBotContext(roleMode, body?.petPassContext)
       : 'LECTURA DE HISTORIAL NO AUTORIZADA POR EL PROPIETARIO en esta consulta. No supongas datos médicos específicos de la mascota; responde con orientación general segura y explica que puede activar el botón "Autorizar historial" si desea respuestas personalizadas.';
     let shoppingSummary = '';
-    if (assistantMode === 'shopping') {
+    if (!marketPersistenceAvailable) {
+      shoppingSummary =
+        assistantMode === 'shopping'
+          ? serializeShoppingContextForPrompt(body?.petPassContext?.shoppingContext)
+          : '';
+    } else if (assistantMode === 'shopping') {
       try {
         shoppingSummary = `CATÁLOGO OFICIAL COMPACTO DE ZOOVIO MARKET (solo productos publicados y aprobados; sin datos clínicos):\n${await buildOfficialShoppingPromptContext(marketStore, lastMessage.text)}`;
       } catch {
@@ -2547,6 +2578,7 @@ REGLAS DE SEGURIDAD CRÍTICAS:
     '/api/market',
     createMarketApiRouter({
       store: marketStore,
+      persistenceAvailable: marketPersistenceAvailable,
       checkRateLimit,
       generateMarketAiJson,
     })

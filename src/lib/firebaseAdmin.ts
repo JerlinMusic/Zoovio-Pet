@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -12,6 +13,15 @@ export const ADMIN_FIRESTORE_DATABASE_ID =
 
 export const ADMIN_STORAGE_BUCKET =
   process.env.FIREBASE_STORAGE_BUCKET || firebaseConfig.storageBucket;
+
+export function hasAdminCredentials(): boolean {
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd && process.env.FIRESTORE_EMULATOR_HOST) return true;
+  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  if (credentialsPath && fs.existsSync(credentialsPath)) return true;
+  if (typeof process.env.FIREBASE_CONFIG === 'string' && process.env.FIREBASE_CONFIG.trim()) return true;
+  return false;
+}
 
 export function getAdminApp(): App {
   if (process.env.NODE_ENV === 'production' && process.env.FIREBASE_AUTH_EMULATOR_HOST) {

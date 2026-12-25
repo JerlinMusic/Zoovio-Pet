@@ -8,7 +8,7 @@ import {
   type ClinicalFileStoreAdapter,
   type VerifiedVetCaller,
 } from './clinicalFileService.ts';
-import { getAdminFirestore, getAdminStorageBucket } from './firebaseAdmin.ts';
+import { getAdminFirestore, getAdminStorageBucket, hasAdminCredentials } from './firebaseAdmin.ts';
 
 function stripUndefinedFields(data: Record<string, unknown>): Record<string, unknown> {
   const clean: Record<string, unknown> = {};
@@ -230,7 +230,17 @@ function parseClinicalMultipartStream(
 
 export function createClinicalFilesRouter(deps: ClinicalFilesRouterDeps): express.Router {
   const router = express.Router();
-  const getService = () => deps.service ?? new ClinicalFileService(createAdminClinicalFileStoreAdapter());
+  const getService = () => {
+    if (deps.service) return deps.service;
+    if (process.env.NODE_ENV === 'production' && !hasAdminCredentials()) {
+      throw new ClinicalFileServiceError(
+        503,
+        'CLINICAL_STORAGE_UNAVAILABLE',
+        'Los archivos clínicos no están disponibles temporalmente.'
+      );
+    }
+    return new ClinicalFileService(createAdminClinicalFileStoreAdapter());
+  };
   const jsonBodyParser = express.json({ limit: '1mb' });
 
   // Parse small JSON payloads only on non-upload control routes; /clinical/upload streams multipart directly.
