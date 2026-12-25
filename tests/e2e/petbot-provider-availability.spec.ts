@@ -8,7 +8,7 @@ test('PetBot del tutor conserva el borrador con 503 y permite ir a citas sin ree
   });
   await page.goto('/tests/fixtures/petbot-provider-availability.html');
   await page.getByRole('button', { name: 'Abrir PetBot', exact: true }).click();
-  const widget = page.getByRole('dialog', { name: 'PetBot', exact: true });
+  const widget = page.getByRole('dialog', { name: 'PetBot IA', exact: true });
   const box = widget.getByRole('textbox', { name: 'Escribe tu mensaje para PetBot' });
   const input = '  Borrador de navegación, datos ficticios.  ';
   await box.fill(input);
@@ -26,7 +26,7 @@ test('PetBot de clínica no permite enviar preguntas generales y conserva Trabaj
   await page.route('**/api/petbot/**', route => { requests++; return route.abort(); });
   await page.goto('/tests/fixtures/petbot-provider-availability.html?role=vet');
   await page.getByRole('button', { name: 'Abrir PetBot', exact: true }).click();
-  const widget = page.getByRole('dialog', { name: 'PetBot', exact: true });
+  const widget = page.getByRole('dialog', { name: 'PetBot IA', exact: true });
   const tools = widget.getByRole('region', { name: 'Herramientas locales de prueba' });
   await expect(tools).toBeVisible();
   await widget.getByRole('button', { name: 'Preguntas generales', exact: true }).click();

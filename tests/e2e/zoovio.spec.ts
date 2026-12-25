@@ -324,7 +324,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
 
     await page.goto('/?passport=qr_vet_e2e_token_000001');
     await expect(page.locator('#publicPassportHeading')).toContainText('Milo');
-    await expect(page.getByText('900999888777666')).toBeVisible();
+    await expect(page.getByText('900999888777666', { exact: true })).toBeVisible();
     await expect(page.getByText('Triple felina vigente hasta 2027-03')).toBeVisible();
     await expect(page.getByText('Control respiratorio estable (2026-11-15)')).toBeVisible();
   });
@@ -520,7 +520,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
     const visibleLogo = page.locator('.auth-gate-header .zoovio-brand-logo');
     await expect(visibleLogo).toBeVisible();
-    await expect(visibleLogo).toHaveAttribute('src', '/assets/zoovio-barra-isotipo-header.png');
+    await expect(visibleLogo).toHaveAttribute('src', '/assets/zoovio-isotipo-transparent.png');
     await expect.poll(() => visibleLogo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await assertNoHorizontalOverflow(page);
   });

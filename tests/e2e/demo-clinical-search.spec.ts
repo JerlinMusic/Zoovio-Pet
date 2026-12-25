@@ -31,7 +31,7 @@ test('the profile shortcut opens the passport of the selected demo pet', async (
   const openPassport = profile.locator('.bar > .controls').getByRole('button', { name: 'Identificación QR', exact: true });
   await expect(openPassport).toHaveCount(1);
   await openPassport.click();
-  const luna = page.getByRole('heading', { name: 'Identificación QR de Luna Demo' });
+  const luna = page.getByRole('heading', { name: 'Pasaporte digital inteligente de Luna Demo' });
   await expect(luna).toBeFocused();
   const inView = async () => luna.evaluate(el => {
     const rect = el.getBoundingClientRect();
@@ -45,7 +45,7 @@ test('the profile shortcut opens the passport of the selected demo pet', async (
   await expect.poll(inView).toBe(true);
   await profile.getByRole('button', { name: 'Milo Demo', exact: true }).click();
   await openPassport.click();
-  await expect(page.getByRole('heading', { name: 'Identificación QR de Milo Demo' })).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Identificación QR de Luna Demo' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Pasaporte digital inteligente de Milo Demo' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Pasaporte digital inteligente de Luna Demo' })).toHaveCount(0);
   await expect.poll(() => page.locator('html').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
 });

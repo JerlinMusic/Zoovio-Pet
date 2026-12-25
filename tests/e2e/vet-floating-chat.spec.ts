@@ -86,7 +86,7 @@ test('los flotantes de clínica y PetBot no se tapan y solo uno queda abierto', 
   if (project.project.name === 'desktop-chromium') expect(vertical).toBe(true);
 
   const clinic = page.getByRole('dialog', { name: 'Chat con tutores' });
-  const bot = page.getByRole('dialog', { name: 'PetBot', exact: true });
+  const bot = page.getByRole('dialog', { name: 'PetBot IA', exact: true });
   await clinicButton.click();
   await expect(clinic).toBeVisible();
   await petBotButton.click();

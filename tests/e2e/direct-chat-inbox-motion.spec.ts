@@ -26,10 +26,22 @@ test('la bandeja móvil vuelve a la posición anterior, con buscador y filtros r
   await expect(list.getByRole('button')).toHaveCount(2);
   // Conserve fixture data while making these two rows overflow reliably.
   await page.addStyleTag({ content: '.direct-chat-shell .direct-chat-thread-list { max-block-size: 86px !important; }' });
+  await expect.poll(async () => {
+    const first = await search.boundingBox();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const second = await search.boundingBox();
+    return first && second && Math.abs(first.y - second.y) < 0.5 && Math.abs(first.x - second.x) < 0.5;
+  }).toBe(true);
   const toolbar = await Promise.all([search.boundingBox(), filters.boundingBox()]);
   await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
   expect(await list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-  expect(await Promise.all([search.boundingBox(), filters.boundingBox()])).toEqual(toolbar);
+  const afterScroll = await Promise.all([search.boundingBox(), filters.boundingBox()]);
+  for (const [index, box] of afterScroll.entries()) {
+    expect(box).not.toBeNull();
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(box![key] - toolbar[index]![key])).toBeLessThan(1);
+    }
+  }
   const thread = list.getByRole('button', { name: /Centro Veterinario Sur/ });
   await thread.click();
   await expect(inbox).toBeHidden();

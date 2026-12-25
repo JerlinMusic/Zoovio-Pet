@@ -10,9 +10,9 @@ test('el panel se ancla a su lanzador sin mover el otro y resiste minimizar/rest
   const before = (await chatLauncher.boundingBox())!;
   const petBotAnchor = (await page.locator('.petbot-launcher-slot').boundingBox())!;
   await botLauncher.click();
-  const bot = page.getByRole('dialog', { name: 'PetBot', exact: true });
+  const bot = page.getByRole('dialog', { name: 'PetBot IA', exact: true });
   await expect(bot).toHaveAttribute('data-chat-panel-phase', 'open');
-  await expect(bot.getByRole('heading', { name: 'PetBot', exact: true })).toBeFocused();
+  await expect(bot.getByRole('heading', { name: 'PetBot IA', exact: true })).toBeFocused();
   expect(await page.locator('.petbot-launcher-slot').boundingBox()).toEqual(petBotAnchor);
   const during = (await chatLauncher.boundingBox())!;
   expect(during.x).toBeCloseTo(before.x, 0);

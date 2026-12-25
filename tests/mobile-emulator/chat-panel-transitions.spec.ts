@@ -59,7 +59,7 @@ test('both chat panels animate in and out without interrupting drafts or focus',
 
     await botLaunch.click();
     await expect(html).toHaveAttribute('data-bot-in', '1');
-    await expect(botPanel.getByRole('heading', { name: 'PetBot', exact: true })).toBeFocused();
+    await expect(botPanel.getByRole('heading', { name: 'PetBot IA', exact: true })).toBeFocused();
     const input = botPanel.locator('textarea');
     await input.fill('Pregunta de prueba que no se envía');
     await botPanel.getByRole('button', { name: 'Minimizar PetBot' }).click();

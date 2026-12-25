@@ -45,7 +45,7 @@ const sectionIcons = {
 } satisfies Record<ZoovioPetSectionId | ZoovioVetSectionId, typeof Activity>;
 
 // Fallback if a browser skips transitionend; normal exit uses the actual CSS transition.
-const DRAWER_EXIT_FALLBACK_MS = 300;
+const DRAWER_EXIT_FALLBACK_MS = 450;
 
 const normalizeDrawerQuery = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
 

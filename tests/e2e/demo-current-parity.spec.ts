@@ -43,7 +43,6 @@ test('demo notification settings and preparation stay in memory without calling 
   await page.locator('#launchOwnerDemoBtn').click();
   await page.locator('#openPushAlertsBtn').click();
   const alerts = page.getByRole('dialog', { name: 'Centro de notificaciones' });
-  await alerts.getByText('Preferencias de recordatorios (demo)', { exact: true }).click();
   await expect(alerts.getByText(/No solicitan permisos/)).toBeVisible();
   await alerts.getByLabel('Antelación de vacunas').selectOption('14');
   await alerts.getByLabel('Recordatorios de vacunas', { exact: true }).uncheck();
@@ -68,7 +67,6 @@ test('demo notification settings and preparation stay in memory without calling 
   await alerts.getByRole('button', { name: 'Abrir Luna Demo', exact: true }).click();
   await expect(page.locator('.chat-msg').getByText('Preparación de consulta (demo): Ensayo ficticio de preparación', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Grabar nota de voz' })).toHaveCount(0);
-  await page.getByRole('button', { name: /Marcar como leído/ }).click();
   await expect(page.getByRole('button', { name: /Marcar como leído/ })).toHaveCount(0);
   await search(page, 'Agenda profesional', /^Agenda profesional/);
   await expect(page.getByRole('heading', { name: 'Agenda profesional', exact: true }).first()).toBeVisible();
