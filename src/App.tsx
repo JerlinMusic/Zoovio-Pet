@@ -118,6 +118,7 @@ const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('.
 import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then(m=>({default:m.AdminConsoleView})));
 const ZoovioTiendasWorkspace = React.lazy(() => import('./components/zoovioTiendas/ZoovioTiendasWorkspace').then(m=>({default:m.ZoovioTiendasWorkspace})));
+import type { PetBotShoppingContextPayload } from './lib/zoovioMarketAi';
 const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
 const ZoovioIntelligenceEnginePanel = React.lazy(() => import('./components/zoovioVet/ZoovioIntelligenceEnginePanel').then(m=>({default:m.ZoovioIntelligenceEnginePanel})));
 const PredictiveAlertsPanel = React.lazy(() => import('./components/zoovioPet/PredictiveAlertsPanel').then(m=>({default:m.PredictiveAlertsPanel})));
@@ -849,6 +850,7 @@ function ZoovioPetApp() {
   const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
   const [adminConsoleOpen, setAdminConsoleOpen] = useState(false);
   const [tiendasOpen, setTiendasOpen] = useState(false);
+  const [marketShoppingContext, setMarketShoppingContext] = useState<PetBotShoppingContextPayload | null>(null);
   const [ownerIntentModule, setOwnerIntentModule] = useState<'zoovio_pet' | 'zoovio_health' | null>(
     null
   );
@@ -13522,7 +13524,27 @@ function ZoovioPetApp() {
                   <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Market…" />}>
                     <ZoovioTiendasWorkspace
                       activePetName={currentPetSummary?.name}
+                      activePetSpecies={currentPetSummary?.species}
+                      activePetBirth={currentPetSummary?.birth}
+                      activePetWeightKg={currentPetSummary?.weightKg}
+                      healthProfile={
+                        currentPetSummary
+                          ? {
+                              petId: currentPetSummary.id,
+                              petName: currentPetSummary.name,
+                              species: currentPetSummary.species,
+                              birth: currentPetSummary.birth,
+                              weightKg: currentPetSummary.weightKg,
+                              allergies: activePassport?.allergies || [],
+                              noKnownAllergies: Boolean(activePassport?.noKnownAllergies),
+                              chronicConditions: activePassport?.chronicConditions || [],
+                              permanentMedications: activePassport?.permanentMedications || [],
+                            }
+                          : null
+                      }
                       userDisplayName={user?.displayName || undefined}
+                      onOpenShoppingAi={() => setPetBotTriggerNonce((n) => n + 1)}
+                      onShoppingContextChange={setMarketShoppingContext}
                       onStatusMessage={(msg) => setStatusMessage(msg)}
                     />
                   </React.Suspense>
@@ -16163,6 +16185,8 @@ function ZoovioPetApp() {
         <PetBotWidget
           key={JSON.stringify([user?.uid || 'guest', portalMode, portalMode === 'vet' ? effectiveClinicOwnerUid : ''])}
           portalMode={portalMode}
+          shoppingMode={tiendasOpen && portalMode === 'owner'}
+          shoppingContext={tiendasOpen ? marketShoppingContext : null}
           userDisplayName={user?.displayName || undefined}
           onVetToolsHostChange={portalMode === 'vet' ? setPetBotToolsHost : undefined}
           petPassContext={petBotContext}

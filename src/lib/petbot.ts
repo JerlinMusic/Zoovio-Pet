@@ -1,7 +1,9 @@
 import type { TreatmentReminderCategory } from '../types/zoovioPet';
+import type { PetBotShoppingContextPayload } from './zoovioMarketAi';
 
 export type PetBotLanguage = 'es' | 'en' | 'pt' | 'fr';
 export type PetBotRoleMode = 'owner' | 'vet';
+export type PetBotAssistantMode = 'general' | 'shopping';
 
 export interface PetBotSourceLink {
   title: string;
@@ -61,6 +63,8 @@ export interface PetBotOwnerPetOption {
 
 export interface PetBotContextPayload {
   portalMode: PetBotRoleMode;
+  assistantMode?: PetBotAssistantMode;
+  shoppingContext?: PetBotShoppingContextPayload | null;
   historyAuthorized?: boolean;
   userDisplayName?: string;
   activePet?: {
@@ -184,6 +188,7 @@ export interface PersonalizedGreetingInput {
   context?: PetBotContextPayload | null;
   userDisplayName?: string;
   historyAuthorized?: boolean;
+  assistantMode?: PetBotAssistantMode;
 }
 
 export function buildPersonalizedPetBotGreeting({
@@ -192,9 +197,53 @@ export function buildPersonalizedPetBotGreeting({
   context,
   userDisplayName,
   historyAuthorized,
+  assistantMode,
 }: PersonalizedGreetingInput): string {
   const canReadHistory = historyAuthorized ?? context?.historyAuthorized ?? false;
   const resolvedOwnerName = firstNameOnly(userDisplayName || context?.userDisplayName);
+  const resolvedMode: PetBotAssistantMode = assistantMode || context?.assistantMode || 'general';
+
+  if (resolvedMode === 'shopping') {
+    const shop = context?.shoppingContext;
+    const petName = cleanGreetingName(context?.activePet?.name);
+    const petSpecies = cleanGreetingName(context?.activePet?.species);
+    const storesCount = Number(shop?.totalStores || 0);
+    const availCount = Number(shop?.availableItemsCount || 0);
+    const outCount = Number(shop?.outOfStockItemsCount || 0);
+    const remindersDue = Number(shop?.dueRemindersCount || 0);
+
+    if (language === 'en') {
+      const hello = resolvedOwnerName ? `Hello, ${resolvedOwnerName}!` : 'Hello!';
+      const petPart = petName ? ` for ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
+      const inv = storesCount > 0 ? ` I see ${storesCount} partner store(s) and ${availCount} available item(s)${outCount > 0 ? ` (${outCount} currently out of stock)` : ''}.` : '';
+      return `${hello} I'm Zoovio Shopping AI, your wellness shopping specialist inside Zoovio Market${petPart}.${inv} Ask me for recommendations, stock availability, or repurchase reminders.`;
+    }
+    if (language === 'pt') {
+      const hello = resolvedOwnerName ? `Olá, ${resolvedOwnerName}!` : 'Olá!';
+      const petPart = petName ? ` para ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
+      const inv = storesCount > 0 ? ` Conheço ${storesCount} loja(s) parceira(s) e ${availCount} item(ns) disponível(is)${outCount > 0 ? ` (${outCount} esgotado(s) no momento)` : ''}.` : '';
+      return `${hello} Sou o Zoovio Shopping AI, especialista em compras do Zoovio Market${petPart}.${inv} Como posso ajudar hoje?`;
+    }
+    if (language === 'fr') {
+      const hello = resolvedOwnerName ? `Bonjour ${resolvedOwnerName} !` : 'Bonjour !';
+      const petPart = petName ? ` pour ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
+      const inv = storesCount > 0 ? ` Je connais ${storesCount} boutique(s) partenaire(s) et ${availCount} article(s) disponible(s)${outCount > 0 ? ` (${outCount} en rupture)` : ''}.` : '';
+      return `${hello} Je suis Zoovio Shopping AI, spécialiste shopping dans Zoovio Market${petPart}.${inv} Que recherchez-vous ?`;
+    }
+
+    const hello = resolvedOwnerName ? `¡Hola, ${resolvedOwnerName}!` : '¡Hola!';
+    const petPart = petName ? ` para ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
+    const invParts: string[] = [];
+    if (storesCount > 0) invParts.push(`${storesCount} tiendas y aliados`);
+    if (availCount > 0) invParts.push(`${availCount} opciones disponibles`);
+    if (outCount > 0) invParts.push(`${outCount} agotada(s) por ahora`);
+    if (remindersDue > 0) invParts.push(`${remindersDue} recordatorio(s) de reposición`);
+    const invLine = invParts.length > 0 ? ` Tengo a la vista ${invParts.join(', ')}.` : '';
+    const healthLine = canReadHistory && petName
+      ? ` También tengo en cuenta el perfil autorizado de Zoovio Health de ${petName} para sugerir opciones compatibles.`
+      : ' Activa la autorización de historial si quieres que cruce las compras con alergias o necesidades de Zoovio Health.';
+    return `${hello} Soy Zoovio Shopping AI, tu especialista de compras en Zoovio Market${petPart}.${invLine}${healthLine}`;
+  }
 
   if (roleMode === 'vet') {
     const clinic = context?.vetClinic;
@@ -362,9 +411,59 @@ export interface PetBotQuickPrompt {
 export function getPetBotQuickPrompts(
   roleMode: PetBotRoleMode,
   language: PetBotLanguage,
-  activePetName?: string
+  activePetName?: string,
+  assistantMode: PetBotAssistantMode = 'general'
 ): PetBotQuickPrompt[] {
   const pet = activePetName || 'mi mascota';
+
+  if (assistantMode === 'shopping') {
+    if (language === 'en') {
+      return [
+        {
+          id: 'shop-reco',
+          label: `Best picks for ${pet}`,
+          prompt: `Recommend available products and stores in Zoovio Market suited for ${pet}'s age, species, size, and preferences.`,
+        },
+        {
+          id: 'shop-health',
+          label: 'Zoovio Health compatibility',
+          prompt: `Which available products match ${pet}'s recorded Zoovio Health needs or allergies? Flag anything to avoid.`,
+        },
+        {
+          id: 'shop-stock',
+          label: 'Availability & out of stock',
+          prompt: 'List which products are low stock or currently out of stock and suggest available alternatives.',
+        },
+        {
+          id: 'shop-reorder',
+          label: 'Monthly reorder plan',
+          prompt: `Help me build a smart recurring reorder schedule for food, hygiene, and wellness essentials for ${pet}.`,
+        },
+      ];
+    }
+    return [
+      {
+        id: 'shop-reco',
+        label: `Recomendados para ${pet}`,
+        prompt: `Recomiéndame productos y tiendas disponibles en Zoovio Market según la edad, especie, tamaño y preferencias de ${pet}.`,
+      },
+      {
+        id: 'shop-health',
+        label: 'Compatibilidad con Zoovio Health',
+        prompt: `¿Qué productos disponibles son compatibles con las necesidades y alergias registradas de ${pet} en Zoovio Health? Indícame si debo evitar alguno.`,
+      },
+      {
+        id: 'shop-stock',
+        label: '¿Qué hay disponible o agotado?',
+        prompt: 'Revisa qué productos tienen stock bajo o están agotados ahora en Zoovio Market y dime qué alternativas disponibles me recomiendas.',
+      },
+      {
+        id: 'shop-reorder',
+        label: 'Plan de reposición mensual',
+        prompt: `Ayúdame a organizar recordatorios inteligentes de reposición de alimento, higiene y cuidado para ${pet}.`,
+      },
+    ];
+  }
 
   if (roleMode === 'vet') {
     if (language === 'en') {

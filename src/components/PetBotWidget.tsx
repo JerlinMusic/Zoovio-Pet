@@ -38,6 +38,7 @@ import {
   type PetBotRoleMode,
   type PetBotTriageLevel,
 } from '../lib/petbot';
+import type { PetBotShoppingContextPayload } from '../lib/zoovioMarketAi';
 import type { TreatmentReminderCategory } from '../types/zoovioPet';
 
 interface PetBotWidgetProps {
@@ -57,6 +58,8 @@ interface PetBotWidgetProps {
   onVetToolsHostChange?: (element: HTMLDivElement | null) => void;
   localToolsOnly?: boolean;
   userDisplayName?: string;
+  shoppingMode?: boolean;
+  shoppingContext?: PetBotShoppingContextPayload | null;
 }
 
 type WidgetViewState = 'closed' | 'minimized' | 'open';
@@ -261,7 +264,11 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   onVetToolsHostChange,
   localToolsOnly = false,
   userDisplayName,
+  shoppingMode = false,
+  shoppingContext = null,
 }) => {
+  const isShoppingAi = portalMode === 'owner' && shoppingMode;
+  const activeAssistantMode = isShoppingAi ? 'shopping' : 'general';
   const [viewState, setViewState] = useState<WidgetViewState>('closed');
   const [vetTab, setVetTab] = useState<'tools' | 'general'>('tools');
   const vetToolsEnabled = portalMode === 'vet' && Boolean(onVetToolsHostChange);
@@ -377,14 +384,16 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const welcomeText = buildPersonalizedPetBotGreeting({
     roleMode: portalMode,
     language,
-    context: petPassContext,
+    context: isShoppingAi ? { ...petPassContext, assistantMode: 'shopping', shoppingContext } : petPassContext,
     userDisplayName,
     historyAuthorized,
+    assistantMode: activeAssistantMode,
   });
   const quickPrompts = getPetBotQuickPrompts(
     portalMode,
     language,
-    petPassContext.activePet?.name
+    petPassContext.activePet?.name,
+    activeAssistantMode
   );
 
   useEffect(() => {
@@ -464,9 +473,16 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         portalMode === 'vet'
           ? { portalMode: 'vet', vetClinic: null, historyAuthorized: true }
           : historyAuthorized
-          ? { ...petPassContext, historyAuthorized: true }
+          ? {
+              ...petPassContext,
+              assistantMode: activeAssistantMode,
+              shoppingContext: isShoppingAi ? shoppingContext : null,
+              historyAuthorized: true,
+            }
           : {
               portalMode: 'owner',
+              assistantMode: activeAssistantMode,
+              shoppingContext: isShoppingAi ? shoppingContext : null,
               historyAuthorized: false,
               activePet: null,
               otherPets: [],
@@ -479,6 +495,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         headers,
         body: JSON.stringify({
           portalMode,
+          assistantMode: activeAssistantMode,
           language,
           useSearchGrounding,
           petPassContext: outboundContext,
@@ -717,11 +734,15 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   };
 
   const scopeSummaryText =
-    portalMode === 'vet'
+    isShoppingAi
+      ? `Zoovio Market · ${shoppingContext?.totalStores || 0} tiendas · ${shoppingContext?.availableItemsCount || 0} disponibles`
+      : portalMode === 'vet'
       ? `Clínica: ${petPassContext.vetClinic?.name || 'Portal Veterinario'}`
       : `Mascota activa: ${petPassContext.activePet?.name || 'Zoovio Pet'}${
           petPassContext.activePet?.species ? ` · ${petPassContext.activePet.species}` : ''
         }`;
+  const botDisplayName = isShoppingAi ? 'Zoovio Shopping AI' : 'PetBot IA';
+  const launcherLabel = isShoppingAi ? 'Abrir Zoovio Shopping AI' : labels.openLabel;
 
   return (
     <div className="petbot-root" data-petbot-transition="true">
@@ -740,16 +761,16 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
           ref={launcherBtnRef}
           type="button"
           className="petbot-launcher-btn"
-          aria-label={labels.openLabel}
+          aria-label={launcherLabel}
           aria-hidden={viewState !== 'closed' || undefined}
           aria-expanded={viewState === 'open'}
           aria-controls={hasOpened ? panelId : undefined}
           inert={viewState !== 'closed'}
-          title={labels.openLabel}
+          title={launcherLabel}
           onClick={() => setViewState('open')}
         >
           <PetBotRobotDogIcon size={26} />
-          <span aria-hidden="true">PetBot</span>
+          <span aria-hidden="true">{isShoppingAi ? 'Shopping AI' : 'PetBot'}</span>
         </button>
         {viewState === 'minimized' && (
           <div className="petbot-minimized-bar" role="region" aria-label="PetBot minimizado">
@@ -795,10 +816,14 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               <div>
                 <div className="petbot-header-title-row">
                   <h2 ref={headingRef} tabIndex={-1} id={titleId} className="petbot-title">
-                    PetBot IA
+                    {botDisplayName}
                   </h2>
                   <span className="petbot-role-tag">
-                    {portalMode === 'vet' ? labels.vetRoleBadge : labels.ownerRoleBadge}
+                    {isShoppingAi
+                      ? 'Especialista de compras'
+                      : portalMode === 'vet'
+                      ? labels.vetRoleBadge
+                      : labels.ownerRoleBadge}
                   </span>
                 </div>
                 <p id={subtitleId} className="petbot-subtitle">
@@ -1471,7 +1496,11 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               <article className="petbot-msg petbot-msg-model petbot-msg-loading">
                 <div className="petbot-loading-row">
                   <Loader2 size={16} className="petbot-spin" aria-hidden="true" />
-                  <span>{labels.sendingLabel}</span>
+                  <span>
+                    {isShoppingAi
+                      ? 'Zoovio Shopping AI está revisando el catálogo y disponibilidad…'
+                      : labels.sendingLabel}
+                  </span>
                 </div>
               </article>
             ) : null}
@@ -1521,7 +1550,13 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 rows={1}
                 maxLength={2500}
                 aria-label="Escribe tu mensaje para PetBot"
-                placeholder={portalMode === 'vet' ? labels.placeholderVet : labels.placeholderOwner}
+                placeholder={
+                  isShoppingAi
+                    ? 'Pregunta por productos, disponibilidad, tiendas o reposición…'
+                    : portalMode === 'vet'
+                    ? labels.placeholderVet
+                    : labels.placeholderOwner
+                }
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleComposerKeyDown}
