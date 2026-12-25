@@ -1,11 +1,23 @@
 import type {
   MarketAuditLogRecord,
+  MarketCartQuote,
+  MarketCartRecord,
   MarketCategoryRecord,
+  MarketOrderRecord,
+  MarketPaymentRecord,
   MarketProductRecord,
+  MarketPromotionRecord,
   MarketProviderPublic,
   MarketProviderRecord,
   MarketServiceRecord,
+  MarketShipmentRecord,
 } from './types.ts';
+
+export interface MarketOrderBundle {
+  order: MarketOrderRecord;
+  suborders: MarketOrderRecord[];
+  shipments: MarketShipmentRecord[];
+}
 
 export interface MarketApiOptions {
   getIdToken?: () => Promise<string | undefined | null>;
@@ -304,4 +316,150 @@ export async function fetchAdminMarketAuditLogs(getIdToken: MarketApiOptions['ge
     await fetch('/api/market/admin/audit-logs', { headers: await authHeaders(getIdToken, false) })
   );
   return data.logs || [];
+}
+
+export async function fetchMarketCart(getIdToken: MarketApiOptions['getIdToken']): Promise<{
+  cart: MarketCartRecord;
+  quote: MarketCartQuote | null;
+  quoteError: string;
+}> {
+  return parseJson(await fetch('/api/market/cart', { headers: await authHeaders(getIdToken, false) }));
+}
+
+export async function addMarketCartItem(
+  getIdToken: MarketApiOptions['getIdToken'],
+  productId: string,
+  quantity = 1
+): Promise<{ cart: MarketCartRecord; quote: MarketCartQuote | null }> {
+  return parseJson(
+    await fetch('/api/market/cart/items', {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ productId, quantity }),
+    })
+  );
+}
+
+export async function updateMarketCartItem(
+  getIdToken: MarketApiOptions['getIdToken'],
+  productId: string,
+  quantity: number
+): Promise<{ cart: MarketCartRecord; quote: MarketCartQuote | null }> {
+  return parseJson(
+    await fetch(`/api/market/cart/items/${encodeURIComponent(productId)}`, {
+      method: 'PATCH',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ quantity }),
+    })
+  );
+}
+
+export async function applyMarketCoupon(
+  getIdToken: MarketApiOptions['getIdToken'],
+  couponCode: string
+): Promise<{ cart: MarketCartRecord; quote: MarketCartQuote }> {
+  return parseJson(
+    await fetch('/api/market/cart/coupon', {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ couponCode }),
+    })
+  );
+}
+
+export async function checkoutMarketCart(
+  getIdToken: MarketApiOptions['getIdToken'],
+  payload: Record<string, unknown>
+): Promise<MarketOrderBundle & { quote: MarketCartQuote; replayed: boolean }> {
+  return parseJson(
+    await fetch('/api/market/checkout', {
+      method: 'POST',
+      headers: {
+        ...(await authHeaders(getIdToken)),
+        'Idempotency-Key': String(payload.idempotencyKey || ''),
+      },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function fetchBuyerMarketOrders(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketOrderBundle[]> {
+  const data = await parseJson<{ orders: MarketOrderBundle[] }>(
+    await fetch('/api/market/orders', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.orders || [];
+}
+
+export async function cancelBuyerMarketOrder(
+  getIdToken: MarketApiOptions['getIdToken'],
+  orderId: string
+): Promise<void> {
+  await parseJson(
+    await fetch(`/api/market/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({}),
+    })
+  );
+}
+
+export async function initMarketPayment(
+  getIdToken: MarketApiOptions['getIdToken'],
+  orderId: string,
+  amountCop: number
+): Promise<{
+  payment: MarketPaymentRecord;
+  checkout: { status: string; mode: string; message: string; checkoutUrl: string; requiredEnv: string[] };
+}> {
+  return parseJson(
+    await fetch('/api/market/payments/init', {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ orderId, amountCop }),
+    })
+  );
+}
+
+export async function fetchProviderMarketOrders(getIdToken: MarketApiOptions['getIdToken']): Promise<{
+  suborders: MarketOrderRecord[];
+  shipments: MarketShipmentRecord[];
+  stats: { ordersCount: number; paidCount: number; merchandiseCop: number; commissionCop: number; payoutCop: number; pendingCount: number };
+}> {
+  return parseJson(await fetch('/api/market/provider/orders', { headers: await authHeaders(getIdToken, false) }));
+}
+
+export async function updateProviderSuborder(
+  getIdToken: MarketApiOptions['getIdToken'],
+  suborderId: string,
+  payload: { status: string; carrier?: string; trackingCode?: string }
+): Promise<void> {
+  await parseJson(
+    await fetch(`/api/market/provider/orders/${encodeURIComponent(suborderId)}`, {
+      method: 'PATCH',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function fetchAdminMarketOrders(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketOrderRecord[]> {
+  const data = await parseJson<{ orders: MarketOrderRecord[] }>(
+    await fetch('/api/market/admin/orders', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.orders || [];
+}
+
+export async function fetchAdminMarketPayments(getIdToken: MarketApiOptions['getIdToken']): Promise<{
+  payments: MarketPaymentRecord[];
+  settlements: Array<Record<string, unknown>>;
+  gateway: { provider: string; configured: boolean; requiredEnv: string[] };
+}> {
+  return parseJson(await fetch('/api/market/admin/payments', { headers: await authHeaders(getIdToken, false) }));
+}
+
+export async function fetchAdminMarketPromotions(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketPromotionRecord[]> {
+  const data = await parseJson<{ promotions: MarketPromotionRecord[] }>(
+    await fetch('/api/market/admin/promotions', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.promotions || [];
 }

@@ -1,7 +1,24 @@
 import fs from 'node:fs';
+import type { DocumentReference, Transaction } from 'firebase-admin/firestore';
 import { getAdminFirestore, getAdminStorageBucket } from '../lib/firebaseAdmin.ts';
-import { MARKET_COLLECTIONS, type MarketAuditLogRecord, type MarketCategoryRecord, type MarketInventoryRecord, type MarketProductRecord, type MarketProviderRecord, type MarketServiceRecord } from './types.ts';
-import { createMemoryMarketStore, type MarketStore } from './store.ts';
+import {
+  MARKET_COLLECTIONS,
+  type MarketAuditLogRecord,
+  type MarketCartRecord,
+  type MarketCategoryRecord,
+  type MarketIdempotencyRecord,
+  type MarketInventoryMutation,
+  type MarketInventoryRecord,
+  type MarketOrderLineRecord,
+  type MarketOrderRecord,
+  type MarketPaymentRecord,
+  type MarketProductRecord,
+  type MarketPromotionRecord,
+  type MarketProviderRecord,
+  type MarketServiceRecord,
+  type MarketShipmentRecord,
+} from './types.ts';
+import { createMemoryMarketStore, type MarketCheckoutWrite, type MarketStore } from './store.ts';
 
 function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
@@ -121,6 +138,175 @@ function mapAudit(id: string, data: Record<string, unknown>): MarketAuditLogReco
   };
 }
 
+function mapCart(id: string, data: Record<string, unknown>): MarketCartRecord {
+  const items = Array.isArray(data.items)
+    ? data.items
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => ({
+          productId: asString(item.productId),
+          providerId: asString(item.providerId),
+          quantity: asNumber(item.quantity),
+        }))
+    : [];
+  return {
+    id,
+    buyerUid: asString(data.buyerUid, id),
+    items,
+    couponCode: asString(data.couponCode),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapPromotion(id: string, data: Record<string, unknown>): MarketPromotionRecord {
+  return {
+    id,
+    code: asString(data.code),
+    type: asString(data.type, 'percent') === 'fixed' ? 'fixed' : 'percent',
+    value: asNumber(data.value),
+    minSubtotalCop: asNumber(data.minSubtotalCop),
+    providerId: asString(data.providerId),
+    active: asBoolean(data.active, true),
+    startsAtIso: asString(data.startsAtIso),
+    endsAtIso: asString(data.endsAtIso),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapLines(value: unknown): MarketOrderLineRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item) => ({
+      productId: asString(item.productId),
+      providerId: asString(item.providerId),
+      name: asString(item.name),
+      brand: asString(item.brand),
+      quantity: asNumber(item.quantity),
+      unitPriceCop: asNumber(item.unitPriceCop),
+      lineTotalCop: asNumber(item.lineTotalCop),
+    }));
+}
+
+function mapOrder(id: string, data: Record<string, unknown>): MarketOrderRecord {
+  return {
+    id,
+    kind: (asString(data.kind, 'parent') as MarketOrderRecord['kind']),
+    buyerUid: asString(data.buyerUid),
+    providerId: asString(data.providerId),
+    parentOrderId: asString(data.parentOrderId),
+    idempotencyKey: asString(data.idempotencyKey),
+    status: asString(data.status, 'pendiente_pago') as MarketOrderRecord['status'],
+    items: mapLines(data.items),
+    suborderIds: asStringArray(data.suborderIds),
+    couponCode: asString(data.couponCode),
+    merchandiseSubtotalCop: asNumber(data.merchandiseSubtotalCop),
+    discountCop: asNumber(data.discountCop),
+    shippingCop: asNumber(data.shippingCop),
+    totalCop: asNumber(data.totalCop),
+    commissionBps: asNumber(data.commissionBps),
+    commissionCop: asNumber(data.commissionCop),
+    providerPayoutCop: asNumber(data.providerPayoutCop),
+    paymentId: asString(data.paymentId),
+    paymentStatus: asString(data.paymentStatus) as MarketOrderRecord['paymentStatus'],
+    shippingAddress: asString(data.shippingAddress),
+    shippingCity: asString(data.shippingCity),
+    shippingPhone: asString(data.shippingPhone),
+    expiresAtIso: asString(data.expiresAtIso),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapShipment(id: string, data: Record<string, unknown>): MarketShipmentRecord {
+  return {
+    id,
+    orderId: asString(data.orderId),
+    suborderId: asString(data.suborderId),
+    buyerUid: asString(data.buyerUid),
+    providerId: asString(data.providerId),
+    status: asString(data.status, 'pendiente') as MarketShipmentRecord['status'],
+    carrier: asString(data.carrier),
+    trackingCode: asString(data.trackingCode),
+    shippingAddress: asString(data.shippingAddress),
+    shippingCity: asString(data.shippingCity),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapPayment(id: string, data: Record<string, unknown>): MarketPaymentRecord {
+  return {
+    id,
+    orderId: asString(data.orderId),
+    buyerUid: asString(data.buyerUid),
+    provider: 'wompi',
+    status: asString(data.status, 'pendiente') as MarketPaymentRecord['status'],
+    amountCop: asNumber(data.amountCop),
+    amountInCents: asNumber(data.amountInCents),
+    currency: 'COP',
+    reference: asString(data.reference),
+    transactionId: asString(data.transactionId),
+    eventId: asString(data.eventId),
+    checkoutUrl: asString(data.checkoutUrl),
+    integritySignature: asString(data.integritySignature),
+    refundStatus: asString(data.refundStatus) as MarketPaymentRecord['refundStatus'],
+    refundAmountCop: asNumber(data.refundAmountCop),
+    settlementStatus: (asString(data.settlementStatus, 'pendiente') as MarketPaymentRecord['settlementStatus']),
+    rawStatus: asString(data.rawStatus),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapIdempotency(id: string, data: Record<string, unknown>): MarketIdempotencyRecord {
+  return {
+    id,
+    kind: 'idempotency',
+    buyerUid: asString(data.buyerUid),
+    idempotencyKey: asString(data.idempotencyKey),
+    orderId: asString(data.orderId),
+    createdAtIso: asString(data.createdAtIso),
+  };
+}
+
+async function reserveInTransaction(
+  tx: Transaction,
+  mutations: MarketInventoryMutation[]
+): Promise<void> {
+  const db = getAdminFirestore();
+  const loaded: Array<{ mutation: MarketInventoryMutation; ref: DocumentReference; current: MarketInventoryRecord | null; productStock: number; providerId: string }> = [];
+  for (const mutation of mutations) {
+    const ref = db.collection(MARKET_COLLECTIONS.inventory).doc(mutation.productId);
+    const snap = await tx.get(ref);
+    const productSnap = await tx.get(db.collection(MARKET_COLLECTIONS.products).doc(mutation.productId));
+    const product = productSnap.exists ? mapProduct(productSnap.id, (productSnap.data() || {}) as Record<string, unknown>) : null;
+    loaded.push({
+      mutation,
+      ref,
+      current: snap.exists ? mapInventory(snap.id, (snap.data() || {}) as Record<string, unknown>) : null,
+      productStock: product?.stock ?? 0,
+      providerId: product?.providerId || '',
+    });
+  }
+  const stamp = new Date().toISOString();
+  for (const item of loaded) {
+    const stock = item.current?.stock ?? item.productStock;
+    const reserved = item.current?.reservedStock ?? 0;
+    if (item.mutation.quantity < 1 || stock - reserved < item.mutation.quantity) {
+      throw new Error('No hay existencias suficientes para completar la reserva.');
+    }
+    tx.set(item.ref, {
+      id: item.mutation.productId,
+      providerId: item.current?.providerId || item.providerId,
+      productId: item.mutation.productId,
+      stock,
+      reservedStock: reserved + item.mutation.quantity,
+      updatedAtIso: stamp,
+    });
+  }
+}
+
 export function createFirestoreMarketStore(): MarketStore {
   const db = () => getAdminFirestore();
 
@@ -195,6 +381,225 @@ export function createFirestoreMarketStore(): MarketStore {
         .map((doc) => mapAudit(doc.id, doc.data() as Record<string, unknown>))
         .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
     },
+    async getCart(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.carts).doc(buyerUid).get();
+      return snap.exists ? mapCart(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertCart(cart) {
+      await db().collection(MARKET_COLLECTIONS.carts).doc(cart.buyerUid).set(cart);
+    },
+    async listPromotions() {
+      const snap = await db().collection(MARKET_COLLECTIONS.promotions).limit(100).get();
+      return snap.docs.map((doc) => mapPromotion(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getPromotion(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.promotions).doc(id).get();
+      return snap.exists ? mapPromotion(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertPromotion(promotion) {
+      await db().collection(MARKET_COLLECTIONS.promotions).doc(promotion.id).set(promotion);
+    },
+    async getOrder(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.orders).doc(id).get();
+      if (!snap.exists) return null;
+      const data = (snap.data() || {}) as Record<string, unknown>;
+      if (asString(data.kind) === 'idempotency') return null;
+      return mapOrder(snap.id, data);
+    },
+    async upsertOrder(order) {
+      await db().collection(MARKET_COLLECTIONS.orders).doc(order.id).set(order);
+    },
+    async listParentOrdersByBuyer(buyerUid) {
+      const snap = await db()
+        .collection(MARKET_COLLECTIONS.orders)
+        .where('kind', '==', 'parent')
+        .where('buyerUid', '==', buyerUid)
+        .limit(100)
+        .get();
+      return snap.docs
+        .map((doc) => mapOrder(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async listSubordersByProvider(providerId) {
+      const snap = await db()
+        .collection(MARKET_COLLECTIONS.orders)
+        .where('kind', '==', 'suborder')
+        .where('providerId', '==', providerId)
+        .limit(200)
+        .get();
+      return snap.docs
+        .map((doc) => mapOrder(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async listParentOrders() {
+      const snap = await db().collection(MARKET_COLLECTIONS.orders).where('kind', '==', 'parent').limit(300).get();
+      return snap.docs
+        .map((doc) => mapOrder(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async listExpiredPendingOrders(nowIso) {
+      const snap = await db()
+        .collection(MARKET_COLLECTIONS.orders)
+        .where('kind', '==', 'parent')
+        .where('status', '==', 'pendiente_pago')
+        .limit(200)
+        .get();
+      return snap.docs
+        .map((doc) => mapOrder(doc.id, doc.data() as Record<string, unknown>))
+        .filter((order) => order.expiresAtIso && order.expiresAtIso <= nowIso);
+    },
+    async getIdempotency(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.orders).doc(id).get();
+      if (!snap.exists) return null;
+      const data = (snap.data() || {}) as Record<string, unknown>;
+      if (asString(data.kind) !== 'idempotency') return null;
+      return mapIdempotency(snap.id, data);
+    },
+    async getShipment(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.shipments).doc(id).get();
+      return snap.exists ? mapShipment(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertShipment(shipment) {
+      await db().collection(MARKET_COLLECTIONS.shipments).doc(shipment.id).set(shipment);
+    },
+    async listShipmentsByProvider(providerId) {
+      const snap = await db().collection(MARKET_COLLECTIONS.shipments).where('providerId', '==', providerId).limit(200).get();
+      return snap.docs.map((doc) => mapShipment(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listShipmentsByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.shipments).where('buyerUid', '==', buyerUid).limit(200).get();
+      return snap.docs.map((doc) => mapShipment(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listShipmentsByOrder(orderId) {
+      const snap = await db().collection(MARKET_COLLECTIONS.shipments).where('orderId', '==', orderId).limit(50).get();
+      return snap.docs.map((doc) => mapShipment(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getPayment(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.payments).doc(id).get();
+      return snap.exists ? mapPayment(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertPayment(payment) {
+      await db().collection(MARKET_COLLECTIONS.payments).doc(payment.id).set(payment);
+    },
+    async listPayments() {
+      const snap = await db().collection(MARKET_COLLECTIONS.payments).limit(300).get();
+      return snap.docs
+        .filter((doc) => asString((doc.data() as Record<string, unknown>).kind) !== 'event')
+        .map((doc) => mapPayment(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+    },
+    async getPaymentByOrder(orderId) {
+      const snap = await db().collection(MARKET_COLLECTIONS.payments).where('orderId', '==', orderId).limit(1).get();
+      const doc = snap.docs[0];
+      return doc ? mapPayment(doc.id, doc.data() as Record<string, unknown>) : null;
+    },
+    async getPaymentByReference(reference) {
+      const snap = await db().collection(MARKET_COLLECTIONS.payments).where('reference', '==', reference).limit(1).get();
+      const doc = snap.docs[0];
+      return doc ? mapPayment(doc.id, doc.data() as Record<string, unknown>) : null;
+    },
+    async getPaymentByTransactionId(transactionId) {
+      if (!transactionId) return null;
+      const snap = await db().collection(MARKET_COLLECTIONS.payments).where('transactionId', '==', transactionId).limit(1).get();
+      const doc = snap.docs[0];
+      return doc ? mapPayment(doc.id, doc.data() as Record<string, unknown>) : null;
+    },
+    async hasProcessedPaymentEvent(eventId) {
+      const snap = await db().collection(MARKET_COLLECTIONS.payments).doc(`evt_${eventId}`.slice(0, 128)).get();
+      return snap.exists;
+    },
+    async markPaymentEventProcessed(eventId, paymentId) {
+      await db().collection(MARKET_COLLECTIONS.payments).doc(`evt_${eventId}`.slice(0, 128)).set({
+        kind: 'event',
+        eventId,
+        paymentId,
+        createdAtIso: new Date().toISOString(),
+      });
+    },
+    async reserveInventory(mutations) {
+      try {
+        await db().runTransaction(async (tx) => {
+          await reserveInTransaction(tx, mutations);
+        });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : 'No hay existencias suficientes para completar la reserva.' };
+      }
+    },
+    async releaseInventory(mutations) {
+      await db().runTransaction(async (tx) => {
+        const stamp = new Date().toISOString();
+        for (const mutation of mutations) {
+          const ref = db().collection(MARKET_COLLECTIONS.inventory).doc(mutation.productId);
+          const snap = await tx.get(ref);
+          if (!snap.exists) continue;
+          const current = mapInventory(snap.id, (snap.data() || {}) as Record<string, unknown>);
+          tx.set(ref, {
+            ...current,
+            reservedStock: Math.max(0, current.reservedStock - mutation.quantity),
+            updatedAtIso: stamp,
+          });
+        }
+      });
+    },
+    async commitInventory(mutations) {
+      await db().runTransaction(async (tx) => {
+        const stamp = new Date().toISOString();
+        for (const mutation of mutations) {
+          const inventoryRef = db().collection(MARKET_COLLECTIONS.inventory).doc(mutation.productId);
+          const productRef = db().collection(MARKET_COLLECTIONS.products).doc(mutation.productId);
+          const inventorySnap = await tx.get(inventoryRef);
+          const productSnap = await tx.get(productRef);
+          if (!inventorySnap.exists) continue;
+          const current = mapInventory(inventorySnap.id, (inventorySnap.data() || {}) as Record<string, unknown>);
+          const nextStock = Math.max(0, current.stock - mutation.quantity);
+          tx.set(inventoryRef, {
+            ...current,
+            stock: nextStock,
+            reservedStock: Math.max(0, current.reservedStock - mutation.quantity),
+            updatedAtIso: stamp,
+          });
+          if (productSnap.exists) {
+            tx.set(productRef, { ...(productSnap.data() || {}), stock: nextStock, updatedAtIso: stamp }, { merge: true });
+          }
+        }
+      });
+    },
+    async createCheckoutAtomically(write: MarketCheckoutWrite) {
+      try {
+        await db().runTransaction(async (tx) => {
+          const idemRef = db().collection(MARKET_COLLECTIONS.orders).doc(write.idempotency.id);
+          const idemSnap = await tx.get(idemRef);
+          if (idemSnap.exists) {
+            const existing = mapIdempotency(idemSnap.id, (idemSnap.data() || {}) as Record<string, unknown>);
+            const error = new Error('IDEMPOTENT_REPLAY') as Error & { existingOrderId?: string };
+            error.existingOrderId = existing.orderId;
+            throw error;
+          }
+          await reserveInTransaction(tx, write.reservations);
+          tx.set(db().collection(MARKET_COLLECTIONS.orders).doc(write.order.id), write.order);
+          for (const suborder of write.suborders) {
+            tx.set(db().collection(MARKET_COLLECTIONS.orders).doc(suborder.id), suborder);
+          }
+          for (const shipment of write.shipments) {
+            tx.set(db().collection(MARKET_COLLECTIONS.shipments).doc(shipment.id), shipment);
+          }
+          tx.set(db().collection(MARKET_COLLECTIONS.carts).doc(write.cart.buyerUid), write.cart);
+          tx.set(idemRef, write.idempotency);
+        });
+        return { ok: true };
+      } catch (error) {
+        const existingOrderId =
+          error && typeof error === 'object' && 'existingOrderId' in error
+            ? String((error as { existingOrderId?: string }).existingOrderId || '')
+            : undefined;
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : 'No se pudo crear el pedido.',
+          existingOrderId,
+        };
+      }
+    },
     async saveMedia(path, buffer, contentType) {
       await getAdminStorageBucket().file(path).save(buffer, {
         resumable: false,
@@ -227,7 +632,7 @@ export function createRuntimeMarketStore(): MarketStore {
     mode: 'memory',
     reason: 'Admin Firestore credentials are not configured in this environment',
   }));
-  return createMemoryMarketStore(true);
+  return createMemoryMarketStore(true, true);
 }
 
 export async function isMarketAdminAccount(uid: string, email: string | undefined, emailVerified: boolean): Promise<boolean> {

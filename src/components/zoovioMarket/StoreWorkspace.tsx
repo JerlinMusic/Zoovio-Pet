@@ -7,13 +7,16 @@ import {
   fetchMarketCategories,
   fetchMyMarketProvider,
   fetchProviderProducts,
+  fetchProviderMarketOrders,
   fetchProviderServices,
   setProviderProductPublication,
   setProviderServicePublication,
   updateMyMarketProvider,
   updateProviderProduct,
   updateProviderService,
+  updateProviderSuborder,
 } from '../../market/marketApi.ts';
+import type { MarketOrderRecord, MarketShipmentRecord } from '../../market/types.ts';
 import {
   MARKET_PROVIDER_STATUS_LABELS,
   MARKET_PUBLICATION_STATUS_LABELS,
@@ -55,7 +58,10 @@ const emptyStore = {
 };
 
 export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLabel, getIdToken, onSignOut, demo = false }) => {
-  const [tab, setTab] = useState<'tienda' | 'catalogo' | 'servicios' | 'market'>('tienda');
+  const [tab, setTab] = useState<'tienda' | 'catalogo' | 'servicios' | 'pedidos' | 'ventas' | 'market'>('tienda');
+  const [suborders, setSuborders] = useState<MarketOrderRecord[]>([]);
+  const [shipments, setShipments] = useState<MarketShipmentRecord[]>([]);
+  const [salesStats, setSalesStats] = useState({ ordersCount: 0, paidCount: 0, merchandiseCop: 0, commissionCop: 0, payoutCop: 0, pendingCount: 0 });
   const [provider, setProvider] = useState<MarketProviderRecord | null>(null);
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
   const [services, setServices] = useState<MarketServiceRecord[]>([]);
@@ -170,6 +176,52 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
           updatedAtIso: '',
         },
       ]);
+      setSuborders([
+        {
+          id: 'demo-sub-1',
+          kind: 'suborder',
+          buyerUid: 'owner-demo',
+          providerId: 'demo-store',
+          parentOrderId: 'demo-ord-1',
+          idempotencyKey: '',
+          status: 'pagado',
+          items: [{ productId: 'demo-prd-1', providerId: 'demo-store', name: 'Croquetas adultas', brand: 'NutriPatas', quantity: 1, unitPriceCop: 89000, lineTotalCop: 89000 }],
+          suborderIds: [],
+          couponCode: '',
+          merchandiseSubtotalCop: 89000,
+          discountCop: 0,
+          shippingCop: 8900,
+          totalCop: 97900,
+          commissionBps: 1000,
+          commissionCop: 8900,
+          providerPayoutCop: 89000,
+          paymentId: 'demo-pay-1',
+          paymentStatus: 'aprobado',
+          shippingAddress: 'Calle 10 # 20-30',
+          shippingCity: 'Bogotá',
+          shippingPhone: '3001234567',
+          expiresAtIso: '',
+          createdAtIso: '2026-12-20T00:00:00.000Z',
+          updatedAtIso: '2026-12-20T00:00:00.000Z',
+        },
+      ]);
+      setShipments([
+        {
+          id: 'demo-shp-1',
+          orderId: 'demo-ord-1',
+          suborderId: 'demo-sub-1',
+          buyerUid: 'owner-demo',
+          providerId: 'demo-store',
+          status: 'pendiente',
+          carrier: '',
+          trackingCode: '',
+          shippingAddress: 'Calle 10 # 20-30',
+          shippingCity: 'Bogotá',
+          createdAtIso: '2026-12-20T00:00:00.000Z',
+          updatedAtIso: '2026-12-20T00:00:00.000Z',
+        },
+      ]);
+      setSalesStats({ ordersCount: 1, paidCount: 1, merchandiseCop: 89000, commissionCop: 8900, payoutCop: 89000, pendingCount: 0 });
       setServices([
         {
           id: 'demo-svc-1',
@@ -213,12 +265,16 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
       });
     }
     if (nextProvider?.status === 'aprobado') {
-      const [nextProducts, nextServices] = await Promise.all([
+      const [nextProducts, nextServices, nextOrders] = await Promise.all([
         fetchProviderProducts(getIdToken),
         fetchProviderServices(getIdToken),
+        fetchProviderMarketOrders(getIdToken).catch(() => ({ suborders: [], shipments: [], stats: { ordersCount: 0, paidCount: 0, merchandiseCop: 0, commissionCop: 0, payoutCop: 0, pendingCount: 0 } })),
       ]);
       setProducts(nextProducts);
       setServices(nextServices);
+      setSuborders(nextOrders.suborders);
+      setShipments(nextOrders.shipments);
+      setSalesStats(nextOrders.stats);
     } else {
       setProducts([]);
       setServices([]);
@@ -310,6 +366,8 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
           ['tienda', 'Mi tienda'],
           ['catalogo', 'Catálogo'],
           ['servicios', 'Servicios'],
+          ['pedidos', 'Pedidos'],
+          ['ventas', 'Ventas'],
           ['market', 'Market'],
         ] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`zml-chip ${tab === id ? 'is-active' : ''}`} onClick={() => setTab(id)}>
@@ -478,7 +536,68 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
         </section>
       ) : null}
 
-      {tab === 'market' ? <MarketLivePublicStore userUid={userUid} /> : null}
+      {tab === 'pedidos' ? (
+        <section className="zml-panel">
+          <h2>Pedidos y envíos de tu tienda</h2>
+          <p className="zml-muted">Solo ves subpedidos y envíos de tu comercio. Los pedidos de otros proveedores permanecen aislados.</p>
+          {suborders.length === 0 ? <p>Aún no hay subpedidos para esta tienda.</p> : (
+            <table className="zml-table">
+              <thead><tr><th>Subpedido</th><th>Estado</th><th>Total</th><th>Envío</th><th>Acciones</th></tr></thead>
+              <tbody>
+                {suborders.map((suborder) => {
+                  const shipment = shipments.find((item) => item.suborderId === suborder.id);
+                  return (
+                    <tr key={suborder.id}>
+                      <td>{suborder.id}<br /><span className="zml-muted">{suborder.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</span></td>
+                      <td>{suborder.status}</td>
+                      <td>{formatMarketCop(suborder.totalCop)}</td>
+                      <td>{shipment?.status || 'pendiente'} {shipment?.trackingCode ? `· ${shipment.trackingCode}` : ''}</td>
+                      <td className="zml-actions">
+                        {(['preparando', 'enviado', 'entregado'] as const).map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            className="pp-btn alt"
+                            onClick={async () => {
+                              if (demo) {
+                                setSuborders((current) => current.map((item) => (item.id === suborder.id ? { ...item, status } : item)));
+                                setShipments((current) => current.map((item) => (item.suborderId === suborder.id ? { ...item, status: status === 'preparando' ? 'preparando' : status } : item)));
+                                return;
+                              }
+                              try {
+                                await updateProviderSuborder(getIdToken, suborder.id, { status, carrier: 'Transportadora aliada', trackingCode: `ZV${Date.now().toString().slice(-6)}` });
+                                await reload();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'No se pudo actualizar el subpedido.');
+                              }
+                            }}
+                          >
+                            {status}
+                          </button>
+                        ))}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ) : null}
+
+      {tab === 'ventas' ? (
+        <section className="zml-panel">
+          <h2>Estadísticas básicas de ventas</h2>
+          <p>Subpedidos: {salesStats.ordersCount}</p>
+          <p>Pagados: {salesStats.paidCount}</p>
+          <p>Pendientes de pago: {salesStats.pendingCount}</p>
+          <p>Ventas netas: {formatMarketCop(salesStats.merchandiseCop)}</p>
+          <p>Comisión Zoovio: {formatMarketCop(salesStats.commissionCop)}</p>
+          <p>Liquidación estimada (neto + envío − comisión): {formatMarketCop(salesStats.payoutCop)}</p>
+        </section>
+      ) : null}
+
+      {tab === 'market' ? <MarketLivePublicStore userUid={userUid} getIdToken={demo ? undefined : getIdToken} demoCommerce={demo} /> : null}
     </main>
   );
 };

@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Heart, Search, Store } from 'lucide-react';
 import { formatMarketCop } from '../../market/catalog.ts';
 import { readMarketFavorites, toggleMarketFavorite } from '../../market/favorites.ts';
-import { fetchMarketCategories, fetchMarketProductDetail, fetchMarketProducts } from '../../market/marketApi.ts';
+import { addMarketCartItem, fetchMarketCategories, fetchMarketProductDetail, fetchMarketProducts } from '../../market/marketApi.ts';
+import { MarketLiveCartPanel } from './MarketLiveCartPanel';
 import {
   MARKET_SPECIES_LABELS,
   type MarketCategoryRecord,
@@ -14,10 +15,12 @@ import './zoovio-market-live.css';
 
 interface MarketLivePublicStoreProps {
   userUid?: string;
+  getIdToken?: () => Promise<string | undefined | null>;
+  demoCommerce?: boolean;
   onStatusMessage?: (msg: string) => void;
 }
 
-export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ userUid, onStatusMessage }) => {
+export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ userUid, getIdToken, demoCommerce = false, onStatusMessage }) => {
   const [categories, setCategories] = useState<MarketCategoryRecord[]>([]);
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
   const [providers, setProviders] = useState<MarketProviderPublic[]>([]);
@@ -39,6 +42,14 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [demoItems, setDemoItems] = useState<Array<{ productId: string; quantity: number }>>([]);
+  const addDemoItem = (productId: string) => {
+    setDemoItems((current) => {
+      const existing = current.find((item) => item.productId === productId);
+      if (existing) return current.map((item) => (item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item));
+      return [...current, { productId, quantity: 1 }];
+    });
+  };
 
   const parentCategories = categories.filter((category) => !category.parentId);
   const childCategories = categories.filter((category) => category.parentId === categoryId);
@@ -109,7 +120,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
         <p className="zml-kicker">Zoovio Market · Tienda multivendedor</p>
         <h2 className="zml-title">Catálogo oficial de proveedores y comercios aliados</h2>
         <p className="zml-muted">
-          Solo aparecen productos publicados por proveedores aprobados. El carrito, los pagos y las liquidaciones se habilitarán en la Fase 2.
+          Solo aparecen productos publicados por proveedores aprobados. El carrito es multivendedor, el total se calcula en servidor y el pago queda pendiente hasta la confirmación firmada de la pasarela.
         </p>
       </section>
 
@@ -174,6 +185,16 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
         </div>
       </section>
 
+      <MarketLiveCartPanel
+        getIdToken={getIdToken}
+        demoCommerce={demoCommerce}
+        demoProducts={products.slice(0, 4)}
+        demoProviderNames={Object.fromEntries(providers.map((provider) => [provider.id, provider.commercialName]))}
+        demoItems={demoItems}
+        onDemoAdd={addDemoItem}
+        onStatusMessage={onStatusMessage}
+      />
+
       {featured.length > 0 && !onlyFavorites ? (
         <section className="zml-panel">
           <h3>Productos destacados</h3>
@@ -186,6 +207,19 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                 favorite={favorites.includes(product.id)}
                 onOpen={() => setSelectedId(product.id)}
                 onToggleFavorite={() => setFavorites(toggleMarketFavorite(userUid, product.id))}
+                onAdd={async () => {
+                  if (demoCommerce || !getIdToken) {
+                    addDemoItem(product.id);
+                    onStatusMessage?.(`«${product.name}» se agregó al carrito de demostración.`);
+                    return;
+                  }
+                  try {
+                    await addMarketCartItem(getIdToken, product.id, 1);
+                    onStatusMessage?.(`«${product.name}» se agregó al carrito oficial.`);
+                  } catch (err) {
+                    onStatusMessage?.(err instanceof Error ? err.message : 'No se pudo agregar al carrito.');
+                  }
+                }}
               />
             ))}
           </div>
@@ -211,6 +245,19 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                 favorite={favorites.includes(product.id)}
                 onOpen={() => setSelectedId(product.id)}
                 onToggleFavorite={() => setFavorites(toggleMarketFavorite(userUid, product.id))}
+                onAdd={async () => {
+                  if (demoCommerce || !getIdToken) {
+                    addDemoItem(product.id);
+                    onStatusMessage?.(`«${product.name}» se agregó al carrito de demostración.`);
+                    return;
+                  }
+                  try {
+                    await addMarketCartItem(getIdToken, product.id, 1);
+                    onStatusMessage?.(`«${product.name}» se agregó al carrito oficial.`);
+                  } catch (err) {
+                    onStatusMessage?.(err instanceof Error ? err.message : 'No se pudo agregar al carrito.');
+                  }
+                }}
               />
             ))}
           </div>
@@ -223,6 +270,25 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
             <button type="button" className="pp-btn alt" onClick={() => setSelectedId(null)}>Cerrar ficha</button>
             <button type="button" className="pp-btn" onClick={() => setFavorites(toggleMarketFavorite(userUid, detail.product.id))}>
               {favorites.includes(detail.product.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+            </button>
+            <button
+              type="button"
+              className="pp-btn"
+              onClick={async () => {
+                if (demoCommerce || !getIdToken) {
+                  addDemoItem(detail.product.id);
+                  onStatusMessage?.(`«${detail.product.name}» se agregó al carrito de demostración.`);
+                  return;
+                }
+                try {
+                  await addMarketCartItem(getIdToken, detail.product.id, 1);
+                  onStatusMessage?.(`«${detail.product.name}» se agregó al carrito oficial.`);
+                } catch (err) {
+                  onStatusMessage?.(err instanceof Error ? err.message : 'No se pudo agregar al carrito.');
+                }
+              }}
+            >
+              Agregar al carrito
             </button>
           </div>
           <h3>{detail.product.name}</h3>
@@ -245,6 +311,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                     favorite={favorites.includes(product.id)}
                     onOpen={() => setSelectedId(product.id)}
                     onToggleFavorite={() => setFavorites(toggleMarketFavorite(userUid, product.id))}
+                    onAdd={() => undefined}
                   />
                 ))}
               </div>
@@ -262,6 +329,7 @@ function ProductCard(props: {
   favorite: boolean;
   onOpen: () => void;
   onToggleFavorite: () => void;
+  onAdd: () => void;
 }) {
   return (
     <article className="zml-card">
@@ -277,6 +345,9 @@ function ProductCard(props: {
         <span className="zml-muted">{props.product.stock > 0 ? `${props.product.stock} disponibles` : 'Sin existencias'}</span>
         <div className="zml-actions">
           <button type="button" className="pp-btn" onClick={props.onOpen}>Ver ficha</button>
+          <button type="button" className="pp-btn" onClick={props.onAdd} disabled={props.product.stock <= 0}>
+            {props.product.stock > 0 ? 'Agregar' : 'Agotado'}
+          </button>
           <button type="button" className="pp-btn alt" onClick={props.onToggleFavorite} aria-pressed={props.favorite}>
             <Heart size={14} aria-hidden="true" />
             {props.favorite ? 'Guardado' : 'Favorito'}

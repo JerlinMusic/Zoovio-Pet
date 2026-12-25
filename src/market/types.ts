@@ -113,13 +113,230 @@ export interface MarketInventoryRecord {
 export interface MarketAuditLogRecord {
   id: string;
   actorUid: string;
-  actorRole: 'admin' | 'provider' | 'system';
+  actorRole: 'admin' | 'provider' | 'buyer' | 'system';
   action: string;
   targetType: string;
   targetId: string;
   details: string;
   createdAtIso: string;
 }
+
+export const MARKET_ORDER_STATUSES = [
+  'pendiente_pago',
+  'pagado',
+  'cancelado',
+  'expirado',
+  'en_preparacion',
+  'parcialmente_enviado',
+  'completado',
+] as const;
+export type MarketOrderStatus = (typeof MARKET_ORDER_STATUSES)[number];
+
+export const MARKET_SUBORDER_STATUSES = [
+  'pendiente_pago',
+  'pagado',
+  'preparando',
+  'enviado',
+  'entregado',
+  'cancelado',
+] as const;
+export type MarketSuborderStatus = (typeof MARKET_SUBORDER_STATUSES)[number];
+
+export const MARKET_PAYMENT_STATUSES = [
+  'pendiente_configuracion',
+  'iniciado',
+  'pendiente',
+  'aprobado',
+  'rechazado',
+  'reembolsado',
+  'error',
+] as const;
+export type MarketPaymentStatus = (typeof MARKET_PAYMENT_STATUSES)[number];
+
+export const MARKET_SHIPMENT_STATUSES = [
+  'pendiente',
+  'preparando',
+  'enviado',
+  'entregado',
+  'cancelado',
+] as const;
+export type MarketShipmentStatus = (typeof MARKET_SHIPMENT_STATUSES)[number];
+
+export const MARKET_PROMOTION_TYPES = ['percent', 'fixed'] as const;
+export type MarketPromotionType = (typeof MARKET_PROMOTION_TYPES)[number];
+
+export const MARKET_ORDER_RECORD_KINDS = ['parent', 'suborder', 'idempotency'] as const;
+export type MarketOrderRecordKind = (typeof MARKET_ORDER_RECORD_KINDS)[number];
+
+export interface MarketCartItemRecord {
+  productId: string;
+  providerId: string;
+  quantity: number;
+}
+
+export interface MarketCartRecord {
+  id: string;
+  buyerUid: string;
+  items: MarketCartItemRecord[];
+  couponCode: string;
+  updatedAtIso: string;
+}
+
+export interface MarketPromotionRecord {
+  id: string;
+  code: string;
+  type: MarketPromotionType;
+  value: number;
+  minSubtotalCop: number;
+  providerId: string;
+  active: boolean;
+  startsAtIso: string;
+  endsAtIso: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketOrderLineRecord {
+  productId: string;
+  providerId: string;
+  name: string;
+  brand: string;
+  quantity: number;
+  unitPriceCop: number;
+  lineTotalCop: number;
+}
+
+export interface MarketProviderQuote {
+  providerId: string;
+  commercialName: string;
+  items: MarketOrderLineRecord[];
+  subtotalCop: number;
+  discountCop: number;
+  shippingCop: number;
+  totalCop: number;
+}
+
+export interface MarketCartQuote {
+  buyerUid: string;
+  couponCode: string;
+  couponApplied: boolean;
+  couponMessage: string;
+  providers: MarketProviderQuote[];
+  merchandiseSubtotalCop: number;
+  discountCop: number;
+  shippingCop: number;
+  totalCop: number;
+  currency: 'COP';
+}
+
+export interface MarketOrderRecord {
+  id: string;
+  kind: MarketOrderRecordKind;
+  buyerUid: string;
+  providerId: string;
+  parentOrderId: string;
+  idempotencyKey: string;
+  status: MarketOrderStatus | MarketSuborderStatus | 'idempotency';
+  items: MarketOrderLineRecord[];
+  suborderIds: string[];
+  couponCode: string;
+  merchandiseSubtotalCop: number;
+  discountCop: number;
+  shippingCop: number;
+  totalCop: number;
+  commissionBps: number;
+  commissionCop: number;
+  providerPayoutCop: number;
+  paymentId: string;
+  paymentStatus: MarketPaymentStatus | '';
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPhone: string;
+  expiresAtIso: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketShipmentRecord {
+  id: string;
+  orderId: string;
+  suborderId: string;
+  buyerUid: string;
+  providerId: string;
+  status: MarketShipmentStatus;
+  carrier: string;
+  trackingCode: string;
+  shippingAddress: string;
+  shippingCity: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketPaymentRecord {
+  id: string;
+  orderId: string;
+  buyerUid: string;
+  provider: 'wompi';
+  status: MarketPaymentStatus;
+  amountCop: number;
+  amountInCents: number;
+  currency: 'COP';
+  reference: string;
+  transactionId: string;
+  eventId: string;
+  checkoutUrl: string;
+  integritySignature: string;
+  refundStatus: '' | 'solicitado' | 'procesado' | 'rechazado';
+  refundAmountCop: number;
+  settlementStatus: 'pendiente' | 'calculado' | 'retenido';
+  rawStatus: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketSettlementRecord {
+  providerId: string;
+  suborderId: string;
+  merchandiseNetCop: number;
+  shippingCop: number;
+  commissionCop: number;
+  providerPayoutCop: number;
+}
+
+export interface MarketIdempotencyRecord {
+  id: string;
+  kind: 'idempotency';
+  buyerUid: string;
+  idempotencyKey: string;
+  orderId: string;
+  createdAtIso: string;
+}
+
+export interface MarketInventoryMutation {
+  productId: string;
+  quantity: number;
+}
+
+export const MARKET_SHIPPING_FLAT_COP = 8900;
+export const MARKET_FREE_SHIPPING_MIN_COP = 150000;
+export const MARKET_ORDER_TTL_MS = 30 * 60 * 1000;
+export const MARKET_PLATFORM_COMMISSION_BPS = 1000;
+export const MARKET_MAX_CART_ITEMS = 40;
+export const MARKET_MAX_ITEM_QTY = 20;
+
+export const DEFAULT_MARKET_PROMOTIONS: ReadonlyArray<Omit<MarketPromotionRecord, 'createdAtIso' | 'updatedAtIso'>> = [
+  {
+    id: 'promo-zoovio10',
+    code: 'ZOOVIO10',
+    type: 'percent',
+    value: 10,
+    minSubtotalCop: 50000,
+    providerId: '',
+    active: true,
+    startsAtIso: '2026-01-01T00:00:00.000Z',
+    endsAtIso: '2027-12-31T23:59:59.000Z',
+  },
+];
 
 export interface MarketCatalogQuery {
   q?: string;

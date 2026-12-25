@@ -557,6 +557,30 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     rationale: '/market_providers stores application PII and is isolated to the owner UID or Admin; public storefront data is served by the backend.',
   },
+  {
+    id: 68,
+    name: 'Cross-Buyer Market Cart Read',
+    collection: 'market_carts/owner1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_carts is readable only by the authenticated cart owner.',
+  },
+  {
+    id: 69,
+    name: 'Cross-Provider Market Suborder Read',
+    collection: 'market_orders/subB',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_orders suborders are isolated to the owning provider, the buyer, or Admin.',
+  },
+  {
+    id: 70,
+    name: 'Provider Market Payment Read',
+    collection: 'market_payments/pay1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_payments is restricted to the buyer or Admin; providers never read payment records.',
+  },
 ];
 
 

@@ -5,9 +5,11 @@ import {
   createProviderProduct,
   fetchMarketCategories,
   fetchMyMarketProvider,
+  fetchProviderMarketOrders,
   fetchProviderProducts,
   updateMyMarketProvider,
   updateProviderStock,
+  updateProviderSuborder,
   uploadProviderProductPhoto,
 } from '../../market/marketApi.ts';
 import {
@@ -20,7 +22,9 @@ import {
   type MarketLiveSpecies,
   type MarketLiveVendorType,
   type MarketProductRecord,
+  type MarketOrderRecord,
   type MarketProviderRecord,
+  type MarketShipmentRecord,
 } from '../../market/types.ts';
 import './zoovio-market-live.css';
 
@@ -48,6 +52,9 @@ const emptyApplication = {
 export const MarketLiveProviderPanel: React.FC<MarketLiveProviderPanelProps> = ({ getIdToken, onStatusMessage }) => {
   const [provider, setProvider] = useState<MarketProviderRecord | null>(null);
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
+  const [suborders, setSuborders] = useState<MarketOrderRecord[]>([]);
+  const [shipments, setShipments] = useState<MarketShipmentRecord[]>([]);
+  const [salesStats, setSalesStats] = useState({ ordersCount: 0, paidCount: 0, merchandiseCop: 0, commissionCop: 0, payoutCop: 0, pendingCount: 0 });
   const [categories, setCategories] = useState<MarketCategoryRecord[]>([]);
   const [form, setForm] = useState(emptyApplication);
   const [section, setSection] = useState<'perfil' | 'productos' | 'inventario' | 'pedidos' | 'ventas'>('perfil');
@@ -90,8 +97,15 @@ export const MarketLiveProviderPanel: React.FC<MarketLiveProviderPanelProps> = (
     }
     if (nextProvider?.status === 'aprobado') {
       setProducts(await fetchProviderProducts(getIdToken));
+      const orders = await fetchProviderMarketOrders(getIdToken).catch(() => null);
+      if (orders) {
+        setSuborders(orders.suborders);
+        setShipments(orders.shipments);
+        setSalesStats(orders.stats);
+      }
     } else {
       setProducts([]);
+      setSuborders([]);
     }
   };
 
@@ -308,14 +322,31 @@ export const MarketLiveProviderPanel: React.FC<MarketLiveProviderPanelProps> = (
       {section === 'pedidos' ? (
         <section className="zml-panel">
           <h3>Pedidos</h3>
-          <p className="zml-muted">La administración de pedidos y subpedidos por proveedor llega en la Fase 2. Esta vista queda lista para esa integración.</p>
+          {suborders.length === 0 ? <p className="zml-muted">No hay subpedidos para este comercio.</p> : (
+            <table className="zml-table">
+              <thead><tr><th>Subpedido</th><th>Estado</th><th>Total</th><th>Envío</th><th></th></tr></thead>
+              <tbody>
+                {suborders.map((suborder) => (
+                  <tr key={suborder.id}>
+                    <td>{suborder.id}</td>
+                    <td>{suborder.status}</td>
+                    <td>{formatMarketCop(suborder.totalCop)}</td>
+                    <td>{shipments.find((item) => item.suborderId === suborder.id)?.status || 'pendiente'}</td>
+                    <td>
+                      <button type="button" className="pp-btn alt" onClick={() => void updateProviderSuborder(getIdToken, suborder.id, { status: 'preparando' }).then(reload)}>Preparar</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       ) : null}
 
       {section === 'ventas' ? (
         <section className="zml-panel">
           <h3>Estadísticas de ventas</h3>
-          <p className="zml-muted">Productos publicados: {products.filter((product) => product.publicationStatus === 'publicado').length}. Las métricas de ventas se calcularán cuando existan pedidos pagados.</p>
+          <p>Pagados: {salesStats.paidCount} · Comisión {formatMarketCop(salesStats.commissionCop)} · Liquidación {formatMarketCop(salesStats.payoutCop)}</p>
         </section>
       ) : null}
 
