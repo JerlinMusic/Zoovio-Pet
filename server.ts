@@ -25,6 +25,8 @@ import {
 } from './src/lib/petbotGuardrails.ts';
 import { createFirestoreRestDeps, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
 import { createVetApiRouter } from './src/lib/vetApiRouter.ts';
+import { createMarketApiRouter } from './src/market/router.ts';
+import { createRuntimeMarketStore } from './src/market/firestoreStore.ts';
 import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID } from './src/lib/firebaseAdmin.ts';
 import {
   requireVerifiedFirebaseBearerToken,
@@ -2383,6 +2385,14 @@ REGLAS DE SEGURIDAD CRÍTICAS:
   // ==========================================================
   // Zoovio Vet: RBAC/ABAC Enforced Storage Policy, Controlled Lookup & Minimized Export
   // ==========================================================
+  app.use(
+    '/api/market',
+    createMarketApiRouter({
+      store: createRuntimeMarketStore(),
+      checkRateLimit,
+    })
+  );
+
   app.use(
     '/api/vet',
     createVetApiRouter({

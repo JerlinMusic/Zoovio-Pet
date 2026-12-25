@@ -78,7 +78,14 @@ import { MarketVendorPortal } from './MarketVendorPortal';
 import { MarketRepurchasePanel } from './MarketRepurchasePanel';
 import './zoovio-market.css';
 
-type MarketTab = 'catalogo' | 'reposicion' | 'servicios' | 'aliados' | 'proveedores';
+type MarketTab = 'marketplace' | 'catalogo' | 'reposicion' | 'servicios' | 'aliados' | 'proveedores' | 'mi_comercio';
+
+const MarketLivePublicStore = React.lazy(() =>
+  import('../zoovioMarket/MarketLivePublicStore').then((m) => ({ default: m.MarketLivePublicStore }))
+);
+const MarketLiveProviderPanel = React.lazy(() =>
+  import('../zoovioMarket/MarketLiveProviderPanel').then((m) => ({ default: m.MarketLiveProviderPanel }))
+);
 
 export interface ZoovioTiendasWorkspaceProps {
   activePetName?: string;
@@ -87,6 +94,8 @@ export interface ZoovioTiendasWorkspaceProps {
   activePetWeightKg?: number;
   healthProfile?: MarketHealthProfileInput | null;
   userDisplayName?: string;
+  userUid?: string;
+  getIdToken?: () => Promise<string | undefined | null>;
   onOpenShoppingAi?: () => void;
   onShoppingContextChange?: (context: PetBotShoppingContextPayload) => void;
   onStatusMessage?: (msg: string) => void;
@@ -108,6 +117,8 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
   activePetWeightKg,
   healthProfile,
   userDisplayName,
+  userUid,
+  getIdToken,
   onOpenShoppingAi,
   onShoppingContextChange,
   onStatusMessage,
@@ -832,6 +843,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
           <div className="zm-tabs" role="tablist" aria-label="Secciones de Zoovio Market">
             {(
               [
+                { id: 'marketplace', label: 'Tienda oficial' },
                 { id: 'catalogo', label: 'Catálogo' },
                 {
                   id: 'reposicion',
@@ -840,6 +852,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
                 { id: 'servicios', label: `Servicios (${serviceItems.length})` },
                 { id: 'aliados', label: `Comercios (${market.vendors.length})` },
                 { id: 'proveedores', label: 'Proveedores' },
+                { id: 'mi_comercio', label: 'Mi comercio' },
               ] as const
             ).map((tab) => (
               <button
@@ -855,17 +868,19 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
             ))}
           </div>
 
-          <div className="zm-search-wrap">
-            <Search size={16} className="zm-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar producto, ingrediente, marca o ciudad…"
-              aria-label="Buscar en Zoovio Market"
-              className="zm-search-input"
-            />
-          </div>
+          {activeTab !== 'marketplace' && activeTab !== 'mi_comercio' ? (
+            <div className="zm-search-wrap">
+              <Search size={16} className="zm-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar producto, ingrediente, marca o ciudad…"
+                aria-label="Buscar en Zoovio Market"
+                className="zm-search-input"
+              />
+            </div>
+          ) : null}
         </div>
 
         {activeTab === 'catalogo' ? (
@@ -1002,6 +1017,18 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
           </div>
         ) : null}
       </section>
+
+      {activeTab === 'marketplace' ? (
+        <React.Suspense fallback={<p className="muted">Cargando tienda oficial…</p>}>
+          <MarketLivePublicStore userUid={userUid} onStatusMessage={onStatusMessage} />
+        </React.Suspense>
+      ) : null}
+
+      {activeTab === 'mi_comercio' ? (
+        <React.Suspense fallback={<p className="muted">Cargando panel de proveedor…</p>}>
+          <MarketLiveProviderPanel getIdToken={getIdToken} onStatusMessage={onStatusMessage} />
+        </React.Suspense>
+      ) : null}
 
       {/* TAB 1: SMART CATALOG */}
       {activeTab === 'catalogo' ? (

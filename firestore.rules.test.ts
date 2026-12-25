@@ -517,6 +517,38 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     rationale: '/legalAcceptances requires get(/legalDocuments/{docId}).data.status == publicado and deterministic uid_docId ID matching request.auth.uid.',
   },
+  {
+    id: 64,
+    name: 'Client Write to Zoovio Market Products',
+    collection: 'market_products/prod_hack',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_products denies all client writes; catalog mutations go through the authenticated Express market API.',
+  },
+  {
+    id: 65,
+    name: 'Cross-Provider Market Inventory Read',
+    collection: 'market_inventory/prodA',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_inventory is readable only by the owning approved provider or an Admin.',
+  },
+  {
+    id: 66,
+    name: 'Non-Admin Market Audit Log Read',
+    collection: 'market_audit_logs/log1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_audit_logs is restricted to verified Zoovio Admin reviewers.',
+  },
+  {
+    id: 67,
+    name: 'Unauthenticated Market Provider Private Read',
+    collection: 'market_providers/providerA',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: '/market_providers stores application PII and is isolated to the owner UID or Admin; public storefront data is served by the backend.',
+  },
 ];
 
 

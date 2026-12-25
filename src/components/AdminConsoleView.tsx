@@ -1,13 +1,18 @@
 import React, { useId, useRef, useState } from 'react';
-import { BarChart3, FileCheck2, Lock, ShieldCheck, Users } from 'lucide-react';
+import { BarChart3, FileCheck2, Lock, ShieldCheck, ShoppingBag, Users } from 'lucide-react';
 import { AdminVetApprovalPanel } from './AdminVetApprovalPanel';
 import { AdminPilotConsole } from './pilot/AdminPilotConsole';
 import { AdminAiCoreSummaryCard } from './AdminAiCoreSummaryCard';
 import './admin-console-polish.css';
 
+const AdminMarketPanel = React.lazy(() =>
+  import('./zoovioMarket/AdminMarketPanel').then((m) => ({ default: m.AdminMarketPanel }))
+);
+
 interface AdminConsoleViewProps {
   adminUid: string;
   adminEmail: string;
+  getIdToken?: () => Promise<string | undefined | null>;
 }
 
 const ADMIN_TABS = [
@@ -15,6 +20,7 @@ const ADMIN_TABS = [
   { key: 'participants', id: 'adminTabParticipantsBtn', label: 'Participantes piloto', Icon: Users },
   { key: 'metrics', id: 'adminTabMetricsBtn', label: 'Métricas y feedback', Icon: BarChart3 },
   { key: 'legal', id: 'adminTabLegalBtn', label: 'Textos legales y consentimientos', Icon: FileCheck2 },
+  { key: 'market', id: 'adminTabMarketBtn', label: 'Zoovio Market', Icon: ShoppingBag },
 ] as const;
 
 type AdminTab = (typeof ADMIN_TABS)[number]['key'];
@@ -22,6 +28,7 @@ type AdminTab = (typeof ADMIN_TABS)[number]['key'];
 export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   adminUid,
   adminEmail,
+  getIdToken,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('clinics');
   const [focusTab, setFocusTab] = useState<AdminTab>('clinics');
@@ -102,6 +109,10 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
       <div className="zoovio-admin-content" id={panelId} role="tabpanel" aria-labelledby={activeTabId} tabIndex={0}>
         {activeTab === 'clinics' ? (
           <AdminVetApprovalPanel adminUid={adminUid} />
+        ) : activeTab === 'market' ? (
+          <React.Suspense fallback={<p className="muted">Cargando administración de Zoovio Market…</p>}>
+            <AdminMarketPanel getIdToken={getIdToken} />
+          </React.Suspense>
         ) : (
           <>
             <AdminPilotConsole

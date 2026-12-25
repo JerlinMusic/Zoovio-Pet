@@ -13516,6 +13516,7 @@ function ZoovioPetApp() {
                   <AdminConsoleView
                     adminUid={user.uid}
                     adminEmail={user.email || user.phoneNumber || user.uid}
+                    getIdToken={getAuthIdToken}
                   />
                   </React.Suspense>
                 </div>
@@ -13543,6 +13544,8 @@ function ZoovioPetApp() {
                           : null
                       }
                       userDisplayName={user?.displayName || undefined}
+                      userUid={user?.uid}
+                      getIdToken={getAuthIdToken}
                       onOpenShoppingAi={() => setPetBotTriggerNonce((n) => n + 1)}
                       onShoppingContextChange={setMarketShoppingContext}
                       onStatusMessage={(msg) => setStatusMessage(msg)}
