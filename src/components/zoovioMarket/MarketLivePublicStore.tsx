@@ -27,10 +27,13 @@ interface MarketLivePublicStoreProps {
   demoCommerce?: boolean;
   pets?: MarketPetProfileInput[];
   onStatusMessage?: (msg: string) => void;
+  publicMode?: boolean;
+  onSignIn?: () => void;
 }
 
-export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ userUid, getIdToken, demoCommerce = false, pets = [], onStatusMessage }) => {
-  const [section, setSection] = useState<MarketStoreSection>('tienda');
+export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ userUid, getIdToken, demoCommerce = false, pets = [], onStatusMessage, publicMode = false, onSignIn }) => {
+  const isAuthenticatedBuyer = Boolean(userUid && getIdToken && !demoCommerce);
+  const [section, setSection] = useState<MarketStoreSection>(publicMode ? 'tiendas' : 'tienda');
   const [categories, setCategories] = useState<MarketCategoryRecord[]>([]);
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
   const [catalogSnapshot, setCatalogSnapshot] = useState<MarketProductRecord[]>([]);
@@ -45,6 +48,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
   const [maxPrice, setMaxPrice] = useState('');
   const [favorites, setFavorites] = useState<string[]>(() => readMarketFavorites(userUid));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
   const [detail, setDetail] = useState<{
     product: MarketProductRecord;
     provider: MarketProviderPublic | null;
@@ -146,11 +150,17 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
     };
   }, [selectedId, onStatusMessage]);
 
-  const visibleProducts = onlyFavorites ? products.filter((product) => favorites.includes(product.id)) : products;
-  const featured = products.filter((product) => product.featured).slice(0, 4);
+  const visibleProducts = (onlyFavorites ? products.filter((product) => favorites.includes(product.id)) : products)
+    .filter((product) => section !== 'tienda' || !selectedProviderId || product.providerId === selectedProviderId);
+  const featured = products.filter((product) => product.featured && (!selectedProviderId || product.providerId === selectedProviderId)).slice(0, 4);
   const showCatalog = section === 'tienda' || section === 'favoritos' || section === 'categorias';
 
   const addProduct = async (product: MarketProductRecord) => {
+    if (publicMode && !isAuthenticatedBuyer) {
+      onStatusMessage?.('Inicia sesión como propietario para agregar productos al carrito y comprar.');
+      onSignIn?.();
+      return;
+    }
     if (demoCommerce || !getIdToken) {
       addDemoItem(product.id);
       onStatusMessage?.(`«${product.name}» se agregó al carrito de demostración.`);
@@ -167,6 +177,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
   const changeSection = (next: MarketStoreSection) => {
     setSection(next);
     setSelectedId(null);
+    if (next !== 'tienda') setSelectedProviderId(null);
   };
 
   const applySuggestion = (suggestion: MarketSuggestion) => {
@@ -223,14 +234,55 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
         <p className="zml-kicker">Zoovio Market · Tienda multivendedor</p>
         <h2 className="zml-title">Zoovio Market</h2>
         <p className="zml-muted">
-          Catálogo oficial de proveedores y comercios aliados. Solo aparecen productos publicados por proveedores aprobados. El carrito es multivendedor, el total se calcula en servidor y el pago queda pendiente hasta la confirmación firmada de la pasarela.
+          {publicMode
+            ? 'Descubre tiendas aliadas, conoce sus catálogos y encuentra productos para el bienestar de tu mascota. La compra está disponible al iniciar sesión como propietario.'
+            : 'Catálogo oficial de proveedores y comercios aliados. Solo aparecen productos publicados por proveedores aprobados. El carrito es multivendedor, el total se calcula en servidor y el pago queda pendiente hasta la confirmación firmada de la pasarela.'}
         </p>
+        {publicMode && !isAuthenticatedBuyer ? (
+          <div className="zml-actions">
+            <span className="zml-store-nav-note">Exploración pública · Compra protegida para propietarios autenticados</span>
+            <button type="button" className="pp-btn" onClick={onSignIn}>Iniciar sesión para comprar</button>
+          </div>
+        ) : null}
       </section>
 
       <div className="zml-market-layout">
-        <MarketStoreNav section={section} favoritesCount={favorites.length} onChange={changeSection} />
+        <MarketStoreNav section={section} favoritesCount={favorites.length} onChange={changeSection} publicMode={publicMode} canShop={isAuthenticatedBuyer} />
 
         <div className="zml-market-main">
+          {section === 'tiendas' ? (
+            <section className="zml-panel" aria-labelledby="marketStoresTitle">
+              <div className="zml-toolbar">
+                <div>
+                  <h3 id="marketStoresTitle">Tiendas aliadas</h3>
+                  <p className="zml-muted">Comercios aprobados con productos publicados en Zoovio Market.</p>
+                </div>
+                <span className="zml-badge is-soft">{providers.length} tiendas</span>
+              </div>
+              {loading ? <p className="zml-muted" role="status">Cargando tiendas…</p> : null}
+              {!loading && providers.length === 0 ? (
+                <div className="zml-empty"><Store size={22} aria-hidden="true" /><p>Aún no hay tiendas disponibles. Vuelve a consultar más adelante.</p></div>
+              ) : (
+                <div className="zml-store-directory">
+                  {providers.map((provider) => {
+                    const providerProducts = catalogSnapshot.filter((product) => product.providerId === provider.id);
+                    return (
+                      <article className="zml-store-card" key={provider.id}>
+                        <div className="zml-store-card-mark"><Store size={22} aria-hidden="true" /></div>
+                        <div className="zml-badge-row"><span className="zml-badge is-verified">Proveedor verificado</span><span className="zml-badge is-soft">{provider.city || 'Colombia'}</span></div>
+                        <h4>{provider.commercialName}</h4>
+                        <p className="zml-muted">{provider.specialty || 'Tienda aliada para mascotas'}</p>
+                        <p>{provider.description || 'Explora su catálogo de productos para mascotas.'}</p>
+                        <span className="zml-store-card-meta">{providerProducts.length} productos · {(provider.categories || []).map((id) => categoriesById.get(id)?.name || id).slice(0, 3).join(' · ') || 'Varias categorías'}</span>
+                        <button type="button" className="pp-btn" onClick={() => { setSelectedProviderId(provider.id); setSection('tienda'); setSelectedId(null); }}>Visitar tienda</button>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ) : null}
+
           {showCatalog ? (
             <section className="zml-panel">
               <div className="zml-toolbar">
@@ -291,7 +343,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
             </section>
           ) : null}
 
-          {section === 'tienda' || section === 'pedidos' ? (
+          {(!publicMode || isAuthenticatedBuyer) && (section === 'tienda' || section === 'pedidos') ? (
             <MarketLiveGrowthPanel
               getIdToken={getIdToken}
               demoCommerce={demoCommerce}
@@ -300,7 +352,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
             />
           ) : null}
 
-          {section === 'tienda' ? (
+          {(!publicMode || isAuthenticatedBuyer) && section === 'tienda' ? (
             <MarketLiveAiPanel
               products={products}
               providers={providers}
@@ -315,7 +367,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
             />
           ) : null}
 
-          {section === 'carrito' || section === 'pedidos' ? (
+          {(!publicMode || isAuthenticatedBuyer) && (section === 'carrito' || section === 'pedidos') ? (
             <MarketLiveCartPanel
               getIdToken={getIdToken}
               demoCommerce={demoCommerce}
@@ -337,7 +389,10 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
 
           {showCatalog ? (
             <section className="zml-panel">
-              <h3>{onlyFavorites ? 'Favoritos' : 'Catálogo'}</h3>
+              <div className="zml-toolbar">
+                <h3>{onlyFavorites ? 'Favoritos' : selectedProviderId ? providersById.get(selectedProviderId)?.commercialName || 'Catálogo de tienda' : 'Catálogo'}</h3>
+                {selectedProviderId ? <button type="button" className="pp-btn alt" onClick={() => { setSelectedProviderId(null); setSection('tiendas'); }}>Volver a tiendas</button> : null}
+              </div>
               {loading ? <p className="zml-muted">Cargando catálogo oficial…</p> : null}
               {error ? <p className="zml-status" role="alert">{error}</p> : null}
               {!loading && visibleProducts.length === 0 ? (
@@ -362,9 +417,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                 <button type="button" className="pp-btn" onClick={() => setFavorites(toggleMarketFavorite(userUid, detail.product.id))}>
                   {favorites.includes(detail.product.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'}
                 </button>
-                <button type="button" className="pp-btn" onClick={() => { void addProduct(detail.product); }}>
-                  Agregar al carrito
-                </button>
+                {(!publicMode || isAuthenticatedBuyer) ? <button type="button" className="pp-btn" onClick={() => { void addProduct(detail.product); }}>Agregar al carrito</button> : <button type="button" className="pp-btn" onClick={onSignIn}>Iniciar sesión para comprar</button>}
               </div>
               <h3>{detail.product.name}</h3>
               <p className="zml-price">{formatMarketCop(detail.product.priceCop)}</p>
