@@ -89,6 +89,8 @@ const MarketLiveProviderPanel = React.lazy(() =>
 );
 
 export interface ZoovioTiendasWorkspaceProps {
+  defaultTab?: MarketTab;
+  storePortalOnly?: boolean;
   activePetName?: string;
   activePetSpecies?: string;
   activePetBirth?: string;
@@ -112,6 +114,8 @@ const CATEGORY_KEYS: Array<'todo' | MarketCategory> = [
 ];
 
 export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
+  defaultTab,
+  storePortalOnly = false,
   activePetName,
   activePetSpecies,
   activePetBirth,
@@ -127,7 +131,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
   const [market, setMarket] = useState<MarketStateSnapshot>(() => readMarketState());
   const [preferences, setPreferences] = useState<MarketPreferenceGoal[]>(() => readMarketPreferences());
   const [reminders, setReminders] = useState<MarketRepurchaseReminder[]>(() => readMarketReminders());
-  const [activeTab, setActiveTab] = useState<MarketTab>('catalogo');
+  const [activeTab, setActiveTab] = useState<MarketTab>(defaultTab || 'catalogo');
 
   // Catalog filters
   const [query, setQuery] = useState('');
@@ -909,7 +913,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
                 { id: 'proveedores', label: 'Proveedores' },
                 { id: 'mi_comercio', label: 'Mi comercio' },
               ] as const
-            ).map((tab) => (
+            ).filter((tab) => !storePortalOnly || tab.id === 'proveedores' || tab.id === 'mi_comercio').map((tab) => (
               <button
                 key={tab.id}
                 type="button"

@@ -227,6 +227,7 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
       screen: 'store_workspace',
       canAccessOwnerWorkspace: false,
       canAccessVetWorkspace: false,
+      canAccessStoreWorkspace: true,
       canSwitchPortals: false,
       showPetBot: false,
     };
