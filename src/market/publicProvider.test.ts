@@ -25,7 +25,7 @@ const provider: MarketProviderRecord = {
   updatedAtIso: '2026-01-02T00:00:00.000Z',
 };
 
-test('public provider projection excludes owner identifiers and private contact data', () => {
+test('public provider projection omits ownerUid field and private contact data', () => {
   const result = toPublicProvider(provider);
   assert.equal(result.id, provider.id);
   assert.equal(result.commercialName, provider.commercialName);
