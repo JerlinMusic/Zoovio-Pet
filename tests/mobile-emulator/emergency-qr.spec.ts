@@ -31,7 +31,7 @@ test('an authenticated tutor issues and revokes the emergency QR from the mobile
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
-    await expect(page.getByLabel('Cambiar mascota activa')).toHaveValue(petId);
+    await expect(page.getByRole('combobox', { name: /mascota activa/i }).filter({ visible: true })).toHaveValue(petId);
     const qrButton = page.locator('#quickEmergencyQrBtn');
     const summary = page.getByRole('button', { name: 'Resumen rápido', exact: true });
     await expect(qrButton).toHaveCSS('border-top-style', 'solid');

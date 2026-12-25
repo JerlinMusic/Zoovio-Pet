@@ -45,7 +45,7 @@ test('owner vaccine and exam notifications open their sections for the reference
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
-    const pet = page.getByLabel('Cambiar mascota activa');
+    const pet = page.getByRole('combobox', { name: /mascota activa/i }).filter({ visible: true });
     await pet.selectOption(id + '-Luna');
     await page.locator('#openPushAlertsBtn').click();
     const alerts = page.getByRole('dialog', { name: 'Centro de notificaciones' });
