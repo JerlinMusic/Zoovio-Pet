@@ -163,7 +163,15 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     collection: 'qrAccessTokens/revokedToken12345678',
     operation: 'get',
     expectedResult: 'PERMISSION_DENIED',
-    rationale: 'Public get requires revoked == false && expiresAt > request.time.',
+    rationale: 'Public get requires revoked == false && expiresAt > request.time && accessLevel == publico_limitado.',
+  },
+  {
+    id: 19_1,
+    name: 'Unauthenticated cuidador or veterinario QR Token Get',
+    collection: 'qrAccessTokens/clinicalToken123456',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: 'Unauthenticated get is limited to publico_limitado; cuidador and veterinario require isVerifiedUser().',
   },
   {
     id: 20,

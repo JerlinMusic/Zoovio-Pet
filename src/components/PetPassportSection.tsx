@@ -1104,7 +1104,7 @@ export function PetPassportSection({
                   <p className="muted">No se muestran consultas, tratamientos, vacunas ni microchip.</p>
                 </div>
               ) : (
-                <p className="muted">Vista ampliada: {ACCESS_LEVEL_META[accessLevel].description} El enlace puede reenviarse; no lo compartas si no quieres que otra persona lo vea.</p>
+                <p className="muted">Vista ampliada: {ACCESS_LEVEL_META[accessLevel].description} Quien abra el enlace deberá iniciar sesión con una cuenta verificada. No lo compartas si no quieres que otra persona lo vea.</p>
               )}
             </details>
 

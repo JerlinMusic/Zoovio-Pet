@@ -2694,11 +2694,23 @@ service cloud.firestore {
     }
 
     match /qrAccessTokens/{tokenId} {
+      // Unauthenticated get is limited to live publico_limitado emergency tokens.
+      // cuidador / veterinario documents require a verified signed-in user.
       allow get: if isValidId(tokenId)
         && tokenId.size() >= 16
         && (
           (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
-          (existing().revoked == false && existing().expiresAt > request.time)
+          (
+            existing().revoked == false
+            && existing().expiresAt > request.time
+            && existing().accessLevel == 'publico_limitado'
+          ) ||
+          (
+            isVerifiedUser()
+            && existing().revoked == false
+            && existing().expiresAt > request.time
+            && existing().accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
+          )
         );
       allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
       // Keep the existing legacy path as-is. The bounded emergency validator
