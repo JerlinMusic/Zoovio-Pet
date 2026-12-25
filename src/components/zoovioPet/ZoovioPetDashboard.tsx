@@ -971,7 +971,8 @@ const ZoovioPetDashboardBase = ({
                         <CalendarClock size={20} aria-hidden="true" />
                         <span>
                           <strong>{featuredControl.title} · <time dateTime={featuredControl.date}>{formatClinicalDate(featuredControl.date)}</time></strong>
-                          <small>Control indicado · {featuredControl.clinic || 'Expediente clínico'}</small>
+                          <small>Control indicado · {featuredControl.clinic || 'Expediente clínico'} · {activePet.name}</small>
+                          <small>No equivale a una cita reservada</small>
                         </span>
                         <ArrowRight size={17} aria-hidden="true" />
                       </button>
@@ -1037,7 +1038,7 @@ const ZoovioPetDashboardBase = ({
               </section>
             )}
 
-            <section className="card zds-health-card" aria-label="Ficha sanitaria y línea de salud">
+            <section className="card zds-health-card" aria-label="Ficha sanitaria inteligente">
               <div className="zp-ref-card-head">
                 <h3>Línea de salud</h3>
                 <button type="button" className="zp-ref-text-link" onClick={() => onNavigateSection('expediente')}>

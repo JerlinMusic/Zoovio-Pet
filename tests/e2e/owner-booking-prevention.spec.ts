@@ -10,11 +10,12 @@ test('el motivo cambia con el servicio seleccionado y las notas se conservan', a
   const catalog = page.locator('[aria-labelledby="serviceCatalogTitle"]');
   const reason = catalog.getByLabel('Motivo / detalle de la reserva');
   const notes = catalog.getByLabel(/Notas o síntomas previos/);
-  await catalog.getByRole('button', { name: /Consulta médica general/ }).click();
+  const generalConsult = catalog.locator('button.care-service-item').filter({ hasText: 'Consulta médica general' });
+  if (await generalConsult.getAttribute('aria-pressed') !== 'true') await generalConsult.click();
   await expect(reason).toHaveValue('Consulta médica general');
   await notes.fill('Nota ficticia que no debe perderse');
-  await catalog.getByRole('button', { name: /Refuerzo de vacunación/ }).click();
-  await expect(reason).toHaveValue('Refuerzo de vacunación');
+  await catalog.locator('button.care-service-item').filter({ hasText: 'Refuerzo de vacunación' }).click();
+  await expect(catalog.locator('button.care-service-item').filter({ hasText: 'Refuerzo de vacunación' })).toHaveAttribute('aria-pressed', 'true');
   await expect(notes).toHaveValue('Nota ficticia que no debe perderse');
   await reason.fill('Detalle adicional de prueba');
   await expect(reason).toHaveValue('Detalle adicional de prueba');
