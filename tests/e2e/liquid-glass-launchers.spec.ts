@@ -50,6 +50,7 @@ test('actual page detail shows through both buttons while foreground stays legib
   };
   for (const dark of [false, true]) {
     await page.locator('html').evaluate((el, enabled) => el.classList.toggle('dark', enabled), dark);
+    await expect.poll(async () => buttons[0].evaluate(el => getComputedStyle(el).color)).toBe(dark ? 'rgb(255, 255, 255)' : 'rgb(9, 24, 19)');
     const tints: string[] = [];
     for (const button of buttons) {
       await expect(button).toHaveCSS('opacity', '1');

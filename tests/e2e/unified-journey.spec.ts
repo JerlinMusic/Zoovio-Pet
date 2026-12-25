@@ -3,7 +3,7 @@ test('Unified Journey: owner appointment reason follows the selected appointment
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
   const day=page.getByRole('region',{name:'Tu día con tu mascota'});
-  await expect(day.getByRole('button',{name:/Cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
+  await expect(day.getByRole('button',{name:/Ver cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
   await page.locator('#demoSwitchVetBtn').click();
   const queue=page.getByRole('region',{name:'Agenda de atención'});
   await queue.getByRole('button',{name:'Abrir consulta'}).click();

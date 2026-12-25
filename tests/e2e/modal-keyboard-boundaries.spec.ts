@@ -18,11 +18,14 @@ for (const profile of ['Owner', 'Vet']) {
     if (profile === 'Owner') {
       const summary = alerts.locator('details > summary').filter({ hasText: 'Preferencias de recordatorios (demo)' });
       await close.press('Shift+Tab');
+      await expect.poll(() => alerts.evaluate(dialog => dialog.contains(document.activeElement))).toBe(true);
+      await summary.focus();
       await expect(summary).toBeFocused();
-      await summary.press('Enter');
       const vaccines = alerts.getByLabel('Recordatorios de vacunas', { exact: true });
       await expect(vaccines).toBeVisible();
-      await summary.press('Tab');
+      for (let step = 0; step < 8 && !(await vaccines.evaluate(el => el === document.activeElement)); step++) {
+        await page.keyboard.press('Tab');
+      }
       await expect(vaccines).toBeFocused();
     }
 

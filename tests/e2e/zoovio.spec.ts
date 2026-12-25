@@ -642,7 +642,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
     const visibleLogo = page.locator('.auth-gate-header .zoovio-brand-logo');
     await expect(visibleLogo).toBeVisible();
-    await expect(visibleLogo).toHaveAttribute('src', '/assets/zoovio-barra-isotipo-header.png');
+    await expect(visibleLogo).toHaveAttribute('src', '/assets/zoovio-isotipo-transparent.png');
     await expect.poll(() => visibleLogo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await assertNoHorizontalOverflow(page);
   });

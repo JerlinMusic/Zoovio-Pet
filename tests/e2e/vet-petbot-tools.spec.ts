@@ -14,7 +14,7 @@ test('PetBot de clínica: revisa dos pacientes y abre una carga sin llamar a Gem
   await page.goto('/');
   await page.locator('#launchVetDemoBtn').click();
   await page.getByRole('button', { name: 'Abrir PetBot', exact: true }).click();
-  const petBot = page.getByRole('dialog', { name: 'PetBot', exact: true });
+  const petBot = page.getByRole('dialog', { name: 'PetBot IA', exact: true });
   const tools = petBot.getByRole('region', { name: 'Herramientas de clínica' });
   if ((page.viewportSize()?.width ?? 0) <= 540) {
     const badge = await petBot.locator('.petbot-role-tag').boundingBox();
