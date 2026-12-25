@@ -45,4 +45,4 @@ En un entorno temporal de validación, sobre la rama de trabajo:
 
 ## Producción
 
-No se realizó merge ni despliegue en Vercel, Render o Cloudflare. No se modificaron variables de entorno, reglas de Firebase, índices, credenciales ni recursos de infraestructura.
+No se realizó merge ni despliegue manual o a producción. Al abrir el Pull Request, la integración Git de Vercel generó automáticamente un deployment de preview (sin target de producción); se verificó que `/market` responde HTTP 200. No se desplegó en Render ni Cloudflare. No se modificaron variables de entorno, reglas de Firebase, índices, credenciales ni recursos de infraestructura.
