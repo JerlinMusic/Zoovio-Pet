@@ -67,7 +67,6 @@ export interface MarketCategoryRecord {
 
 export interface MarketProviderPublic {
   id: string;
-  ownerUid: string;
   commercialName: string;
   vendorType: MarketLiveVendorType;
   description: string;
@@ -679,7 +678,6 @@ export const MARKET_POINTS_PER_1000_COP = 1;
 export function toPublicProvider(provider: MarketProviderRecord): MarketProviderPublic {
   return {
     id: provider.id,
-    ownerUid: provider.ownerUid,
     commercialName: provider.commercialName,
     vendorType: provider.vendorType,
     description: provider.description,
