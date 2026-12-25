@@ -4,7 +4,8 @@ export type ZoovioAiFeature =
   | 'document_analysis'
   | 'intelligence_analyze'
   | 'exam_analysis'
-  | 'voice_transcribe';
+  | 'voice_transcribe'
+  | 'market_ai';
 
 export type ZoovioAiOutcome = 'success' | 'fallback' | 'error' | 'quota_blocked';
 
@@ -57,6 +58,7 @@ const ALL_FEATURES: readonly ZoovioAiFeature[] = [
   'intelligence_analyze',
   'exam_analysis',
   'voice_transcribe',
+  'market_ai',
 ] as const;
 
 const MAX_AUDIT_EVENTS = 50;
@@ -81,6 +83,7 @@ function createInitialByFeature(): Record<ZoovioAiFeature, ZoovioAiFeatureStats>
     intelligence_analyze: createEmptyFeatureStats(),
     exam_analysis: createEmptyFeatureStats(),
     voice_transcribe: createEmptyFeatureStats(),
+    market_ai: createEmptyFeatureStats(),
   };
 }
 

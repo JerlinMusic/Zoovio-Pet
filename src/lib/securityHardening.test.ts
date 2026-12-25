@@ -289,9 +289,9 @@ test('server.ts enforces stopOnQuota: true on all Gemini endpoints, pure multipa
     '/api/files must not wrap uploads with a large express.json parser'
   );
 
-  // Every generateContentWithFallback call (3) and direct fallback check (transcribe-voice) stops immediately on 429 quota exhaustion
+  // Every generateContentWithFallback call (4, including Market IA) and direct fallback check (transcribe-voice) stops immediately on 429 quota exhaustion
   const fallbackMatches = [...serverSource.matchAll(/generateContentWithFallback\([^)]*,\s*\{([\s\S]*?)\}\s*\)/g)];
-  assert.equal(fallbackMatches.length, 3, `Expected 3 Gemini fallback calls, found ${fallbackMatches.length}`);
+  assert.equal(fallbackMatches.length, 4, `Expected 4 Gemini fallback calls, found ${fallbackMatches.length}`);
   for (const match of fallbackMatches) {
     assert.match(match[1], /stopOnQuota:\s*true/, 'All Gemini routes must set stopOnQuota: true to prevent costly retries on 429');
   }

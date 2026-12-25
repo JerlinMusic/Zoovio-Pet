@@ -179,6 +179,59 @@
   align-items: center;
 }
 
+.zml-compat {
+  display: inline-flex;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.zml-compat.is-ok {
+  background: rgba(0, 169, 154, 0.14);
+  color: #006e65;
+}
+
+.zml-compat.is-no {
+  background: rgba(185, 28, 28, 0.12);
+  color: #991b1b;
+}
+
+.zml-compare-wrap {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.zml-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.zml-compare-col {
+  border: 1px solid var(--border-card);
+  border-radius: 14px;
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.zml-compare-col.is-pick {
+  border-color: #00a99a;
+  box-shadow: 0 0 0 2px rgba(0, 169, 154, 0.18);
+}
+
+.zml-compare-col ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.zml-assistant-reply {
+  display: grid;
+  gap: 0.75rem;
+}
+
 @media (max-width: 720px) {
   .zml-hero,
   .zml-panel,
