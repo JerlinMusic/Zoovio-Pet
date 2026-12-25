@@ -8,7 +8,10 @@ import {
   fetchMyMarketProvider,
   fetchProviderProducts,
   fetchProviderMarketOrders,
+  fetchProviderAnalytics,
   fetchProviderServices,
+  fetchProviderShippingConfig,
+  saveProviderShippingConfig,
   setProviderProductPublication,
   setProviderServicePublication,
   updateMyMarketProvider,
@@ -29,6 +32,9 @@ import {
   type MarketProductRecord,
   type MarketProviderRecord,
   type MarketServiceRecord,
+  MARKET_CARRIER_LABELS,
+  MARKET_CARRIERS,
+  type MarketCarrierId,
 } from '../../market/types.ts';
 import { MarketLivePublicStore } from './MarketLivePublicStore';
 import './zoovio-market-live.css';
@@ -58,7 +64,17 @@ const emptyStore = {
 };
 
 export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLabel, getIdToken, onSignOut, demo = false }) => {
-  const [tab, setTab] = useState<'tienda' | 'catalogo' | 'servicios' | 'pedidos' | 'ventas' | 'market'>('tienda');
+  const [tab, setTab] = useState<'tienda' | 'catalogo' | 'servicios' | 'pedidos' | 'logistica' | 'ventas' | 'market'>('tienda');
+  const [shippingForm, setShippingForm] = useState({
+    carriers: ['servientrega', 'envia', 'coordinadora', 'interrapidisimo', 'entrega_local'] as MarketCarrierId[],
+    defaultCarrier: 'servientrega' as MarketCarrierId,
+    shippingCop: '8900',
+    freeShippingMinCop: '150000',
+    localDeliveryEnabled: true,
+    localDeliveryCop: '5000',
+  });
+  const [trackingDraft, setTrackingDraft] = useState<Record<string, { carrier: string; trackingCode: string }>>({});
+  const [analytics, setAnalytics] = useState<Record<string, unknown> | null>(null);
   const [suborders, setSuborders] = useState<MarketOrderRecord[]>([]);
   const [shipments, setShipments] = useState<MarketShipmentRecord[]>([]);
   const [salesStats, setSalesStats] = useState({ ordersCount: 0, paidCount: 0, merchandiseCop: 0, commissionCop: 0, payoutCop: 0, pendingCount: 0 });
@@ -222,6 +238,13 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
         },
       ]);
       setSalesStats({ ordersCount: 1, paidCount: 1, merchandiseCop: 89000, commissionCop: 8900, payoutCop: 89000, pendingCount: 0 });
+      setAnalytics({
+        topProducts: [{ productId: 'demo-prd-1', name: 'Croquetas adultas', quantity: 1, revenueCop: 89000 }],
+        lowStock: [],
+        paidSuborders: 1,
+        averageTicketCop: 97900,
+        repurchaseBuyers: 0,
+      });
       setServices([
         {
           id: 'demo-svc-1',
@@ -275,6 +298,21 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
       setSuborders(nextOrders.suborders);
       setShipments(nextOrders.shipments);
       setSalesStats(nextOrders.stats);
+      const [shipping, nextAnalytics] = await Promise.all([
+        fetchProviderShippingConfig(getIdToken).catch(() => null),
+        fetchProviderAnalytics(getIdToken).catch(() => null),
+      ]);
+      if (shipping) {
+        setShippingForm({
+          carriers: (Array.isArray(shipping.carriers) ? shipping.carriers : shippingForm.carriers) as MarketCarrierId[],
+          defaultCarrier: (shipping.defaultCarrier as MarketCarrierId) || 'servientrega',
+          shippingCop: String(shipping.shippingCop ?? 8900),
+          freeShippingMinCop: String(shipping.freeShippingMinCop ?? 150000),
+          localDeliveryEnabled: shipping.localDeliveryEnabled !== false,
+          localDeliveryCop: String(shipping.localDeliveryCop ?? 5000),
+        });
+      }
+      if (nextAnalytics) setAnalytics(nextAnalytics);
     } else {
       setProducts([]);
       setServices([]);
@@ -349,7 +387,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
   };
 
   return (
-    <main className="zoovio-main" id="main-content">
+    <main className="zoovio-main zml-shell" id="main-content">
       <section className="zml-hero">
         <p className="zml-kicker">Módulo de Tienda · Socio Market</p>
         <h1 className="zml-title">{provider?.commercialName || 'Tu espacio comercial'}</h1>
@@ -367,6 +405,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
           ['catalogo', 'Catálogo'],
           ['servicios', 'Servicios'],
           ['pedidos', 'Pedidos'],
+          ['logistica', 'Logística'],
           ['ventas', 'Ventas'],
           ['market', 'Market'],
         ] as const).map(([id, label]) => (
@@ -551,21 +590,39 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
                       <td>{suborder.id}<br /><span className="zml-muted">{suborder.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</span></td>
                       <td>{suborder.status}</td>
                       <td>{formatMarketCop(suborder.totalCop)}</td>
-                      <td>{shipment?.status || 'pendiente'} {shipment?.trackingCode ? `· ${shipment.trackingCode}` : ''}</td>
+                      <td>{shipment?.status || 'pendiente'} {shipment?.carrier ? `· ${shipment.carrier}` : ''} {shipment?.trackingCode ? `· ${shipment.trackingCode}` : ''}</td>
                       <td className="zml-actions">
+                        <select
+                          className="zml-select"
+                          aria-label={`Transportadora ${suborder.id}`}
+                          value={trackingDraft[suborder.id]?.carrier || shippingForm.defaultCarrier}
+                          onChange={(event) => setTrackingDraft((current) => ({ ...current, [suborder.id]: { carrier: event.target.value, trackingCode: current[suborder.id]?.trackingCode || '' } }))}
+                        >
+                          {MARKET_CARRIERS.map((carrier) => (
+                            <option key={carrier} value={carrier}>{MARKET_CARRIER_LABELS[carrier]}</option>
+                          ))}
+                        </select>
+                        <input
+                          className="zml-input"
+                          aria-label={`Guía ${suborder.id}`}
+                          placeholder="Número de guía"
+                          value={trackingDraft[suborder.id]?.trackingCode || ''}
+                          onChange={(event) => setTrackingDraft((current) => ({ ...current, [suborder.id]: { carrier: current[suborder.id]?.carrier || shippingForm.defaultCarrier, trackingCode: event.target.value } }))}
+                        />
                         {(['preparando', 'enviado', 'entregado'] as const).map((status) => (
                           <button
                             key={status}
                             type="button"
                             className="pp-btn alt"
                             onClick={async () => {
+                              const draft = trackingDraft[suborder.id] || { carrier: shippingForm.defaultCarrier, trackingCode: `ZV${Date.now().toString().slice(-6)}` };
                               if (demo) {
                                 setSuborders((current) => current.map((item) => (item.id === suborder.id ? { ...item, status } : item)));
-                                setShipments((current) => current.map((item) => (item.suborderId === suborder.id ? { ...item, status: status === 'preparando' ? 'preparando' : status } : item)));
+                                setShipments((current) => current.map((item) => (item.suborderId === suborder.id ? { ...item, status: status === 'preparando' ? 'preparando' : status, carrier: draft.carrier, trackingCode: draft.trackingCode } : item)));
                                 return;
                               }
                               try {
-                                await updateProviderSuborder(getIdToken, suborder.id, { status, carrier: 'Transportadora aliada', trackingCode: `ZV${Date.now().toString().slice(-6)}` });
+                                await updateProviderSuborder(getIdToken, suborder.id, { status, carrier: draft.carrier, trackingCode: draft.trackingCode });
                                 await reload();
                               } catch (err) {
                                 setError(err instanceof Error ? err.message : 'No se pudo actualizar el subpedido.');
@@ -585,6 +642,71 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
         </section>
       ) : null}
 
+      {tab === 'logistica' ? (
+        <section className="zml-panel zml-form">
+          <h2>Logística de tu tienda</h2>
+          <p className="zml-muted">Configura transportadoras y costos. El checkout usa estos valores en el servidor. Solo ves envíos de tu comercio.</p>
+          <fieldset>
+            <legend>Transportadoras</legend>
+            <div className="zml-chip-row">
+              {MARKET_CARRIERS.map((carrier) => (
+                <label key={carrier}>
+                  <input
+                    type="checkbox"
+                    checked={shippingForm.carriers.includes(carrier)}
+                    onChange={() => {
+                      const next = shippingForm.carriers.includes(carrier)
+                        ? shippingForm.carriers.filter((item) => item !== carrier)
+                        : [...shippingForm.carriers, carrier];
+                      setShippingForm({ ...shippingForm, carriers: next.length ? next : ['servientrega'] });
+                    }}
+                  />
+                  {MARKET_CARRIER_LABELS[carrier]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label>Transportadora predeterminada
+            <select className="zml-select" value={shippingForm.defaultCarrier} onChange={(event) => setShippingForm({ ...shippingForm, defaultCarrier: event.target.value as MarketCarrierId })}>
+              {shippingForm.carriers.map((carrier) => (
+                <option key={carrier} value={carrier}>{MARKET_CARRIER_LABELS[carrier]}</option>
+              ))}
+            </select>
+          </label>
+          <label>Costo de envío COP<input className="zml-input" value={shippingForm.shippingCop} onChange={(event) => setShippingForm({ ...shippingForm, shippingCop: event.target.value })} /></label>
+          <label>Mínimo para envío gratis COP<input className="zml-input" value={shippingForm.freeShippingMinCop} onChange={(event) => setShippingForm({ ...shippingForm, freeShippingMinCop: event.target.value })} /></label>
+          <label>Costo entrega local COP<input className="zml-input" value={shippingForm.localDeliveryCop} onChange={(event) => setShippingForm({ ...shippingForm, localDeliveryCop: event.target.value })} /></label>
+          <label>
+            <input type="checkbox" checked={shippingForm.localDeliveryEnabled} onChange={(event) => setShippingForm({ ...shippingForm, localDeliveryEnabled: event.target.checked })} />
+            Habilitar entrega local
+          </label>
+          <button
+            type="button"
+            className="pp-btn"
+            onClick={async () => {
+              if (demo) {
+                setNotice('Logística demo guardada. En producción el servidor recalcula el envío.');
+                return;
+              }
+              try {
+                await saveProviderShippingConfig(getIdToken, {
+                  ...shippingForm,
+                  shippingCop: Number(shippingForm.shippingCop),
+                  freeShippingMinCop: Number(shippingForm.freeShippingMinCop),
+                  localDeliveryCop: Number(shippingForm.localDeliveryCop),
+                });
+                setNotice('Configuración de envíos actualizada.');
+                await reload();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'No se pudo guardar la logística.');
+              }
+            }}
+          >
+            Guardar logística
+          </button>
+        </section>
+      ) : null}
+
       {tab === 'ventas' ? (
         <section className="zml-panel">
           <h2>Estadísticas básicas de ventas</h2>
@@ -594,6 +716,16 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
           <p>Ventas netas: {formatMarketCop(salesStats.merchandiseCop)}</p>
           <p>Comisión Zoovio: {formatMarketCop(salesStats.commissionCop)}</p>
           <p>Liquidación estimada (neto + envío − comisión): {formatMarketCop(salesStats.payoutCop)}</p>
+          <h3>Inteligencia comercial de tu tienda</h3>
+          <p className="zml-muted">Métricas aisladas: no incluyen ventas ni compradores de otros proveedores.</p>
+          <p>Ticket promedio: {formatMarketCop(Number(analytics?.averageTicketCop || 0))}</p>
+          <p>Compradores con recompra: {String(analytics?.repurchaseBuyers || 0)}</p>
+          <ul>
+            {(Array.isArray(analytics?.topProducts) ? analytics?.topProducts as Array<Record<string, unknown>> : []).map((item) => (
+              <li key={String(item.productId)}>{String(item.name)} · {String(item.quantity)} und · {formatMarketCop(Number(item.revenueCop || 0))}</li>
+            ))}
+          </ul>
+          <p>Alertas de bajo stock: {(Array.isArray(analytics?.lowStock) ? analytics.lowStock.length : 0)}</p>
         </section>
       ) : null}
 

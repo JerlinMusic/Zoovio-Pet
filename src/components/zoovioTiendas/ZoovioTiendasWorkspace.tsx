@@ -1119,10 +1119,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
                   </h3>
                   <p className="text-xs text-[var(--text-muted)] m-0">
                     Basada en especie, tamaño, edad, preferencias
-                    {effectiveHealthProfile?.allergies?.length
-                      ? ` y alergias registradas (${effectiveHealthProfile.allergies.join(', ')})`
-                      : ''}
-                    . No sustituye el criterio veterinario.
+                    . No usa datos clínicos de Zoovio Health ni sustituye el criterio veterinario.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">

@@ -22,6 +22,8 @@ import {
   updateCartItem,
 } from './commerce.ts';
 import { registerMarketAiRoutes, type MarketAiJsonGenerator } from './aiRoutes.ts';
+import { registerMarketFase4Routes } from './fase4Routes.ts';
+import { notifyShipmentChange } from './logistics.ts';
 import { isMarketAdminAccount, MARKET_PERSISTENCE_UNAVAILABLE } from './firestoreStore.ts';
 import { availableStock } from './pricing.ts';
 import { readWompiConfig, type WompiEventPayload } from './payments.ts';
@@ -36,6 +38,7 @@ import {
   type MarketPromotionRecord,
   type MarketProviderRecord,
   type MarketServiceRecord,
+  type MarketShipmentRecord,
 } from './types.ts';
 import {
   isMarketId,
@@ -1351,14 +1354,16 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       const shipments = await deps.store.listShipmentsByProvider(scoped.provider.id);
       const shipment = shipments.find((item) => item.suborderId === suborderId);
       if (shipment) {
-        const shipmentStatus = status === 'preparando' ? 'preparando' : status === 'enviado' ? 'enviado' : 'entregado';
-        await deps.store.upsertShipment({
+        const shipmentStatus = (status === 'preparando' ? 'preparando' : status === 'enviado' ? 'enviado' : 'entregado') as MarketShipmentRecord['status'];
+        const nextShipment = {
           ...shipment,
           status: shipmentStatus,
           carrier: carrier || shipment.carrier,
           trackingCode: trackingCode || shipment.trackingCode,
           updatedAtIso: stamp,
-        });
+        };
+        await deps.store.upsertShipment(nextShipment);
+        await notifyShipmentChange(deps.store, nextShipment, shipment.status);
       }
       const parent = await deps.store.getOrder(suborder.parentOrderId);
       if (parent) {
@@ -1501,6 +1506,13 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     store: deps.store,
     requireAdmin,
     requireUser,
+  });
+
+  registerMarketFase4Routes(router, {
+    store: deps.store,
+    requireUser,
+    requireAdmin,
+    requireApprovedProvider,
   });
 
   registerMarketAiRoutes(router, {

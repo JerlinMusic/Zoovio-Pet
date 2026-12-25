@@ -6,6 +6,7 @@ import { addMarketCartItem, fetchMarketCategories, fetchMarketProductDetail, fet
 import type { MarketSuggestion } from '../../market/predictiveSearch.ts';
 import { MarketLiveCartPanel } from './MarketLiveCartPanel';
 import { MarketLiveAiPanel } from './MarketLiveAiPanel';
+import { MarketLiveGrowthPanel } from './MarketLiveGrowthPanel';
 import { MarketProductCard } from './MarketProductCard';
 import { MarketProductImage } from './MarketProductImage';
 import { MarketSearchSuggest } from './MarketSearchSuggest';
@@ -288,6 +289,15 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                 <input className="zml-input" inputMode="numeric" placeholder="Precio máx." aria-label="Precio máximo" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} />
               </div>
             </section>
+          ) : null}
+
+          {section === 'tienda' || section === 'pedidos' ? (
+            <MarketLiveGrowthPanel
+              getIdToken={getIdToken}
+              demoCommerce={demoCommerce}
+              products={products}
+              onStatusMessage={onStatusMessage}
+            />
           ) : null}
 
           {section === 'tienda' ? (

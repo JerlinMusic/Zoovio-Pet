@@ -17,8 +17,12 @@ import {
   fetchAdminMarketProviders,
   fetchAdminMarketReturns,
   fetchAdminMarketStats,
+  fetchAdminMarketAnalytics,
+  fetchAdminTrustAlerts,
   moderateAdminMarketProduct,
+  moderateAdminTrustTarget,
   refundAdminMarketPayment,
+  resolveAdminTrustAlert,
   saveAdminMarketBrand,
   saveAdminMarketCategory,
   seedAdminMarketCategories,
@@ -47,6 +51,7 @@ import './zoovio-market-live.css';
 
 interface AdminMarketPanelProps {
   getIdToken?: () => Promise<string | undefined | null>;
+  demo?: boolean;
 }
 
 type AdminMarketSection =
@@ -58,6 +63,8 @@ type AdminMarketSection =
   | 'inventario'
   | 'pedidos'
   | 'promociones'
+  | 'proteccion'
+  | 'inteligencia'
   | 'auditoria';
 
 const SECTIONS: Array<{ id: AdminMarketSection; label: string }> = [
@@ -69,10 +76,12 @@ const SECTIONS: Array<{ id: AdminMarketSection; label: string }> = [
   { id: 'inventario', label: 'Inventario' },
   { id: 'pedidos', label: 'Pedidos y devoluciones' },
   { id: 'promociones', label: 'Promociones' },
+  { id: 'proteccion', label: 'Protección comercial' },
+  { id: 'inteligencia', label: 'Inteligencia comercial' },
   { id: 'auditoria', label: 'Auditoría' },
 ];
 
-export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }) => {
+export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken, demo = false }) => {
   const [section, setSection] = useState<AdminMarketSection>('resumen');
   const [providers, setProviders] = useState<MarketProviderRecord[]>([]);
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
@@ -101,9 +110,26 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
   const [stockDraft, setStockDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [analytics, setAnalytics] = useState<Record<string, unknown> | null>(null);
+  const [alerts, setAlerts] = useState<Array<Record<string, unknown>>>([]);
 
   const reload = async () => {
-    const [nextProviders, nextProducts, nextCategories, nextLogs, nextOrders, nextPayments, nextPromotions, nextBrands, nextInventory, nextReturns, nextStats] = await Promise.all([
+    if (demo) {
+      setAnalytics({
+        buyerBehavior: { buyers: 6, repurchaseBuyers: 2, averageTicketCop: 112400, paidOrders: 9 },
+        topProducts: [{ productId: 'demoProdFood', name: 'Croquetas adultas', quantity: 14, revenueCop: 1246000 }],
+        demandByCategory: [{ categoryId: 'alimentacion', quantity: 18, revenueCop: 1480000 }],
+        lowStock: [{ productId: 'demoProdBed', name: 'Cama ortopédica', stock: 3 }],
+        providerPerformance: [{ providerId: 'demoProviderA', commercialName: 'NutriPatas SAS', paidSuborders: 7, merchandiseCop: 980000 }],
+      });
+      setAlerts([
+        { id: 'demo-alt-1', kind: 'pico_pedidos', severity: 'media', status: 'abierta', details: 'Pico anómalo: 4 pedidos en 15 minutos.', targetType: 'market_orders', targetId: 'owner-demo', providerId: '' },
+        { id: 'demo-alt-2', kind: 'precio_irregular', severity: 'media', status: 'abierta', details: 'Precio irregular en Croquetas adultas.', targetType: 'market_products', targetId: 'demoProdFood', providerId: 'demoProviderA' },
+      ]);
+      setLogs([{ id: 'demo-log-1', actorUid: 'system', actorRole: 'system', action: 'trust_alert_pico_pedidos', targetType: 'market_orders', targetId: 'owner-demo', details: 'Alerta registrada en auditoría', createdAtIso: '2026-12-25T00:00:00.000Z' }]);
+      return;
+    }
+    const [nextProviders, nextProducts, nextCategories, nextLogs, nextOrders, nextPayments, nextPromotions, nextBrands, nextInventory, nextReturns, nextStats, nextAnalytics, nextAlerts] = await Promise.all([
       fetchAdminMarketProviders(getIdToken),
       fetchAdminMarketProducts(getIdToken),
       fetchAdminMarketCategories(getIdToken),
@@ -115,6 +141,8 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
       fetchAdminMarketInventory(getIdToken).catch(() => []),
       fetchAdminMarketReturns(getIdToken).catch(() => []),
       fetchAdminMarketStats(getIdToken).catch(() => null),
+      fetchAdminMarketAnalytics(getIdToken).catch(() => null),
+      fetchAdminTrustAlerts(getIdToken).catch(() => []),
     ]);
     setProviders(nextProviders);
     setProducts(nextProducts);
@@ -130,6 +158,8 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
     setInventory(nextInventory);
     setReturns(nextReturns);
     setStats(nextStats);
+    setAnalytics(nextAnalytics);
+    setAlerts(nextAlerts);
   };
 
   useEffect(() => {
@@ -597,6 +627,105 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
                   {promotion.active ? 'Desactivar' : 'Activar'}
                 </button>
               </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {section === 'proteccion' ? (
+        <section className="zml-panel">
+          <h3>Protección comercial</h3>
+          <p className="zml-muted">Alertas de picos de pedidos, precios irregulares, reportes repetidos e intentos anormales. Las acciones quedan en auditoría.</p>
+          {alerts.length === 0 ? <p className="zml-muted">No hay alertas abiertas.</p> : (
+            <table className="zml-table">
+              <thead><tr><th>Tipo</th><th>Estado</th><th>Detalle</th><th>Acciones</th></tr></thead>
+              <tbody>
+                {alerts.map((alert) => (
+                  <tr key={String(alert.id)}>
+                    <td>{String(alert.kind)} · {String(alert.severity)}</td>
+                    <td>{String(alert.status)}</td>
+                    <td>{String(alert.details)}</td>
+                    <td className="zml-actions">
+                      {alert.status === 'abierta' ? (
+                        <>
+                          <button type="button" className="pp-btn alt" onClick={async () => {
+                            if (demo) {
+                              setAlerts((current) => current.map((item) => item.id === alert.id ? { ...item, status: 'resuelta' } : item));
+                              return;
+                            }
+                            try {
+                              await resolveAdminTrustAlert(getIdToken, String(alert.id), 'Resuelta por administración');
+                              await reload();
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'No se pudo resolver la alerta.');
+                            }
+                          }}>Resolver alerta</button>
+                          {alert.targetType === 'market_products' ? (
+                            <button type="button" className="pp-btn alt" onClick={async () => {
+                              if (demo) {
+                                setFeedback('Producto demo pausado por protección comercial.');
+                                return;
+                              }
+                              try {
+                                await moderateAdminTrustTarget(getIdToken, { action: 'pausar_producto', targetId: String(alert.targetId), notes: 'Pausado por protección comercial' });
+                                await reload();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'No se pudo pausar el producto.');
+                              }
+                            }}>Pausar producto</button>
+                          ) : null}
+                          {alert.providerId ? (
+                            <button type="button" className="pp-btn alt" onClick={async () => {
+                              if (demo) {
+                                setFeedback('Proveedor demo suspendido por protección comercial.');
+                                return;
+                              }
+                              try {
+                                await moderateAdminTrustTarget(getIdToken, { action: 'suspender_proveedor', targetId: String(alert.providerId), notes: 'Suspendido por protección comercial' });
+                                await reload();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'No se pudo suspender el proveedor.');
+                              }
+                            }}>Suspender proveedor</button>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ) : null}
+
+      {section === 'inteligencia' ? (
+        <section className="zml-panel">
+          <h3>Inteligencia comercial</h3>
+          <p>Ticket promedio: {formatMarketCop(Number((analytics?.buyerBehavior as Record<string, unknown> | undefined)?.averageTicketCop || 0))}</p>
+          <p>Compradores: {String((analytics?.buyerBehavior as Record<string, unknown> | undefined)?.buyers || 0)} · Recompra: {String((analytics?.buyerBehavior as Record<string, unknown> | undefined)?.repurchaseBuyers || 0)}</p>
+          <h4>Productos más vendidos</h4>
+          <ul>
+            {(Array.isArray(analytics?.topProducts) ? analytics?.topProducts as Array<Record<string, unknown>> : []).map((item) => (
+              <li key={String(item.productId)}>{String(item.name)} · {String(item.quantity)} und · {formatMarketCop(Number(item.revenueCop || 0))}</li>
+            ))}
+          </ul>
+          <h4>Demanda por categoría</h4>
+          <ul>
+            {(Array.isArray(analytics?.demandByCategory) ? analytics?.demandByCategory as Array<Record<string, unknown>> : []).map((item) => (
+              <li key={String(item.categoryId)}>{String(item.categoryId)} · {String(item.quantity)} und</li>
+            ))}
+          </ul>
+          <h4>Bajo stock</h4>
+          <ul>
+            {(Array.isArray(analytics?.lowStock) ? analytics?.lowStock as Array<Record<string, unknown>> : []).map((item) => (
+              <li key={String(item.productId)}>{String(item.name)} · stock {String(item.stock)}</li>
+            ))}
+          </ul>
+          <h4>Rendimiento de proveedores</h4>
+          <ul>
+            {(Array.isArray(analytics?.providerPerformance) ? analytics?.providerPerformance as Array<Record<string, unknown>> : []).map((item) => (
+              <li key={String(item.providerId)}>{String(item.commercialName)} · {String(item.paidSuborders)} pagados · {formatMarketCop(Number(item.merchandiseCop || 0))}</li>
             ))}
           </ul>
         </section>

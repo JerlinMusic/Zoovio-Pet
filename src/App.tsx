@@ -119,6 +119,7 @@ import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then(m=>({default:m.AdminConsoleView})));
 const ZoovioTiendasWorkspace = React.lazy(() => import('./components/zoovioTiendas/ZoovioTiendasWorkspace').then(m=>({default:m.ZoovioTiendasWorkspace})));
 const StoreWorkspace = React.lazy(() => import('./components/zoovioMarket/StoreWorkspace').then(m=>({default:m.StoreWorkspace})));
+const AdminMarketPanel = React.lazy(() => import('./components/zoovioMarket/AdminMarketPanel').then(m=>({default:m.AdminMarketPanel})));
 import type { PetBotShoppingContextPayload } from './lib/zoovioMarketAi';
 const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
 const ZoovioIntelligenceEnginePanel = React.lazy(() => import('./components/zoovioVet/ZoovioIntelligenceEnginePanel').then(m=>({default:m.ZoovioIntelligenceEnginePanel})));
@@ -778,6 +779,7 @@ function ZoovioPetApp() {
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
   const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(null);
   const [demoStoreOpen, setDemoStoreOpen] = useState(false);
+  const [demoAdminMarketOpen, setDemoAdminMarketOpen] = useState(false);
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
   const [pilotTourStepIndex, setPilotTourStepIndex] = useState(0);
   const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
@@ -12927,6 +12929,17 @@ function ZoovioPetApp() {
     );
   }
 
+  if (demoAdminMarketOpen && !user) {
+    return (
+      <main className="zoovio-main zml-shell" id="main-content">
+        <button type="button" className="pp-btn alt" onClick={() => setDemoAdminMarketOpen(false)}>Salir de demo Admin Market</button>
+        <React.Suspense fallback={<WorkspaceLoading label="Cargando administración de Zoovio Market…" />}>
+          <AdminMarketPanel getIdToken={async () => null} demo />
+        </React.Suspense>
+      </main>
+    );
+  }
+
   if (demoRole && !user) {
     return (
       <PilotDemoWorkspace
@@ -12968,6 +12981,7 @@ function ZoovioPetApp() {
           }
           onStartDemo={(role) => setDemoRole(role)}
           onStartStoreDemo={() => setDemoStoreOpen(true)}
+          onStartAdminMarketDemo={() => setDemoAdminMarketOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
@@ -13579,10 +13593,6 @@ function ZoovioPetApp() {
                               species: currentPetSummary.species,
                               birth: currentPetSummary.birth,
                               weightKg: currentPetSummary.weightKg,
-                              allergies: activePassport?.allergies || [],
-                              noKnownAllergies: Boolean(activePassport?.noKnownAllergies),
-                              chronicConditions: activePassport?.chronicConditions || [],
-                              permanentMedications: activePassport?.permanentMedications || [],
                             }
                           : null
                       }
@@ -14182,6 +14192,7 @@ function ZoovioPetApp() {
                       onInviteCollaborator={handleInviteCollaborator}
                       onRevokeCollaborator={handleRevokeCollaborator}
                       onRespondCollaboratorInvite={handleRespondCollaboratorInvite}
+                      onOpenMarket={() => setTiendasOpen(true)}
                     />
                   ) : null}
 

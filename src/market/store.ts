@@ -13,9 +13,16 @@ import {
   type MarketProductRecord,
   type MarketPromotionRecord,
   type MarketProviderRecord,
+  type MarketReplenishmentReminderRecord,
   type MarketReturnRecord,
+  type MarketRewardAccountRecord,
+  type MarketRewardLedgerRecord,
   type MarketServiceRecord,
   type MarketShipmentRecord,
+  type MarketShippingConfigRecord,
+  type MarketSubscriptionRecord,
+  type MarketTrustAlertRecord,
+  type MarketNotificationRecord,
 } from './types.ts';
 
 export interface MarketCheckoutWrite {
@@ -84,6 +91,25 @@ export interface MarketStore {
   createCheckoutAtomically(write: MarketCheckoutWrite): Promise<{ ok: true } | { ok: false; error: string; existingOrderId?: string }>;
   saveMedia?(path: string, buffer: Buffer, contentType: string): Promise<void>;
   readMedia?(path: string): Promise<{ buffer: Buffer; contentType: string } | null>;
+  listSubscriptions(): Promise<MarketSubscriptionRecord[]>;
+  listSubscriptionsByBuyer(buyerUid: string): Promise<MarketSubscriptionRecord[]>;
+  getSubscription(id: string): Promise<MarketSubscriptionRecord | null>;
+  upsertSubscription(subscription: MarketSubscriptionRecord): Promise<void>;
+  listRemindersByBuyer(buyerUid: string): Promise<MarketReplenishmentReminderRecord[]>;
+  getReminder(id: string): Promise<MarketReplenishmentReminderRecord | null>;
+  upsertReminder(reminder: MarketReplenishmentReminderRecord): Promise<void>;
+  getRewardAccount(buyerUid: string): Promise<MarketRewardAccountRecord | null>;
+  upsertRewardAccount(account: MarketRewardAccountRecord): Promise<void>;
+  appendRewardLedger(entry: MarketRewardLedgerRecord): Promise<void>;
+  listRewardLedgerByBuyer(buyerUid: string): Promise<MarketRewardLedgerRecord[]>;
+  listNotificationsByBuyer(buyerUid: string): Promise<MarketNotificationRecord[]>;
+  upsertNotification(notification: MarketNotificationRecord): Promise<void>;
+  getShippingConfig(providerId: string): Promise<MarketShippingConfigRecord | null>;
+  listShippingConfigs(): Promise<MarketShippingConfigRecord[]>;
+  upsertShippingConfig(config: MarketShippingConfigRecord): Promise<void>;
+  listTrustAlerts(): Promise<MarketTrustAlertRecord[]>;
+  getTrustAlert(id: string): Promise<MarketTrustAlertRecord | null>;
+  upsertTrustAlert(alert: MarketTrustAlertRecord): Promise<void>;
 }
 
 function nowIso(): string {
@@ -110,6 +136,13 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
   const payments = new Map<string, MarketPaymentRecord>();
   const processedEvents = new Map<string, string>();
   const brands = new Map<string, MarketBrandRecord>();
+  const subscriptions = new Map<string, MarketSubscriptionRecord>();
+  const reminders = new Map<string, MarketReplenishmentReminderRecord>();
+  const rewards = new Map<string, MarketRewardAccountRecord>();
+  const rewardLedger: MarketRewardLedgerRecord[] = [];
+  const notifications = new Map<string, MarketNotificationRecord>();
+  const shippingConfigs = new Map<string, MarketShippingConfigRecord>();
+  const trustAlerts = new Map<string, MarketTrustAlertRecord>();
   const returns = new Map<string, MarketReturnRecord>();
   let lock: Promise<void> = Promise.resolve();
 
@@ -446,6 +479,71 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
     async readMedia(path) {
       const item = media.get(path);
       return item ? { buffer: Buffer.from(item.buffer), contentType: item.contentType } : null;
+    },
+    async listSubscriptions() {
+      return [...subscriptions.values()].map((item) => ({ ...item }));
+    },
+    async listSubscriptionsByBuyer(buyerUid) {
+      return [...subscriptions.values()].filter((item) => item.buyerUid === buyerUid).map((item) => ({ ...item }));
+    },
+    async getSubscription(id) {
+      const item = subscriptions.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertSubscription(subscription) {
+      subscriptions.set(subscription.id, { ...subscription });
+    },
+    async listRemindersByBuyer(buyerUid) {
+      return [...reminders.values()].filter((item) => item.buyerUid === buyerUid).map((item) => ({ ...item }));
+    },
+    async getReminder(id) {
+      const item = reminders.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertReminder(reminder) {
+      reminders.set(reminder.id, { ...reminder });
+    },
+    async getRewardAccount(buyerUid) {
+      const item = rewards.get(buyerUid);
+      return item ? { ...item } : null;
+    },
+    async upsertRewardAccount(account) {
+      rewards.set(account.buyerUid, { ...account });
+    },
+    async appendRewardLedger(entry) {
+      rewardLedger.unshift({ ...entry });
+    },
+    async listRewardLedgerByBuyer(buyerUid) {
+      return rewardLedger.filter((item) => item.buyerUid === buyerUid).map((item) => ({ ...item }));
+    },
+    async listNotificationsByBuyer(buyerUid) {
+      return [...notifications.values()]
+        .filter((item) => item.buyerUid === buyerUid)
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso))
+        .map((item) => ({ ...item }));
+    },
+    async upsertNotification(notification) {
+      notifications.set(notification.id, { ...notification });
+    },
+    async getShippingConfig(providerId) {
+      const item = shippingConfigs.get(providerId);
+      return item ? { ...item, carriers: [...item.carriers] } : null;
+    },
+    async listShippingConfigs() {
+      return [...shippingConfigs.values()].map((item) => ({ ...item, carriers: [...item.carriers] }));
+    },
+    async upsertShippingConfig(config) {
+      shippingConfigs.set(config.providerId, { ...config, carriers: [...config.carriers] });
+    },
+    async listTrustAlerts() {
+      return [...trustAlerts.values()].sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso)).map((item) => ({ ...item }));
+    },
+    async getTrustAlert(id) {
+      const item = trustAlerts.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertTrustAlert(alert) {
+      trustAlerts.set(alert.id, { ...alert });
     },
   };
 }

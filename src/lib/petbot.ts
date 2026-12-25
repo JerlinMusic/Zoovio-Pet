@@ -457,11 +457,16 @@ export function getPetBotQuickPrompts(
         label: '¿Qué hay disponible o agotado?',
         prompt: 'Revisa qué productos tienen stock bajo o están agotados ahora en Zoovio Market y dime qué alternativas disponibles me recomiendas.',
       },
-      {
-        id: 'shop-reorder',
-        label: 'Plan de reposición mensual',
-        prompt: `Ayúdame a organizar recordatorios inteligentes de reposición de alimento, higiene y cuidado para ${pet}.`,
-      },
+        {
+          id: 'shop-reorder',
+          label: 'Plan de reposición mensual',
+          prompt: `Ayúdame a organizar recordatorios inteligentes de reposición de alimento, higiene y cuidado para ${pet}.`,
+        },
+        {
+          id: 'shop-orders',
+          label: 'Estado de mis pedidos',
+          prompt: '¿Cuál es el estado de mis pedidos, envíos y devoluciones en Zoovio Market?',
+        },
     ];
   }
 

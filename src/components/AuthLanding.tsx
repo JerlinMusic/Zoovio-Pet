@@ -49,6 +49,7 @@ interface AuthLandingProps {
   onOpenPasswordRecovery: (email: string) => void;
   onStartDemo?: (role: PilotDemoRole) => void;
   onStartStoreDemo?: () => void;
+  onStartAdminMarketDemo?: () => void;
   onOpenHelpCenter?: () => void;
   signingIn: boolean;
   authError: string;
@@ -79,6 +80,7 @@ export function AuthLanding({
   onOpenPasswordRecovery,
   onStartDemo,
   onStartStoreDemo,
+  onStartAdminMarketDemo,
   onOpenHelpCenter,
   signingIn,
   authError,
@@ -419,6 +421,14 @@ export function AuthLanding({
                         onClick={() => onStartStoreDemo?.()}
                       >
                         Demo Tienda
+                      </button>
+                      <button
+                        type="button"
+                        id="launchAdminMarketDemoBtn"
+                        className="pp-btn alt"
+                        onClick={() => onStartAdminMarketDemo?.()}
+                      >
+                        Demo Admin Market
                       </button>
                     </>
                   ) : null}

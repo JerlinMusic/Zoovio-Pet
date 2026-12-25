@@ -3842,5 +3842,45 @@ service cloud.firestore {
         || (isVerifiedUser() && existing().providerId == request.auth.uid);
       allow create, update, delete: if false;
     }
+
+    match /market_subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId)
+        && (isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /market_replenishment_reminders/{reminderId} {
+      allow get: if isValidId(reminderId)
+        && (isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /market_rewards/{rewardId} {
+      allow get: if isValidId(rewardId)
+        && (isAdmin() || (isVerifiedUser() && rewardId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /market_reward_ledger/{entryId} {
+      allow get: if isValidId(entryId)
+        && (isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /market_notifications/{notificationId} {
+      allow get: if isValidId(notificationId)
+        && (isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /market_shipping_configs/{providerId} {
+      allow get: if isValidId(providerId) && (isAdmin() || isMarketOwner(providerId));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+    match /market_trust_alerts/{alertId} {
+      allow get, list: if isAdmin() && isValidId(alertId);
+      allow create, update, delete: if false;
+    }
   }
 }

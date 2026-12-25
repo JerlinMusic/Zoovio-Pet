@@ -10,15 +10,24 @@ import {
   type MarketProviderQuote,
   type MarketProviderRecord,
   type MarketSettlementRecord,
+  type MarketShippingConfigRecord,
 } from './types.ts';
 
 export function availableStock(stock: number, reservedStock: number): number {
   return Math.max(0, stock - reservedStock);
 }
 
-export function shippingForProvider(subtotalCop: number): number {
+export function shippingForProvider(
+  subtotalCop: number,
+  config?: Pick<MarketShippingConfigRecord, 'shippingCop' | 'freeShippingMinCop' | 'localDeliveryEnabled' | 'localDeliveryCop' | 'defaultCarrier'> | null
+): number {
   if (subtotalCop <= 0) return 0;
-  return subtotalCop >= MARKET_FREE_SHIPPING_MIN_COP ? 0 : MARKET_SHIPPING_FLAT_COP;
+  const freeMin = config?.freeShippingMinCop ?? MARKET_FREE_SHIPPING_MIN_COP;
+  if (subtotalCop >= freeMin) return 0;
+  if (config?.defaultCarrier === 'entrega_local' && config.localDeliveryEnabled) {
+    return Math.max(0, config.localDeliveryCop);
+  }
+  return Math.max(0, config?.shippingCop ?? MARKET_SHIPPING_FLAT_COP);
 }
 
 export function commissionForAmount(amountCop: number, bps = MARKET_PLATFORM_COMMISSION_BPS): number {
@@ -60,6 +69,7 @@ export function quoteCart(params: {
   productsById: Map<string, MarketProductRecord>;
   providersById: Map<string, MarketProviderRecord>;
   promotions: MarketPromotionRecord[];
+  shippingByProvider?: Map<string, MarketShippingConfigRecord>;
   nowIso?: string;
 }): MarketCartQuote | { error: string } {
   const nowIso = params.nowIso || new Date().toISOString();
@@ -95,7 +105,7 @@ export function quoteCart(params: {
       items,
       subtotalCop,
       discountCop: 0,
-      shippingCop: shippingForProvider(subtotalCop),
+      shippingCop: shippingForProvider(subtotalCop, params.shippingByProvider?.get(providerId)),
       totalCop: 0,
     });
   }
@@ -142,7 +152,7 @@ export function quoteCart(params: {
 
   for (const provider of providers) {
     const net = Math.max(0, provider.subtotalCop - provider.discountCop);
-    provider.shippingCop = shippingForProvider(net);
+    provider.shippingCop = shippingForProvider(net, params.shippingByProvider?.get(provider.providerId));
     provider.totalCop = net + provider.shippingCop;
   }
 

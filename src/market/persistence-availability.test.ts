@@ -134,12 +134,27 @@ describe('Market persistence isolation in production without Admin credentials',
         { path: '/api/market/products' },
         { path: '/api/market/services' },
         { path: '/api/market/cart' },
+        { path: '/api/market/subscriptions' },
+        { path: '/api/market/rewards' },
+        { path: '/api/market/notifications' },
+        { path: '/api/market/returns' },
+        { path: '/api/market/admin/trust-alerts' },
+        { path: '/api/market/admin/analytics' },
+        { path: '/api/market/provider/analytics' },
         {
           path: '/api/market/checkout',
           init: {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ idempotencyKey: 'isolation-check' }),
+          },
+        },
+        {
+          path: '/api/market/support/query',
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ message: 'estado de mis pedidos' }),
           },
         },
       ];
