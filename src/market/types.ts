@@ -81,6 +81,7 @@ export interface MarketProviderPublic {
 }
 
 export interface MarketProviderRecord extends MarketProviderPublic {
+  ownerUid: string;
   nit: string;
   contactName: string;
   contactEmail: string;
