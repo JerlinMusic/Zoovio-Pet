@@ -3754,24 +3754,52 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // Phase 2 collections: reserved, default-deny until checkout/payments land.
     match /market_carts/{cartId} {
-      allow read, write: if false;
+      allow get: if isValidId(cartId) && isVerifiedUser() && cartId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().buyerUid == request.auth.uid;
+      allow create, update, delete: if false;
     }
     match /market_orders/{orderId} {
-      allow read, write: if false;
+      allow get: if isValidId(orderId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && existing().get('kind', '') != 'idempotency' && existing().buyerUid == request.auth.uid)
+          || (isVerifiedUser() && existing().get('kind', '') == 'suborder' && existing().providerId == request.auth.uid)
+        );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().get('kind', '') == 'parent' && existing().buyerUid == request.auth.uid)
+        || (isVerifiedUser() && existing().get('kind', '') == 'suborder' && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
     }
     match /market_payments/{paymentId} {
-      allow read, write: if false;
+      allow get: if isValidId(paymentId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && existing().buyerUid == request.auth.uid && existing().get('kind', '') != 'event')
+        );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().buyerUid == request.auth.uid && existing().get('kind', '') != 'event');
+      allow create, update, delete: if false;
     }
     match /market_shipments/{shipmentId} {
-      allow read, write: if false;
+      allow get: if isValidId(shipmentId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && existing().buyerUid == request.auth.uid)
+          || (isVerifiedUser() && existing().providerId == request.auth.uid)
+        );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().buyerUid == request.auth.uid)
+        || (isVerifiedUser() && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
     }
     match /market_reviews/{reviewId} {
       allow read, write: if false;
     }
     match /market_promotions/{promotionId} {
-      allow read, write: if false;
+      allow get: if isValidId(promotionId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /market_services/{serviceId} {

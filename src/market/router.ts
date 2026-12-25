@@ -3,14 +3,33 @@ import express from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { requireAdmittedFirebaseSession } from '../lib/firebaseSession.ts';
 import { filterCatalogProducts, getRelatedProducts, listCatalogBrands } from './catalog.ts';
+import {
+  addCartItem,
+  applyCartCoupon,
+  cancelOrExpireOrder,
+  checkoutCart,
+  expireStaleOrders,
+  getOrCreateCart,
+  initOrderPayment,
+  loadPromotions,
+  processPaymentWebhook,
+  providerSalesStats,
+  quoteBuyerCart,
+  requestPaymentRefund,
+  updateCartItem,
+} from './commerce.ts';
 import { isMarketAdminAccount } from './firestoreStore.ts';
+import { availableStock } from './pricing.ts';
+import { readWompiConfig, type WompiEventPayload } from './payments.ts';
 import { newMarketId, type MarketStore } from './store.ts';
 import {
   DEFAULT_MARKET_CATEGORIES,
   toPublicProvider,
   type MarketAuditLogRecord,
   type MarketCatalogQuery,
+  type MarketOrderRecord,
   type MarketProductRecord,
+  type MarketPromotionRecord,
   type MarketProviderRecord,
   type MarketServiceRecord,
 } from './types.ts';
@@ -220,7 +239,14 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
   router.get('/products', asyncHandler(async (req, res) => {
     try {
       const { products, providersById } = await loadCatalogContext();
-      const filtered = filterCatalogProducts(products, providersById, readQuery(req));
+      const withAvailability = await Promise.all(
+        products.map(async (product) => {
+          const inventory = await deps.store.getInventory(product.id);
+          const stock = availableStock(inventory?.stock ?? product.stock, inventory?.reservedStock ?? 0);
+          return { ...product, stock };
+        })
+      );
+      const filtered = filterCatalogProducts(withAvailability, providersById, readQuery(req));
       const publicProviders = [...providersById.values()]
         .filter((provider) => provider.status === 'aprobado')
         .map(toPublicProvider);
@@ -556,9 +582,13 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         return;
       }
       const stamp = nowIso();
+      const inventory = await deps.store.getInventory(existing.id);
+      if (stock < (inventory?.reservedStock || 0)) {
+        res.status(409).json({ error: 'El stock no puede ser menor que las unidades reservadas en pedidos pendientes.' });
+        return;
+      }
       const product = { ...existing, stock, updatedAtIso: stamp };
       await deps.store.upsertProduct(product);
-      const inventory = await deps.store.getInventory(product.id);
       await deps.store.upsertInventory({
         id: product.id,
         providerId: product.providerId,
@@ -1029,6 +1059,376 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       res.json({ logs: await deps.store.listAuditLogs(100) });
     } catch {
       res.status(503).json({ error: 'Audit logs are temporarily unavailable' });
+    }
+  });
+
+  async function loadParentBundle(order: MarketOrderRecord) {
+    const suborders = (
+      await Promise.all(order.suborderIds.map((id) => deps.store.getOrder(id)))
+    ).filter((item): item is MarketOrderRecord => Boolean(item));
+    const shipments = await deps.store.listShipmentsByOrder(order.id);
+    return { order, suborders, shipments };
+  }
+
+  router.get('/cart', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    try {
+      const cart = await getOrCreateCart(deps.store, user.uid);
+      const quote = await quoteBuyerCart(deps.store, user.uid);
+      res.json({ cart, quote: 'error' in quote ? null : quote, quoteError: 'error' in quote ? quote.error : '' });
+    } catch {
+      res.status(503).json({ error: 'El carrito no está disponible.' });
+    }
+  });
+
+  router.post('/cart/items', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const productId = sanitizeMarketText((req.body || {}).productId, 128);
+    const quantity = parsePositiveInt((req.body || {}).quantity ?? 1) ?? 0;
+    try {
+      const result = await addCartItem(deps.store, user.uid, productId, quantity);
+      if ('error' in result) {
+        res.status(409).json({ error: result.error });
+        return;
+      }
+      const quote = await quoteBuyerCart(deps.store, user.uid);
+      res.status(201).json({ cart: result, quote: 'error' in quote ? null : quote });
+    } catch {
+      res.status(503).json({ error: 'No se pudo actualizar el carrito.' });
+    }
+  });
+
+  router.patch('/cart/items/:productId', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const productId = sanitizeMarketText(req.params.productId, 128);
+    const quantity = parsePositiveInt((req.body || {}).quantity) ?? -1;
+    try {
+      const result = await updateCartItem(deps.store, user.uid, productId, quantity);
+      if ('error' in result) {
+        res.status(409).json({ error: result.error });
+        return;
+      }
+      const quote = await quoteBuyerCart(deps.store, user.uid);
+      res.json({ cart: result, quote: 'error' in quote ? null : quote });
+    } catch {
+      res.status(503).json({ error: 'No se pudo actualizar el carrito.' });
+    }
+  });
+
+  router.post('/cart/coupon', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    try {
+      const quote = await applyCartCoupon(deps.store, user.uid, sanitizeMarketText((req.body || {}).couponCode, 40));
+      if ('error' in quote) {
+        res.status(409).json({ error: quote.error });
+        return;
+      }
+      res.json({ quote, cart: await getOrCreateCart(deps.store, user.uid) });
+    } catch {
+      res.status(503).json({ error: 'No se pudo aplicar el cupón.' });
+    }
+  });
+
+  router.post('/checkout', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    if (!checkRateLimit(`market-checkout:${user.uid}`, 12, 60_000)) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    try {
+      const headerKey = sanitizeMarketText(req.headers['idempotency-key'], 80);
+      const body = { ...((req.body || {}) as Record<string, unknown>) };
+      if (!body.idempotencyKey && headerKey) body.idempotencyKey = headerKey;
+      const result = await checkoutCart(deps.store, user.uid, body);
+      if ('error' in result) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.status(result.replayed ? 200 : 201).json(result);
+    } catch {
+      res.status(503).json({ error: 'No se pudo crear el pedido.' });
+    }
+  });
+
+  router.get('/orders', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    try {
+      await expireStaleOrders(deps.store);
+      const orders = await deps.store.listParentOrdersByBuyer(user.uid);
+      const bundles = await Promise.all(orders.map((order) => loadParentBundle(order)));
+      res.json({ orders: bundles });
+    } catch {
+      res.status(503).json({ error: 'El historial de pedidos no está disponible.' });
+    }
+  });
+
+  router.get('/orders/:orderId', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const orderId = sanitizeMarketText(req.params.orderId, 128);
+    try {
+      await expireStaleOrders(deps.store);
+      const order = await deps.store.getOrder(orderId);
+      if (!order || order.kind !== 'parent' || order.buyerUid !== user.uid) {
+        res.status(404).json({ error: 'Pedido no encontrado' });
+        return;
+      }
+      res.json(await loadParentBundle(order));
+    } catch {
+      res.status(503).json({ error: 'El pedido no está disponible.' });
+    }
+  });
+
+  router.post('/orders/:orderId/cancel', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const orderId = sanitizeMarketText(req.params.orderId, 128);
+    try {
+      const order = await deps.store.getOrder(orderId);
+      if (!order || order.kind !== 'parent' || order.buyerUid !== user.uid) {
+        res.status(404).json({ error: 'Pedido no encontrado' });
+        return;
+      }
+      const result = await cancelOrExpireOrder(deps.store, order, 'cancelado', user.uid);
+      if ('error' in result) {
+        res.status(409).json({ error: result.error });
+        return;
+      }
+      res.json({ order: result });
+    } catch {
+      res.status(503).json({ error: 'No se pudo cancelar el pedido.' });
+    }
+  });
+
+  router.post('/payments/init', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const orderId = sanitizeMarketText((req.body || {}).orderId, 128);
+    if (!isMarketId(orderId)) {
+      res.status(400).json({ error: 'Pedido inválido.' });
+      return;
+    }
+    try {
+      const result = await initOrderPayment(deps.store, user.uid, orderId, (req.body || {}).amountCop);
+      if ('error' in result) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.status(200).json({
+        payment: result.payment,
+        checkout: result.checkout,
+        gateway: {
+          provider: 'wompi',
+          configured: readWompiConfig().configured,
+        },
+      });
+    } catch {
+      res.status(503).json({ error: 'No se pudo iniciar el pago.' });
+    }
+  });
+
+  router.post('/payments/webhook', async (req, res) => {
+    try {
+      const result = await processPaymentWebhook(deps.store, (req.body || {}) as WompiEventPayload);
+      if ('error' in result) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ received: true, duplicate: result.duplicate === true });
+    } catch {
+      res.status(503).json({ error: 'Webhook de pagos no disponible.' });
+    }
+  });
+
+  router.get('/provider/orders', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    try {
+      await expireStaleOrders(deps.store);
+      const suborders = await deps.store.listSubordersByProvider(scoped.provider.id);
+      const shipments = await deps.store.listShipmentsByProvider(scoped.provider.id);
+      res.json({ suborders, shipments, stats: providerSalesStats(suborders) });
+    } catch {
+      res.status(503).json({ error: 'Los pedidos de la tienda no están disponibles.' });
+    }
+  });
+
+  router.patch('/provider/orders/:suborderId', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    const suborderId = sanitizeMarketText(req.params.suborderId, 128);
+    const status = sanitizeMarketText((req.body || {}).status, 24);
+    const carrier = sanitizeMarketText((req.body || {}).carrier, 80);
+    const trackingCode = sanitizeMarketText((req.body || {}).trackingCode, 80);
+    if (!isMarketId(suborderId) || !['preparando', 'enviado', 'entregado'].includes(status)) {
+      res.status(400).json({ error: 'Estado de subpedido inválido.' });
+      return;
+    }
+    try {
+      const suborder = await deps.store.getOrder(suborderId);
+      if (!suborder || suborder.kind !== 'suborder' || suborder.providerId !== scoped.provider.id) {
+        res.status(404).json({ error: 'Subpedido no encontrado' });
+        return;
+      }
+      if (!['pagado', 'preparando', 'enviado'].includes(String(suborder.status))) {
+        res.status(409).json({ error: 'Solo se gestionan subpedidos pagados.' });
+        return;
+      }
+      const stamp = nowIso();
+      const next = { ...suborder, status: status as MarketOrderRecord['status'], updatedAtIso: stamp };
+      await deps.store.upsertOrder(next);
+      const shipments = await deps.store.listShipmentsByProvider(scoped.provider.id);
+      const shipment = shipments.find((item) => item.suborderId === suborderId);
+      if (shipment) {
+        const shipmentStatus = status === 'preparando' ? 'preparando' : status === 'enviado' ? 'enviado' : 'entregado';
+        await deps.store.upsertShipment({
+          ...shipment,
+          status: shipmentStatus,
+          carrier: carrier || shipment.carrier,
+          trackingCode: trackingCode || shipment.trackingCode,
+          updatedAtIso: stamp,
+        });
+      }
+      const parent = await deps.store.getOrder(suborder.parentOrderId);
+      if (parent) {
+        const siblings = (
+          await Promise.all(parent.suborderIds.map((id) => deps.store.getOrder(id)))
+        ).filter((item): item is MarketOrderRecord => Boolean(item));
+        const allDelivered = siblings.every((item) => item.status === 'entregado' || item.id === suborderId && status === 'entregado');
+        const anyShipped = siblings.some((item) => item.status === 'enviado' || item.status === 'entregado' || (item.id === suborderId && (status === 'enviado' || status === 'entregado')));
+        await deps.store.upsertOrder({
+          ...parent,
+          status: allDelivered ? 'completado' : anyShipped ? 'parcialmente_enviado' : 'en_preparacion',
+          updatedAtIso: stamp,
+        });
+      }
+      await writeAudit(deps.store, {
+        actorUid: scoped.user.uid,
+        actorRole: 'provider',
+        action: `suborder_${status}`,
+        targetType: 'market_orders',
+        targetId: suborderId,
+        details: trackingCode || status,
+      });
+      res.json({ suborder: next });
+    } catch {
+      res.status(503).json({ error: 'No se pudo actualizar el subpedido.' });
+    }
+  });
+
+  router.get('/admin/orders', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    try {
+      await expireStaleOrders(deps.store);
+      res.json({ orders: await deps.store.listParentOrders() });
+    } catch {
+      res.status(503).json({ error: 'Los pedidos no están disponibles.' });
+    }
+  });
+
+  router.get('/admin/payments', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    try {
+      const payments = await deps.store.listPayments();
+      const orders = await deps.store.listParentOrders();
+      const settlements = [];
+      for (const order of orders.filter((item) => item.status === 'pagado' || item.status === 'completado' || item.status === 'parcialmente_enviado' || item.status === 'en_preparacion')) {
+        for (const suborderId of order.suborderIds) {
+          const suborder = await deps.store.getOrder(suborderId);
+          if (!suborder) continue;
+          settlements.push({
+            orderId: order.id,
+            suborderId: suborder.id,
+            providerId: suborder.providerId,
+            commissionCop: suborder.commissionCop,
+            providerPayoutCop: suborder.providerPayoutCop,
+            paymentStatus: order.paymentStatus,
+          });
+        }
+      }
+      res.json({
+        payments,
+        settlements,
+        gateway: { provider: 'wompi', configured: readWompiConfig().configured, requiredEnv: ['WOMPI_PUBLIC_KEY', 'WOMPI_PRIVATE_KEY', 'WOMPI_EVENTS_SECRET', 'WOMPI_INTEGRITY_SECRET'] },
+      });
+    } catch {
+      res.status(503).json({ error: 'Los pagos no están disponibles.' });
+    }
+  });
+
+  router.post('/admin/payments/:paymentId/refund', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const paymentId = sanitizeMarketText(req.params.paymentId, 128);
+    try {
+      const result = await requestPaymentRefund(deps.store, paymentId, admin.uid);
+      if ('error' in result) {
+        res.status(409).json({ error: result.error });
+        return;
+      }
+      res.json({ payment: result });
+    } catch {
+      res.status(503).json({ error: 'No se pudo registrar el reembolso.' });
+    }
+  });
+
+  router.get('/admin/promotions', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    try {
+      res.json({ promotions: await loadPromotions(deps.store) });
+    } catch {
+      res.status(503).json({ error: 'Las promociones no están disponibles.' });
+    }
+  });
+
+  router.post('/admin/promotions', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const code = sanitizeMarketText((req.body || {}).code, 40).toUpperCase();
+    const type = (req.body || {}).type === 'fixed' ? 'fixed' : 'percent';
+    const value = parsePositiveInt((req.body || {}).value);
+    const minSubtotalCop = parsePositiveInt((req.body || {}).minSubtotalCop ?? 0) ?? 0;
+    const providerId = sanitizeMarketText((req.body || {}).providerId, 128);
+    if (!code || value == null || value <= 0 || (type === 'percent' && value > 80)) {
+      res.status(400).json({ error: 'La promoción no es válida.' });
+      return;
+    }
+    try {
+      const stamp = nowIso();
+      const promotion: MarketPromotionRecord = {
+        id: newMarketId('mktprm'),
+        code,
+        type,
+        value,
+        minSubtotalCop,
+        providerId: providerId && isMarketId(providerId) ? providerId : '',
+        active: (req.body || {}).active !== false,
+        startsAtIso: sanitizeMarketText((req.body || {}).startsAtIso, 40) || stamp,
+        endsAtIso: sanitizeMarketText((req.body || {}).endsAtIso, 40) || '2027-12-31T23:59:59.000Z',
+        createdAtIso: stamp,
+        updatedAtIso: stamp,
+      };
+      await deps.store.upsertPromotion(promotion);
+      await writeAudit(deps.store, {
+        actorUid: admin.uid,
+        actorRole: 'admin',
+        action: 'promotion_created',
+        targetType: 'market_promotions',
+        targetId: promotion.id,
+        details: promotion.code,
+      });
+      res.status(201).json({ promotion });
+    } catch {
+      res.status(503).json({ error: 'No se pudo guardar la promoción.' });
     }
   });
 

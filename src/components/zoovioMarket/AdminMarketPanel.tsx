@@ -4,7 +4,10 @@ import {
   decideAdminMarketProvider,
   fetchAdminMarketAuditLogs,
   fetchAdminMarketCategories,
+  fetchAdminMarketOrders,
+  fetchAdminMarketPayments,
   fetchAdminMarketProducts,
+  fetchAdminMarketPromotions,
   fetchAdminMarketProviders,
   saveAdminMarketCategory,
   seedAdminMarketCategories,
@@ -14,9 +17,13 @@ import {
   MARKET_PUBLICATION_STATUS_LABELS,
   type MarketAuditLogRecord,
   type MarketCategoryRecord,
+  type MarketOrderRecord,
+  type MarketPaymentRecord,
   type MarketProductRecord,
+  type MarketPromotionRecord,
   type MarketProviderRecord,
 } from '../../market/types.ts';
+import { formatMarketCop } from '../../market/catalog.ts';
 import { slugifyMarketName } from '../../market/validation.ts';
 import './zoovio-market-live.css';
 
@@ -29,6 +36,11 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
   const [categories, setCategories] = useState<MarketCategoryRecord[]>([]);
   const [logs, setLogs] = useState<MarketAuditLogRecord[]>([]);
+  const [orders, setOrders] = useState<MarketOrderRecord[]>([]);
+  const [payments, setPayments] = useState<MarketPaymentRecord[]>([]);
+  const [promotions, setPromotions] = useState<MarketPromotionRecord[]>([]);
+  const [settlements, setSettlements] = useState<Array<Record<string, unknown>>>([]);
+  const [gatewayConfigured, setGatewayConfigured] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [categoryName, setCategoryName] = useState('');
   const [categoryParent, setCategoryParent] = useState('');
@@ -36,16 +48,24 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
   const [feedback, setFeedback] = useState('');
 
   const reload = async () => {
-    const [nextProviders, nextProducts, nextCategories, nextLogs] = await Promise.all([
+    const [nextProviders, nextProducts, nextCategories, nextLogs, nextOrders, nextPayments, nextPromotions] = await Promise.all([
       fetchAdminMarketProviders(getIdToken),
       fetchAdminMarketProducts(getIdToken),
       fetchAdminMarketCategories(getIdToken),
       fetchAdminMarketAuditLogs(getIdToken),
+      fetchAdminMarketOrders(getIdToken).catch(() => []),
+      fetchAdminMarketPayments(getIdToken).catch(() => ({ payments: [], settlements: [], gateway: { configured: false } })),
+      fetchAdminMarketPromotions(getIdToken).catch(() => []),
     ]);
     setProviders(nextProviders);
     setProducts(nextProducts);
     setCategories(nextCategories);
     setLogs(nextLogs);
+    setOrders(nextOrders);
+    setPayments(nextPayments.payments);
+    setSettlements(nextPayments.settlements);
+    setGatewayConfigured(nextPayments.gateway.configured);
+    setPromotions(nextPromotions);
   };
 
   useEffect(() => {
@@ -58,7 +78,7 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
       <section className="zml-hero">
         <p className="zml-kicker">Zoovio Admin · Zoovio Market</p>
         <h2 className="zml-title">Proveedores, moderación, categorías y auditoría</h2>
-        <p className="zml-muted">Las acciones administrativas quedan registradas en market_audit_logs. Pagos, comisiones y promociones se habilitarán en fases posteriores.</p>
+        <p className="zml-muted">Supervisión de pedidos, pagos, comisiones, liquidaciones y auditoría. Pasarela Wompi: {gatewayConfigured ? 'configurada' : 'pendiente de configuración comercial'}.</p>
       </section>
       {error ? <p className="zml-status">{error}</p> : null}
       {feedback ? <p className="zml-muted">{feedback}</p> : null}
@@ -178,6 +198,56 @@ export const AdminMarketPanel: React.FC<AdminMarketPanelProps> = ({ getIdToken }
         <ul>
           {categories.map((category) => (
             <li key={category.id}>{category.parentId ? '↳ ' : ''}{category.name} ({category.active ? 'activa' : 'inactiva'})</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="zml-panel">
+        <h3>Pedidos</h3>
+        <table className="zml-table">
+          <thead><tr><th>Pedido</th><th>Comprador</th><th>Estado</th><th>Total</th></tr></thead>
+          <tbody>
+            {orders.map((order) => (
+              <tr key={order.id}>
+                <td>{order.id}</td>
+                <td>{order.buyerUid}</td>
+                <td>{order.status}</td>
+                <td>{formatMarketCop(order.totalCop)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="zml-panel">
+        <h3>Pagos, comisiones y liquidaciones</h3>
+        <table className="zml-table">
+          <thead><tr><th>Pago</th><th>Estado</th><th>Monto</th><th>Liquidación</th></tr></thead>
+          <tbody>
+            {payments.map((payment) => (
+              <tr key={payment.id}>
+                <td>{payment.reference}</td>
+                <td>{payment.status}</td>
+                <td>{formatMarketCop(payment.amountCop)}</td>
+                <td>{payment.settlementStatus}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <ul>
+          {settlements.map((item, index) => (
+            <li key={`${String(item.suborderId)}-${index}`}>
+              Proveedor {String(item.providerId)} · Comisión {formatMarketCop(Number(item.commissionCop || 0))} · Pago {formatMarketCop(Number(item.providerPayoutCop || 0))}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="zml-panel">
+        <h3>Promociones</h3>
+        <ul>
+          {promotions.map((promotion) => (
+            <li key={promotion.id}>{promotion.code} · {promotion.type} {promotion.value} · {promotion.active ? 'activa' : 'inactiva'}</li>
           ))}
         </ul>
       </section>

@@ -81,6 +81,43 @@ test.beforeEach(async () => {
       publicationStatus: 'borrador',
     });
     await setDoc(doc(db, 'pets', 'pet-secret'), { ownerId: 'owner1', name: 'Luna' });
+    await setDoc(doc(db, 'market_carts', 'owner1'), { buyerUid: 'owner1', items: [], couponCode: '' });
+    await setDoc(doc(db, 'market_orders', 'ord1'), {
+      kind: 'parent',
+      buyerUid: 'owner1',
+      status: 'pendiente_pago',
+      totalCop: 97900,
+    });
+    await setDoc(doc(db, 'market_orders', 'subA'), {
+      kind: 'suborder',
+      buyerUid: 'owner1',
+      providerId: 'providerA',
+      parentOrderId: 'ord1',
+      status: 'pagado',
+    });
+    await setDoc(doc(db, 'market_orders', 'subB'), {
+      kind: 'suborder',
+      buyerUid: 'owner1',
+      providerId: 'providerB',
+      parentOrderId: 'ord1',
+      status: 'pagado',
+    });
+    await setDoc(doc(db, 'market_payments', 'pay1'), {
+      buyerUid: 'owner1',
+      orderId: 'ord1',
+      amountCop: 97900,
+      status: 'pendiente_configuracion',
+    });
+    await setDoc(doc(db, 'market_shipments', 'shpA'), {
+      buyerUid: 'owner1',
+      providerId: 'providerA',
+      orderId: 'ord1',
+      status: 'pendiente',
+    });
+    await setDoc(doc(db, 'market_promotions', 'promo1'), {
+      code: 'ZOOVIO10',
+      active: true,
+    });
   });
 });
 
@@ -135,6 +172,28 @@ test('store accounts stay isolated from other stores and from clinical pet recor
     name: 'Hack',
     publicationStatus: 'publicado',
   }));
+});
+
+test('phase 2 carts, orders, payments and shipments stay isolated by buyer and provider', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const other = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext('admin_emu', { email_verified: true }).firestore();
+
+  await assertSucceeds(getDoc(doc(owner, 'market_carts', 'owner1')));
+  await assertFails(getDoc(doc(other, 'market_carts', 'owner1')));
+  await assertSucceeds(getDoc(doc(owner, 'market_orders', 'ord1')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_orders', 'subA')));
+  await assertFails(getDoc(doc(providerA, 'market_orders', 'subB')));
+  await assertFails(getDoc(doc(other, 'market_orders', 'subA')));
+  await assertSucceeds(getDoc(doc(owner, 'market_payments', 'pay1')));
+  await assertFails(getDoc(doc(providerA, 'market_payments', 'pay1')));
+  await assertSucceeds(getDoc(doc(admin, 'market_payments', 'pay1')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_shipments', 'shpA')));
+  await assertFails(getDoc(doc(other, 'market_shipments', 'shpA')));
+  await assertSucceeds(getDoc(doc(owner, 'market_promotions', 'promo1')));
+  await assertFails(setDoc(doc(owner, 'market_carts', 'owner1'), { buyerUid: 'owner1', items: [{ productId: 'prodA', quantity: 99 }] }));
+  await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
 });
 
 test('market product images cannot be uploaded directly by clients', async () => {

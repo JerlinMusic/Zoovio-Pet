@@ -1020,7 +1020,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
 
       {activeTab === 'marketplace' ? (
         <React.Suspense fallback={<p className="muted">Cargando tienda oficial…</p>}>
-          <MarketLivePublicStore userUid={userUid} onStatusMessage={onStatusMessage} />
+          <MarketLivePublicStore userUid={userUid} getIdToken={getIdToken} demoCommerce={!getIdToken} onStatusMessage={onStatusMessage} />
         </React.Suspense>
       ) : null}
 

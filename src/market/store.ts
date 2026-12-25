@@ -1,12 +1,29 @@
 import {
   DEFAULT_MARKET_CATEGORIES,
+  DEFAULT_MARKET_PROMOTIONS,
   type MarketAuditLogRecord,
+  type MarketCartRecord,
   type MarketCategoryRecord,
+  type MarketIdempotencyRecord,
+  type MarketInventoryMutation,
   type MarketInventoryRecord,
+  type MarketOrderRecord,
+  type MarketPaymentRecord,
   type MarketProductRecord,
+  type MarketPromotionRecord,
   type MarketProviderRecord,
   type MarketServiceRecord,
+  type MarketShipmentRecord,
 } from './types.ts';
+
+export interface MarketCheckoutWrite {
+  order: MarketOrderRecord;
+  suborders: MarketOrderRecord[];
+  shipments: MarketShipmentRecord[];
+  cart: MarketCartRecord;
+  idempotency: MarketIdempotencyRecord;
+  reservations: MarketInventoryMutation[];
+}
 
 export interface MarketStore {
   listCategories(): Promise<MarketCategoryRecord[]>;
@@ -26,6 +43,35 @@ export interface MarketStore {
   upsertService(service: MarketServiceRecord): Promise<void>;
   appendAuditLog(log: MarketAuditLogRecord): Promise<void>;
   listAuditLogs(limitCount?: number): Promise<MarketAuditLogRecord[]>;
+  getCart(buyerUid: string): Promise<MarketCartRecord | null>;
+  upsertCart(cart: MarketCartRecord): Promise<void>;
+  listPromotions(): Promise<MarketPromotionRecord[]>;
+  getPromotion(id: string): Promise<MarketPromotionRecord | null>;
+  upsertPromotion(promotion: MarketPromotionRecord): Promise<void>;
+  getOrder(id: string): Promise<MarketOrderRecord | null>;
+  upsertOrder(order: MarketOrderRecord): Promise<void>;
+  listParentOrdersByBuyer(buyerUid: string): Promise<MarketOrderRecord[]>;
+  listSubordersByProvider(providerId: string): Promise<MarketOrderRecord[]>;
+  listParentOrders(): Promise<MarketOrderRecord[]>;
+  listExpiredPendingOrders(nowIso: string): Promise<MarketOrderRecord[]>;
+  getIdempotency(id: string): Promise<MarketIdempotencyRecord | null>;
+  getShipment(id: string): Promise<MarketShipmentRecord | null>;
+  upsertShipment(shipment: MarketShipmentRecord): Promise<void>;
+  listShipmentsByProvider(providerId: string): Promise<MarketShipmentRecord[]>;
+  listShipmentsByBuyer(buyerUid: string): Promise<MarketShipmentRecord[]>;
+  listShipmentsByOrder(orderId: string): Promise<MarketShipmentRecord[]>;
+  getPayment(id: string): Promise<MarketPaymentRecord | null>;
+  upsertPayment(payment: MarketPaymentRecord): Promise<void>;
+  listPayments(): Promise<MarketPaymentRecord[]>;
+  getPaymentByOrder(orderId: string): Promise<MarketPaymentRecord | null>;
+  getPaymentByReference(reference: string): Promise<MarketPaymentRecord | null>;
+  getPaymentByTransactionId(transactionId: string): Promise<MarketPaymentRecord | null>;
+  hasProcessedPaymentEvent(eventId: string): Promise<boolean>;
+  markPaymentEventProcessed(eventId: string, paymentId: string): Promise<void>;
+  reserveInventory(mutations: MarketInventoryMutation[]): Promise<{ ok: true } | { ok: false; error: string }>;
+  releaseInventory(mutations: MarketInventoryMutation[]): Promise<void>;
+  commitInventory(mutations: MarketInventoryMutation[]): Promise<void>;
+  createCheckoutAtomically(write: MarketCheckoutWrite): Promise<{ ok: true } | { ok: false; error: string; existingOrderId?: string }>;
   saveMedia?(path: string, buffer: Buffer, contentType: string): Promise<void>;
   readMedia?(path: string): Promise<{ buffer: Buffer; contentType: string } | null>;
 }
@@ -34,7 +80,11 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-export function createMemoryMarketStore(seedDefaults = true): MarketStore {
+function cloneOrder(order: MarketOrderRecord): MarketOrderRecord {
+  return { ...order, items: order.items.map((item) => ({ ...item })), suborderIds: [...order.suborderIds] };
+}
+
+export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = false): MarketStore {
   const categories = new Map<string, MarketCategoryRecord>();
   const providers = new Map<string, MarketProviderRecord>();
   const products = new Map<string, MarketProductRecord>();
@@ -42,12 +92,100 @@ export function createMemoryMarketStore(seedDefaults = true): MarketStore {
   const services = new Map<string, MarketServiceRecord>();
   const auditLogs: MarketAuditLogRecord[] = [];
   const media = new Map<string, { buffer: Buffer; contentType: string }>();
+  const carts = new Map<string, MarketCartRecord>();
+  const promotions = new Map<string, MarketPromotionRecord>();
+  const orders = new Map<string, MarketOrderRecord>();
+  const idempotency = new Map<string, MarketIdempotencyRecord>();
+  const shipments = new Map<string, MarketShipmentRecord>();
+  const payments = new Map<string, MarketPaymentRecord>();
+  const processedEvents = new Map<string, string>();
+  let lock: Promise<void> = Promise.resolve();
+
+  function withLock<T>(fn: () => T | Promise<T>): Promise<T> {
+    const run = lock.then(fn, fn);
+    lock = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
 
   if (seedDefaults) {
     const stamp = nowIso();
     for (const category of DEFAULT_MARKET_CATEGORIES) {
       categories.set(category.id, { ...category, createdAtIso: stamp, updatedAtIso: stamp });
     }
+    for (const promotion of DEFAULT_MARKET_PROMOTIONS) {
+      promotions.set(promotion.id, { ...promotion, createdAtIso: stamp, updatedAtIso: stamp });
+    }
+  }
+
+  if (seedDemoCatalog) {
+    const stamp = nowIso();
+    const demoProviders: MarketProviderRecord[] = [
+      {
+        id: 'demoProviderA', ownerUid: 'demoProviderA', commercialName: 'NutriPatas SAS', vendorType: 'proveedor_nutricion',
+        description: 'Alimentos premium para perros y gatos.', city: 'Bogotá', neighborhood: 'Chapinero', specialty: 'Nutrición',
+        categories: ['alimentacion'], species: ['perro', 'gato'], status: 'aprobado', nit: '900123456', contactName: 'Ana Pérez',
+        contactEmail: 'ana@nutripatas.test', contactPhone: '3001234567', address: 'Calle 10 # 20-30', reviewedByUid: 'admin-demo',
+        reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+      {
+        id: 'demoProviderB', ownerUid: 'demoProviderB', commercialName: 'Boutique Huella', vendorType: 'boutique_bienestar',
+        description: 'Accesorios y descanso para mascotas.', city: 'Medellín', neighborhood: 'Laureles', specialty: 'Accesorios',
+        categories: ['accesorios'], species: ['perro', 'gato'], status: 'aprobado', nit: '900654321', contactName: 'Luis Gómez',
+        contactEmail: 'luis@huella.test', contactPhone: '3009876543', address: 'Carrera 70 # 45-10', reviewedByUid: 'admin-demo',
+        reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+    ];
+    const demoProducts: MarketProductRecord[] = [
+      {
+        id: 'demoProdFood', providerId: 'demoProviderA', name: 'Croquetas adultas',
+        description: 'Alimento completo para perros adultos de raza mediana.', photoUrls: [], categoryId: 'alimentacion',
+        subcategory: 'Alimento seco', brand: 'NutriPatas', priceCop: 89000, stock: 8, species: ['perro'],
+        publicationStatus: 'publicado', featured: true, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+      {
+        id: 'demoProdBed', providerId: 'demoProviderB', name: 'Cama ortopédica',
+        description: 'Cama viscoelástica para perros y gatos de tamaño mediano.', photoUrls: [], categoryId: 'accesorios',
+        subcategory: 'Descanso', brand: 'Huella', priceCop: 129000, stock: 5, species: ['perro', 'gato'],
+        publicationStatus: 'publicado', featured: true, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+    ];
+    for (const provider of demoProviders) providers.set(provider.id, provider);
+    for (const product of demoProducts) {
+      products.set(product.id, product);
+      inventory.set(product.id, {
+        id: product.id, providerId: product.providerId, productId: product.id, stock: product.stock, reservedStock: 0, updatedAtIso: stamp,
+      });
+    }
+  }
+
+  function applyReserve(mutations: MarketInventoryMutation[]): { ok: true } | { ok: false; error: string } {
+    for (const mutation of mutations) {
+      const current = inventory.get(mutation.productId);
+      const product = products.get(mutation.productId);
+      const stock = current?.stock ?? product?.stock ?? 0;
+      const reserved = current?.reservedStock ?? 0;
+      if (mutation.quantity < 1 || stock - reserved < mutation.quantity) {
+        return { ok: false, error: 'No hay existencias suficientes para completar la reserva.' };
+      }
+    }
+    const stamp = nowIso();
+    for (const mutation of mutations) {
+      const current = inventory.get(mutation.productId);
+      const product = products.get(mutation.productId);
+      const next: MarketInventoryRecord = {
+        id: mutation.productId,
+        providerId: current?.providerId || product?.providerId || '',
+        productId: mutation.productId,
+        stock: current?.stock ?? product?.stock ?? 0,
+        reservedStock: (current?.reservedStock ?? 0) + mutation.quantity,
+        updatedAtIso: stamp,
+      };
+      inventory.set(mutation.productId, next);
+    }
+    return { ok: true };
   }
 
   return {
@@ -106,6 +244,140 @@ export function createMemoryMarketStore(seedDefaults = true): MarketStore {
     async listAuditLogs(limitCount = 100) {
       return auditLogs.slice(0, limitCount).map((log) => ({ ...log }));
     },
+    async getCart(buyerUid) {
+      const cart = carts.get(buyerUid);
+      return cart ? { ...cart, items: cart.items.map((item) => ({ ...item })) } : null;
+    },
+    async upsertCart(cart) {
+      carts.set(cart.buyerUid, { ...cart, items: cart.items.map((item) => ({ ...item })) });
+    },
+    async listPromotions() {
+      return [...promotions.values()].map((item) => ({ ...item }));
+    },
+    async getPromotion(id) {
+      const item = promotions.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertPromotion(promotion) {
+      promotions.set(promotion.id, { ...promotion });
+    },
+    async getOrder(id) {
+      const order = orders.get(id);
+      return order ? cloneOrder(order) : null;
+    },
+    async upsertOrder(order) {
+      orders.set(order.id, cloneOrder(order));
+    },
+    async listParentOrdersByBuyer(buyerUid) {
+      return [...orders.values()].filter((order) => order.kind === 'parent' && order.buyerUid === buyerUid).map(cloneOrder);
+    },
+    async listSubordersByProvider(providerId) {
+      return [...orders.values()].filter((order) => order.kind === 'suborder' && order.providerId === providerId).map(cloneOrder);
+    },
+    async listParentOrders() {
+      return [...orders.values()].filter((order) => order.kind === 'parent').map(cloneOrder);
+    },
+    async listExpiredPendingOrders(now) {
+      return [...orders.values()]
+        .filter((order) => order.kind === 'parent' && order.status === 'pendiente_pago' && order.expiresAtIso <= now)
+        .map(cloneOrder);
+    },
+    async getIdempotency(id) {
+      const item = idempotency.get(id);
+      return item ? { ...item } : null;
+    },
+    async getShipment(id) {
+      const item = shipments.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertShipment(shipment) {
+      shipments.set(shipment.id, { ...shipment });
+    },
+    async listShipmentsByProvider(providerId) {
+      return [...shipments.values()].filter((item) => item.providerId === providerId).map((item) => ({ ...item }));
+    },
+    async listShipmentsByBuyer(buyerUid) {
+      return [...shipments.values()].filter((item) => item.buyerUid === buyerUid).map((item) => ({ ...item }));
+    },
+    async listShipmentsByOrder(orderId) {
+      return [...shipments.values()].filter((item) => item.orderId === orderId).map((item) => ({ ...item }));
+    },
+    async getPayment(id) {
+      const item = payments.get(id);
+      return item ? { ...item } : null;
+    },
+    async upsertPayment(payment) {
+      payments.set(payment.id, { ...payment });
+    },
+    async listPayments() {
+      return [...payments.values()].map((item) => ({ ...item }));
+    },
+    async getPaymentByOrder(orderId) {
+      return [...payments.values()].find((item) => item.orderId === orderId) ?? null;
+    },
+    async getPaymentByReference(reference) {
+      return [...payments.values()].find((item) => item.reference === reference) ?? null;
+    },
+    async getPaymentByTransactionId(transactionId) {
+      if (!transactionId) return null;
+      return [...payments.values()].find((item) => item.transactionId === transactionId) ?? null;
+    },
+    async hasProcessedPaymentEvent(eventId) {
+      return processedEvents.has(eventId);
+    },
+    async markPaymentEventProcessed(eventId, paymentId) {
+      processedEvents.set(eventId, paymentId);
+    },
+    async reserveInventory(mutations) {
+      return withLock(() => applyReserve(mutations));
+    },
+    async releaseInventory(mutations) {
+      await withLock(() => {
+        const stamp = nowIso();
+        for (const mutation of mutations) {
+          const current = inventory.get(mutation.productId);
+          if (!current) continue;
+          inventory.set(mutation.productId, {
+            ...current,
+            reservedStock: Math.max(0, current.reservedStock - mutation.quantity),
+            updatedAtIso: stamp,
+          });
+        }
+      });
+    },
+    async commitInventory(mutations) {
+      await withLock(() => {
+        const stamp = nowIso();
+        for (const mutation of mutations) {
+          const current = inventory.get(mutation.productId);
+          const product = products.get(mutation.productId);
+          if (current) {
+            const nextStock = Math.max(0, current.stock - mutation.quantity);
+            inventory.set(mutation.productId, {
+              ...current,
+              stock: nextStock,
+              reservedStock: Math.max(0, current.reservedStock - mutation.quantity),
+              updatedAtIso: stamp,
+            });
+            if (product) products.set(product.id, { ...product, stock: nextStock, updatedAtIso: stamp });
+          }
+        }
+      });
+    },
+    async createCheckoutAtomically(write) {
+      return withLock(() => {
+        const existing = idempotency.get(write.idempotency.id);
+        if (existing) return { ok: false as const, error: 'IDEMPOTENT_REPLAY', existingOrderId: existing.orderId };
+        const reserved = applyReserve(write.reservations);
+        if (!reserved.ok) return reserved;
+        orders.set(write.order.id, cloneOrder(write.order));
+        for (const suborder of write.suborders) orders.set(suborder.id, cloneOrder(suborder));
+        for (const shipment of write.shipments) shipments.set(shipment.id, { ...shipment });
+        carts.set(write.cart.buyerUid, { ...write.cart, items: write.cart.items.map((item) => ({ ...item })) });
+        idempotency.set(write.idempotency.id, { ...write.idempotency });
+        return { ok: true as const };
+      });
+    },
     async saveMedia(path, buffer, contentType) {
       media.set(path, { buffer: Buffer.from(buffer), contentType });
     },
@@ -119,4 +391,9 @@ export function createMemoryMarketStore(seedDefaults = true): MarketStore {
 export function newMarketId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `${prefix}_${Date.now().toString(36)}_${rand}`.slice(0, 128);
+}
+
+export function idempotencyDocId(buyerUid: string, key: string): string {
+  const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+  return `idemp_${buyerUid}_${safeKey}`.slice(0, 128);
 }
