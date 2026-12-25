@@ -1,6 +1,5 @@
-import fs from 'node:fs';
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore';
-import { getAdminFirestore, getAdminStorageBucket } from '../lib/firebaseAdmin.ts';
+import { getAdminFirestore, getAdminStorageBucket, hasFirebaseAdminCredentials } from '../lib/firebaseAdmin.ts';
 import {
   MARKET_COLLECTIONS,
   type MarketAuditLogRecord,
@@ -619,14 +618,30 @@ export function createFirestoreMarketStore(): MarketStore {
 }
 
 export function canUseAdminFirestore(): boolean {
+  if (process.env.NODE_ENV === 'production') return hasFirebaseAdminCredentials();
   if (process.env.FIRESTORE_EMULATOR_HOST) return true;
-  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  if (credentialsPath && fs.existsSync(credentialsPath)) return true;
-  return process.env.NODE_ENV === 'production';
+  return hasFirebaseAdminCredentials();
 }
 
-export function createRuntimeMarketStore(): MarketStore {
-  if (canUseAdminFirestore()) return createFirestoreMarketStore();
+export function createRuntimeMarketStore(persistenceAvailable = canUseAdminFirestore()): MarketStore {
+  if (persistenceAvailable) return createFirestoreMarketStore();
+
+  if (process.env.NODE_ENV === 'production') {
+    console.error(JSON.stringify({
+      scope: 'market/store',
+      mode: 'unavailable',
+      reason: 'Production Admin Firestore credentials are unavailable',
+    }));
+    return new Proxy({} as MarketStore, {
+      get(_target, property) {
+        if (property === 'then') return undefined;
+        return async () => {
+          throw new Error('MARKET_PERSISTENCE_UNAVAILABLE');
+        };
+      },
+    });
+  }
+
   console.warn(JSON.stringify({
     scope: 'market/store',
     mode: 'memory',

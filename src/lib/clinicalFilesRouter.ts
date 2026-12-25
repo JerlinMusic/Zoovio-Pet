@@ -270,6 +270,13 @@ export function createClinicalFilesRouter(deps: ClinicalFilesRouterDeps): expres
   };
 
   const handleError = (res: express.Response, err: unknown) => {
+    if (err instanceof Error && err.message === 'FIREBASE_ADMIN_CREDENTIALS_UNAVAILABLE') {
+      res.status(503).json({
+        error: 'El servicio de archivos clínicos no está disponible temporalmente.',
+        code: 'CLINICAL_FILE_PERSISTENCE_UNAVAILABLE',
+      });
+      return;
+    }
     if (err instanceof ClinicalFileServiceError) {
       res.status(err.status).json({
         error: err.message,

@@ -227,13 +227,9 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
           }));
       res.json({ categories });
     } catch {
-      res.json({
-        categories: DEFAULT_MARKET_CATEGORIES.filter((category) => category.active).map((category) => ({
-          ...category,
-          createdAtIso: '',
-          updatedAtIso: '',
-        })),
-        degraded: true,
+      res.status(503).json({
+        error: 'Zoovio Market no está disponible temporalmente.',
+        code: 'MARKET_PERSISTENCE_UNAVAILABLE',
       });
     }
   }));
@@ -258,7 +254,10 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         brands: listCatalogBrands(filtered),
       });
     } catch {
-      res.json({ products: [], providers: [], brands: [], degraded: true });
+      res.status(503).json({
+        error: 'Zoovio Market no está disponible temporalmente.',
+        code: 'MARKET_PERSISTENCE_UNAVAILABLE',
+      });
     }
   }));
 
@@ -703,7 +702,10 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         services: services.filter((service) => service.publicationStatus === 'publicado' && approved.has(service.providerId)),
       });
     } catch {
-      res.json({ services: [], degraded: true });
+      res.status(503).json({
+        error: 'Zoovio Market no está disponible temporalmente.',
+        code: 'MARKET_PERSISTENCE_UNAVAILABLE',
+      });
     }
   });
 

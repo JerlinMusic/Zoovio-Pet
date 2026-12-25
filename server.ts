@@ -26,7 +26,7 @@ import {
 import { createFirestoreRestDeps, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
 import { createVetApiRouter } from './src/lib/vetApiRouter.ts';
 import { createMarketApiRouter } from './src/market/router.ts';
-import { createRuntimeMarketStore } from './src/market/firestoreStore.ts';
+import { canUseAdminFirestore, createRuntimeMarketStore } from './src/market/firestoreStore.ts';
 import { buildOfficialShoppingPromptContext } from './src/market/aiRoutes.ts';
 import {
   detectClinicalMarketRequest,
@@ -34,7 +34,7 @@ import {
   MARKET_CLINICAL_REFERRAL_ES,
   sanitizeMarketAiOutput,
 } from './src/market/intelligence.ts';
-import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID } from './src/lib/firebaseAdmin.ts';
+import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, hasFirebaseAdminCredentials } from './src/lib/firebaseAdmin.ts';
 import {
   requireVerifiedFirebaseBearerToken,
   requireVerifiedFirebaseSession,
@@ -607,8 +607,10 @@ ${contextText}`;
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
-  const marketStore = createRuntimeMarketStore();
   const isProd = process.env.NODE_ENV === 'production';
+  const adminFirebaseAvailable = hasFirebaseAdminCredentials();
+  const marketPersistenceAvailable = canUseAdminFirestore();
+  const marketStore = createRuntimeMarketStore(marketPersistenceAvailable);
   const trustProxyHops = getConfiguredTrustProxyHops();
   if (trustProxyHops) {
     app.set('trust proxy', trustProxyHops);
@@ -662,6 +664,17 @@ async function startServer() {
   });
   app.use(
     '/api/files',
+    (_req, res, next) => {
+      if (isProd && !adminFirebaseAvailable) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(503).json({
+          error: 'El servicio de archivos clínicos no está disponible temporalmente.',
+          code: 'CLINICAL_FILE_PERSISTENCE_UNAVAILABLE',
+        });
+        return;
+      }
+      next();
+    },
     createClinicalFilesRouter({
       requireVerifiedBearerToken: requireVerifiedFirebaseBearerToken,
       isAllowedApiOrigin,
@@ -2545,6 +2558,17 @@ REGLAS DE SEGURIDAD CRÍTICAS:
 
   app.use(
     '/api/market',
+    (_req, res, next) => {
+      if (isProd && !marketPersistenceAvailable) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(503).json({
+          error: 'Zoovio Market no está disponible temporalmente.',
+          code: 'MARKET_PERSISTENCE_UNAVAILABLE',
+        });
+        return;
+      }
+      next();
+    },
     createMarketApiRouter({
       store: marketStore,
       checkRateLimit,
