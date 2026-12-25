@@ -50,7 +50,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('ADMISSION_DENIED');
       batch.set(userRef, {
         uid: user.uid, displayName: (user.displayName || 'Usuario Zoovio Pet').slice(0, 80),
-        photoURL: (user.photoURL || '').slice(0, 500), preferredPortal: targetRole,
+        photoURL: (user.photoURL || '').slice(0, 500), preferredPortal: targetRole === 'vet' ? 'vet' : 'owner',
         accountType: targetRole, vetApprovalStatus: 'none', privacyPolicyAccepted: true,
         privacyPolicyVersion: PRIVACY_POLICY_VERSION,
         authProvider: (user.providerData[0]?.providerId || 'password').slice(0, 40),
@@ -81,7 +81,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
           <p>Correo verificado: <strong>{email}</strong></p>
           <label className="pp-label">Perfil de invitación
             <select className="pp-input" value={role} disabled={busy} onChange={e => { const next = e.target.value as AccountType; setRole(next); setCode(readPendingPilotCode(email, next)); }}>
-              <option value="owner">Propietario</option><option value="vet">Veterinaria</option>
+              <option value="owner">Propietario</option><option value="vet">Veterinaria</option><option value="store">Tienda · Socio Market</option>
             </select>
           </label>
           <label className="pp-label">Código de invitación *

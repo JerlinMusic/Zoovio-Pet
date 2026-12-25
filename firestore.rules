@@ -449,8 +449,8 @@ service cloud.firestore {
         && isValidId(data.uid)
         && isBoundedString(data.displayName, 1, 80)
         && isBoundedString(data.photoURL, 0, 500)
-        && data.preferredPortal in ['owner', 'vet']
-        && (!('accountType' in data) || data.accountType in ['owner', 'vet'])
+        && data.preferredPortal in ['owner', 'vet', 'store']
+        && (!('accountType' in data) || data.accountType in ['owner', 'vet', 'store'])
         && (!('vetApprovalStatus' in data) || data.vetApprovalStatus in ['none', 'pendiente_revision', 'aprobado', 'rechazado', 'observado'])
         && (!('privacyPolicyAccepted' in data) || data.privacyPolicyAccepted is bool)
         && isOptStr(data, 'privacyPolicyVersion', 60)
@@ -3521,6 +3521,8 @@ service cloud.firestore {
         && participant.status in ['invitado', 'activo']
         && ((proof.role == 'owner' && participant.participantType == 'owner'
               && proof.code.matches('^ZV-TUT-.*$'))
+          || (proof.role == 'store' && participant.participantType == 'owner'
+              && proof.code.matches('^ZV-TUT-.*$'))
           || (proof.role == 'vet' && participant.participantType == 'vet_independent'
               && proof.code.matches('^ZV-VET-.*$')));
     }
@@ -3770,6 +3772,19 @@ service cloud.firestore {
     }
     match /market_promotions/{promotionId} {
       allow read, write: if false;
+    }
+
+    match /market_services/{serviceId} {
+      allow get: if isValidId(serviceId)
+        && (
+          existing().publicationStatus == 'publicado'
+          || isAdmin()
+          || isMarketOwner(existing().providerId)
+        );
+      allow list: if existing().publicationStatus == 'publicado'
+        || isAdmin()
+        || (isVerifiedUser() && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
     }
   }
 }

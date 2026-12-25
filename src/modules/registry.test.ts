@@ -47,6 +47,26 @@ describe('Zoovio 7-module registry & access matrix', () => {
     assert.equal(canAccessModule('zoovio_admin', decision, false), false);
   });
 
+  it('grants store accounts only Zoovio Market and never clinical or owner modules', () => {
+    const decision = resolveAccessDecision({
+      authReady: true,
+      hasUser: true,
+      isEmailVerified: true,
+      profileResolved: true,
+      portalMode: 'owner',
+      userAccountType: 'store',
+      vetApprovalStatus: 'none',
+      hasVetRegistration: false,
+      hasClinicsOwned: false,
+      isAdminUser: false,
+    });
+    const ids = getAuthorizedModules(decision, false).map((m) => m.id);
+    assert.deepEqual(ids, ['zoovio_tiendas']);
+    assert.equal(canAccessModule('zoovio_health', decision, false), false);
+    assert.equal(canAccessModule('zoovio_pet', decision, false), false);
+    assert.equal(canAccessModule('zoovio_vet', decision, false), false);
+  });
+
   it('locks unapproved vet applicant behind vet_status_gate without granting vet clinical or admin modules', () => {
     const decision = resolveAccessDecision({
       authReady: true,

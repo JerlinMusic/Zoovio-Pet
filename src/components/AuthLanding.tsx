@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Building2,
+  Store,
   Eye,
   EyeOff,
   ExternalLink,
@@ -47,6 +48,7 @@ interface AuthLandingProps {
   onOpenCreateAccount: (profile: AccountType) => void;
   onOpenPasswordRecovery: (email: string) => void;
   onStartDemo?: (role: PilotDemoRole) => void;
+  onStartStoreDemo?: () => void;
   onOpenHelpCenter?: () => void;
   signingIn: boolean;
   authError: string;
@@ -76,6 +78,7 @@ export function AuthLanding({
   onOpenCreateAccount,
   onOpenPasswordRecovery,
   onStartDemo,
+  onStartStoreDemo,
   onOpenHelpCenter,
   signingIn,
   authError,
@@ -409,6 +412,14 @@ export function AuthLanding({
                       >
                         Demo Veterinaria
                       </button>
+                      <button
+                        type="button"
+                        id="launchStoreDemoBtn"
+                        className="pp-btn alt"
+                        onClick={() => onStartStoreDemo?.()}
+                      >
+                        Demo Tienda
+                      </button>
                     </>
                   ) : null}
                   {onOpenHelpCenter ? (
@@ -440,9 +451,18 @@ export function AuthLanding({
               onKeyDown={event => {
                 if (isBusy || event.nativeEvent.isComposing || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key)) return;
                 event.preventDefault();
-                const profile = event.key === "Home" ? "owner" : event.key === "End" ? "vet" : selectedProfile === "owner" ? "vet" : "owner";
+                const order: AccountType[] = ['owner', 'vet', 'store'];
+                const currentIndex = Math.max(0, order.indexOf(selectedProfile));
+                const profile = event.key === 'Home'
+                  ? 'owner'
+                  : event.key === 'End'
+                    ? 'store'
+                    : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                      ? order[(currentIndex + order.length - 1) % order.length]
+                      : order[(currentIndex + 1) % order.length];
                 selectProfile(profile);
-                event.currentTarget.querySelector<HTMLButtonElement>(profile === "owner" ? "#loginRoleOwner" : "#loginRoleVet")?.focus();
+                const focusId = profile === 'owner' ? '#loginRoleOwner' : profile === 'vet' ? '#loginRoleVet' : '#loginRoleStore';
+                event.currentTarget.querySelector<HTMLButtonElement>(focusId)?.focus();
               }}
             >
               <button
@@ -476,6 +496,23 @@ export function AuthLanding({
                 <div>
                   <strong>Soy clínica veterinaria</strong>
                   <span>Ingresa a tu panel profesional o revisa tu habilitación.</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                id="loginRoleStore"
+                aria-checked={selectedProfile === 'store'}
+                tabIndex={selectedProfile === 'store' ? 0 : -1}
+                className={`account-type-card ${selectedProfile === 'store' ? 'active' : ''}`}
+                disabled={isBusy}
+                onClick={() => selectProfile('store')}
+              >
+                <Store size={20} aria-hidden="true" />
+                <div>
+                  <strong>Soy tienda · Socio Market</strong>
+                  <span>Administra tu comercio, catálogo y servicios en Zoovio Market.</span>
                 </div>
               </button>
             </div>
@@ -524,7 +561,9 @@ export function AuthLanding({
               <label className="pp-label" htmlFor="gateEmailInput">
                 {selectedProfile === 'vet'
                   ? 'Correo electrónico empresarial'
-                  : 'Correo electrónico'}
+                  : selectedProfile === 'store'
+                    ? 'Correo electrónico de la tienda'
+                    : 'Correo electrónico'}
                 <input
                   id="gateEmailInput"
                   disabled={isBusy}
@@ -535,7 +574,11 @@ export function AuthLanding({
                   required
                   autoComplete="email"
                   placeholder={
-                    selectedProfile === 'vet' ? 'contacto@clinicaveterinaria.com' : 'nombre@correo.com'
+                    selectedProfile === 'vet'
+                      ? 'contacto@clinicaveterinaria.com'
+                      : selectedProfile === 'store'
+                        ? 'tienda@comercio.com'
+                        : 'nombre@correo.com'
                   }
                   value={email}
                   onChange={(e) => {

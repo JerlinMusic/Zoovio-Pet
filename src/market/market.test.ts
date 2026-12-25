@@ -320,6 +320,70 @@ describe('zoovio market API authorization and isolation', () => {
     });
   });
 
+  it('lets an approved store draft, publish and pause only its own products and services', async () => {
+    await withServer(async (baseUrl) => {
+      await json(baseUrl, '/api/market/providers/apply', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer provider-a', 'Content-Type': 'application/json' },
+        body: JSON.stringify(application),
+      });
+      await json(baseUrl, '/api/market/admin/providers/providerA/decision', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'aprobado' }),
+      });
+      const created = await json(baseUrl, '/api/market/provider/products', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer provider-a', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Croquetas adultas',
+          description: 'Alimento completo para perros adultos de raza mediana.',
+          categoryId: 'alimentacion',
+          brand: 'NutriPatas',
+          priceCop: 89000,
+          stock: 10,
+          species: ['perro'],
+          publicationIntent: 'borrador',
+        }),
+      });
+      assert.equal(created.status, 201);
+      assert.equal(created.body.product.publicationStatus, 'borrador');
+
+      const service = await json(baseUrl, '/api/market/provider/services', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer provider-a', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Baño hipoalergénico',
+          description: 'Servicio de baño suave para perros y gatos de cualquier tamaño.',
+          categoryId: 'servicios',
+          priceCop: 45000,
+          durationLabel: '45 min',
+          species: ['perro', 'gato'],
+          publicationIntent: 'publicar',
+        }),
+      });
+      assert.equal(service.status, 201);
+      assert.equal(service.body.service.publicationStatus, 'pendiente_revision');
+
+      await json(baseUrl, '/api/market/providers/apply', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer provider-b', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...application, commercialName: 'Otra Tienda', nit: '900999888' }),
+      });
+      await json(baseUrl, '/api/market/admin/providers/providerB/decision', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'aprobado' }),
+      });
+      const steal = await json(baseUrl, `/api/market/provider/services/${service.body.service.id}/publication`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer provider-b', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'pausar' }),
+      });
+      assert.equal(steal.status, 404);
+    });
+  });
+
   it('rejects client-side price tampering on the server', async () => {
     await withServer(async (baseUrl) => {
       await json(baseUrl, '/api/market/providers/apply', {

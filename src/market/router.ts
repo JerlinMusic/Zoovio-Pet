@@ -12,6 +12,7 @@ import {
   type MarketCatalogQuery,
   type MarketProductRecord,
   type MarketProviderRecord,
+  type MarketServiceRecord,
 } from './types.ts';
 import {
   isMarketId,
@@ -22,6 +23,7 @@ import {
   validateCategoryInput,
   validateProductInput,
   validateProviderApplication,
+  validateServiceInput,
   validateStock,
   validateUploadedPhoto,
 } from './validation.ts';
@@ -450,7 +452,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         priceCop: parsed.priceCop,
         stock: parsed.stock,
         species: parsed.species,
-        publicationStatus: 'pendiente_revision',
+        publicationStatus: parsed.publicationIntent === 'borrador' ? 'borrador' : 'pendiente_revision',
         featured: false,
         reviewedByUid: '',
         reviewNotes: '',
@@ -625,6 +627,215 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         return;
       }
       res.status(503).json({ error: 'Photo upload is temporarily unavailable' });
+    }
+  });
+
+  router.patch('/provider/products/:productId/publication', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    const productId = sanitizeMarketText(req.params.productId, 128);
+    const action = sanitizeMarketText((req.body || {}).action, 24);
+    if (!isMarketId(productId) || !['borrador', 'publicar', 'pausar'].includes(action)) {
+      res.status(400).json({ error: 'Invalid publication action' });
+      return;
+    }
+    try {
+      const existing = await deps.store.getProduct(productId);
+      if (!existing || existing.providerId !== scoped.provider.id) {
+        res.status(404).json({ error: 'Product not found' });
+        return;
+      }
+      const publicationStatus =
+        action === 'borrador' ? 'borrador' as const : action === 'pausar' ? 'pausado' as const : 'pendiente_revision' as const;
+      const product = { ...existing, publicationStatus, featured: false, updatedAtIso: nowIso() };
+      await deps.store.upsertProduct(product);
+      await writeAudit(deps.store, {
+        actorUid: scoped.user.uid,
+        actorRole: 'provider',
+        action: `product_${publicationStatus}`,
+        targetType: 'market_products',
+        targetId: product.id,
+        details: product.name,
+      });
+      res.json({ product });
+    } catch {
+      res.status(503).json({ error: 'Product publication could not be updated' });
+    }
+  });
+
+  router.get('/services', async (_req, res) => {
+    try {
+      const [services, providers] = await Promise.all([deps.store.listServices(), deps.store.listProviders()]);
+      const approved = new Set(providers.filter((provider) => provider.status === 'aprobado').map((provider) => provider.id));
+      res.json({
+        services: services.filter((service) => service.publicationStatus === 'publicado' && approved.has(service.providerId)),
+      });
+    } catch {
+      res.json({ services: [], degraded: true });
+    }
+  });
+
+  router.get('/provider/services', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    try {
+      const services = (await deps.store.listServices()).filter((service) => service.providerId === scoped.provider.id);
+      res.json({ services });
+    } catch {
+      res.status(503).json({ error: 'Provider services are temporarily unavailable' });
+    }
+  });
+
+  router.post('/provider/services', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    const parsed = validateServiceInput((req.body || {}) as Record<string, unknown>);
+    if ('error' in parsed) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    try {
+      const stamp = nowIso();
+      const service: MarketServiceRecord = {
+        id: newMarketId('mktsvc'),
+        providerId: scoped.provider.id,
+        name: parsed.name,
+        description: parsed.description,
+        categoryId: parsed.categoryId,
+        priceCop: parsed.priceCop,
+        durationLabel: parsed.durationLabel,
+        species: parsed.species,
+        publicationStatus: parsed.publicationIntent === 'borrador' ? 'borrador' : 'pendiente_revision',
+        reviewedByUid: '',
+        reviewNotes: '',
+        createdAtIso: stamp,
+        updatedAtIso: stamp,
+      };
+      await deps.store.upsertService(service);
+      await writeAudit(deps.store, {
+        actorUid: scoped.user.uid,
+        actorRole: 'provider',
+        action: 'service_created',
+        targetType: 'market_services',
+        targetId: service.id,
+        details: service.name,
+      });
+      res.status(201).json({ service });
+    } catch {
+      res.status(503).json({ error: 'Service could not be created' });
+    }
+  });
+
+  router.patch('/provider/services/:serviceId', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    const serviceId = sanitizeMarketText(req.params.serviceId, 128);
+    const parsed = validateServiceInput((req.body || {}) as Record<string, unknown>);
+    if (!isMarketId(serviceId) || 'error' in parsed) {
+      res.status(400).json({ error: 'error' in parsed ? parsed.error : 'Invalid service id' });
+      return;
+    }
+    try {
+      const existing = await deps.store.getService(serviceId);
+      if (!existing || existing.providerId !== scoped.provider.id) {
+        res.status(404).json({ error: 'Service not found' });
+        return;
+      }
+      const service: MarketServiceRecord = {
+        ...existing,
+        name: parsed.name,
+        description: parsed.description,
+        categoryId: parsed.categoryId,
+        priceCop: parsed.priceCop,
+        durationLabel: parsed.durationLabel,
+        species: parsed.species,
+        publicationStatus: parsed.publicationIntent === 'borrador' ? 'borrador' : 'pendiente_revision',
+        updatedAtIso: nowIso(),
+      };
+      await deps.store.upsertService(service);
+      res.json({ service });
+    } catch {
+      res.status(503).json({ error: 'Service could not be updated' });
+    }
+  });
+
+  router.patch('/provider/services/:serviceId/publication', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    const serviceId = sanitizeMarketText(req.params.serviceId, 128);
+    const action = sanitizeMarketText((req.body || {}).action, 24);
+    if (!isMarketId(serviceId) || !['borrador', 'publicar', 'pausar'].includes(action)) {
+      res.status(400).json({ error: 'Invalid publication action' });
+      return;
+    }
+    try {
+      const existing = await deps.store.getService(serviceId);
+      if (!existing || existing.providerId !== scoped.provider.id) {
+        res.status(404).json({ error: 'Service not found' });
+        return;
+      }
+      const publicationStatus =
+        action === 'borrador' ? 'borrador' as const : action === 'pausar' ? 'pausado' as const : 'pendiente_revision' as const;
+      const service = { ...existing, publicationStatus, updatedAtIso: nowIso() };
+      await deps.store.upsertService(service);
+      res.json({ service });
+    } catch {
+      res.status(503).json({ error: 'Service publication could not be updated' });
+    }
+  });
+
+  router.get('/admin/services', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    try {
+      res.json({ services: await deps.store.listServices() });
+    } catch {
+      res.status(503).json({ error: 'Admin service list is temporarily unavailable' });
+    }
+  });
+
+  router.post('/admin/services/:serviceId/decision', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const serviceId = sanitizeMarketText(req.params.serviceId, 128);
+    const publicationStatus = (req.body || {}).publicationStatus;
+    const reviewNotes = sanitizeMarketText((req.body || {}).reviewNotes, 500);
+    if (!isMarketId(serviceId) || !isPublicationStatus(publicationStatus)) {
+      res.status(400).json({ error: 'Invalid service decision' });
+      return;
+    }
+    try {
+      const existing = await deps.store.getService(serviceId);
+      if (!existing) {
+        res.status(404).json({ error: 'Service not found' });
+        return;
+      }
+      if (publicationStatus === 'publicado') {
+        const provider = await deps.store.getProvider(existing.providerId);
+        if (!provider || provider.status !== 'aprobado') {
+          res.status(409).json({ error: 'Only services from approved stores can be published' });
+          return;
+        }
+      }
+      const service: MarketServiceRecord = {
+        ...existing,
+        publicationStatus,
+        reviewedByUid: admin.uid,
+        reviewNotes,
+        updatedAtIso: nowIso(),
+      };
+      await deps.store.upsertService(service);
+      await writeAudit(deps.store, {
+        actorUid: admin.uid,
+        actorRole: 'admin',
+        action: `service_${publicationStatus}`,
+        targetType: 'market_services',
+        targetId: service.id,
+        details: reviewNotes || service.name,
+      });
+      res.json({ service });
+    } catch {
+      res.status(503).json({ error: 'Service decision could not be saved' });
     }
   });
 

@@ -5,6 +5,7 @@ import {
   type MarketInventoryRecord,
   type MarketProductRecord,
   type MarketProviderRecord,
+  type MarketServiceRecord,
 } from './types.ts';
 
 export interface MarketStore {
@@ -20,6 +21,9 @@ export interface MarketStore {
   getInventory(productId: string): Promise<MarketInventoryRecord | null>;
   upsertInventory(inventory: MarketInventoryRecord): Promise<void>;
   listInventoryByProvider(providerId: string): Promise<MarketInventoryRecord[]>;
+  listServices(): Promise<MarketServiceRecord[]>;
+  getService(id: string): Promise<MarketServiceRecord | null>;
+  upsertService(service: MarketServiceRecord): Promise<void>;
   appendAuditLog(log: MarketAuditLogRecord): Promise<void>;
   listAuditLogs(limitCount?: number): Promise<MarketAuditLogRecord[]>;
   saveMedia?(path: string, buffer: Buffer, contentType: string): Promise<void>;
@@ -35,6 +39,7 @@ export function createMemoryMarketStore(seedDefaults = true): MarketStore {
   const providers = new Map<string, MarketProviderRecord>();
   const products = new Map<string, MarketProductRecord>();
   const inventory = new Map<string, MarketInventoryRecord>();
+  const services = new Map<string, MarketServiceRecord>();
   const auditLogs: MarketAuditLogRecord[] = [];
   const media = new Map<string, { buffer: Buffer; contentType: string }>();
 
@@ -85,6 +90,15 @@ export function createMemoryMarketStore(seedDefaults = true): MarketStore {
     },
     async listInventoryByProvider(providerId) {
       return [...inventory.values()].filter((item) => item.providerId === providerId);
+    },
+    async listServices() {
+      return [...services.values()];
+    },
+    async getService(id) {
+      return services.get(id) ?? null;
+    },
+    async upsertService(service) {
+      services.set(service.id, { ...service, species: [...service.species] });
     },
     async appendAuditLog(log) {
       auditLogs.unshift({ ...log });

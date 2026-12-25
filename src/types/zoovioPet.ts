@@ -343,7 +343,7 @@ export interface OwnerMedicationAdherenceLog {
   updatedAt?: Timestamp;
 }
 
-export type AccountType = 'owner' | 'vet';
+export type AccountType = 'owner' | 'vet' | 'store';
 
 export type VetApprovalStatus =
   | 'none'

@@ -4,6 +4,7 @@ import type {
   MarketProductRecord,
   MarketProviderPublic,
   MarketProviderRecord,
+  MarketServiceRecord,
 } from './types.ts';
 
 export interface MarketApiOptions {
@@ -154,6 +155,72 @@ export async function uploadProviderProductPhoto(
     })
   );
   return data.product;
+}
+
+export async function setProviderProductPublication(
+  getIdToken: MarketApiOptions['getIdToken'],
+  productId: string,
+  action: 'borrador' | 'publicar' | 'pausar'
+): Promise<MarketProductRecord> {
+  const data = await parseJson<{ product: MarketProductRecord }>(
+    await fetch(`/api/market/provider/products/${encodeURIComponent(productId)}/publication`, {
+      method: 'PATCH',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ action }),
+    })
+  );
+  return data.product;
+}
+
+export async function fetchProviderServices(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketServiceRecord[]> {
+  const data = await parseJson<{ services: MarketServiceRecord[] }>(
+    await fetch('/api/market/provider/services', { headers: await authHeaders(getIdToken, false) })
+  );
+  return data.services || [];
+}
+
+export async function createProviderService(
+  getIdToken: MarketApiOptions['getIdToken'],
+  payload: Record<string, unknown>
+): Promise<MarketServiceRecord> {
+  const data = await parseJson<{ service: MarketServiceRecord }>(
+    await fetch('/api/market/provider/services', {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify(payload),
+    })
+  );
+  return data.service;
+}
+
+export async function updateProviderService(
+  getIdToken: MarketApiOptions['getIdToken'],
+  serviceId: string,
+  payload: Record<string, unknown>
+): Promise<MarketServiceRecord> {
+  const data = await parseJson<{ service: MarketServiceRecord }>(
+    await fetch(`/api/market/provider/services/${encodeURIComponent(serviceId)}`, {
+      method: 'PATCH',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify(payload),
+    })
+  );
+  return data.service;
+}
+
+export async function setProviderServicePublication(
+  getIdToken: MarketApiOptions['getIdToken'],
+  serviceId: string,
+  action: 'borrador' | 'publicar' | 'pausar'
+): Promise<MarketServiceRecord> {
+  const data = await parseJson<{ service: MarketServiceRecord }>(
+    await fetch(`/api/market/provider/services/${encodeURIComponent(serviceId)}/publication`, {
+      method: 'PATCH',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ action }),
+    })
+  );
+  return data.service;
 }
 
 export async function fetchAdminMarketProviders(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProviderRecord[]> {

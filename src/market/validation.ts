@@ -7,6 +7,7 @@ import {
   type MarketLiveVendorType,
   type MarketProductInput,
   type MarketProviderApplicationInput,
+  type MarketServiceInput,
   type MarketProviderStatus,
   type MarketPublicationStatus,
 } from './types.ts';
@@ -212,6 +213,30 @@ export function validateProductInput(input: Record<string, unknown>): MarketProd
     stock,
     species,
     featured: input.featured === true,
+    publicationIntent: input.publicationIntent === 'borrador' ? 'borrador' : 'publicar',
+  };
+}
+
+export function validateServiceInput(input: Record<string, unknown>): MarketServiceInput | { error: string } {
+  const name = sanitizeMarketText(input.name, 140);
+  const description = sanitizeMarketText(input.description, 2000);
+  const categoryId = sanitizeMarketText(input.categoryId, 128);
+  const durationLabel = sanitizeMarketText(input.durationLabel, 80);
+  const priceCop = validatePriceCop(input.priceCop);
+  const species = parseSpeciesList(input.species);
+  if (name.length < 3) return { error: 'El nombre del servicio es obligatorio.' };
+  if (description.length < 12) return { error: 'La descripción del servicio es demasiado corta.' };
+  if (!isMarketId(categoryId)) return { error: 'La categoría del servicio no es válida.' };
+  if (priceCop == null) return { error: 'El precio del servicio debe ser un entero en COP dentro del rango permitido.' };
+  if (!species) return { error: 'Selecciona las especies compatibles.' };
+  return {
+    name,
+    description,
+    categoryId,
+    priceCop,
+    durationLabel,
+    species,
+    publicationIntent: input.publicationIntent === 'borrador' ? 'borrador' : 'publicar',
   };
 }
 

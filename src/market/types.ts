@@ -12,6 +12,7 @@ export const MARKET_COLLECTIONS = {
   shipments: 'market_shipments',
   reviews: 'market_reviews',
   promotions: 'market_promotions',
+  services: 'market_services',
 } as const;
 
 export const MARKET_PROVIDER_STATUSES = [
@@ -28,6 +29,7 @@ export const MARKET_PUBLICATION_STATUSES = [
   'publicado',
   'rechazado',
   'archivado',
+  'pausado',
 ] as const;
 export type MarketPublicationStatus = (typeof MARKET_PUBLICATION_STATUSES)[number];
 
@@ -146,6 +148,32 @@ export interface MarketProviderApplicationInput {
   species: MarketLiveSpecies[];
 }
 
+export interface MarketServiceRecord {
+  id: string;
+  providerId: string;
+  name: string;
+  description: string;
+  categoryId: string;
+  priceCop: number;
+  durationLabel: string;
+  species: MarketLiveSpecies[];
+  publicationStatus: MarketPublicationStatus;
+  reviewedByUid: string;
+  reviewNotes: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MarketServiceInput {
+  name: string;
+  description: string;
+  categoryId: string;
+  priceCop: number;
+  durationLabel: string;
+  species: MarketLiveSpecies[];
+  publicationIntent?: 'borrador' | 'publicar';
+}
+
 export interface MarketProductInput {
   name: string;
   description: string;
@@ -157,6 +185,7 @@ export interface MarketProductInput {
   stock: number;
   species: MarketLiveSpecies[];
   featured?: boolean;
+  publicationIntent?: 'borrador' | 'publicar';
 }
 
 export const DEFAULT_MARKET_CATEGORIES: ReadonlyArray<Omit<MarketCategoryRecord, 'createdAtIso' | 'updatedAtIso'>> = [
@@ -195,6 +224,7 @@ export const MARKET_PUBLICATION_STATUS_LABELS: Record<MarketPublicationStatus, s
   publicado: 'Publicado',
   rechazado: 'Rechazado',
   archivado: 'Archivado',
+  pausado: 'Pausado',
 };
 
 export function toPublicProvider(provider: MarketProviderRecord): MarketProviderPublic {

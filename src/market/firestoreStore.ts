@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { getAdminFirestore, getAdminStorageBucket } from '../lib/firebaseAdmin.ts';
-import { MARKET_COLLECTIONS, type MarketAuditLogRecord, type MarketCategoryRecord, type MarketInventoryRecord, type MarketProductRecord, type MarketProviderRecord } from './types.ts';
+import { MARKET_COLLECTIONS, type MarketAuditLogRecord, type MarketCategoryRecord, type MarketInventoryRecord, type MarketProductRecord, type MarketProviderRecord, type MarketServiceRecord } from './types.ts';
 import { createMemoryMarketStore, type MarketStore } from './store.ts';
 
 function asString(value: unknown, fallback = ''): string {
@@ -72,6 +72,24 @@ function mapProduct(id: string, data: Record<string, unknown>): MarketProductRec
     species: asStringArray(data.species) as MarketProductRecord['species'],
     publicationStatus: (asString(data.publicationStatus, 'borrador') as MarketProductRecord['publicationStatus']),
     featured: asBoolean(data.featured),
+    reviewedByUid: asString(data.reviewedByUid),
+    reviewNotes: asString(data.reviewNotes),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapService(id: string, data: Record<string, unknown>): MarketServiceRecord {
+  return {
+    id,
+    providerId: asString(data.providerId),
+    name: asString(data.name),
+    description: asString(data.description),
+    categoryId: asString(data.categoryId),
+    priceCop: asNumber(data.priceCop),
+    durationLabel: asString(data.durationLabel),
+    species: asStringArray(data.species) as MarketServiceRecord['species'],
+    publicationStatus: (asString(data.publicationStatus, 'borrador') as MarketServiceRecord['publicationStatus']),
     reviewedByUid: asString(data.reviewedByUid),
     reviewNotes: asString(data.reviewNotes),
     createdAtIso: asString(data.createdAtIso),
@@ -156,6 +174,17 @@ export function createFirestoreMarketStore(): MarketStore {
         .limit(300)
         .get();
       return snap.docs.map((doc) => mapInventory(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listServices() {
+      const snap = await db().collection(MARKET_COLLECTIONS.services).limit(500).get();
+      return snap.docs.map((doc) => mapService(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getService(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.services).doc(id).get();
+      return snap.exists ? mapService(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertService(service) {
+      await db().collection(MARKET_COLLECTIONS.services).doc(service.id).set(service);
     },
     async appendAuditLog(log) {
       await db().collection(MARKET_COLLECTIONS.auditLogs).doc(log.id).set(log);

@@ -69,6 +69,17 @@ test.beforeEach(async () => {
       actorUid: 'admin_emu',
       action: 'provider_aprobado',
     });
+    await setDoc(doc(db, 'users', 'storeA'), { uid: 'storeA', accountType: 'store' });
+    await setDoc(doc(db, 'market_services', 'svcA'), {
+      providerId: 'providerA',
+      name: 'Baño',
+      publicationStatus: 'publicado',
+    });
+    await setDoc(doc(db, 'market_services', 'svcDraft'), {
+      providerId: 'providerA',
+      name: 'Borrador servicio',
+      publicationStatus: 'borrador',
+    });
     await setDoc(doc(db, 'pets', 'pet-secret'), { ownerId: 'owner1', name: 'Luna' });
   });
 });
@@ -106,6 +117,24 @@ test('clients cannot write market collections or read clinical pets through mark
   await assertFails(setDoc(doc(providerA, 'market_inventory', 'prodA'), { stock: 999, providerId: 'providerA' }));
   await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
   await assertSucceeds(getDoc(doc(owner, 'pets', 'pet-secret')));
+});
+
+test('store accounts stay isolated from other stores and from clinical pet records', async () => {
+  const storeA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const storeB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+
+  await assertSucceeds(getDoc(doc(storeA, 'market_services', 'svcA')));
+  await assertSucceeds(getDoc(doc(storeA, 'market_services', 'svcDraft')));
+  await assertFails(getDoc(doc(storeB, 'market_services', 'svcDraft')));
+  await assertFails(getDoc(doc(storeA, 'pets', 'pet-secret')));
+  await assertFails(getDoc(doc(storeB, 'pets', 'pet-secret')));
+  await assertSucceeds(getDoc(doc(owner, 'pets', 'pet-secret')));
+  await assertFails(setDoc(doc(storeA, 'market_services', 'svcHack'), {
+    providerId: 'providerB',
+    name: 'Hack',
+    publicationStatus: 'publicado',
+  }));
 });
 
 test('market product images cannot be uploaded directly by clients', async () => {

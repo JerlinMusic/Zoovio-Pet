@@ -580,7 +580,7 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
   gap: 18px;
 }
 .auth-gate-card-head h2 { font-size: clamp(1.25rem,2vw,1.6rem); line-height: 1.25; }
-.auth-gate-role-selector { gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.auth-gate-role-selector { gap: 10px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .auth-gate-role-selector .account-type-card {
   min-width: 0;
   padding: 14px;
@@ -1902,8 +1902,8 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 .zaw-patient-context .zds-allergy-notice > svg { flex: 0 0 auto; }
 
 /* Fast access: immediate picked-state, no touch gesture waiting or heavy shadow transition. */
-.auth-gate-role-selector :is(#loginRoleOwner,#loginRoleVet) { touch-action: manipulation; transition-property: transform; transition-duration: 120ms; }
-.auth-gate-role-selector :is(#loginRoleOwner,#loginRoleVet):disabled { cursor: default; }
+.auth-gate-role-selector :is(#loginRoleOwner,#loginRoleVet,#loginRoleStore) { touch-action: manipulation; transition-property: transform; transition-duration: 120ms; }
+.auth-gate-role-selector :is(#loginRoleOwner,#loginRoleVet,#loginRoleStore):disabled { cursor: default; }
 .zlogin-modal-loading { position:fixed; inset:0; z-index:1250; display:grid; place-content:center; background:var(--bg-card); color:var(--text-primary); font-weight:600; }
 @media(prefers-reduced-motion:reduce){.auth-gate-role-selector .account-type-card{transition:none!important;}}
 
