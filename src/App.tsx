@@ -119,6 +119,7 @@ import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then(m=>({default:m.AdminConsoleView})));
 const ZoovioTiendasWorkspace = React.lazy(() => import('./components/zoovioTiendas/ZoovioTiendasWorkspace').then(m=>({default:m.ZoovioTiendasWorkspace})));
 const StoreWorkspace = React.lazy(() => import('./components/zoovioMarket/StoreWorkspace').then(m=>({default:m.StoreWorkspace})));
+const MarketLivePublicStore = React.lazy(() => import('./components/zoovioMarket/MarketLivePublicStore').then(m=>({default:m.MarketLivePublicStore})));
 const AdminMarketPanel = React.lazy(() => import('./components/zoovioMarket/AdminMarketPanel').then(m=>({default:m.AdminMarketPanel})));
 import type { PetBotShoppingContextPayload } from './lib/zoovioMarketAi';
 const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
@@ -12948,6 +12949,24 @@ function ZoovioPetApp() {
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onExitDemo={() => setDemoRole(null)}
       />
+    );
+  }
+
+  // Public Zoovio Market storefront: catalog discovery stays available without authentication.
+  if (window.location.pathname === '/market' || window.location.pathname.startsWith('/market/')) {
+    const canShopFromPublicMarket = Boolean(user && accessDecision.canAccessOwnerWorkspace);
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Market…" />}>
+        <main className="zoovio-main zml-shell" id="main-content">
+          <MarketLivePublicStore
+            userUid={canShopFromPublicMarket ? user?.uid : undefined}
+            getIdToken={canShopFromPublicMarket ? getAuthIdToken : undefined}
+            publicMode
+            onSignIn={() => window.location.assign('/')}
+          />
+          <AppFooter compact />
+        </main>
+      </React.Suspense>
     );
   }
 
