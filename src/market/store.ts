@@ -151,6 +151,30 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
         subcategory: 'Descanso', brand: 'Huella', priceCop: 129000, stock: 5, species: ['perro', 'gato'],
         publicationStatus: 'publicado', featured: true, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
       },
+      {
+        id: 'demoProdPuppy', providerId: 'demoProviderA', name: 'Croquetas cachorro',
+        description: 'Alimento para cachorros de raza mediana con presupuesto accesible.', photoUrls: [], categoryId: 'alimentacion',
+        subcategory: 'Alimento seco', brand: 'NutriPatas', priceCop: 76000, stock: 10, species: ['perro'],
+        publicationStatus: 'publicado', featured: false, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+      {
+        id: 'demoProdCatFood', providerId: 'demoProviderA', name: 'Alimento gato indoor',
+        description: 'Concentrado para gatos adultos de interior.', photoUrls: [], categoryId: 'alimentacion',
+        subcategory: 'Alimento seco', brand: 'NutriPatas', priceCop: 72000, stock: 9, species: ['gato'],
+        publicationStatus: 'publicado', featured: true, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+      {
+        id: 'demoProdShampoo', providerId: 'demoProviderB', name: 'Shampoo de avena',
+        description: 'Higiene suave para el baño de perros y gatos.', photoUrls: [], categoryId: 'higiene',
+        subcategory: 'Baño y pelaje', brand: 'Huella', priceCop: 28000, stock: 14, species: ['perro', 'gato'],
+        publicationStatus: 'publicado', featured: false, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
+      {
+        id: 'demoProdToy', providerId: 'demoProviderB', name: 'Pelota interactiva',
+        description: 'Juguete de enriquecimiento para perros activos.', photoUrls: [], categoryId: 'accesorios',
+        subcategory: 'Juego', brand: 'Huella', priceCop: 19000, stock: 20, species: ['perro'],
+        publicationStatus: 'publicado', featured: false, reviewedByUid: 'admin-demo', reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
+      },
     ];
     for (const provider of demoProviders) providers.set(provider.id, provider);
     for (const product of demoProducts) {

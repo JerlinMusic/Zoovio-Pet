@@ -269,6 +269,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
 }) => {
   const isShoppingAi = portalMode === 'owner' && shoppingMode;
   const activeAssistantMode = isShoppingAi ? 'shopping' : 'general';
+  const [marketSuggestions, setMarketSuggestions] = useState<Array<{ productId: string; name: string; priceCop: number; providerName: string }>>([]);
   const [viewState, setViewState] = useState<WidgetViewState>('closed');
   const [vetTab, setVetTab] = useState<'tools' | 'general'>('tools');
   const vetToolsEnabled = portalMode === 'vet' && Boolean(onVetToolsHostChange);
@@ -534,6 +535,27 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
 
       if (!response.ok || !data.reply) {
         throw new Error(data.error || 'PetBot no pudo generar una respuesta en este momento.');
+      }
+
+      if (portalMode === 'owner' && token && /(alimento|comida|higiene|shampoo|juguete|accesorio|market|comprar)/i.test(trimmed)) {
+        try {
+          const suggestionRes = await fetch('/api/market/ai/petbot-suggestions', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              query: trimmed,
+              pets: petPassContext.activePet
+                ? [{ petName: petPassContext.activePet.name, species: petPassContext.activePet.species }]
+                : [],
+            }),
+          });
+          const suggestionData = (await suggestionRes.json().catch(() => ({}))) as {
+            products?: Array<{ productId: string; name: string; priceCop: number; providerName: string }>;
+          };
+          setMarketSuggestions(Array.isArray(suggestionData.products) ? suggestionData.products.slice(0, 3) : []);
+        } catch {
+          setMarketSuggestions([]);
+        }
       }
 
       const safeSources = Array.isArray(data.sources)
@@ -1491,6 +1513,35 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 ) : null}
               </article>
             ))}
+
+            {marketSuggestions.length > 0 ? (
+              <article className="petbot-msg petbot-msg-model">
+                <p>Sugerencias de Zoovio Market (opcionales, no son un diagnóstico):</p>
+                <ul>
+                  {marketSuggestions.map((item) => (
+                    <li key={item.productId}>
+                      {item.name} · {item.providerName} · ${item.priceCop.toLocaleString('es-CO')}
+                      <button
+                        type="button"
+                        className="petbot-tool-btn"
+                        onClick={() => {
+                          void getAuthToken().then(async (token) => {
+                            if (!token) return;
+                            await fetch('/api/market/cart/items', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                              body: JSON.stringify({ productId: item.productId, quantity: 1 }),
+                            });
+                          });
+                        }}
+                      >
+                        Agregar al carrito
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ) : null}
 
             {sending ? (
               <article className="petbot-msg petbot-msg-model petbot-msg-loading">

@@ -18,6 +18,7 @@ import {
   requestPaymentRefund,
   updateCartItem,
 } from './commerce.ts';
+import { registerMarketAiRoutes, type MarketAiJsonGenerator } from './aiRoutes.ts';
 import { isMarketAdminAccount } from './firestoreStore.ts';
 import { availableStock } from './pricing.ts';
 import { readWompiConfig, type WompiEventPayload } from './payments.ts';
@@ -52,6 +53,7 @@ export interface MarketApiRouterDeps {
   requireSession?: (authHeader: string | undefined) => Promise<DecodedIdToken>;
   isAdminAccount?: (uid: string, email: string | undefined, emailVerified: boolean) => Promise<boolean>;
   checkRateLimit?: (bucketKey: string, maxRequests: number, windowMs: number) => boolean;
+  generateMarketAiJson?: MarketAiJsonGenerator;
 }
 
 interface AuthedMarketRequest extends express.Request {
@@ -1430,6 +1432,13 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     } catch {
       res.status(503).json({ error: 'No se pudo guardar la promoción.' });
     }
+  });
+
+  registerMarketAiRoutes(router, {
+    store: deps.store,
+    requireUser,
+    checkRateLimit,
+    generateJson: deps.generateMarketAiJson,
   });
 
   router.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -921,6 +921,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
           <React.Suspense fallback={<div className="p-6 text-sm text-[var(--text-muted)]">Cargando Zoovio Market…</div>}>
             <DemoZoovioTiendasWorkspace
               activePetName={activePet?.name}
+              activePetSpecies={activePet?.species}
               userDisplayName={demoRole === 'vet' ? demoState.demoVetName : demoState.demoOwnerName}
               onStatusMessage={(msg) => setDemoNotice(msg)}
             />

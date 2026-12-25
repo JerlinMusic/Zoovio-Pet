@@ -457,6 +457,20 @@ export async function fetchAdminMarketPayments(getIdToken: MarketApiOptions['get
   return parseJson(await fetch('/api/market/admin/payments', { headers: await authHeaders(getIdToken, false) }));
 }
 
+export async function postMarketAi<T>(
+  getIdToken: MarketApiOptions['getIdToken'],
+  path: string,
+  payload: Record<string, unknown>
+): Promise<T> {
+  return parseJson<T>(
+    await fetch(`/api/market/ai/${path}`, {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
 export async function fetchAdminMarketPromotions(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketPromotionRecord[]> {
   const data = await parseJson<{ promotions: MarketPromotionRecord[] }>(
     await fetch('/api/market/admin/promotions', { headers: await authHeaders(getIdToken, false) })

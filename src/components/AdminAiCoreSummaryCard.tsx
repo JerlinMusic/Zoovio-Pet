@@ -10,6 +10,7 @@ const FEATURE_LABELS: Record<ZoovioAiFeature, string> = {
   intelligence_analyze: 'Zoovio Intelligence',
   exam_analysis: 'Análisis de exámenes',
   voice_transcribe: 'Transcripción de voz',
+  market_ai: 'Zoovio Market IA',
 };
 
 const OUTCOME_LABELS = {

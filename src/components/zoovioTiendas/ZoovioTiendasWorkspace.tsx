@@ -70,6 +70,7 @@ import {
   type MarketRepurchaseReminder,
   type PetBotShoppingContextPayload,
 } from '../../lib/zoovioMarketAi';
+import { fetchMarketProducts } from '../../market/marketApi.ts';
 import { SafeMarketImage } from './marketMedia';
 import { MarketProductDetailModal } from './MarketProductDetailModal';
 import { MarketCompareModal } from './MarketCompareModal';
@@ -190,10 +191,64 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
       }),
     [market.vendors, market.products, preferences, reminders, market.favorites]
   );
+  const [officialShoppingContext, setOfficialShoppingContext] = useState<PetBotShoppingContextPayload | null>(null);
 
   useEffect(() => {
-    onShoppingContextChange?.(shoppingAiContext);
-  }, [shoppingAiContext, onShoppingContextChange]);
+    let cancelled = false;
+    fetchMarketProducts()
+      .then((catalog) => {
+        if (cancelled || catalog.products.length === 0) return;
+        const products = catalog.products.slice(0, 12).map((product) => ({
+          id: product.id,
+          sku: product.id,
+          name: product.name,
+          brand: product.brand,
+          vendorName: catalog.providers.find((provider) => provider.id === product.providerId)?.commercialName || 'Proveedor aliado',
+          category: product.categoryId,
+          subcategory: product.subcategory,
+          species: product.species,
+          sizes: ['todos'],
+          ages: ['todas'],
+          priceCop: product.priceCop,
+          unitLabel: 'unidad',
+          stock: product.stock,
+          availability: product.stock <= 0 ? 'agotado' as const : product.stock <= 5 ? 'stock_bajo' as const : 'disponible' as const,
+          compositionSummary: product.description.slice(0, 80),
+        }));
+        setOfficialShoppingContext({
+          moduleName: 'Zoovio Market',
+          totalStores: catalog.providers.length,
+          totalCatalogItems: products.length,
+          availableItemsCount: products.filter((item) => item.availability !== 'agotado').length,
+          outOfStockItemsCount: products.filter((item) => item.availability === 'agotado').length,
+          stores: catalog.providers.map((provider) => ({
+            id: provider.id,
+            name: provider.commercialName,
+            type: provider.vendorType,
+            city: provider.city,
+            neighborhood: provider.neighborhood,
+            specialty: provider.specialty,
+            deliveryEstimate: 'Según cobertura',
+            productCount: catalog.products.filter((product) => product.providerId === provider.id).length,
+          })),
+          products,
+          preferences,
+          dueRemindersCount: 0,
+          reminderHighlights: [],
+          favoriteProductNames: [],
+          healthDisclaimer:
+            'Las recomendaciones de compra son orientativas y no sustituyen el criterio de un médico veterinario. No se usan datos clínicos de Zoovio Health.',
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [preferences]);
+
+  useEffect(() => {
+    onShoppingContextChange?.(officialShoppingContext || shoppingAiContext);
+  }, [officialShoppingContext, shoppingAiContext, onShoppingContextChange]);
 
   const personalizedRecommendations = useMemo(
     () =>
@@ -1020,7 +1075,20 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
 
       {activeTab === 'marketplace' ? (
         <React.Suspense fallback={<p className="muted">Cargando tienda oficial…</p>}>
-          <MarketLivePublicStore userUid={userUid} getIdToken={getIdToken} demoCommerce={!getIdToken} onStatusMessage={onStatusMessage} />
+          <MarketLivePublicStore
+            userUid={userUid}
+            getIdToken={getIdToken}
+            demoCommerce={!getIdToken}
+            pets={[
+              {
+                petName: activePetName,
+                species: activePetSpecies,
+                lifeStage: activePetBirth,
+                weightKg: activePetWeightKg,
+              },
+            ]}
+            onStatusMessage={onStatusMessage}
+          />
         </React.Suspense>
       ) : null}
 

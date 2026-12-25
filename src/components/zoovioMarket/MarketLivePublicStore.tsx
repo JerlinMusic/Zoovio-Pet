@@ -4,6 +4,8 @@ import { formatMarketCop } from '../../market/catalog.ts';
 import { readMarketFavorites, toggleMarketFavorite } from '../../market/favorites.ts';
 import { addMarketCartItem, fetchMarketCategories, fetchMarketProductDetail, fetchMarketProducts } from '../../market/marketApi.ts';
 import { MarketLiveCartPanel } from './MarketLiveCartPanel';
+import { MarketLiveAiPanel } from './MarketLiveAiPanel';
+import type { MarketPetProfileInput } from '../../market/intelligence.ts';
 import {
   MARKET_SPECIES_LABELS,
   type MarketCategoryRecord,
@@ -17,10 +19,11 @@ interface MarketLivePublicStoreProps {
   userUid?: string;
   getIdToken?: () => Promise<string | undefined | null>;
   demoCommerce?: boolean;
+  pets?: MarketPetProfileInput[];
   onStatusMessage?: (msg: string) => void;
 }
 
-export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ userUid, getIdToken, demoCommerce = false, onStatusMessage }) => {
+export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ userUid, getIdToken, demoCommerce = false, pets = [], onStatusMessage }) => {
   const [categories, setCategories] = useState<MarketCategoryRecord[]>([]);
   const [products, setProducts] = useState<MarketProductRecord[]>([]);
   const [providers, setProviders] = useState<MarketProviderPublic[]>([]);
@@ -43,6 +46,14 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [demoItems, setDemoItems] = useState<Array<{ productId: string; quantity: number }>>([]);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const toggleCompare = (productId: string) => {
+    setCompareIds((current) => {
+      if (current.includes(productId)) return current.filter((id) => id !== productId);
+      if (current.length >= 4) return current;
+      return [...current, productId];
+    });
+  };
   const addDemoItem = (productId: string) => {
     setDemoItems((current) => {
       const existing = current.find((item) => item.productId === productId);
@@ -185,6 +196,19 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
         </div>
       </section>
 
+      <MarketLiveAiPanel
+        products={products}
+        providers={providers}
+        pets={pets}
+        getIdToken={getIdToken}
+        demoCommerce={demoCommerce}
+        compareIds={compareIds}
+        onToggleCompare={toggleCompare}
+        onOpenProduct={setSelectedId}
+        onDemoAdd={addDemoItem}
+        onStatusMessage={onStatusMessage}
+      />
+
       <MarketLiveCartPanel
         getIdToken={getIdToken}
         demoCommerce={demoCommerce}
@@ -220,6 +244,8 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                     onStatusMessage?.(err instanceof Error ? err.message : 'No se pudo agregar al carrito.');
                   }
                 }}
+                compareSelected={compareIds.includes(product.id)}
+                onToggleCompare={() => toggleCompare(product.id)}
               />
             ))}
           </div>
@@ -258,6 +284,8 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                     onStatusMessage?.(err instanceof Error ? err.message : 'No se pudo agregar al carrito.');
                   }
                 }}
+                compareSelected={compareIds.includes(product.id)}
+                onToggleCompare={() => toggleCompare(product.id)}
               />
             ))}
           </div>
@@ -330,6 +358,8 @@ function ProductCard(props: {
   onOpen: () => void;
   onToggleFavorite: () => void;
   onAdd: () => void;
+  compareSelected?: boolean;
+  onToggleCompare?: () => void;
 }) {
   return (
     <article className="zml-card">
@@ -352,6 +382,11 @@ function ProductCard(props: {
             <Heart size={14} aria-hidden="true" />
             {props.favorite ? 'Guardado' : 'Favorito'}
           </button>
+          {props.onToggleCompare ? (
+            <button type="button" className="pp-btn alt" onClick={props.onToggleCompare} aria-pressed={props.compareSelected}>
+              {props.compareSelected ? 'En comparación' : 'Comparar'}
+            </button>
+          ) : null}
         </div>
       </div>
     </article>

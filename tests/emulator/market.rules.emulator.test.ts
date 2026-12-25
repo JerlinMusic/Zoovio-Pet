@@ -196,6 +196,15 @@ test('phase 2 carts, orders, payments and shipments stay isolated by buyer and p
   await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
 });
 
+test('phase 3 keeps providers away from clinical pets and buyer carts used by Market AI', async () => {
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
+  await assertFails(getDoc(doc(providerA, 'market_carts', 'owner1')));
+  await assertFails(getDoc(doc(providerA, 'market_orders', 'ord1')));
+  await assertSucceeds(getDoc(doc(owner, 'market_products', 'prodA')));
+});
+
 test('market product images cannot be uploaded directly by clients', async () => {
   const providerA = testEnv.authenticatedContext('providerA', { email_verified: true });
   const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xdb]);
