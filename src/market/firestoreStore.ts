@@ -1,4 +1,5 @@
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore';
+import { randomUUID } from 'node:crypto';
 import { getAdminFirestore, getAdminStorageBucket, hasAdminCredentials } from '../lib/firebaseAdmin.ts';
 import {
   MARKET_COLLECTIONS,
@@ -45,6 +46,19 @@ function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
+async function ensurePublicStoreId(ref: FirebaseFirestore.DocumentReference, currentValue: unknown): Promise<string> {
+  const existing = asString(currentValue);
+  if (existing) return existing;
+  return getAdminFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const current = asString((snap.data() || {}).publicStoreId);
+    if (current) return current;
+    const publicStoreId = `store_${randomUUID().replace(/-/g, '')}`;
+    tx.set(ref, { publicStoreId }, { merge: true });
+    return publicStoreId;
+  });
+}
+
 function mapCategory(id: string, data: Record<string, unknown>): MarketCategoryRecord {
   return {
     id,
@@ -61,6 +75,7 @@ function mapCategory(id: string, data: Record<string, unknown>): MarketCategoryR
 function mapProvider(id: string, data: Record<string, unknown>): MarketProviderRecord {
   return {
     id,
+    publicStoreId: asString(data.publicStoreId),
     ownerUid: asString(data.ownerUid, id),
     commercialName: asString(data.commercialName),
     vendorType: (asString(data.vendorType, 'comercio_aliado') as MarketProviderRecord['vendorType']),
@@ -469,11 +484,19 @@ export function createFirestoreMarketStore(): MarketStore {
     },
     async listProviders() {
       const snap = await db().collection(MARKET_COLLECTIONS.providers).limit(300).get();
-      return snap.docs.map((doc) => mapProvider(doc.id, doc.data() as Record<string, unknown>));
+      return Promise.all(snap.docs.map(async (doc) => {
+        const data = (doc.data() || {}) as Record<string, unknown>;
+        const publicStoreId = await ensurePublicStoreId(doc.ref, data.publicStoreId);
+        return mapProvider(doc.id, { ...data, publicStoreId });
+      }));
     },
     async getProvider(id) {
-      const snap = await db().collection(MARKET_COLLECTIONS.providers).doc(id).get();
-      return snap.exists ? mapProvider(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+      const ref = db().collection(MARKET_COLLECTIONS.providers).doc(id);
+      const snap = await ref.get();
+      if (!snap.exists) return null;
+      const data = (snap.data() || {}) as Record<string, unknown>;
+      const publicStoreId = await ensurePublicStoreId(ref, data.publicStoreId);
+      return mapProvider(snap.id, { ...data, publicStoreId });
     },
     async upsertProvider(provider) {
       await db().collection(MARKET_COLLECTIONS.providers).doc(provider.id).set(provider);

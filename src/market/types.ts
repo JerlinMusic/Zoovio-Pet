@@ -81,6 +81,8 @@ export interface MarketProviderPublic {
 }
 
 export interface MarketProviderRecord extends MarketProviderPublic {
+  /** Opaque public identifier; never reuse the Firestore document ID or owner UID. */
+  publicStoreId?: string;
   ownerUid: string;
   nit: string;
   contactName: string;
@@ -105,11 +107,13 @@ export interface MarketProductRecord {
   species: MarketLiveSpecies[];
   publicationStatus: MarketPublicationStatus;
   featured: boolean;
-  reviewedByUid: string;
-  reviewNotes: string;
+  reviewedByUid?: string;
+  reviewNotes?: string;
   createdAtIso: string;
   updatedAtIso: string;
 }
+
+export type MarketProductPublic = Omit<MarketProductRecord, 'reviewedByUid' | 'reviewNotes'>;
 
 export interface MarketInventoryRecord {
   id: string;
@@ -677,8 +681,9 @@ export const MARKET_LOW_STOCK_THRESHOLD = 4;
 export const MARKET_POINTS_PER_1000_COP = 1;
 
 export function toPublicProvider(provider: MarketProviderRecord): MarketProviderPublic {
+  if (!provider.publicStoreId) throw new Error('Provider is missing its public store identifier');
   return {
-    id: provider.id,
+    id: provider.publicStoreId,
     commercialName: provider.commercialName,
     vendorType: provider.vendorType,
     description: provider.description,
