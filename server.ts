@@ -33,6 +33,14 @@ import {
 } from './src/lib/firebaseSession.ts';
 import { zoovioAiCore } from './src/lib/zoovioAiCore.ts';
 import {
+  isLiveQrAccessToken,
+  isValidQrTokenId,
+  qrAccessRequiresAuthentication,
+  toAuthorizedQrPassport,
+  toPublicLimitedQrPassport,
+} from './src/lib/qrPassportAccess.ts';
+import { loadQrAccessTokenRecord } from './src/lib/qrPassportRedemption.ts';
+import {
   serializeShoppingContextForPrompt,
   type PetBotShoppingContextPayload,
 } from './src/lib/zoovioMarketAi.ts';
@@ -2332,6 +2340,85 @@ REGLAS DE SEGURIDAD CRÍTICAS:
     });
     } catch {
       res.status(422).json({ error: 'No fue posible procesar el paquete clínico.' });
+    }
+  });
+
+  app.get('/api/pet/qr-passport/:tokenId', async (req, res) => {
+    const clientIp = (trustProxyHops ? req.ip : req.socket.remoteAddress) || 'unknown';
+    if (!checkRateLimit(`qr-passport:ip:${clientIp}`, 40, 60_000)) {
+      res.status(429).json({ error: 'Too many QR passport requests' });
+      return;
+    }
+
+    const tokenId = sanitizeText(req.params?.tokenId, 128);
+    if (!isValidQrTokenId(tokenId)) {
+      res.status(400).json({ error: 'Invalid QR token identifier.' });
+      return;
+    }
+
+    let verifiedCaller: VerifiedFirebaseCaller | null = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader) {
+      try {
+        verifiedCaller = await requireVerifiedFirebaseBearerToken(authHeader);
+      } catch (err) {
+        const code = err instanceof Error ? err.message : 'UNAUTHORIZED';
+        const status = code === 'UNVERIFIED_ACCOUNT' ? 403 : 401;
+        res.status(status).json({ error: 'Authentication with verified account required.' });
+        return;
+      }
+    }
+
+    try {
+      const loaded = await loadQrAccessTokenRecord(tokenId, authHeader);
+      if (loaded.status === 'unavailable') {
+        res.status(503).json({ error: 'QR passport lookup is temporarily unavailable.' });
+        return;
+      }
+      if (loaded.status === 'denied') {
+        if (!verifiedCaller) {
+          res.status(401).json({
+            requiresAuth: true,
+            error: 'Este enlace requiere iniciar sesión con una cuenta verificada.',
+          });
+          return;
+        }
+        res.status(404).json({ error: 'La identificación solicitada no existe, fue revocada o ha expirado.' });
+        return;
+      }
+      if (loaded.status === 'missing') {
+        res.status(404).json({ error: 'La identificación solicitada no existe, fue revocada o ha expirado.' });
+        return;
+      }
+
+      const data = loaded.data;
+      if (!isLiveQrAccessToken(data)) {
+        res.status(404).json({ error: 'La identificación solicitada no existe, fue revocada o ha expirado.' });
+        return;
+      }
+
+      const accessLevel = typeof data.accessLevel === 'string' ? data.accessLevel : '';
+      if (qrAccessRequiresAuthentication(accessLevel) && !verifiedCaller) {
+        res.status(401).json({
+          requiresAuth: true,
+          accessLevel,
+          petName: typeof data.petName === 'string' ? data.petName.slice(0, 60) : '',
+          error: 'Este enlace de cuidador o veterinario requiere iniciar sesión con una cuenta verificada.',
+        });
+        return;
+      }
+
+      if (accessLevel === 'publico_limitado' && !verifiedCaller) {
+        res.json({ token: toPublicLimitedQrPassport(tokenId, data) });
+        return;
+      }
+
+      const includeOwnerIdentifiers = Boolean(verifiedCaller && data.ownerId === verifiedCaller.uid);
+      res.json({
+        token: toAuthorizedQrPassport(tokenId, data, { includeOwnerIdentifiers }),
+      });
+    } catch {
+      res.status(503).json({ error: 'QR passport lookup is temporarily unavailable.' });
     }
   });
 

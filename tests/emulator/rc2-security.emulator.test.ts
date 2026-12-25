@@ -18,9 +18,11 @@ test('RC2 clinical isolation, provenance, addenda and pilot enrollment', { skip:
       batch.set(doc(db, 'clinics/clinic1'), { ownerId: 'vet', isActive: true });
       batch.set(doc(db, 'clinics/clinic2'), { ownerId: 'vet2', isActive: true });
       batch.set(doc(db, 'vetRegistrations/vet2'), { approvalStatus: 'aprobado' });
-      batch.set(doc(db, 'qrAccessTokens/signature_valid_token'), { ownerId: 'owner', revoked: false, expiresAt: Timestamp.fromMillis(Date.now()+86400000) });
-      batch.set(doc(db, 'qrAccessTokens/signature_expired_token'), { ownerId: 'owner', revoked: false, expiresAt: Timestamp.fromMillis(Date.now()-86400000) });
-      batch.set(doc(db, 'qrAccessTokens/signature_revoked_token'), { ownerId: 'owner', revoked: true, expiresAt: Timestamp.fromMillis(Date.now()+86400000) });
+      batch.set(doc(db, 'qrAccessTokens/signature_valid_token'), { ownerId: 'owner', accessLevel: 'publico_limitado', revoked: false, expiresAt: Timestamp.fromMillis(Date.now()+86400000) });
+      batch.set(doc(db, 'qrAccessTokens/signature_expired_token'), { ownerId: 'owner', accessLevel: 'publico_limitado', revoked: false, expiresAt: Timestamp.fromMillis(Date.now()-86400000) });
+      batch.set(doc(db, 'qrAccessTokens/signature_revoked_token'), { ownerId: 'owner', accessLevel: 'publico_limitado', revoked: true, expiresAt: Timestamp.fromMillis(Date.now()+86400000) });
+      batch.set(doc(db, 'qrAccessTokens/signature_cuidador_token'), { ownerId: 'owner', accessLevel: 'cuidador', revoked: false, expiresAt: Timestamp.fromMillis(Date.now()+86400000) });
+      batch.set(doc(db, 'qrAccessTokens/signature_vet_token_0001'), { ownerId: 'owner', accessLevel: 'veterinario', revoked: false, expiresAt: Timestamp.fromMillis(Date.now()+86400000) });
       batch.set(doc(db, 'vetRegistrations/vet'), { approvalStatus: 'aprobado' });
       batch.set(doc(db, 'healthAccessGrants/pet1_vet'), { petId: 'pet1', granteeClinicOwnerUid: 'vet', granteeClinicId: 'clinic1', scope: 'clinical_write', status: 'active', expiresAt: Timestamp.fromMillis(Date.now() + 86400000), allowedCategories: ['consultas'] });
       batch.set(doc(db, 'pets/pet1/records/consulta'), rec);
@@ -43,6 +45,10 @@ test('RC2 clinical isolation, provenance, addenda and pilot enrollment', { skip:
     await assertSucceeds(getDoc(doc(publicDb, 'qrAccessTokens/signature_valid_token')));
     await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_expired_token')));
     await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_revoked_token')));
+    await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_cuidador_token')));
+    await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_vet_token_0001')));
+    await assertSucceeds(getDoc(doc(vet, 'qrAccessTokens/signature_cuidador_token')));
+    await assertSucceeds(getDoc(doc(vet, 'qrAccessTokens/signature_vet_token_0001')));
     await assertFails(getDocs(collection(publicDb, 'qrAccessTokens')));
     await assertSucceeds(getDoc(doc(vet, 'pets/pet1/records/consulta')));
     await assertFails(getDoc(doc(vet, 'pets/pet1/records/vacuna')));

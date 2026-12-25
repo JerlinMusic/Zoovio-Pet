@@ -2237,3 +2237,56 @@ test('a verified tutor can issue and revoke a minimal emergency QR', async () =>
     assert.equal((await assertSucceeds(getDoc(token))).data()?.revoked, true);
   }
 });
+
+test('unauthenticated QR get is limited to publico_limitado; caregiver and vet tokens require a verified user', async () => {
+  const uid = 'owner1';
+  const pet = 'pet-qr-scope-fixture';
+  const expiry = new Date(Date.now() + 3_600_000);
+  await testEnv.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'pets', pet), { ownerId: uid });
+  });
+  const owner = testEnv.authenticatedContext(uid, { email_verified: true }).firestore();
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  const verifiedOutsider = testEnv.authenticatedContext('outsider', { email_verified: true }).firestore();
+  const unverifiedOutsider = testEnv.authenticatedContext('outsider', { email_verified: false }).firestore();
+
+  const base = {
+    petId: pet, ownerId: uid, passportCode: 'ZV-FICTICIO', recipientLabel: 'Alcance QR', revoked: false,
+    expiresAtIso: expiry.toISOString(), expiresAt: Timestamp.fromDate(expiry),
+    petName: 'Mascota ficticia', petSpecies: 'Perro', petBreed: '', petSex: '', petBirthDate: '',
+    petWeightLabel: '', petPhotoUrl: '', physicalTraits: '', microchip: '', habitualClinic: '',
+    emergencyContactLine: 'Contacto protegido por configuración de privacidad del propietario',
+    allergiesSummary: [], chronicSummary: [], medicationsSummary: [], vaccinesSummary: [], recentClinicalSummary: [],
+    publicVisibility: { showAllergies: false, showPhoto: false, showPhysicalTraits: false,
+      showEmergencyContact: false, showHabitualClinic: false, showLostBanner: false },
+    createdByName: 'Tutor Zoovio Pet', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  };
+
+  const publicId = 'qr-scope-public-token-01';
+  await assertSucceeds(setDoc(doc(owner, 'qrAccessTokens', publicId), {
+    ...base, tokenId: publicId, accessLevel: 'publico_limitado', recipientLabel: 'Acceso rápido de emergencia',
+  }));
+  await assertSucceeds(getDoc(doc(visitor, 'qrAccessTokens', publicId)));
+
+  for (const accessLevel of ['cuidador', 'veterinario'] as const) {
+    const tokenId = `qr-scope-${accessLevel}-token-01`;
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'qrAccessTokens', tokenId), {
+        ...base,
+        tokenId,
+        accessLevel,
+        microchip: '900111222333444',
+        chronicSummary: ['Condición ficticia'],
+        medicationsSummary: ['Medicamento ficticio'],
+        vaccinesSummary: ['Vacuna ficticia'],
+        recentClinicalSummary: accessLevel === 'veterinario' ? ['Consulta ficticia'] : [],
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+    await assertFails(getDoc(doc(visitor, 'qrAccessTokens', tokenId)));
+    await assertFails(getDoc(doc(unverifiedOutsider, 'qrAccessTokens', tokenId)));
+    await assertSucceeds(getDoc(doc(verifiedOutsider, 'qrAccessTokens', tokenId)));
+    await assertSucceeds(getDoc(doc(owner, 'qrAccessTokens', tokenId)));
+  }
+});
