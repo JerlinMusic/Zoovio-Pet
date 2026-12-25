@@ -66,7 +66,7 @@ test('owner Connect highlights the active destination and puts appointments next
 test('demo owner minimizes and restores the floating chat without leaving the workspace', async ({ page }) => {
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const dashboard = page.getByRole('region', { name: 'Resumen de salud', exact: true });
+  const dashboard = page.getByRole('heading', { name: 'Resumen de salud', exact: true });
   const launch = page.getByRole('button', { name: /^Abrir chat directo con veterinaria/ });
   const panel = page.getByRole('dialog', { name: 'Chat con veterinaria', exact: true });
   const draft = panel.getByRole('textbox', { name: 'Escribir mensaje directo' });

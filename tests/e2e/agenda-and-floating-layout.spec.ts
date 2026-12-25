@@ -45,7 +45,9 @@ test('desktop launchers stack with a gap, veterinary chat above PetBot', async (
         <div class="zoovio-floating-actions">
           <button type="button" class="direct-chat-launcher">Chat veterinaria</button>
           <div class="petbot-root" data-petbot-transition="true">
-            <button type="button" class="petbot-launcher-btn">PetBot</button>
+            <div class="petbot-launcher-slot">
+              <button type="button" class="petbot-launcher-btn">PetBot</button>
+            </div>
           </div>
         </div>`);
       const chat = page.getByRole('button', { name: 'Chat veterinaria' });

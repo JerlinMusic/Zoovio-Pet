@@ -14,7 +14,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await shortcuts.getByRole('button', { name: /^Citas y chat con la clínica/ }).click();
     const catalog = page.locator('[aria-labelledby="serviceCatalogTitle"]');
     const reason = 'Cita sintética para comprobar su confirmación';
-    await catalog.getByRole('button', { name: /Consulta médica general/ }).click();
+    const generalConsult = catalog.locator('button.care-service-item').filter({ hasText: 'Consulta médica general' });
+    if (await generalConsult.getAttribute('aria-pressed') !== 'true') await generalConsult.click();
     await catalog.getByLabel('Motivo / detalle de la reserva').fill(reason);
     await catalog.getByRole('radiogroup', { name: 'Horarios disponibles' })
       .getByRole('button', { name: /\bLibre\b/ }).first().click();

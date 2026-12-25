@@ -9,7 +9,8 @@ test('Demo: tutor solicita, clínica confirma y el tutor ve el registro de la co
   const catalog = page.locator('[aria-labelledby="serviceCatalogTitle"]');
   const reason = 'Motivo sintético del recorrido completo';
   const record = 'Consulta clínica sintética del recorrido completo';
-  await catalog.getByRole('button', { name: /Consulta médica general/ }).click();
+  const generalConsult = catalog.locator('button.care-service-item').filter({ hasText: 'Consulta médica general' });
+  if (await generalConsult.getAttribute('aria-pressed') !== 'true') await generalConsult.click();
   await catalog.getByLabel('Motivo / detalle de la reserva').fill(reason);
   await catalog.getByRole('radiogroup', { name: 'Horarios disponibles' }).getByRole('button', { name: /\bLibre\b/ }).first().click();
   await catalog.getByRole('button', { name: 'Solicitar cita', exact: true }).click();

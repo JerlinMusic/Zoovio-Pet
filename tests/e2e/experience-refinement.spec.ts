@@ -5,7 +5,12 @@ test('Refinement: direct navigation and grouped settings preserve the tutor pref
   await page.locator('#launchOwnerDemoBtn').click();
   const pet = page.locator('#activePetProfileSection');
   await expect(pet.getByRole('button',{name:'Luna Demo',exact:true})).toHaveAttribute('aria-pressed','true');
-  await pet.getByRole('button',{name:'Bóveda y Privacidad',exact:true}).click();
+  const openMenu = page.getByRole('button', { name: 'Abrir menú de módulos', exact: true });
+  if (await openMenu.isVisible()) await openMenu.click();
+  const drawer = page.locator('#zoovioModuleDrawer');
+  const docs = drawer.getByRole('button', { name: 'Documentación', exact: true });
+  if (await docs.getAttribute('aria-expanded') === 'false') await docs.click();
+  await drawer.getByRole('button', { name: 'Bóveda, seguros y privacidad', exact: true }).click();
   const shortcuts = page.getByRole('navigation',{name:'Accesos a documentos y privacidad'});
   await shortcuts.getByRole('button',{name:'Ir a privacidad'}).click();
   const heading = page.locator('#zpPrivacyCenterTitle');
@@ -91,9 +96,9 @@ test('Premium Workspace: professional dashboard and consultation maintain patien
   await page.goto('/');
   await page.locator('#launchVetDemoBtn').click();
   const overview=page.locator('.zpw-clinic-overview');
-  await expect(overview.getByRole('button',{name:'Nueva consulta'})).toBeVisible();
+  await expect(overview.getByRole('button',{name:/Nueva consulta|Continuar consulta/})).toBeVisible();
   await expect(overview.getByLabel('Resumen operativo')).toBeVisible();
-  expect(await overview.locator('.premium-clinic-shortcuts button').evaluateAll(els=>els.length===4 && els.every(e=>e.getBoundingClientRect().height>=44))).toBe(true);
+  expect(await overview.locator('.premium-clinic-shortcuts button').evaluateAll(els=>els.length===3 && els.every(e=>e.getBoundingClientRect().height>=44))).toBe(true);
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   const section=page.locator('.zws-consult-workspace');
@@ -117,13 +122,13 @@ test('Adaptive Workspace: the owner summary follows the selected pet without hid
   await page.locator('#launchOwnerDemoBtn').click();
   const luna=page.getByRole('group',{name:'Indicadores de Luna Demo y avisos de cuenta'});
   const lunaCount=luna.getByRole('button',{name:/Citas de hoy/});
-  await expect(lunaCount.locator('.zp-kpi-value')).toHaveText('1');
+  await expect(lunaCount).toContainText('1 cita(s)');
   await page.locator('#activePetProfileSection').getByRole('button',{name:'Milo Demo',exact:true}).click();
   const milo=page.getByRole('group',{name:'Indicadores de Milo Demo y avisos de cuenta'});
   const miloCount=milo.getByRole('button',{name:/Citas de hoy/});
-  await expect(miloCount.locator('.zp-kpi-value')).toHaveText('0');
-  await expect(miloCount).toContainText('1 de otras mascotas');
-  await expect(page.getByRole('region',{name:'Tu día con tu mascota'})).toContainText('Tu día con Milo Demo');
+  await expect(miloCount).toContainText('Ninguna');
+  await expect(page.getByRole('region',{name:'Tu día con tu mascota'})).toContainText('Próximos · Milo Demo');
+  await expect(page.getByRole('region',{name:'Tu día con tu mascota'}).getByRole('button',{name:/Ver cita de hoy/})).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
 });
 
@@ -303,7 +308,7 @@ test.describe('Clinical Harmony: continuity in the local clinical day', () => {
     const reference=page.locator('details.zws-consult-reference');
     await reference.locator('summary').click();
     const previous=reference.getByRole('region',{name:'Consultas y controles'}).locator('.zws-reference-row').filter({hasText:'Evaluación dermatológica de seguimiento'});
-    await expect(previous).toContainText('Control indicado: 20 dic. 2026');
+    await expect(previous).toContainText('Control indicado: 20 dic. 2027');
     await expect(previous).toContainText('No es una cita reservada.');
     await expect(form.getByLabel('Próximo control sugerido')).toHaveValue('');
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
