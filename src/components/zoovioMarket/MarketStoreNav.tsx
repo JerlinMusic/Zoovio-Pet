@@ -1,10 +1,11 @@
 import React from 'react';
 import { Heart, LayoutGrid, Package, ShoppingBag, Store, Tags } from 'lucide-react';
 
-export type MarketStoreSection = 'tienda' | 'categorias' | 'favoritos' | 'carrito' | 'pedidos';
+export type MarketStoreSection = 'tiendas' | 'tienda' | 'categorias' | 'favoritos' | 'carrito' | 'pedidos';
 
 const ITEMS: Array<{ id: MarketStoreSection; label: string; Icon: typeof Store }> = [
-  { id: 'tienda', label: 'Tienda', Icon: Store },
+  { id: 'tiendas', label: 'Tiendas', Icon: Store },
+  { id: 'tienda', label: 'Catálogo', Icon: LayoutGrid },
   { id: 'categorias', label: 'Categorías', Icon: Tags },
   { id: 'favoritos', label: 'Favoritos', Icon: Heart },
   { id: 'carrito', label: 'Carrito', Icon: ShoppingBag },
@@ -15,14 +16,19 @@ interface MarketStoreNavProps {
   section: MarketStoreSection;
   favoritesCount: number;
   onChange: (section: MarketStoreSection) => void;
+  publicMode?: boolean;
+  canShop?: boolean;
 }
 
-export const MarketStoreNav: React.FC<MarketStoreNavProps> = ({ section, favoritesCount, onChange }) => {
+export const MarketStoreNav: React.FC<MarketStoreNavProps> = ({ section, favoritesCount, onChange, publicMode = false, canShop = true }) => {
+  const visibleItems = publicMode
+    ? ITEMS.filter((item) => item.id === 'tiendas' || item.id === 'tienda' || item.id === 'categorias' || (canShop && ['favoritos', 'carrito', 'pedidos'].includes(item.id)))
+    : ITEMS.filter((item) => item.id !== 'tiendas');
   return (
     <nav className="zml-store-nav" aria-label="Navegación de Zoovio Market">
       <p className="zml-store-nav-brand">Zoovio Market</p>
       <div className="zml-store-nav-list">
-        {ITEMS.map(({ id, label, Icon }) => (
+        {visibleItems.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"

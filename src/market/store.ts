@@ -169,14 +169,14 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
     const stamp = nowIso();
     const demoProviders: MarketProviderRecord[] = [
       {
-        id: 'demoProviderA', ownerUid: 'demoProviderA', commercialName: 'NutriPatas SAS', vendorType: 'proveedor_nutricion',
+        id: 'demoProviderA', publicStoreId: 'store_demo_nutripatas', ownerUid: 'demoProviderA', commercialName: 'NutriPatas SAS', vendorType: 'proveedor_nutricion',
         description: 'Alimentos premium para perros y gatos.', city: 'Bogotá', neighborhood: 'Chapinero', specialty: 'Nutrición',
         categories: ['alimentacion'], species: ['perro', 'gato'], status: 'aprobado', nit: '900123456', contactName: 'Ana Pérez',
         contactEmail: 'ana@nutripatas.test', contactPhone: '3001234567', address: 'Calle 10 # 20-30', reviewedByUid: 'admin-demo',
         reviewNotes: '', createdAtIso: stamp, updatedAtIso: stamp,
       },
       {
-        id: 'demoProviderB', ownerUid: 'demoProviderB', commercialName: 'Boutique Huella', vendorType: 'boutique_bienestar',
+        id: 'demoProviderB', publicStoreId: 'store_demo_huella', ownerUid: 'demoProviderB', commercialName: 'Boutique Huella', vendorType: 'boutique_bienestar',
         description: 'Accesorios y descanso para mascotas.', city: 'Medellín', neighborhood: 'Laureles', specialty: 'Accesorios',
         categories: ['accesorios'], species: ['perro', 'gato'], status: 'aprobado', nit: '900654321', contactName: 'Luis Gómez',
         contactEmail: 'luis@huella.test', contactPhone: '3009876543', address: 'Carrera 70 # 45-10', reviewedByUid: 'admin-demo',

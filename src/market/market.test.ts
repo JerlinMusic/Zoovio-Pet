@@ -272,6 +272,22 @@ describe('zoovio market API authorization and isolation', () => {
 
       const publicAfter = await json(baseUrl, '/api/market/products?q=croquetas&species=perro');
       assert.equal(publicAfter.body.products.length, 1);
+      const publicProvider = publicAfter.body.providers.find((item: { commercialName: string }) => item.commercialName === 'NutriPatas SAS');
+      assert.ok(publicProvider?.id);
+      assert.notEqual(publicProvider.id, 'providerA');
+      assert.equal('ownerUid' in publicProvider, false);
+      assert.equal('reviewedByUid' in publicProvider, false);
+      assert.equal('reviewNotes' in publicProvider, false);
+      assert.equal(publicAfter.body.products[0].providerId, publicProvider.id);
+      assert.equal('reviewedByUid' in publicAfter.body.products[0], false);
+      assert.equal('reviewNotes' in publicAfter.body.products[0], false);
+      assert.equal(JSON.stringify(publicAfter.body).includes('providerA'), false);
+      const publicDetail = await json(baseUrl, `/api/market/products/${productId}`);
+      assert.equal(publicDetail.status, 200);
+      assert.equal(publicDetail.body.product.providerId, publicProvider.id);
+      assert.equal('ownerUid' in publicDetail.body.provider, false);
+      assert.equal('reviewedByUid' in publicDetail.body.product, false);
+      assert.equal('reviewNotes' in publicDetail.body.product, false);
       assert.equal(publicAfter.body.providers[0].nit, undefined);
 
       await json(baseUrl, '/api/market/providers/apply', {

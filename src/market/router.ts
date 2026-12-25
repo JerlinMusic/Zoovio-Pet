@@ -35,6 +35,7 @@ import {
   type MarketCatalogQuery,
   type MarketOrderRecord,
   type MarketProductRecord,
+  type MarketProductPublic,
   type MarketPromotionRecord,
   type MarketProviderRecord,
   type MarketServiceRecord,
@@ -233,6 +234,20 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     return { products, providers, providersById };
   }
 
+  function toPublicProduct(product: MarketProductPublic, provider: MarketProviderRecord): MarketProductPublic {
+    if (!provider.publicStoreId) throw new Error('Provider is missing its public store identifier');
+    const internalPrefix = `/api/market/media/${provider.id}/`;
+    const publicPrefix = `/api/market/media/${provider.publicStoreId}/`;
+    return {
+      id: product.id, providerId: provider.publicStoreId, name: product.name, description: product.description,
+      photoUrls: product.photoUrls.map((url) => url.replaceAll(internalPrefix, publicPrefix)),
+      categoryId: product.categoryId, subcategory: product.subcategory, brand: product.brand,
+      priceCop: product.priceCop, stock: product.stock, species: [...product.species],
+      publicationStatus: product.publicationStatus, featured: product.featured,
+      createdAtIso: product.createdAtIso, updatedAtIso: product.updatedAtIso,
+    };
+  }
+
   router.get('/categories', asyncHandler(async (_req, res) => {
     try {
       const stored = (await deps.store.listCategories()).filter((category) => category.active);
@@ -272,8 +287,13 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       const publicProviders = [...providersById.values()]
         .filter((provider) => provider.status === 'aprobado')
         .map(toPublicProvider);
+      const publicProducts = filtered.map((product) => {
+        const provider = providersById.get(product.providerId);
+        if (!provider) throw new Error('Catalog product provider not found');
+        return toPublicProduct(product, provider);
+      });
       res.json({
-        products: filtered,
+        products: publicProducts,
         providers: publicProviders,
         brands: mergeCatalogBrandNames(listCatalogBrands(filtered), managedBrands),
       });
@@ -300,7 +320,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         brands,
         providers: [...providersById.values()]
           .filter((provider) => provider.status === 'aprobado')
-          .map((provider) => ({ id: provider.id, commercialName: provider.commercialName })),
+          .map((provider) => ({ id: provider.publicStoreId || '', commercialName: provider.commercialName })),
       });
       res.json({ suggestions, source: 'catalog' });
     } catch {
@@ -340,10 +360,15 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       }
       const { products, providersById } = await loadCatalogContext();
       const catalog = filterCatalogProducts(products, providersById, {});
+      if (!provider) throw new Error('Product provider not found');
       res.json({
-        product,
-        provider: provider ? toPublicProvider(provider) : null,
-        related: getRelatedProducts(product, catalog),
+        product: toPublicProduct(product, provider),
+        provider: toPublicProvider(provider),
+        related: getRelatedProducts(product, catalog).map((item) => {
+          const relatedProvider = providersById.get(item.providerId);
+          if (!relatedProvider) throw new Error('Related product provider not found');
+          return toPublicProduct(item, relatedProvider);
+        }),
         viewerIsOwner: isOwner,
       });
     } catch {
@@ -364,15 +389,17 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
 
   router.get('/media/:providerId/:productId/:fileName', async (req, res) => {
     try {
-      const providerId = sanitizeMarketText(req.params.providerId, 128);
+      const publicStoreId = sanitizeMarketText(req.params.providerId, 128);
       const productId = sanitizeMarketText(req.params.productId, 128);
       const fileName = sanitizeMarketText(req.params.fileName, 160);
-      if (!isMarketId(providerId) || !isMarketId(productId) || !fileName || fileName.includes('..')) {
+      if (!isMarketId(publicStoreId) || !isMarketId(productId) || !fileName || fileName.includes('..')) {
         res.status(400).json({ error: 'Invalid media path' });
         return;
       }
+      const provider = (await deps.store.listProviders()).find((item) => item.publicStoreId === publicStoreId && item.status === 'aprobado');
+      if (!provider) { res.status(404).json({ error: 'Media not found' }); return; }
       const product = await deps.store.getProduct(productId);
-      if (!product || product.providerId !== providerId || product.publicationStatus !== 'publicado') {
+      if (!product || product.providerId !== provider.id || product.publicationStatus !== 'publicado') {
         res.status(404).json({ error: 'Media not found' });
         return;
       }
@@ -380,7 +407,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         res.status(404).json({ error: 'Media not found' });
         return;
       }
-      const media = await deps.store.readMedia(`marketProducts/${providerId}/${productId}/${fileName}`);
+      const media = await deps.store.readMedia(`marketProducts/${provider.id}/${productId}/${fileName}`);
       if (!media) {
         res.status(404).json({ error: 'Media not found' });
         return;
@@ -433,6 +460,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       const stamp = nowIso();
       const provider: MarketProviderRecord = {
         id: user.uid,
+        publicStoreId: existing?.publicStoreId || newMarketId('store'),
         ownerUid: user.uid,
         ...parsed,
         status: 'pendiente_revision',
@@ -757,9 +785,13 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     try {
       const [services, providers] = await Promise.all([deps.store.listServices(), deps.store.listProviders()]);
       const approved = new Set(providers.filter((provider) => provider.status === 'aprobado').map((provider) => provider.id));
-      res.json({
-        services: services.filter((service) => service.publicationStatus === 'publicado' && approved.has(service.providerId)),
+      const providersById = new Map(providers.map((provider) => [provider.id, provider]));
+      const publicServices = services.filter((service) => service.publicationStatus === 'publicado' && approved.has(service.providerId)).map((service) => {
+        const provider = providersById.get(service.providerId);
+        if (!provider?.publicStoreId) throw new Error('Service provider is missing public identifier');
+        return { id: service.id, providerId: provider.publicStoreId, name: service.name, description: service.description, categoryId: service.categoryId, priceCop: service.priceCop, durationLabel: service.durationLabel, species: [...service.species], publicationStatus: service.publicationStatus, createdAtIso: service.createdAtIso, updatedAtIso: service.updatedAtIso };
       });
+      res.json({ services: publicServices });
     } catch {
       res.json({ services: [], degraded: true });
     }

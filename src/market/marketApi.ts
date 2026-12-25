@@ -9,6 +9,7 @@ import type {
   MarketOrderRecord,
   MarketPaymentRecord,
   MarketProductRecord,
+  MarketProductPublic,
   MarketPromotionRecord,
   MarketProviderPublic,
   MarketProviderRecord,
@@ -50,7 +51,7 @@ export async function fetchMarketCategories(): Promise<MarketCategoryRecord[]> {
 }
 
 export async function fetchMarketProducts(params: Record<string, string | number | boolean | undefined> = {}): Promise<{
-  products: MarketProductRecord[];
+  products: MarketProductPublic[];
   providers: MarketProviderPublic[];
   brands: string[];
 }> {
@@ -64,9 +65,9 @@ export async function fetchMarketProducts(params: Record<string, string | number
 }
 
 export async function fetchMarketProductDetail(productId: string): Promise<{
-  product: MarketProductRecord;
+  product: MarketProductPublic;
   provider: MarketProviderPublic | null;
-  related: MarketProductRecord[];
+  related: MarketProductPublic[];
 }> {
   return parseJson(await fetch(`/api/market/products/${encodeURIComponent(productId)}`));
 }
