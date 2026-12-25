@@ -4,6 +4,7 @@ import { getAdminFirestore, getAdminStorageBucket } from '../lib/firebaseAdmin.t
 import {
   MARKET_COLLECTIONS,
   type MarketAuditLogRecord,
+  type MarketBrandRecord,
   type MarketCartRecord,
   type MarketCategoryRecord,
   type MarketIdempotencyRecord,
@@ -15,6 +16,7 @@ import {
   type MarketProductRecord,
   type MarketPromotionRecord,
   type MarketProviderRecord,
+  type MarketReturnRecord,
   type MarketServiceRecord,
   type MarketShipmentRecord,
 } from './types.ts';
@@ -121,6 +123,32 @@ function mapInventory(id: string, data: Record<string, unknown>): MarketInventor
     productId: asString(data.productId, id),
     stock: asNumber(data.stock),
     reservedStock: asNumber(data.reservedStock),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapBrand(id: string, data: Record<string, unknown>): MarketBrandRecord {
+  return {
+    id,
+    name: asString(data.name),
+    slug: asString(data.slug),
+    active: asBoolean(data.active, true),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapReturn(id: string, data: Record<string, unknown>): MarketReturnRecord {
+  return {
+    id,
+    orderId: asString(data.orderId),
+    buyerUid: asString(data.buyerUid),
+    providerId: asString(data.providerId),
+    reason: asString(data.reason),
+    status: (asString(data.status, 'solicitada') as MarketReturnRecord['status']),
+    reviewNotes: asString(data.reviewNotes),
+    reviewedByUid: asString(data.reviewedByUid),
+    createdAtIso: asString(data.createdAtIso),
     updatedAtIso: asString(data.updatedAtIso),
   };
 }
@@ -360,6 +388,38 @@ export function createFirestoreMarketStore(): MarketStore {
         .limit(300)
         .get();
       return snap.docs.map((doc) => mapInventory(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listInventory() {
+      const snap = await db().collection(MARKET_COLLECTIONS.inventory).limit(500).get();
+      return snap.docs.map((doc) => mapInventory(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async listBrands() {
+      const snap = await db().collection(MARKET_COLLECTIONS.brands).limit(300).get();
+      return snap.docs
+        .map((doc) => mapBrand(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    },
+    async getBrand(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.brands).doc(id).get();
+      return snap.exists ? mapBrand(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertBrand(brand) {
+      await db().collection(MARKET_COLLECTIONS.brands).doc(brand.id).set(brand);
+    },
+    async listReturns() {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).limit(300).get();
+      return snap.docs.map((doc) => mapReturn(doc.id, doc.data() as Record<string, unknown>));
+    },
+    async getReturn(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).doc(id).get();
+      return snap.exists ? mapReturn(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertReturn(record) {
+      await db().collection(MARKET_COLLECTIONS.returns).doc(record.id).set(record);
+    },
+    async listReturnsByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.returns).where('buyerUid', '==', buyerUid).limit(100).get();
+      return snap.docs.map((doc) => mapReturn(doc.id, doc.data() as Record<string, unknown>));
     },
     async listServices() {
       const snap = await db().collection(MARKET_COLLECTIONS.services).limit(500).get();

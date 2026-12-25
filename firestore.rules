@@ -3814,6 +3814,22 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /market_brands/{brandId} {
+      allow get: if isValidId(brandId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create, update, delete: if false;
+    }
+    match /market_returns/{returnId} {
+      allow get: if isValidId(returnId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && existing().buyerUid == request.auth.uid)
+        );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().buyerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
     match /market_services/{serviceId} {
       allow get: if isValidId(serviceId)
         && (
