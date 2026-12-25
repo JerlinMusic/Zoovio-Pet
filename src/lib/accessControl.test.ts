@@ -195,6 +195,26 @@ test('approved clinic routes straight to vet_workspace', () => {
   assert.equal(decision.showPetBot, true);
 });
 
+test('verified store account routes to exclusive store workspace without owner or vet access', () => {
+  const decision = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: true,
+    portalMode: 'owner',
+    userAccountType: 'store',
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: false,
+  });
+  assert.equal(decision.screen, 'store_workspace');
+  assert.equal(decision.canAccessOwnerWorkspace, false);
+  assert.equal(decision.canAccessVetWorkspace, false);
+  assert.equal(decision.canSwitchPortals, false);
+  assert.equal(decision.showPetBot, false);
+});
+
 test('isVerifiedSessionUser accepts verified email (Microsoft/Google/Password) and verified Phone SMS only', () => {
   assert.equal(isVerifiedSessionUser(null), false);
   assert.equal(

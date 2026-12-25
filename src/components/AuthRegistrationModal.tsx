@@ -17,6 +17,7 @@ import {
   MailCheck,
   Phone,
   ShieldCheck,
+  Store,
   Trash2,
   UserCheck,
   X,
@@ -314,7 +315,11 @@ export function AuthRegistrationModal({
           displayName: cleanName,
           photoURL: cleanPhoto,
           preferredPortal: 'owner',
-          accountType: existingData.accountType === 'vet' ? 'vet' : params.role,
+          accountType: existingData.accountType === 'vet'
+            ? 'vet'
+            : existingData.accountType === 'store'
+              ? 'store'
+              : params.role,
           vetApprovalStatus:
             nextVetStatus === 'aprobado' || nextVetStatus === 'none' || nextVetStatus === 'pendiente_revision'
               ? nextVetStatus
@@ -375,8 +380,9 @@ export function AuthRegistrationModal({
       return;
     }
 
-    if (!validAdmissionCode(pilotInviteCode, 'owner')) { setErrorMsg('Ingresa un código válido de invitación al piloto.'); return; }
-    rememberPilotCode(cleanEmail, 'owner', pilotInviteCode);
+    const registerRole: AccountType = accountType === 'store' ? 'store' : 'owner';
+    if (!validAdmissionCode(pilotInviteCode, registerRole)) { setErrorMsg('Ingresa un código válido de invitación al piloto.'); return; }
+    rememberPilotCode(cleanEmail, registerRole, pilotInviteCode);
     setLoadingAction('owner_email_register');
     try {
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, ownerPassword);
@@ -384,7 +390,7 @@ export function AuthRegistrationModal({
       await persistUserProfile({
         signedUser: cred.user,
         displayName: cleanName,
-        role: 'owner',
+        role: registerRole,
         phone: ownerPhone.trim(),
         email: cleanEmail,
         privacyAccepted: true,
@@ -1129,13 +1135,30 @@ export function AuthRegistrationModal({
                 >
                   <Building2 size={20} aria-hidden="true" />
                   <div>
-                    <strong>Empresa o establecimiento veterinario</strong>
-                    <span>Incorporación por etapas con validación documental y aprobación administrativa.</span>
-                  </div>
-                </button>
-              </div>
+                  <strong>Empresa o establecimiento veterinario</strong>
+                  <span>Incorporación por etapas con validación documental y aprobación administrativa.</span>
+                </div>
+              </button>
 
-              {accountType === 'owner' ? (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={accountType === 'store'}
+                className={`account-type-card ${accountType === 'store' ? 'active' : ''}`}
+                onClick={() => {
+                  setAccountType('store');
+                  setErrorMsg('');
+                }}
+              >
+                <Store size={20} aria-hidden="true" />
+                <div>
+                  <strong>Tienda · Socio Market</strong>
+                  <span>Registra tu comercio para publicar productos y servicios tras la aprobación.</span>
+                </div>
+              </button>
+            </div>
+
+              {accountType === 'owner' || accountType === 'store' ? (
                 <div className="auth-owner-stack">
                   <form
                     onSubmit={(e) => void handleOwnerEmailRegister(e)}

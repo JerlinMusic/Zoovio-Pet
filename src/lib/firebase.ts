@@ -243,7 +243,7 @@ export type OAuthProviderKey = 'google' | 'microsoft' | 'facebook';
 
 export interface OAuthRedirectIntent {
   providerName: OAuthProviderKey;
-  role: 'owner' | 'vet';
+  role: 'owner' | 'vet' | 'store';
   ts: number;
 }
 
@@ -271,7 +271,7 @@ export function isPopupBlockedMessage(message: string): boolean {
   return /bloque[oó] la ventana emergente|bloquea la ventana emergente/i.test(message);
 }
 
-function saveOAuthRedirectIntent(providerName: OAuthProviderKey, role: 'owner' | 'vet'): void {
+function saveOAuthRedirectIntent(providerName: OAuthProviderKey, role: 'owner' | 'vet' | 'store'): void {
   if (typeof window === 'undefined') return;
   try {
     const payload: OAuthRedirectIntent = { providerName, role, ts: Date.now() };
@@ -292,7 +292,7 @@ export function consumeOAuthRedirectIntent(): OAuthRedirectIntent | null {
       !parsed ||
       typeof parsed.ts !== 'number' ||
       Date.now() - parsed.ts > OAUTH_REDIRECT_TTL_MS ||
-      (parsed.role !== 'owner' && parsed.role !== 'vet') ||
+      (parsed.role !== 'owner' && parsed.role !== 'vet' && parsed.role !== 'store') ||
       (parsed.providerName !== 'google' && parsed.providerName !== 'microsoft' && parsed.providerName !== 'facebook')
     ) {
       return null;
@@ -318,7 +318,7 @@ function clearOAuthRedirectIntent(): void {
 
 export async function signInWithProviderSafe(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
-  options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' }
+  options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
 ): Promise<{ credential: UserCredential | null; redirected: boolean }> {
   try {
     // Always invoke popup synchronously inside the user gesture to avoid popup blockers.

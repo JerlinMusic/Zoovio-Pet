@@ -1,0 +1,188 @@
+.zml-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.zml-hero,
+.zml-card,
+.zml-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 18px;
+  box-shadow: var(--zp-shadow, 0 8px 24px rgba(15, 23, 42, 0.05));
+}
+
+.zml-hero {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.35rem 1.4rem;
+  background:
+    linear-gradient(135deg, rgba(57, 32, 93, 0.08), rgba(0, 169, 154, 0.1)),
+    var(--bg-card);
+}
+
+.zml-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text, #006e65);
+}
+
+.zml-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  color: var(--text-primary, #172c31);
+}
+
+.zml-muted {
+  margin: 0;
+  color: var(--text-muted, #5b6b70);
+}
+
+.zml-toolbar,
+.zml-filters,
+.zml-actions,
+.zml-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.zml-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.zml-toolbar .zml-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.zml-input,
+.zml-select,
+.zml-textarea {
+  min-height: 42px;
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-subtle, #f5f7f8);
+  color: var(--text-primary, #172c31);
+}
+
+.zml-textarea {
+  min-height: 96px;
+  width: 100%;
+}
+
+.zml-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.zml-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.zml-card img,
+.zml-photo-fallback {
+  width: 100%;
+  height: 148px;
+  object-fit: cover;
+  background: linear-gradient(135deg, #39205d, #00a99a);
+}
+
+.zml-card-body,
+.zml-panel {
+  padding: 0.9rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.zml-price {
+  font-weight: 800;
+  color: #39205d;
+}
+
+.zml-chip {
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle, #f5f7f8);
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.zml-chip.is-active {
+  background: #39205d;
+  color: #fff;
+  border-color: #39205d;
+}
+
+.zml-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.zml-form {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.zml-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+}
+
+.zml-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.zml-table th,
+.zml-table td {
+  text-align: left;
+  padding: 0.55rem 0.4rem;
+  border-bottom: 1px solid var(--border-card);
+  vertical-align: top;
+}
+
+.zml-empty {
+  padding: 1.4rem;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .zml-hero,
+  .zml-panel,
+  .zml-card-body {
+    padding: 0.9rem;
+  }
+
+  .zml-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .zml-table,
+  .zml-table thead,
+  .zml-table tbody,
+  .zml-table th,
+  .zml-table td,
+  .zml-table tr {
+    display: block;
+  }
+
+  .zml-table thead {
+    display: none;
+  }
+}

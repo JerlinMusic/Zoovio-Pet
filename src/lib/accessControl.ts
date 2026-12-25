@@ -6,7 +6,8 @@ export type AccessScreen =
   | 'email_verification'
   | 'owner_workspace'
   | 'vet_workspace'
-  | 'vet_status_gate';
+  | 'vet_status_gate'
+  | 'store_workspace';
 
 export interface AccessDecisionInput {
   authReady: boolean;
@@ -154,6 +155,16 @@ export function resolveAccessDecision(input: AccessDecisionInput): AccessDecisio
     canAccessVetWorkspace ||
     input.userAccountType === 'vet' ||
     input.hasVetRegistration;
+
+  if (input.userAccountType === 'store' && !input.isAdminUser) {
+    return {
+      screen: 'store_workspace',
+      canAccessOwnerWorkspace: false,
+      canAccessVetWorkspace: false,
+      canSwitchPortals: false,
+      showPetBot: false,
+    };
+  }
 
   if (input.portalMode === 'vet') {
     if (canAccessVetWorkspace) {

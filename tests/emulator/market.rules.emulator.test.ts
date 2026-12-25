@@ -1,0 +1,149 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getMetadata, ref, uploadBytes } from 'firebase/storage';
+
+const PROJECT_ID = 'zoovio-vet-rules-ci-test';
+const RULES_PATH = path.resolve(process.cwd(), 'firestore.rules');
+const STORAGE_RULES_PATH = path.resolve(process.cwd(), 'storage.rules');
+
+let testEnv: RulesTestEnvironment;
+
+test.before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: fs.readFileSync(RULES_PATH, 'utf8') },
+    storage: { rules: fs.readFileSync(STORAGE_RULES_PATH, 'utf8') },
+  });
+});
+
+test.after(async () => {
+  await testEnv?.cleanup();
+});
+
+test.beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users', 'providerA'), { uid: 'providerA' });
+    await setDoc(doc(db, 'users', 'providerB'), { uid: 'providerB' });
+    await setDoc(doc(db, 'users', 'owner1'), { uid: 'owner1' });
+    await setDoc(doc(db, 'admins', 'admin_emu'), { uid: 'admin_emu' });
+    await setDoc(doc(db, 'market_providers', 'providerA'), {
+      ownerUid: 'providerA',
+      commercialName: 'Tienda A',
+      status: 'aprobado',
+      nit: '900111',
+    });
+    await setDoc(doc(db, 'market_providers', 'providerB'), {
+      ownerUid: 'providerB',
+      commercialName: 'Tienda B',
+      status: 'pendiente_revision',
+      nit: '900222',
+    });
+    await setDoc(doc(db, 'market_products', 'prodA'), {
+      providerId: 'providerA',
+      name: 'Croquetas',
+      publicationStatus: 'publicado',
+      priceCop: 10000,
+    });
+    await setDoc(doc(db, 'market_products', 'prodDraft'), {
+      providerId: 'providerA',
+      name: 'Borrador',
+      publicationStatus: 'borrador',
+      priceCop: 10000,
+    });
+    await setDoc(doc(db, 'market_inventory', 'prodA'), {
+      providerId: 'providerA',
+      productId: 'prodA',
+      stock: 4,
+    });
+    await setDoc(doc(db, 'market_audit_logs', 'log1'), {
+      actorUid: 'admin_emu',
+      action: 'provider_aprobado',
+    });
+    await setDoc(doc(db, 'users', 'storeA'), { uid: 'storeA', accountType: 'store' });
+    await setDoc(doc(db, 'market_services', 'svcA'), {
+      providerId: 'providerA',
+      name: 'Baño',
+      publicationStatus: 'publicado',
+    });
+    await setDoc(doc(db, 'market_services', 'svcDraft'), {
+      providerId: 'providerA',
+      name: 'Borrador servicio',
+      publicationStatus: 'borrador',
+    });
+    await setDoc(doc(db, 'pets', 'pet-secret'), { ownerId: 'owner1', name: 'Luna' });
+  });
+});
+
+test('published market products are readable, drafts and foreign inventory stay isolated', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const providerB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext('admin_emu', { email_verified: true }).firestore();
+  const anon = testEnv.unauthenticatedContext().firestore();
+
+  await assertSucceeds(getDoc(doc(owner, 'market_products', 'prodA')));
+  await assertSucceeds(getDoc(doc(anon, 'market_products', 'prodA')));
+  await assertFails(getDoc(doc(owner, 'market_products', 'prodDraft')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_products', 'prodDraft')));
+  await assertFails(getDoc(doc(providerB, 'market_products', 'prodDraft')));
+  await assertFails(getDoc(doc(providerB, 'market_inventory', 'prodA')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_inventory', 'prodA')));
+  await assertFails(getDoc(doc(providerB, 'market_providers', 'providerA')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_providers', 'providerA')));
+  await assertSucceeds(getDoc(doc(admin, 'market_providers', 'providerB')));
+  await assertFails(getDoc(doc(owner, 'market_audit_logs', 'log1')));
+  await assertSucceeds(getDoc(doc(admin, 'market_audit_logs', 'log1')));
+});
+
+test('clients cannot write market collections or read clinical pets through market rules', async () => {
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+
+  await assertFails(setDoc(doc(providerA, 'market_products', 'hack'), {
+    providerId: 'providerB',
+    name: 'Hack',
+    publicationStatus: 'publicado',
+  }));
+  await assertFails(setDoc(doc(providerA, 'market_inventory', 'prodA'), { stock: 999, providerId: 'providerA' }));
+  await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
+  await assertSucceeds(getDoc(doc(owner, 'pets', 'pet-secret')));
+});
+
+test('store accounts stay isolated from other stores and from clinical pet records', async () => {
+  const storeA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const storeB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+
+  await assertSucceeds(getDoc(doc(storeA, 'market_services', 'svcA')));
+  await assertSucceeds(getDoc(doc(storeA, 'market_services', 'svcDraft')));
+  await assertFails(getDoc(doc(storeB, 'market_services', 'svcDraft')));
+  await assertFails(getDoc(doc(storeA, 'pets', 'pet-secret')));
+  await assertFails(getDoc(doc(storeB, 'pets', 'pet-secret')));
+  await assertSucceeds(getDoc(doc(owner, 'pets', 'pet-secret')));
+  await assertFails(setDoc(doc(storeA, 'market_services', 'svcHack'), {
+    providerId: 'providerB',
+    name: 'Hack',
+    publicationStatus: 'publicado',
+  }));
+});
+
+test('market product images cannot be uploaded directly by clients', async () => {
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true });
+  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xdb]);
+  await assertFails(
+    uploadBytes(ref(providerA.storage(), 'marketProducts/providerA/prodA/foto.jpg'), bytes, {
+      contentType: 'image/jpeg',
+    })
+  );
+  await assertFails(getMetadata(ref(testEnv.unauthenticatedContext().storage(), 'marketProducts/providerA/prodA/foto.jpg')));
+});

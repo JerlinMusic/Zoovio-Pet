@@ -449,8 +449,8 @@ service cloud.firestore {
         && isValidId(data.uid)
         && isBoundedString(data.displayName, 1, 80)
         && isBoundedString(data.photoURL, 0, 500)
-        && data.preferredPortal in ['owner', 'vet']
-        && (!('accountType' in data) || data.accountType in ['owner', 'vet'])
+        && data.preferredPortal in ['owner', 'vet', 'store']
+        && (!('accountType' in data) || data.accountType in ['owner', 'vet', 'store'])
         && (!('vetApprovalStatus' in data) || data.vetApprovalStatus in ['none', 'pendiente_revision', 'aprobado', 'rechazado', 'observado'])
         && (!('privacyPolicyAccepted' in data) || data.privacyPolicyAccepted is bool)
         && isOptStr(data, 'privacyPolicyVersion', 60)
@@ -3533,6 +3533,8 @@ service cloud.firestore {
         && participant.status in ['invitado', 'activo']
         && ((proof.role == 'owner' && participant.participantType == 'owner'
               && proof.code.matches('^ZV-TUT-.*$'))
+          || (proof.role == 'store' && participant.participantType == 'owner'
+              && proof.code.matches('^ZV-TUT-.*$'))
           || (proof.role == 'vet' && participant.participantType == 'vet_independent'
               && proof.code.matches('^ZV-VET-.*$')));
     }
@@ -3716,6 +3718,85 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/legalDocuments/$(incoming().docId))
         && get(/databases/$(database)/documents/legalDocuments/$(incoming().docId)).data.status == 'publicado';
       allow update, delete: if false;
+    }
+
+    // ====================
+    // Zoovio Market 1.0 — independent collections, least privilege
+    // Writes are denied to clients; Express + Admin SDK is the mutation path.
+    // Clinical pets/records remain governed exclusively by the rules above.
+    // ====================
+    function isMarketOwner(providerId) {
+      return isVerifiedUser() && isValidId(providerId) && request.auth.uid == providerId;
+    }
+
+    match /market_categories/{categoryId} {
+      allow get: if isValidId(categoryId)
+        && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /market_providers/{providerId} {
+      allow get: if isValidId(providerId) && (isAdmin() || isMarketOwner(providerId));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /market_products/{productId} {
+      allow get: if isValidId(productId)
+        && (
+          existing().publicationStatus == 'publicado'
+          || isAdmin()
+          || isMarketOwner(existing().providerId)
+        );
+      allow list: if existing().publicationStatus == 'publicado'
+        || isAdmin()
+        || (isVerifiedUser() && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /market_inventory/{inventoryId} {
+      allow get: if isValidId(inventoryId) && (isAdmin() || isMarketOwner(existing().providerId));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /market_audit_logs/{logId} {
+      allow get, list: if isAdmin() && isValidId(logId);
+      allow create, update, delete: if false;
+    }
+
+    // Phase 2 collections: reserved, default-deny until checkout/payments land.
+    match /market_carts/{cartId} {
+      allow read, write: if false;
+    }
+    match /market_orders/{orderId} {
+      allow read, write: if false;
+    }
+    match /market_payments/{paymentId} {
+      allow read, write: if false;
+    }
+    match /market_shipments/{shipmentId} {
+      allow read, write: if false;
+    }
+    match /market_reviews/{reviewId} {
+      allow read, write: if false;
+    }
+    match /market_promotions/{promotionId} {
+      allow read, write: if false;
+    }
+
+    match /market_services/{serviceId} {
+      allow get: if isValidId(serviceId)
+        && (
+          existing().publicationStatus == 'publicado'
+          || isAdmin()
+          || isMarketOwner(existing().providerId)
+        );
+      allow list: if existing().publicationStatus == 'publicado'
+        || isAdmin()
+        || (isVerifiedUser() && existing().providerId == request.auth.uid);
+      allow create, update, delete: if false;
     }
   }
 }

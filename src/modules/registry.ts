@@ -85,8 +85,13 @@ export function canAccessModule(
       return accessDecision.canAccessOwnerWorkspace;
     case 'zoovio_health':
     case 'zoovio_connect':
-    case 'zoovio_tiendas':
       return accessDecision.canAccessOwnerWorkspace || accessDecision.canAccessVetWorkspace;
+    case 'zoovio_tiendas':
+      return (
+        accessDecision.canAccessOwnerWorkspace ||
+        accessDecision.canAccessVetWorkspace ||
+        accessDecision.screen === 'store_workspace'
+      );
     case 'petbot_ia':
       return accessDecision.showPetBot;
     default:

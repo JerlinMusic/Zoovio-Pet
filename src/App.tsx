@@ -118,6 +118,7 @@ const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('.
 import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then(m=>({default:m.AdminConsoleView})));
 const ZoovioTiendasWorkspace = React.lazy(() => import('./components/zoovioTiendas/ZoovioTiendasWorkspace').then(m=>({default:m.ZoovioTiendasWorkspace})));
+const StoreWorkspace = React.lazy(() => import('./components/zoovioMarket/StoreWorkspace').then(m=>({default:m.StoreWorkspace})));
 import type { PetBotShoppingContextPayload } from './lib/zoovioMarketAi';
 const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
 const ZoovioIntelligenceEnginePanel = React.lazy(() => import('./components/zoovioVet/ZoovioIntelligenceEnginePanel').then(m=>({default:m.ZoovioIntelligenceEnginePanel})));
@@ -776,6 +777,7 @@ function ZoovioPetApp() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
   const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(null);
+  const [demoStoreOpen, setDemoStoreOpen] = useState(false);
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
   const [pilotTourStepIndex, setPilotTourStepIndex] = useState(0);
   const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
@@ -12911,6 +12913,20 @@ function ZoovioPetApp() {
   }
 
   // Isolated interactive Pilot Demo mode (zero Firestore/Auth side-effects)
+  if (demoStoreOpen && !user) {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando módulo de tienda…" />}>
+        <StoreWorkspace
+          userUid="demo-store"
+          userLabel="Tienda Demo"
+          getIdToken={async () => null}
+          onSignOut={() => setDemoStoreOpen(false)}
+          demo
+        />
+      </React.Suspense>
+    );
+  }
+
   if (demoRole && !user) {
     return (
       <PilotDemoWorkspace
@@ -12951,6 +12967,7 @@ function ZoovioPetApp() {
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
           onStartDemo={(role) => setDemoRole(role)}
+          onStartStoreDemo={() => setDemoStoreOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
@@ -13258,6 +13275,19 @@ function ZoovioPetApp() {
       : 'Establecimiento veterinario'
     : 'Propietario de mascota';
 
+  if (accessDecision.screen === 'store_workspace' && user) {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando módulo de tienda…" />}>
+        <StoreWorkspace
+          userUid={user.uid}
+          userLabel={user.displayName || user.email || user.phoneNumber || 'Tienda'}
+          getIdToken={getAuthIdToken}
+          onSignOut={() => void handleSignOut()}
+        />
+      </React.Suspense>
+    );
+  }
+
   return (
     <>
       {gmpQuotaExceeded ? (
@@ -13529,6 +13559,7 @@ function ZoovioPetApp() {
                   <AdminConsoleView
                     adminUid={user.uid}
                     adminEmail={user.email || user.phoneNumber || user.uid}
+                    getIdToken={getAuthIdToken}
                   />
                   </React.Suspense>
                 </div>
@@ -13556,6 +13587,8 @@ function ZoovioPetApp() {
                           : null
                       }
                       userDisplayName={user?.displayName || undefined}
+                      userUid={user?.uid}
+                      getIdToken={getAuthIdToken}
                       onOpenShoppingAi={() => setPetBotTriggerNonce((n) => n + 1)}
                       onShoppingContextChange={setMarketShoppingContext}
                       onStatusMessage={(msg) => setStatusMessage(msg)}
