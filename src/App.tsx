@@ -356,6 +356,7 @@ import {
   selectRecentConsultAntecedents,
 } from './lib/consultPrep';
 import { resolveAccessDecision, resolveInitialPortalMode } from './lib/accessControl';
+import { readPublicRegistrationRole } from './lib/publicRegistrationIntent';
 import {
   CANONICAL_VERIFICATION_META,
   DEFAULT_SHARED_CATEGORIES,
@@ -12890,7 +12891,7 @@ function ZoovioPetApp() {
 
   // Loading gate while Firebase Auth or Firestore profile permissions resolve
   if (user && isEmailVerified && userDocLoaded && !cloudUserProfile) {
-    return <PilotAdmissionGate key={user.uid} user={user} initialRole={selectedLoginProfileRef.current} onSignOut={() => void handleSignOut()} />;
+    return <PilotAdmissionGate key={user.uid} user={user} initialRole={readPublicRegistrationRole(user.email || '', selectedLoginProfileRef.current)} onSignOut={() => void handleSignOut()} />;
   }
 
   if (accessDecision.screen === 'loading') {

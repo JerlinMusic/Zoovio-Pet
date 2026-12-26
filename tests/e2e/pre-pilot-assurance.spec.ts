@@ -4,7 +4,7 @@ test('Public entry is private and demo switching never exposes admin controls',a
  await expect(page.getByRole('heading',{name:'Bienvenido a Zoovio Pet'})).toBeVisible();
  await expect(page.locator('main.zoovio-workspace-main')).toHaveCount(0);
  await page.locator('#launchOwnerDemoBtn').click();
- await expect(page.getByRole('heading',{name:'Resumen de salud'})).toBeVisible();
+ await expect(page.locator('#zpDashboardTitle')).toBeVisible();
  await expect(page.getByRole('button',{name:'Zoovio Admin',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Veterinaria Demo',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Agenda de atención'})).toBeVisible();
@@ -16,7 +16,7 @@ test('Owner demo remains readable on narrow screens, with keyboard focus and no 
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
  await page.locator('#launchOwnerDemoBtn').click();
- await expect(page.getByRole('heading',{name:'Resumen de salud'})).toBeVisible();
+ await expect(page.locator('#zpDashboardTitle')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
  await page.locator('#headerContextualSearchBtn').click();
  const dialog=page.getByRole('dialog',{name:'Buscar en Zoovio PET'});

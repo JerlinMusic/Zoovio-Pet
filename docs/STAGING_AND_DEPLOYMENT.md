@@ -34,24 +34,30 @@ Consulta `.env.example` como plantilla sin secretos:
 ## 3. Flujo de Despliegue Seguro
 
 ### 3.1. Pre-despliegue obligatorio (CI Gate)
-Antes de promover cualquier cambio a Staging o Producción, ejecutar:
-1. `npm run lint` (`tsc --noEmit`)
-2. `npm run lint:rules` (`eslint firestore.rules`)
-3. `npm test` (pruebas unitarias, RBAC/ABAC, archivos clínicos, vinculación provisional y PetBot)
-4. `firebase emulators:exec --project zoovio-vet-rules-ci-test --only auth,firestore,storage "npx tsx --test tests/emulator/*.emulator.test.ts"`
-5. `npm run build` (compilación de Vite SPA)
-6. `npm run test:e2e` (flujos Playwright desktop y mobile)
+Antes de promover cualquier cambio a producción, deben terminar correctamente:
+1. `npm run lint` (TypeScript).
+2. `npm run lint:rules` (Firestore Rules).
+3. `npm test` (unitarias y RBAC/ABAC).
+4. Emuladores aislados Auth, Firestore y Storage.
+5. `npm run build` (Vite SPA y bundle inicial).
+6. `npm run test:e2e` (Playwright escritorio y móvil).
+7. Flujo móvil de registro con emuladores Firebase para perfiles de propietario, clínica y tienda.
 
-### 3.2. Despliegue manual controlado de reglas Firebase (solo tras aprobar Gate)
-- Verificar proyecto y base nominal antes de aplicar:
-  - `firebase use <project-id-staging-o-prod>`
-  - Revisar `firebase.json` (`database`: `ai-studio-d9fde5aa-286d-4c98-a54a-01c4bbbef94d`, `rules`: `firestore.rules`, `storage.rules`).
-- Desplegar reglas de Firestore y Storage de forma explícita y auditada:
-  - `firebase deploy --only firestore:rules,storage`
+Ninguna prueba automatizada se conecta a la base nominal de producción.
 
-### 3.3. Despliegue de la aplicación Node/Express + SPA (Render / Cloud Run)
-- **Blueprint `render.yaml`:** Compila con `npm ci && npm run build`, inicia con `npm start` (`node server.ts` escuchando en `PORT=3000`) y valida `healthCheckPath: /api/health`.
-- Configurar todas las variables marcadas `sync: false` directamente en el panel cifrado de Render o Secret Manager de Cloud Run.
+### 3.2. Publicación controlada de reglas Firebase
+- El repositorio incluye `.github/workflows/firebase-rules-deploy.yml`, que se ejecuta después de que el CI de `main` haya terminado correctamente y publica únicamente `firestore.rules` en `quantum-house-43rp2`.
+- Se autentica con Workload Identity Federation de Google Cloud; no usa claves JSON de cuenta de servicio ni `FIREBASE_TOKEN`.
+- Requiere los secretos `GCP_WIF_PROVIDER` y `GCP_SERVICE_ACCOUNT`, y que la cuenta de servicio tenga `roles/firebaserules.admin` en el proyecto y la relación `roles/iam.workloadIdentityUser` para el principal federado del repositorio.
+- La configuración IAM y los valores que deben guardarse en GitHub están documentados en `docs/firebase-rules-deploy-setup.md`.
+- Si la federación no está configurada o la publicación falla, no se considera habilitado el registro público en producción. No se debe relajar el requisito de identidad verificada ni aprobar automáticamente cuentas clínicas.
+- El despliegue de Storage sigue siendo un paso separado y no debe incluirse en este flujo de reglas Firestore.
+
+### 3.3. Despliegue de la aplicación Node/Express + SPA
+- **Render:** servicio web en plan Free, compila con `bun install --frozen-lockfile && bun run build`, inicia con `node --import tsx server.ts` y valida `/api/health`. El despliegue automático de `main` está condicionado a que pasen los checks.
+- **Vercel:** el proyecto de frontend conserva su configuración de proxy hacia Render; un preview `READY` no equivale por sí solo a que producción esté actualizada.
+- **Cloudflare Workers:** los previews usan `npx wrangler preview`. Para producción, la configuración del Worker debe apuntar a `main` y usar `npx wrangler deploy`; verificar el build publicado y su versión antes de declarar el despliegue completo.
+- Configurar todas las variables marcadas `sync: false` directamente en el panel cifrado de Render o Secret Manager; nunca guardarlas en el repositorio.
 
 ---
 

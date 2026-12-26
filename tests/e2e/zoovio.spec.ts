@@ -148,14 +148,14 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(continueBtn).toBeDisabled();
 
     await page.locator('#vetPwdConfirm').fill('VetAndes!2026');
+    await expect(guardNote).toHaveClass(/is-blocked/);
     await expect(continueBtn).toBeDisabled();
-    await expect(guardNote).toContainText(/invitación veterinaria/i);
-    await page.locator('#regVetPilotInviteCode').fill('ZV-TUT-ABCDEFGHJKLMNPQR');
-    await expect(continueBtn).toBeDisabled();
-    await page.locator('#regVetPilotInviteCode').fill('ZV-VET-ABCDEFGHJKLMNPQR');
+    await expect(guardNote).toContainText(/acepta la Política de Tratamiento/i);
+    await page.getByRole('checkbox').check();
     await expect(guardNote).toHaveClass(/is-ready/);
     await expect(guardNote).toContainText(/Estándares de acceso empresarial verificados/i);
     await expect(continueBtn).toBeEnabled();
+    await expect(page.locator('#regVetPilotInviteCode')).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
   });
 

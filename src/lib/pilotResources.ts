@@ -67,10 +67,10 @@ export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
     id: 'faq_invite_code',
     category: 'primeros_pasos',
     categoryLabel: 'Primeros pasos',
-    question: '¿Cómo ingreso o invito participantes al piloto controlado?',
+    question: '¿Cómo crear una cuenta de propietario, clínica o tienda?',
     answer:
-      'El administrador del piloto registra a cada tutor o veterinaria independiente desde Zoovio Admin > Participantes piloto y genera un código de invitación único. Las clínicas independientes siguen pasando por verificación documental y aprobación antes de acceder a registros clínicos.',
-    tags: ['invitación', 'código', 'admin', 'registro'],
+      'El registro público no requiere código de invitación. Desde la pantalla de acceso selecciona Crear cuenta, elige Propietario, Clínica o Tienda, completa los datos solicitados, verifica el correo electrónico y acepta la Política de Tratamiento de Datos Personales. Las clínicas deben aportar la documentación del establecimiento y del profesional responsable; su acceso clínico se habilita únicamente tras la aprobación administrativa. Las tiendas pueden completar su perfil comercial, pero publicar productos o servicios también requiere aprobación.',
+    tags: ['registro', 'propietario', 'clínica', 'tienda', 'correo verificado', 'privacidad'],
   },
   {
     id: 'faq_owner_vs_clinic_writes',

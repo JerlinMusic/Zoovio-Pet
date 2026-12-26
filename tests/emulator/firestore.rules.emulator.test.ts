@@ -60,6 +60,67 @@ test.beforeEach(async () => {
   });
 });
 
+test('public registration creates verified owner/store profiles and pending clinic profiles without admission codes', async () => {
+  const makeProfile = (uid: string, accountType: 'owner' | 'store' | 'vet') => ({
+    uid,
+    displayName: 'Usuario público de prueba',
+    photoURL: '',
+    preferredPortal: accountType,
+    accountType,
+    vetApprovalStatus: accountType === 'vet' ? 'pendiente_revision' : 'none',
+    privacyPolicyAccepted: true,
+    privacyPolicyVersion: '1.0-2026-12-26',
+    authProvider: 'password',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const ownerDb = testEnv.authenticatedContext('public_owner', { email: 'owner.public@zoovio.test', email_verified: true }).firestore();
+  const storeDb = testEnv.authenticatedContext('public_store', { email: 'store.public@zoovio.test', email_verified: true }).firestore();
+  const vetDb = testEnv.authenticatedContext('public_vet', { email: 'vet.public@zoovio.test', email_verified: true }).firestore();
+  const unverifiedDb = testEnv.authenticatedContext('unverified_public', { email: 'unverified@zoovio.test', email_verified: false }).firestore();
+  const anonymousDb = testEnv.unauthenticatedContext().firestore();
+
+  for (const [db, uid, role] of [
+    [ownerDb, 'public_owner', 'owner'],
+    [storeDb, 'public_store', 'store'],
+    [vetDb, 'public_vet', 'vet'],
+  ] as const) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', uid), makeProfile(uid, role));
+    batch.set(doc(db, 'users', uid, 'private', 'info'), {
+      uid,
+      email: `${uid}@zoovio.test`,
+      phone: '',
+      updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+  }
+
+  await assertFails(setDoc(doc(unverifiedDb, 'users', 'unverified_public'), makeProfile('unverified_public', 'owner')));
+  await assertFails(setDoc(doc(anonymousDb, 'users', 'anonymous_public'), makeProfile('anonymous_public', 'owner')));
+
+  // An applicant cannot self-approve a clinic by changing the requested role/status.
+  await assertFails(updateDoc(doc(vetDb, 'users', 'public_vet'), {
+    vetApprovalStatus: 'aprobado',
+    updatedAt: serverTimestamp(),
+  }));
+
+  // An owner cannot turn an existing personal account into a store/clinic account.
+  await assertFails(updateDoc(doc(ownerDb, 'users', 'public_owner'), {
+    accountType: 'store',
+    preferredPortal: 'store',
+    updatedAt: serverTimestamp(),
+  }));
+
+  // A public store account still cannot write provider catalogue records directly.
+  await assertFails(setDoc(doc(storeDb, 'market_providers', 'public_store'), {
+    ownerUid: 'public_store',
+    commercialName: 'Tienda pública',
+    status: 'pendiente_revision',
+  }));
+});
+
 async function seedClinicAndPet() {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();

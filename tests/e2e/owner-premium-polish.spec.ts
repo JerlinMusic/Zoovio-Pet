@@ -4,7 +4,7 @@ test('health overview visibly follows the active pet and keeps one primary actio
   await page.goto('/');
   await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Resumen de salud', exact: true })).toBeVisible();
+  await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   const context = page.locator('.zpw-active-pet');
   await expect(context).toContainText('Luna Demo');
   await expect(context.getByText('Perfil activo', { exact: true })).toBeVisible();

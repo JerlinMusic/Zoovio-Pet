@@ -27,7 +27,8 @@ import { doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc, writeB
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { evaluatePasswordSecurity, validateEmailFormat } from '../lib/authValidation';
 import { processUploadedFile, sanitizeDocId } from '../lib/files';
-import { rememberPilotCode, validAdmissionCode } from '../lib/pilotAdmission';
+import { rememberPublicRegistrationRole } from '../lib/publicRegistrationIntent';
+
 import {
   auth,
   createUserWithEmailAndPassword,
@@ -97,7 +98,6 @@ export function AuthRegistrationModal({
   const [ownerPassword, setOwnerPassword] = useState('');
   const [ownerPasswordConfirm, setOwnerPasswordConfirm] = useState('');
   const [ownerAcceptPolicy, setOwnerAcceptPolicy] = useState(false);
-  const [pilotInviteCode, setPilotInviteCode] = useState('');
   const [showOwnerPwd, setShowOwnerPwd] = useState(false);
   const [showOwnerPwdConfirm, setShowOwnerPwdConfirm] = useState(false);
   const [showVetPwd, setShowVetPwd] = useState(false);
@@ -201,8 +201,7 @@ export function AuthRegistrationModal({
     ownerEmailValidation.valid &&
     ownerPwdSecurity.valid &&
     ownerPwdMatch &&
-    ownerAcceptPolicy &&
-    validAdmissionCode(pilotInviteCode, 'owner');
+    ownerAcceptPolicy;
 
   const vetEmailValue = (vetCorporateEmail || currentUser?.email || '').trim();
   const vetEmailValidation = validateEmailFormat(vetEmailValue);
@@ -215,7 +214,8 @@ export function AuthRegistrationModal({
     vetAddress.trim().length >= 3 &&
     vetCity.trim().length >= 2 &&
     vetBusinessPhone.trim().length >= 5 &&
-    (Boolean(currentUser) || (vetPwdSecurity.valid && vetPwdMatch && validAdmissionCode(pilotInviteCode, 'vet')));
+    vetAcceptPolicy &&
+    (Boolean(currentUser) || (vetPwdSecurity.valid && vetPwdMatch));
 
   const markTouched = (field: string) => {
     setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
@@ -253,9 +253,7 @@ export function AuthRegistrationModal({
     : !ownerPwdMatch
     ? 'Confirma que ambas contraseñas coincidan.'
     : !ownerAcceptPolicy
-    ? 'Marca la aceptación de tratamiento de datos personales.'
-    : !validAdmissionCode(pilotInviteCode, 'owner')
-    ? 'Ingresa un código vigente de invitación al piloto.'
+    ? 'Lee y acepta la Política de Tratamiento de Datos Personales.'
     : '';
 
   const vetStage1BlockReason =
@@ -271,8 +269,8 @@ export function AuthRegistrationModal({
       ? vetPwdSecurity.firstError || 'La contraseña empresarial debe cumplir los 5 requisitos.'
       : !currentUser && !vetPwdMatch
       ? 'Confirma que ambas contraseñas empresariales coincidan.'
-      : !currentUser && !validAdmissionCode(pilotInviteCode, 'vet')
-      ? 'Ingresa un código vigente de invitación veterinaria.'
+      : !vetAcceptPolicy
+      ? 'Lee y acepta la Política de Tratamiento de Datos Personales antes de crear la cuenta.'
       : '';
 
   const persistUserProfile = async (params: {
@@ -294,11 +292,12 @@ export function AuthRegistrationModal({
     // Transaction retries reconcile both writers without losing explicit consent.
     await runTransaction(db, async (tx) => {
       const existingSnap = await tx.get(userRef);
+      // A new account gets no profile or private contact record before the
+      // verified public-admission flow has accepted the privacy policy.
+      if (!existingSnap.exists()) return;
       const privateSnap = await tx.get(privateRef);
 
-      if (!existingSnap.exists()) {
-        return; // Pilot admission is committed only after email verification.
-      } else if (!params.preserveExistingRole) {
+      if (!params.preserveExistingRole) {
         const existingData = existingSnap.data() as {
           vetApprovalStatus?: string;
           accountType?: AccountType;
@@ -314,7 +313,7 @@ export function AuthRegistrationModal({
         tx.update(userRef, {
           displayName: cleanName,
           photoURL: cleanPhoto,
-          preferredPortal: 'owner',
+          preferredPortal: params.role === 'vet' ? 'vet' : params.role === 'store' ? 'store' : 'owner',
           accountType: existingData.accountType === 'vet'
             ? 'vet'
             : existingData.accountType === 'store'
@@ -381,8 +380,7 @@ export function AuthRegistrationModal({
     }
 
     const registerRole: AccountType = accountType === 'store' ? 'store' : 'owner';
-    if (!validAdmissionCode(pilotInviteCode, registerRole)) { setErrorMsg('Ingresa un código válido de invitación al piloto.'); return; }
-    rememberPilotCode(cleanEmail, registerRole, pilotInviteCode);
+    rememberPublicRegistrationRole(cleanEmail, registerRole as 'owner' | 'store');
     setLoadingAction('owner_email_register');
     try {
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, ownerPassword);
@@ -418,11 +416,13 @@ export function AuthRegistrationModal({
   ) => {
     setErrorMsg('');
     setInfoMsg('');
-    if (view === 'register' && targetRole === 'owner' && !ownerAcceptPolicy) {
-      setErrorMsg(
-        'Marca primero la casilla de tratamiento de datos personales antes de registrarte con un proveedor externo.'
-      );
+    if (view === 'register' && (targetRole === 'vet' ? !vetAcceptPolicy : !ownerAcceptPolicy)) {
+      setErrorMsg('Lee y acepta la Política de Tratamiento de Datos Personales antes de registrarte con un proveedor externo.');
       return;
+    }
+    if (view === 'register') {
+      const intendedEmail = targetRole === 'vet' ? vetEmailValue : ownerEmail;
+      rememberPublicRegistrationRole(intendedEmail, targetRole);
     }
 
     const provider =
@@ -438,7 +438,6 @@ export function AuthRegistrationModal({
         ? 'Microsoft'
         : 'Facebook';
 
-    if (view === 'register' && !currentUser && !validAdmissionCode(pilotInviteCode, targetRole)) { setErrorMsg('Ingresa un código válido de invitación al piloto.'); return; }
     setLoadingAction(`oauth_${providerName}`);
     try {
       const outcome = await signInWithProviderSafe(provider, {
@@ -450,7 +449,25 @@ export function AuthRegistrationModal({
         return;
       }
       const cred = outcome.credential;
-      if (view === 'register' && cred.user.email) rememberPilotCode(cred.user.email, targetRole, pilotInviteCode);
+      if (view === 'register' && cred.user.email) {
+        // Bind the intended profile to the identity actually returned by OAuth,
+        // including when the sign-up form did not ask the user to type an email.
+        rememberPublicRegistrationRole(cred.user.email, targetRole);
+      }
+      const verifiedIdentity = isVerifiedAuthUser(cred.user);
+      if (view === 'register' && !verifiedIdentity) {
+        if (!cred.user.email) {
+          setErrorMsg('Este proveedor no devolvió un correo verificable. Usa el registro con correo electrónico para continuar.');
+          return;
+        }
+        // The public-admission gate creates both profile and private contact data
+        // only after identity verification and explicit privacy consent.
+        rememberPublicRegistrationRole(cred.user.email, targetRole);
+        await sendEmailVerification(cred.user).catch(() => {});
+        setInfoMsg(`Cuenta autenticada con ${providerLabel}. Verifica ${cred.user.email} y vuelve a Zoovio PET para aceptar la política y terminar el registro.`);
+        return;
+      }
+
       await persistUserProfile({
         signedUser: cred.user,
         displayName:
@@ -459,18 +476,13 @@ export function AuthRegistrationModal({
         role: targetRole,
         phone: cred.user.phoneNumber || '',
         email: cred.user.email || '',
-        privacyAccepted: view === 'register' && (targetRole === 'owner' ? ownerAcceptPolicy : vetAcceptPolicy),
+        privacyAccepted: view === 'register' && (targetRole === 'vet' ? vetAcceptPolicy : ownerAcceptPolicy),
         authProvider: providerName,
         vetStatus: view === 'register' && targetRole === 'vet' ? 'pendiente_revision' : 'none',
         preserveExistingRole: view === 'login',
       });
 
-      if (!isVerifiedAuthUser(cred.user) && cred.user.email) {
-        await sendEmailVerification(cred.user).catch(() => {});
-        setInfoMsg(
-          `Sesión iniciada con ${providerLabel}. Verifica tu correo electrónico (${cred.user.email}) para habilitar información clínica.`
-        );
-      } else if (targetRole === 'vet' && view === 'register') {
+      if (targetRole === 'vet' && view === 'register') {
         setVetCorporateEmail((prev) => prev || cred.user.email || '');
         setInfoMsg(
           `Autenticación empresarial con ${providerLabel} lista. Completa las etapas 2 y 3 para enviar tu establecimiento a aprobación administrativa.`
@@ -494,10 +506,8 @@ export function AuthRegistrationModal({
     setErrorMsg('');
     setInfoMsg('');
 
-    if (view === 'register' && accountType === 'owner' && !ownerAcceptPolicy) {
-      setErrorMsg(
-        'Acepta primero la casilla de tratamiento de datos personales antes de verificar por SMS.'
-      );
+    if (view === 'register' && (accountType === 'vet' ? !vetAcceptPolicy : !ownerAcceptPolicy)) {
+      setErrorMsg('Lee y acepta la Política de Tratamiento de Datos Personales antes de continuar con la verificación por SMS.');
       return;
     }
 
@@ -731,6 +741,11 @@ export function AuthRegistrationModal({
       setErrorMsg(vetEmailCheck.error || 'Ingresa el correo electrónico empresarial válido.');
       return;
     }
+    if (!vetAcceptPolicy) {
+      setErrorMsg('Lee y acepta la Política de Tratamiento de Datos Personales antes de crear la cuenta.');
+      return;
+    }
+    rememberPublicRegistrationRole(emailToUse, 'vet');
     if (vetAddress.trim().length < 3 || vetCity.trim().length < 2 || vetBusinessPhone.trim().length < 5) {
       setErrorMsg('Completa dirección, ciudad y teléfono del establecimiento.');
       return;
@@ -748,27 +763,17 @@ export function AuthRegistrationModal({
         return;
       }
 
-      if (!validAdmissionCode(pilotInviteCode, 'vet')) { setErrorMsg('Ingresa el código de invitación veterinaria al piloto.'); return; }
-      rememberPilotCode(emailToUse, 'vet', pilotInviteCode);
       setLoadingAction('vet_stage1_create');
       try {
         const cred = await createUserWithEmailAndPassword(auth, emailToUse, vetPassword);
         await updateProfile(cred.user, { displayName: vetCommercialName.trim().slice(0, 80) });
-        await persistUserProfile({
-          signedUser: cred.user,
-          displayName: vetCommercialName.trim(),
-          role: 'vet',
-          phone: vetBusinessPhone.trim(),
-          email: emailToUse,
-          privacyAccepted: false,
-          authProvider: 'password',
-          vetStatus: 'pendiente_revision',
-        });
+        // Do not persist a profile or private contact data until email verification
+        // and explicit acceptance in the public-admission gate are complete.
         await sendEmailVerification(cred.user);
         setVetPassword('');
         setVetPasswordConfirm('');
         setInfoMsg(
-          `Cuenta empresarial creada para ${emailToUse}. Enviamos un correo de verificación; confirma el enlace antes de finalizar el envío en la Etapa 3.`
+          `Cuenta creada para ${emailToUse}. Verifica el correo y vuelve a Zoovio PET para completar el registro del establecimiento y aportar sus documentos.`
         );
       } catch (err) {
         setErrorMsg(mapFirebaseAuthError(err));
@@ -965,7 +970,7 @@ export function AuthRegistrationModal({
                 : 'Recuperar contraseña'}
             </h2>
             <p className="muted pp-modal-subtitle">
-              Acceso seguro mediante Firebase Authentication para propietarios y establecimientos veterinarios.
+              Registro de propietarios, clínicas veterinarias y tiendas, con verificación de identidad y permisos independientes.
             </p>
           </div>
           <button
@@ -1256,21 +1261,6 @@ export function AuthRegistrationModal({
                       </label>
                     </div>
 
-                    <label className="pp-label" htmlFor="regPilotInviteCode">
-                      Código de invitación al piloto *
-                      <input
-                        id="regPilotInviteCode"
-                        type="text"
-                        className="pp-input"
-                        maxLength={24}
-                        placeholder="ZV-TUT-… (16 caracteres)"
-                        required
-                        autoComplete="off"
-                        value={pilotInviteCode}
-                        onChange={(e) => setPilotInviteCode(e.target.value.toUpperCase())}
-                      />
-                    </label>
-
                     <div className="wizard-two-col">
                       <label className="pp-label" htmlFor="regOwnerPwd">
                         Contraseña *
@@ -1426,8 +1416,7 @@ export function AuthRegistrationModal({
                         onChange={(e) => setOwnerAcceptPolicy(e.target.checked)}
                       />
                       <span>
-                        Acepto el tratamiento de datos personales conforme a la política de Zoovio Pet{' '}
-                        <em className="muted">(texto oficial en etapa de publicación)</em>.
+                        He leído y acepto la <a href="/legal/politica-tratamiento-datos-v1.html" target="_blank" rel="noopener noreferrer">Política de Tratamiento de Datos Personales (versión 1.0)</a>.
                       </span>
                     </label>
 
@@ -1578,9 +1567,6 @@ export function AuthRegistrationModal({
                         className="auth-form-grid"
                         noValidate
                       >
-                        {!currentUser && <label className="pp-label" htmlFor="regVetPilotInviteCode">Código de invitación veterinaria *
-                          <input id="regVetPilotInviteCode" type="text" className="pp-input" required maxLength={24} autoComplete="off" value={pilotInviteCode} onChange={e => setPilotInviteCode(e.target.value.toUpperCase())} placeholder="ZV-VET-… (16 caracteres)" />
-                        </label>}
                         <div className="wizard-two-col">
                           <label className="pp-label" htmlFor="vetCommName">
                             Nombre comercial o razón social *
@@ -1893,6 +1879,17 @@ export function AuthRegistrationModal({
                           </p>
                         )}
 
+                        <label className="wizard-checkbox-row auth-policy-check">
+                          <input
+                            type="checkbox"
+                            checked={vetAcceptPolicy}
+                            onChange={(e) => setVetAcceptPolicy(e.target.checked)}
+                          />
+                          <span>
+                            He leído y acepto la <a href="/legal/politica-tratamiento-datos-v1.html" target="_blank" rel="noopener noreferrer">Política de Tratamiento de Datos Personales (versión 1.0)</a> antes de crear la cuenta empresarial.
+                          </span>
+                        </label>
+
                         <div className="auth-submit-row">
                           <button
                             type="submit"
@@ -2202,18 +2199,6 @@ export function AuthRegistrationModal({
                           privilegios veterinarios profesionales solo se activan tras aprobación oficial del equipo administrador.
                         </p>
                       </div>
-
-                      <label className="wizard-checkbox-row auth-policy-check">
-                        <input
-                          type="checkbox"
-                          checked={vetAcceptPolicy}
-                          onChange={(e) => setVetAcceptPolicy(e.target.checked)}
-                        />
-                        <span>
-                          Acepto el tratamiento de datos personales y empresariales de Zoovio Pet{' '}
-                          <em className="muted">(política oficial pendiente de publicación)</em>.
-                        </span>
-                      </label>
 
                       <div className="controls">
                         <button

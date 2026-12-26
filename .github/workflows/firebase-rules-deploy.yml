@@ -1,0 +1,58 @@
+name: Firebase Firestore Rules Deployment
+
+on:
+  workflow_run:
+    workflows: ["Firebase Security Rules & Zoovio Quality CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-firestore-rules-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-rules:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the validated main revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@15.38.0
+
+      - name: Verify target Firebase project is configured
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "${FIREBASE_PROJECT_ID}" ]; then
+            echo "::error::Missing GitHub Actions secret FIREBASE_PROJECT_ID for the new owner-managed Firebase project. Production Firestore rules were not changed."
+            exit 1
+          fi
+
+      - name: Deploy Firestore rules to the owner-managed Firebase project
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: firebase deploy --only firestore:rules --project "${FIREBASE_PROJECT_ID}" --non-interactive

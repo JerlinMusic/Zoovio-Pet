@@ -1772,6 +1772,16 @@ service cloud.firestore {
       }
     }
 
+    function isPublicSelfRegistration(data) {
+      return data.get('accountType', '') in ['owner', 'store', 'vet']
+        && data.get('privacyPolicyAccepted', false) == true
+        && data.get('privacyPolicyVersion', '') == '1.0-2026-12-26'
+        && (
+          (data.accountType == 'vet' && data.get('vetApprovalStatus', '') == 'pendiente_revision')
+          || (data.accountType in ['owner', 'store'] && data.get('vetApprovalStatus', 'none') == 'none')
+        );
+    }
+
     // ====================
     // Users, PII Isolation & Private Push State
     // ====================
@@ -1780,6 +1790,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isVerifiedIdentity()
         && (isAdminFast()
+          || isPublicSelfRegistration(incoming())
           || (incoming().get('accountType', '') == 'vet' && isApprovedVetApplicant())
           || (incoming().get('clinicInviteId', '') != '' && validInstitutionalAdmission(incoming()))
           || (existsAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid))
@@ -1796,6 +1807,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
+        && incoming().get('accountType', 'owner') == existing().get('accountType', 'owner')
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
