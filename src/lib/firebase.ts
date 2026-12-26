@@ -154,7 +154,7 @@ export const ENABLED_AUTH_PROVIDERS = {
   google: true,
   facebook: false,
   microsoft: true,
-  phoneSms: true,
+  phoneSms: false, // Phone Auth exige Blaze; en Spark no mostrar un acceso que no puede completarse (PR #16/#18).
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
