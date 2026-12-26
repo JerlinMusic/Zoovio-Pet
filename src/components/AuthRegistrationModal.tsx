@@ -214,6 +214,7 @@ export function AuthRegistrationModal({
     vetAddress.trim().length >= 3 &&
     vetCity.trim().length >= 2 &&
     vetBusinessPhone.trim().length >= 5 &&
+    vetAcceptPolicy &&
     (Boolean(currentUser) || (vetPwdSecurity.valid && vetPwdMatch));
 
   const markTouched = (field: string) => {
@@ -268,6 +269,8 @@ export function AuthRegistrationModal({
       ? vetPwdSecurity.firstError || 'La contraseña empresarial debe cumplir los 5 requisitos.'
       : !currentUser && !vetPwdMatch
       ? 'Confirma que ambas contraseñas empresariales coincidan.'
+      : !vetAcceptPolicy
+      ? 'Lee y acepta la Política de Tratamiento de Datos Personales antes de crear la cuenta.'
       : '';
 
   const persistUserProfile = async (params: {
@@ -738,6 +741,10 @@ export function AuthRegistrationModal({
     const vetEmailCheck = validateEmailFormat(emailToUse);
     if (!vetEmailCheck.valid) {
       setErrorMsg(vetEmailCheck.error || 'Ingresa el correo electrónico empresarial válido.');
+      return;
+    }
+    if (!vetAcceptPolicy) {
+      setErrorMsg('Lee y acepta la Política de Tratamiento de Datos Personales antes de crear la cuenta.');
       return;
     }
     rememberPublicRegistrationRole(emailToUse, 'vet');
@@ -1874,6 +1881,17 @@ export function AuthRegistrationModal({
                           </p>
                         )}
 
+                        <label className="wizard-checkbox-row auth-policy-check">
+                          <input
+                            type="checkbox"
+                            checked={vetAcceptPolicy}
+                            onChange={(e) => setVetAcceptPolicy(e.target.checked)}
+                          />
+                          <span>
+                            He leído y acepto la <a href="/legal/politica-tratamiento-datos-v1.html" target="_blank" rel="noopener noreferrer">Política de Tratamiento de Datos Personales (versión 1.0)</a> antes de crear la cuenta empresarial.
+                          </span>
+                        </label>
+
                         <div className="auth-submit-row">
                           <button
                             type="submit"
@@ -2183,17 +2201,6 @@ export function AuthRegistrationModal({
                           privilegios veterinarios profesionales solo se activan tras aprobación oficial del equipo administrador.
                         </p>
                       </div>
-
-                      <label className="wizard-checkbox-row auth-policy-check">
-                        <input
-                          type="checkbox"
-                          checked={vetAcceptPolicy}
-                          onChange={(e) => setVetAcceptPolicy(e.target.checked)}
-                        />
-                        <span>
-                          He leído y acepto la <a href="/legal/politica-tratamiento-datos-v1.html" target="_blank" rel="noopener noreferrer">Política de Tratamiento de Datos Personales (versión 1.0)</a>.
-                        </span>
-                      </label>
 
                       <div className="controls">
                         <button
