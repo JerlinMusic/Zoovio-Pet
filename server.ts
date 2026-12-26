@@ -41,7 +41,7 @@ import {
 } from './src/market/petbotOrders.ts';
 import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, getAdminAuth } from './src/lib/firebaseAdmin.ts';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { buildZoovioAuthEmail, sendZoovioAuthEmail } from './src/lib/transactionalAuthEmail.ts';
+import { buildZoovioActionHandlerUrl, buildZoovioAuthEmail, sendZoovioAuthEmail } from './src/lib/transactionalAuthEmail.ts';
 import {
   requireVerifiedFirebaseBearerToken,
   requireVerifiedFirebaseSession,
@@ -899,10 +899,11 @@ async function startServer() {
         throw new Error('AUTH_EMAIL_APP_URL_MUST_USE_HTTPS');
       }
       continueUrl.searchParams.set('zoovio_auth_action', 'verified');
-      const actionLink = await adminAuth.generateEmailVerificationLink(account.email, {
+      const firebaseActionLink = await adminAuth.generateEmailVerificationLink(account.email, {
         url: continueUrl.toString(),
         handleCodeInApp: false,
       });
+      const actionLink = buildZoovioActionHandlerUrl(firebaseActionLink, appUrl);
       const message = buildZoovioAuthEmail('verification', account.email, actionLink);
       await sendZoovioAuthEmail({ apiKey, from, to: account.email, message });
       res.json({ ok: true });
@@ -949,10 +950,11 @@ async function startServer() {
           throw new Error('AUTH_EMAIL_APP_URL_MUST_USE_HTTPS');
         }
         continueUrl.searchParams.set('zoovio_auth_action', 'password-reset');
-        const actionLink = await adminAuth.generatePasswordResetLink(account.email || email, {
+        const firebaseActionLink = await adminAuth.generatePasswordResetLink(account.email || email, {
           url: continueUrl.toString(),
           handleCodeInApp: false,
         });
+        const actionLink = buildZoovioActionHandlerUrl(firebaseActionLink, appUrl);
         const message = buildZoovioAuthEmail('password-reset', account.email || email, actionLink);
         await sendZoovioAuthEmail({ apiKey, from, to: account.email || email, message });
       }
