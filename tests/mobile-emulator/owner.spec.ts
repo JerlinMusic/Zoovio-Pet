@@ -560,6 +560,7 @@ test('public owner registration requires verified email and explicit privacy con
     expect(account.emailVerified).toBe(false);
     const profile = getFirestore(admin, nominalDatabaseId).collection('users').doc(account.uid);
     expect((await profile.get()).exists).toBe(false);
+    expect((await profile.collection('private').doc('info').get()).exists).toBe(false);
 
     let code = '';
     await expect.poll(async () => {
@@ -585,6 +586,66 @@ test('public owner registration requires verified email and explicit privacy con
     await expect(page.locator('#zpDashboardTitle')).toBeVisible();
     await expect.poll(async () => (await profile.get()).get('privacyPolicyVersion')).toBe('1.0-2026-12-26');
     expect((await profile.get()).get('accountType')).toBe('owner');
+  } finally {
+    await deleteApp(admin);
+  }
+});
+
+test('public veterinarian email signup defers profile and private data until verification and consent', async ({ context, page, request }) => {
+  await isolate(context);
+  const suffix = randomUUID().slice(0, 8);
+  const email = `vet-registration-${suffix}@example.test`;
+  const admin = initializeApp({ projectId }, `vet-registration-${suffix}`);
+  try {
+    const db = getFirestore(admin, nominalDatabaseId);
+    await page.goto('/');
+    await page.locator('#loginRoleVet').click();
+    await page.locator('#gateCreateAccountBtn').click();
+    await page.locator('#vetCommName').fill('Clínica veterinaria de prueba');
+    await page.locator('#vetNit').fill('901234567-1');
+    await page.locator('#vetEmail').fill(email);
+    await page.locator('#vetPhone').fill('+573001112233');
+    await page.locator('#vetAddress').fill('Calle de prueba 90');
+    await page.locator('#vetCity').fill('Bogotá');
+    await page.locator('#vetPwd').fill('ZoovioMobile!2026');
+    await page.locator('#vetPwdConfirm').fill('ZoovioMobile!2026');
+    await page.getByRole('button', { name: /Continuar a Etapa/i }).click();
+
+    await expect(page.locator('#verifyEmailTitle')).toBeVisible();
+    const account = await getAuth(admin).getUserByEmail(email);
+    expect(account.emailVerified).toBe(false);
+    const profile = db.collection('users').doc(account.uid);
+    expect((await profile.get()).exists).toBe(false);
+    expect((await profile.collection('private').doc('info').get()).exists).toBe(false);
+
+    let code = '';
+    await expect.poll(async () => {
+      const response = await request.get(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/oobCodes`);
+      const { oobCodes } = await response.json();
+      code = oobCodes.find((item: { email: string; requestType: string }) =>
+        item.email === email && item.requestType === 'VERIFY_EMAIL')?.oobCode || '';
+      return Boolean(code);
+    }).toBe(true);
+
+    const verification = await request.post(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local-emulator-key',
+      { data: { oobCode: code } },
+    );
+    expect(verification.ok()).toBe(true);
+
+    await page.reload();
+    await expect(page.locator('#publicRegistrationTitle')).toBeVisible();
+    await expect(page.locator('#publicProfileRole')).toHaveValue('vet');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Crear mi perfil' }).click();
+
+    await expect(page.locator('#vetGateTitle')).toContainText('validación administrativa');
+    expect((await profile.get()).get('accountType')).toBe('vet');
+    expect((await profile.get()).get('vetApprovalStatus')).toBe('pendiente_revision');
+    expect((await profile.get()).get('privacyPolicyAccepted')).toBe(true);
+    expect((await profile.get()).get('privacyPolicyVersion')).toBe('1.0-2026-12-26');
+    expect((await profile.collection('private').doc('info').get()).exists).toBe(true);
+    await expect(page.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })).toHaveCount(0);
   } finally {
     await deleteApp(admin);
   }
@@ -617,6 +678,7 @@ test('public store signup preserves the selected store role through email verifi
     expect(storeUser.emailVerified).toBe(false);
     const profileRef = db.collection('users').doc(storeUser.uid);
     expect((await profileRef.get()).exists).toBe(false);
+    expect((await profileRef.collection('private').doc('info').get()).exists).toBe(false);
 
     let code = '';
     await expect.poll(async () => {
