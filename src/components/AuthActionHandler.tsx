@@ -107,7 +107,7 @@ export function AuthActionHandler() {
         {phase === 'ready' && isVerification ? (
           <>
             <p style={{ lineHeight: 1.6, color: '#475569' }}>Para proteger tu cuenta, confirma esta acción. El correo solo se verificará cuando pulses el botón.</p>
-            <button type="button" onClick={() => void handleVerify()} style={buttonStyle} disabled={phase === 'working'}>Confirmar mi correo</button>
+            <button type="button" onClick={() => void handleVerify()} style={buttonStyle}>Confirmar mi correo</button>
           </>
         ) : null}
         {phase === 'ready' && !isVerification ? (
