@@ -57,6 +57,7 @@ import {
 import { ZOOVIO_MODULES, type ZoovioModuleDefinition, type ZoovioModuleId } from '../../modules/registry';
 import type { PortalMode } from '../../types/zoovioPet';
 import { InstitutionalHeader } from '../shell/InstitutionalHeader';
+import { LostPetNetworkSection } from '../zoovioPet/LostPetNetworkSection';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
 import { UniversalSearchModal, type ZoovioSearchResult } from '../shell/UniversalSearchModal';
 import { MarketLivePublicStore } from './MarketLivePublicStore';
@@ -1578,6 +1579,15 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
 
         {section === 'market' ? (
           <MarketLivePublicStore userUid={userUid} getIdToken={demo ? undefined : getIdToken} demoCommerce={demo} />
+        ) : null}
+
+        {section === 'red_extraviadas' ? (
+          <LostPetNetworkSection
+            role="store"
+            userUid={userUid}
+            userName={provider?.commercialName || userLabel}
+            demo={demo}
+          />
         ) : null}
       </main>
 
