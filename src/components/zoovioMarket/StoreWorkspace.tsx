@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ChartNoAxesColumn, ChevronRight, ClipboardList, Package, ShoppingBag, Store, Truck, Wrench } from 'lucide-react';
 import { formatMarketCop } from '../../market/catalog.ts';
 import {
   applyAsMarketProvider,
@@ -47,6 +48,16 @@ interface StoreWorkspaceProps {
   demo?: boolean;
 }
 
+type StoreWorkspaceTab = 'tienda' | 'catalogo' | 'servicios' | 'pedidos' | 'logistica' | 'ventas' | 'market';
+
+const STORE_NAV_GROUPS = [
+  { id: 'general', label: 'General', items: [{ id: 'tienda', label: 'Perfil de la tienda', icon: Store }] },
+  { id: 'comercial', label: 'Gestión comercial', items: [{ id: 'catalogo', label: 'Catálogo de productos', icon: Package }, { id: 'servicios', label: 'Servicios', icon: Wrench }] },
+  { id: 'operaciones', label: 'Operaciones', items: [{ id: 'pedidos', label: 'Pedidos', icon: ClipboardList }, { id: 'logistica', label: 'Logística y envíos', icon: Truck }] },
+  { id: 'rendimiento', label: 'Rendimiento', items: [{ id: 'ventas', label: 'Ventas y métricas', icon: ChartNoAxesColumn }] },
+  { id: 'market', label: 'Zoovio Market', items: [{ id: 'market', label: 'Vista pública de la tienda', icon: ShoppingBag }] },
+] as const;
+
 const emptyStore = {
   commercialName: '',
   vendorType: 'comercio_aliado' as MarketLiveVendorType,
@@ -64,7 +75,8 @@ const emptyStore = {
 };
 
 export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLabel, getIdToken, onSignOut, demo = false }) => {
-  const [tab, setTab] = useState<'tienda' | 'catalogo' | 'servicios' | 'pedidos' | 'logistica' | 'ventas' | 'market'>('tienda');
+  const [tab, setTab] = useState<StoreWorkspaceTab>('tienda');
+  const [expandedNavGroups, setExpandedNavGroups] = useState<Record<string, boolean>>({ general: true, comercial: true, operaciones: true, rendimiento: true, market: true });
   const [shippingForm, setShippingForm] = useState({
     carriers: ['servientrega', 'envia', 'coordinadora', 'interrapidisimo', 'entrega_local'] as MarketCarrierId[],
     defaultCarrier: 'servientrega' as MarketCarrierId,
@@ -399,23 +411,48 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
         </div>
       </section>
 
-      <div className="zml-chip-row" role="tablist" aria-label="Secciones del módulo de tienda">
-        {([
-          ['tienda', 'Mi tienda'],
-          ['catalogo', 'Catálogo'],
-          ['servicios', 'Servicios'],
-          ['pedidos', 'Pedidos'],
-          ['logistica', 'Logística'],
-          ['ventas', 'Ventas'],
-          ['market', 'Market'],
-        ] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`zml-chip ${tab === id ? 'is-active' : ''}`} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {error ? <p className="zml-status" role="alert">{error}</p> : null}
+      <div className="zml-workspace-layout">
+        <nav className="zml-workspace-nav" aria-label="Menú de gestión de la tienda">
+          <p className="zml-workspace-nav-heading">Administración del negocio</p>
+          {STORE_NAV_GROUPS.map((group) => {
+            const expanded = expandedNavGroups[group.id] !== false;
+            const panelId = `zml-nav-${group.id}`;
+            return (
+              <section className="zml-workspace-nav-group" key={group.id}>
+                <button
+                  type="button"
+                  className="zml-workspace-nav-group-toggle"
+                  aria-expanded={expanded}
+                  aria-controls={panelId}
+                  onClick={() => setExpandedNavGroups((current) => ({ ...current, [group.id]: !expanded }))}
+                >
+                  <span>{group.label}</span>
+                  <ChevronRight size={16} aria-hidden="true" className={expanded ? 'is-expanded' : ''} />
+                </button>
+                <div className="zml-workspace-nav-items" id={panelId} role="tablist" aria-label={group.label} hidden={!expanded}>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === item.id}
+                        className={`zml-workspace-nav-item ${tab === item.id ? 'is-active' : ''}`}
+                        onClick={() => setTab(item.id as StoreWorkspaceTab)}
+                      >
+                        <Icon size={17} aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </nav>
+        <div className="zml-workspace-content">
+          {error ? <p className="zml-status" role="alert">{error}</p> : null}
       {notice ? <p className="zml-muted" role="status">{notice}</p> : null}
 
       {tab === 'tienda' ? (
@@ -730,6 +767,8 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
       ) : null}
 
       {tab === 'market' ? <MarketLivePublicStore userUid={userUid} getIdToken={demo ? undefined : getIdToken} demoCommerce={demo} /> : null}
+        </div>
+      </div>
     </main>
   );
 };
