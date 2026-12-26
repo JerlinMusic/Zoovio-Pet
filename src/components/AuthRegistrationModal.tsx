@@ -993,7 +993,7 @@ export function AuthRegistrationModal({
                 : 'Recuperar contraseña'}
             </h2>
             <p className="muted pp-modal-subtitle">
-              Acceso seguro mediante Firebase Authentication para propietarios y establecimientos veterinarios.
+              Acceso protegido con cifrado para propietarios, clínicas veterinarias y tiendas aliadas.
             </p>
           </div>
           <button
@@ -2400,7 +2400,7 @@ export function AuthRegistrationModal({
             <form onSubmit={(e) => void handlePasswordReset(e)} className="auth-form-grid">
               <p className="muted">
                 Ingresa el correo registrado con contraseña en Zoovio Pet. Te enviaremos un enlace seguro
-                de Firebase Authentication para crear una nueva contraseña.
+                para crear una nueva contraseña.
               </p>
               <label className="pp-label" htmlFor="recoveryEmailInput">
                 Correo electrónico *

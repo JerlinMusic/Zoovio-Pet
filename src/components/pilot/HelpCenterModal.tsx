@@ -147,7 +147,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             onClick={() => setActiveTab('faq')}
           >
             <BookOpen size={15} aria-hidden="true" />
-            <span>Preguntas frecuentes ({PILOT_FAQ_ITEMS.length})</span>
+            <span>Preguntas frecuentes</span>
           </button>
           <button
             type="button"
@@ -158,7 +158,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             onClick={() => setActiveTab('legal')}
           >
             <FileText size={15} aria-hidden="true" />
-            <span>Términos, privacidad y consentimientos ({publishedLegalDocs.length})</span>
+            <span>Términos, privacidad y consentimientos</span>
           </button>
         </div>
 
