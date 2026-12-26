@@ -112,6 +112,7 @@ const TreatmentsRemindersSection = deferWorkspace<React.ComponentProps<typeof im
 const DirectChatSection = deferRecoverableOwnerFeature<React.ComponentProps<typeof import('./components/DirectChatSection')['DirectChatSection']>>('Chat directo con veterinaria', async () => ({ default: (await import('./components/DirectChatSection')).DirectChatSection }));
 import type { AuthModalView } from './components/AuthRegistrationModal';
 const AuthRegistrationModal = deferOpenModal<React.ComponentProps<typeof import('./components/AuthRegistrationModal')['AuthRegistrationModal']>>(async () => ({ default: (await import('./components/AuthRegistrationModal')).AuthRegistrationModal }));
+const AuthActionHandler = React.lazy(() => import('./components/AuthActionHandler').then(m => ({ default: m.AuthActionHandler })));
 import { AuthLanding } from './components/AuthLanding';
 import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
 const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('./components/PrepareConsultModal')['PrepareConsultModal']>>(async () => ({ default: (await import('./components/PrepareConsultModal')).PrepareConsultModal }));
@@ -13025,6 +13026,14 @@ function ZoovioPetApp() {
           onSignOut={() => setDemoStoreOpen(false)}
           demo
         />
+      </React.Suspense>
+    );
+  }
+
+  if (window.location.pathname === '/auth/action') {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando verificación segura…" />}>
+        <AuthActionHandler />
       </React.Suspense>
     );
   }
