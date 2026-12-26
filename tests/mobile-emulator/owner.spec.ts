@@ -582,7 +582,7 @@ test('public owner registration requires verified email and explicit privacy con
     await expect(page.locator('#pilotAdmissionCode')).toHaveCount(0);
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Crear mi perfil' }).click();
-    await expect(page.getByRole('heading', { name: 'Tu día con tu mascota' })).toBeVisible();
+    await expect(page.locator('#zpDashboardTitle')).toBeVisible();
     await expect.poll(async () => (await profile.get()).get('privacyPolicyVersion')).toBe('1.0-2026-12-26');
     expect((await profile.get()).get('accountType')).toBe('owner');
   } finally {
