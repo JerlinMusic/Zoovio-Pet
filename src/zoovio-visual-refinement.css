@@ -1491,7 +1491,7 @@ body,
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 9px 16px;
   border-radius: var(--zv-radius-control);
   font-size: 0.875rem;

@@ -216,7 +216,7 @@ test('Zoovio Design System: personalización, búsqueda y calendario aislado', a
   await expect(page.locator('#demoPetProfileTitle')).toContainText('Milo Demo');
   await page.getByRole('button',{name:'Buscar en Zoovio PET'}).click();
   await page.getByRole('textbox',{name:'Buscar en Zoovio PET'}).fill('Calendario');
-  await page.getByRole('dialog',{name:'Buscar en Zoovio PET'}).getByRole('button',{name:/Calendario y alertas/}).click();
+  await page.getByRole('dialog',{name:'Buscar en Zoovio PET'}).getByRole('button',{name:/^Calendario y alertas/}).click();
   await expect(page.locator('#zpCalendarTitle')).toBeVisible();
   await page.getByRole('button',{name:'Mes',exact:true}).click();
   await expect(page.locator('.zds-calendar-grid')).toHaveClass(/is-month/);

@@ -45,7 +45,9 @@ test('phone drawer slides in and out, fades the backdrop and restores focus', as
   await page.evaluate(() => { window.drawerTransitions = []; });
 
   await page.keyboard.press('Escape');
-  await expect(shell).toHaveAttribute('inert', '');
+  // The backdrop is inert during the exit transition and unmounts when it ends
+  // (450 ms fallback); accept either state instead of racing the unmount.
+  await expect.poll(async () => await shell.count() === 0 || await shell.getAttribute('inert') !== null).toBe(true);
   await expect(page.getByRole('dialog', { name: 'Navegación modular de Zoovio Pet' })).toHaveCount(0);
   await expect(drawer).toHaveCount(0);
   await expect(toggle).toBeFocused();

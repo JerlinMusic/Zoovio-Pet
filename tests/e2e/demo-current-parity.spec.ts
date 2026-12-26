@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function search(page: Page, query: string, result: RegExp) {
   await page.locator('#headerContextualSearchBtn').click();
-  const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
+  const dialog = page.getByRole('dialog', { name: /Buscar en Zoovio (PET|Vet)/ });
   await dialog.getByRole('textbox').fill(query);
   await dialog.getByRole('button', { name: result }).click();
   await expect(dialog).toHaveCount(0);
@@ -64,7 +64,7 @@ test('demo notification settings and preparation stay in memory without calling 
   await page.locator('#openPushAlertsBtn').click();
   await expect(alerts.getByText('Preferencias de recordatorios (demo)', { exact: true })).toHaveCount(0);
   await expect(alerts.getByText(/mensaje\(s\) sin leer/).first()).toBeVisible();
-  await alerts.getByRole('button', { name: 'Abrir Luna Demo', exact: true }).click();
+  await alerts.getByRole('region', { name: 'Notificaciones del perfil' }).getByRole('button', { name: 'Abrir Luna Demo', exact: true }).click();
   await expect(page.locator('.chat-msg').getByText('Preparación de consulta (demo): Ensayo ficticio de preparación', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Grabar nota de voz' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Marcar como leído/ })).toHaveCount(0);

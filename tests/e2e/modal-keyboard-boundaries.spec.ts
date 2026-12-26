@@ -7,7 +7,7 @@ for (const profile of ['Owner', 'Vet']) {
     const trigger = page.locator('#openPushAlertsBtn');
     await trigger.click();
     const alerts = page.getByRole('dialog', { name: 'Centro de notificaciones' });
-    const search = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
+    const search = page.getByRole('dialog', { name: profile === 'Vet' ? 'Buscar en Zoovio Vet' : 'Buscar en Zoovio PET' });
     const close = alerts.getByRole('button', { name: 'Cerrar panel de notificaciones' });
     await expect(close).toBeFocused();
     await close.press('Control+k');
