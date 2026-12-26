@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import {createRoot} from 'react-dom/client';
 import './index.css';
 import './premium-ui.css';
+import './zoovio-visual-refinement.css';
 import { boundedSample, percentile95 } from './lib/signatureExperience';
 
 // Local, bounded diagnostics only: no identifiers, payloads or transmission.
