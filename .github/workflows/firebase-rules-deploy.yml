@@ -43,5 +43,16 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools@15.38.0
 
-      - name: Deploy Firestore rules to the Zoovio PET Firebase project
-        run: firebase deploy --only firestore:rules --project quantum-house-43rp2 --non-interactive
+      - name: Verify target Firebase project is configured
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "${FIREBASE_PROJECT_ID}" ]; then
+            echo "::error::Missing GitHub Actions secret FIREBASE_PROJECT_ID for the new owner-managed Firebase project. Production Firestore rules were not changed."
+            exit 1
+          fi
+
+      - name: Deploy Firestore rules to the owner-managed Firebase project
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: firebase deploy --only firestore:rules --project "${FIREBASE_PROJECT_ID}" --non-interactive
