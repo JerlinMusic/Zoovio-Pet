@@ -3331,3 +3331,44 @@ dialog.pp-dialog .zv-save-error {
   color: var(--text-primary);
 }
 
+
+/* Mejoras visuales rápidas 2026-12-26: menos saturación, misma identidad. */
+/* Patrón de huellas/huesos más espaciado (menor densidad, mismo motivo). */
+.auth-gate-shell { background-size: 660px auto, auto, auto; }
+body:has(.institutional-header) { background-size: 660px auto; }
+/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado. */
+.auth-gate-pillars li { padding: 14px 16px; overflow: visible; }
+.auth-gate-pillars li > svg {
+  box-sizing: content-box; padding: 8px; border-radius: 10px;
+  background: var(--bg-hero); color: var(--accent-text);
+}
+/* Demos como sección secundaria del piloto, no compiten con el acceso. */
+.auth-gate-intro .pilot-landing-demo-box {
+  padding: 14px 16px; background: transparent;
+  border: 1px dashed var(--border-card); box-shadow: none;
+}
+.auth-gate-intro .pilot-landing-demo-head strong { font-size: .9rem; }
+.auth-gate-intro .pilot-landing-demo-box p { font-size: .86rem; }
+.auth-gate-intro .pilot-landing-demo-actions .pp-btn {
+  min-height: 44px; font-size: .86rem; font-weight: 600;
+  background: transparent; border: 1px solid var(--border-card); box-shadow: none;
+}
+/* Login más compacto: proveedores y crear cuenta sin bajar del pliegue. */
+.auth-gate-main { padding-block: clamp(20px,3vw,40px) 36px; }
+.auth-gate-card { gap: 13px; padding: clamp(18px,2.2vw,28px); }
+.auth-gate-card .auth-form-grid { gap: 10px; }
+.auth-gate-role-selector .account-type-card { padding: 10px; }
+.auth-gate-role-selector .account-type-card span { font-size: .82rem; line-height: 1.45; }
+.auth-gate-create-footer { padding-top: 12px; }
+.auth-gate-card .pp-input::placeholder { color: var(--text-muted); opacity: .85; }
+/* Áreas táctiles mínimas de 44px en ojo y cierres de modal. */
+.auth-password-toggle { width: 44px; height: 44px; }
+.pp-modal-close-btn { width: 44px; height: 44px; }
+.pp-modal-head .header-icon-btn { min-width: 44px; min-height: 44px; }
+/* FAQ: etiqueta y pregunta juntas a la izquierda, sin vacío central. */
+.pilot-faq-question { justify-content: flex-start; }
+.pilot-faq-cat-tag { flex: 0 0 auto; }
+.pilot-faq-question > span:last-child { text-align: left; }
+/* Registro: contraseñas alineadas arriba; el medidor no desplaza la confirmación. */
+.wizard-two-col { align-items: start; }
+.wizard-two-col > .pp-label { align-content: start; }
