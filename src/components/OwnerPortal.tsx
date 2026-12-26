@@ -1,4 +1,5 @@
 import { DocumentPreviewAction } from './DocumentPreviewAction';
+import './zoovioPet/workspace-experience.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   collection,
@@ -1242,7 +1243,7 @@ export function OwnerPortal({
   const pendingDocsCount = documents.filter((d) => d.availability !== 'disponible').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 zoovio-owner-portal">
       {/* Pet Switcher & Basic Card */}
       <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
