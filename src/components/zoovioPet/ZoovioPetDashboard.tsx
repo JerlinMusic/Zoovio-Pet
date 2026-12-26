@@ -24,7 +24,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatClinicalDate, localDateIso, MAX_DASHBOARD_QUICK_LINKS, readDashboardPreferences, saveDashboardPreferences, normalizeDashboardPreferences, type DashboardCard, type DashboardPreferences } from '../../lib/zoovioDesign';
-import { ZOOVIO_PET_NAV_GROUPS } from '../../lib/workspaceNavigation';
+import { ZOOVIO_PET_ALL_SECTIONS } from '../../lib/workspaceNavigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -393,7 +393,7 @@ const ZoovioPetDashboardBase = ({
     return { ...value, order };
   });
   const cardLabels: Record<DashboardCard,string> = {quick:'Accesos rápidos',alerts:'Alertas y seguimiento',pets:'Mis mascotas'};
-  const selectableQuickLinks = ZOOVIO_PET_NAV_GROUPS.flatMap(g=>g.items).filter(i=>i.id!=='resumen');
+  const selectableQuickLinks = ZOOVIO_PET_ALL_SECTIONS.filter(i=>i.id!=='resumen');
   // Only coalesce identical presentations of the same source event; keep all
   // distinct patients, severities and actions, including critical notices.
   const seenNotices = new Set<string>();

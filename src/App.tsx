@@ -135,6 +135,7 @@ const DocumentPreviewModal = deferOpenModal<Omit<React.ComponentProps<typeof imp
 import { AppFooter } from './components/shell/AppFooter';
 import { InstitutionalHeader } from './components/shell/InstitutionalHeader';
 import { ModuleDrawer } from './components/shell/ModuleDrawer';
+import { SecondarySectionTabs } from './components/shell/SecondarySectionTabs';
 
 const PilotDemoWorkspace = deferWorkspace<React.ComponentProps<typeof import('./components/pilot/PilotDemoWorkspace')['PilotDemoWorkspace']>>(async () => ({ default: (await import('./components/pilot/PilotDemoWorkspace')).PilotDemoWorkspace }));
 const PilotGuidedTour = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/PilotGuidedTour')['PilotGuidedTour']>>(async () => ({ default: (await import('./components/pilot/PilotGuidedTour')).PilotGuidedTour }));
@@ -178,6 +179,9 @@ import { presentWorkspaceError } from './lib/excellenceExperience';
 import {
   createInitialWorkspaceNavState,
   mapOwnerTabToDefaultSection,
+  secondarySiblingTabs,
+  ZOOVIO_PET_ALL_SECTIONS,
+  ZOOVIO_PET_SECONDARY_PARENT,
   mapSectionToOwnerTab,
   workspaceNavigationReducer,
   type ExpedienteViewMode,
@@ -14212,6 +14216,21 @@ function ZoovioPetApp() {
                   </button>
                 </div>
               )}
+
+              <SecondarySectionTabs
+                tabs={secondarySiblingTabs(zoovioPetSection, ZOOVIO_PET_SECONDARY_PARENT, ZOOVIO_PET_ALL_SECTIONS)}
+                activeId={zoovioPetSection}
+                onSelect={(section) => handleSelectZoovioPetSection(section)}
+                extra={zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario' ? (
+                  <button
+                    type="button"
+                    className="zv-vet-subtab"
+                    onClick={() => handleDrawerNavigateOwnerView('catalogo')}
+                  >
+                    Catálogo de servicios
+                  </button>
+                ) : undefined}
+              />
 
               {navState.visitedTabs.includes('inicio') ? (
                 <div

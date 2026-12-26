@@ -51,6 +51,7 @@ import {
   type MarketCarrierId,
 } from '../../market/types.ts';
 import {
+  ZOOVIO_STORE_MARKET_SECTION,
   ZOOVIO_STORE_NAV_GROUPS,
   type ZoovioStoreSectionId,
 } from '../../lib/workspaceNavigation';
@@ -107,7 +108,10 @@ const STORE_ONLY_MODULES: ZoovioModuleDefinition[] = ZOOVIO_MODULES.filter(
   (m) => m.id === 'zoovio_tiendas'
 );
 
-const ALL_STORE_ITEMS = ZOOVIO_STORE_NAV_GROUPS.flatMap((group) => group.items);
+// Menú principal de la tienda (7 opciones). Market no es opción de menú:
+// se abre con el botón «Ver mi tienda en Market» de Resumen.
+const STORE_NAV_ITEMS = ZOOVIO_STORE_NAV_GROUPS.flatMap((group) => group.items);
+const ALL_STORE_ITEMS = [...STORE_NAV_ITEMS, ZOOVIO_STORE_MARKET_SECTION];
 
 function readInitialTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined') return 'light';
@@ -948,7 +952,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
       <main className="zoovio-main zoovio-workspace-main zml-shell" id="main-content" tabIndex={-1}>
         {/* Mobile/tablet horizontal quick switcher (hidden on desktop where docked ModuleDrawer is shown) */}
         <nav className="zml-mobile-nav" aria-label="Secciones de tu tienda">
-          {ALL_STORE_ITEMS.map((item) => (
+          {STORE_NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -979,7 +983,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
               </button>
               <button type="button" className="pp-btn alt" onClick={() => selectSection('market')}>
                 <ShoppingBag size={16} aria-hidden="true" />
-                Ver en Market
+                Ver mi tienda en Market
               </button>
             </div>
           ) : null}

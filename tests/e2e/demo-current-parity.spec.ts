@@ -13,7 +13,7 @@ test('demo owner sections no longer return to the overview and lost reports stay
   await page.locator('#launchOwnerDemoBtn').click();
   await search(page, 'Mascotas, ID y cuidadores', /^Mascotas, ID y cuidadores/);
   await expect(page.locator('.zp-pets-grid')).toBeVisible();
-  await search(page, 'Alimentación y dieta', /^Alimentación y dieta/);
+  await search(page, 'Alimentación y peso', /^Alimentación y peso/);
   await expect(page.locator('#zpNutritionTitle')).toBeVisible();
   await search(page, 'Peso y diario', /^Peso y diario/);
   await expect(page.locator('#zpWellnessDiaryTitle')).toBeVisible();

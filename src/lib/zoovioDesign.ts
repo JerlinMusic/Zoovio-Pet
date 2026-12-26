@@ -1,4 +1,4 @@
-import { ZOOVIO_PET_NAV_GROUPS, type ZoovioPetSectionId } from './workspaceNavigation';
+import { ZOOVIO_PET_ALL_SECTIONS, type ZoovioPetSectionId } from './workspaceNavigation';
 
 /** Zoovio Design System: presentation-only, account-scoped preferences. */
 export const DASHBOARD_CARDS = ['quick', 'alerts', 'pets'] as const;
@@ -11,7 +11,7 @@ const LEGACY_DASHBOARD_QUICK_LINKS = [
   'expediente', 'prevencion', 'peso_bienestar', 'calendario', 'reservas_chat', 'mascotas',
 ] as const satisfies readonly ZoovioPetSectionId[];
 const allowedQuickLinks = new Set(
-  ZOOVIO_PET_NAV_GROUPS.flatMap(group => group.items).map(item => item.id).filter(id => id !== 'resumen'),
+  ZOOVIO_PET_ALL_SECTIONS.map(item => item.id).filter(id => id !== 'resumen'),
 );
 export interface DashboardPreferences { order: DashboardCard[]; hidden: DashboardCard[]; quickLinks: ZoovioPetSectionId[] }
 

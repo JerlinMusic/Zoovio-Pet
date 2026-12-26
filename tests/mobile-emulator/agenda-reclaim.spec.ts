@@ -90,7 +90,7 @@ for (const previousStatus of ['cancelada', 'reprogramada'] as const) {
       await page.locator('#gatePasswordInput').fill(password);
       await page.locator('#gateSubmitLoginBtn').click();
       await page.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
-        .getByRole('button', { name: 'Atención clínica', exact: true }).click();
+        .getByRole('button', { name: 'Atención', exact: true }).click();
       await page.getByLabel('Fecha referencia').fill(date);
 
       const booking = page.getByRole('article').filter({ hasText: petName }).filter({ hasText: reason });

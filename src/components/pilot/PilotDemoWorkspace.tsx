@@ -14,7 +14,7 @@ const DemoZoovioTiendasWorkspace = React.lazy(() =>
 import { UniversalSearchModal } from '../shell/UniversalSearchModal';
 import { buildOwnerSearchSections } from '../../lib/workspaceSearchSections';
 import { CareCalendarNotificationsSection } from '../zoovioPet/CareCalendarNotificationsSection';
-import { mapSectionToOwnerTab } from '../../lib/workspaceNavigation';
+import { mapSectionToOwnerTab, secondarySiblingTabs, ZOOVIO_PET_ALL_SECTIONS, ZOOVIO_PET_SECONDARY_PARENT } from '../../lib/workspaceNavigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   HeartPulse,
@@ -52,6 +52,7 @@ import type { ZoovioPetSectionId, ZoovioVetSectionId, OwnerWorkspaceTab } from '
 import type { WeightChartPoint } from '../PetWeightChart';
 import { InstitutionalHeader } from '../shell/InstitutionalHeader';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
+import { SecondarySectionTabs } from '../shell/SecondarySectionTabs';
 import { AppFooter } from '../shell/AppFooter';
 import { ZoovioPetDashboard } from '../zoovioPet/ZoovioPetDashboard';
 import { PrepareConsultModal } from '../PrepareConsultModal';
@@ -1157,6 +1158,17 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
                 </div>
               )}
             </section>
+
+            <SecondarySectionTabs
+              tabs={secondarySiblingTabs(ownerSection, ZOOVIO_PET_SECONDARY_PARENT, ZOOVIO_PET_ALL_SECTIONS)}
+              activeId={ownerSection}
+              onSelect={(section) => navigateOwnerSection(section)}
+              extra={ownerSection === 'reservas_chat' || ownerSection === 'calendario' ? (
+                <button type="button" className="zv-vet-subtab" onClick={openOwnerCatalog}>
+                  Catálogo de servicios
+                </button>
+              ) : undefined}
+            />
 
             <div data-workspace-content>
             {ownerSection === 'expediente' ? (

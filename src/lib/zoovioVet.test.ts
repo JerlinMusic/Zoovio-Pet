@@ -64,10 +64,10 @@ function makeActiveGrant(overrides: Partial<HealthAccessGrant> = {}): HealthAcce
   };
 }
 
-test('ZOOVIO_VET_NAV_GROUPS defines exactly 5 semantic groups covering all 18 sections', () => {
-  assert.equal(ZOOVIO_VET_NAV_GROUPS.length, 5);
+test('ZOOVIO_VET_NAV_GROUPS defines exactly 4 groups with 12 primary clinic sections', () => {
+  assert.equal(ZOOVIO_VET_NAV_GROUPS.length, 4);
   const totalItems = ZOOVIO_VET_NAV_GROUPS.reduce((acc, g) => acc + g.items.length, 0);
-  assert.equal(totalItems, 18);
+  assert.equal(totalItems, 12);
 });
 
 test('evaluateVetAccess enforces multi-factor RBAC + ABAC rules across roles, branches, and grants', () => {
