@@ -73,12 +73,12 @@ La migración de documentos existentes debe conservar IDs y checksums, verificar
 
 ## 4. Identidad federada de GitHub para publicar reglas
 
-El workflow `.github/workflows/firebase-rules-deploy.yml` debe apuntar al ID del nuevo proyecto estándar. En Google Cloud crea Workload Identity Pool/Provider para GitHub Actions, restringido al repositorio `JerlinMusic/Zoovio-Pet` y a `refs/heads/main`. Concede a la cuenta de servicio de CI:
+El workflow `.github/workflows/firebase-rules-deploy.yml` ya no contiene el Starter Tier ID: exige el secreto `FIREBASE_PROJECT_ID` y falla de forma cerrada si falta. Después de crear el nuevo proyecto estándar, define ese secreto con su ID exacto. En Google Cloud crea Workload Identity Pool/Provider para GitHub Actions, restringido al repositorio `JerlinMusic/Zoovio-Pet` y a `refs/heads/main`. Concede a la cuenta de servicio de CI:
 
 - `roles/firebaserules.admin` para publicar reglas Firebase.
 - `roles/iam.workloadIdentityUser` en la cuenta de servicio para permitir la suplantación del principal federado.
 
-Guarda en GitHub Actions los secretos `GCP_WIF_PROVIDER` y `GCP_SERVICE_ACCOUNT`. No uses claves JSON de larga duración en GitHub.
+Guarda en GitHub Actions los secretos `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT` y `FIREBASE_PROJECT_ID`. No uses claves JSON de larga duración en GitHub. La publicación de reglas no se ejecutará hasta que estos valores existan y la cuenta federada pueda acceder al proyecto estándar.
 
 ## 5. Validación antes del corte
 
