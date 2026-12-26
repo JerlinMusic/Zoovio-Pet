@@ -1,0 +1,42 @@
+/* Zoovio PET — workspace experience polish. Visual hierarchy only; no clinical fields or actions are removed. */
+.zws-owner-dashboard { gap: clamp(14px, 1.8vw, 22px); }
+.zws-owner-dashboard .zp-ref-topbar { align-items: flex-end; gap: 16px; }
+.zws-owner-dashboard .zp-ref-topbar-title h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); letter-spacing: -.035em; }
+.zws-owner-dashboard .zp-ref-topbar-title p { max-width: 58ch; line-height: 1.55; }
+.zws-owner-dashboard .zp-ref-shell { align-items: start; gap: 18px; }
+.zws-owner-dashboard .zp-ref-hero-card { padding: clamp(18px, 2.2vw, 28px); border-radius: 22px; background: linear-gradient(135deg, var(--bg-card, #fff), var(--bg-hero, #f2f8f7)); }
+.zws-owner-dashboard .zp-ref-hero-identity { align-items: center; gap: clamp(16px, 2vw, 24px); }
+.zws-owner-dashboard .zp-ref-hero-identity > :is(img,.zp-pet-mini-avatar,.zp-pet-mini-fallback) { inline-size: clamp(76px, 10vw, 112px); block-size: clamp(76px, 10vw, 112px); flex-basis: clamp(76px, 10vw, 112px); border-radius: 24px; object-fit: cover; box-shadow: 0 8px 24px rgba(18, 43, 50, .12); }
+.zws-owner-dashboard .zp-ref-pet-name { font-size: clamp(1.35rem, 2vw, 1.8rem); letter-spacing: -.035em; }
+.zws-owner-dashboard .zp-ref-hero-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.zws-owner-dashboard .zp-ref-stat { min-width: 132px; padding: 10px 12px; border: 1px solid var(--zv-line-soft, #e5eceb); border-radius: 14px; background: color-mix(in srgb, var(--bg-card, #fff) 88%, transparent); }
+.zws-owner-dashboard .zp-ref-quick-card { border-radius: 20px; }
+.zws-owner-dashboard .zp-ref-quick-card > .bar { align-items: center; gap: 12px; }
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-hub { gap: 10px; }
+.zws-owner-dashboard .zp-ref-quick-card .zp-quick-tile { min-height: 66px; border-radius: 15px; padding: 12px 14px; }
+.zws-owner-dashboard :is(.zp-kpi-card,.zp-ref-rail-card) { border-radius: 16px; box-shadow: none; border: 1px solid var(--zv-line-soft, #e5eceb); }
+.zws-owner-dashboard .zp-kpi-card { padding: 13px 14px; }
+.zws-owner-dashboard :is(.zp-list-row,.zpw-pet-row) { border-radius: 13px; }
+.zoovio-owner-portal { display: grid; gap: 20px; min-width: 0; }
+.zoovio-owner-portal > section:first-child { border-radius: 22px; padding: clamp(16px, 2vw, 24px); box-shadow: 0 5px 24px rgba(15, 40, 48, .045); }
+.zoovio-owner-portal > section:first-child img { object-position: center; }
+.zoovio-owner-portal > section:first-child h1 { letter-spacing: -.035em; }
+.zoovio-owner-portal .grid.grid-cols-2.lg\\:grid-cols-4 > div { min-width: 0; border-radius: 16px; box-shadow: none; }
+.zoovio-owner-portal .bg-white.border.border-slate-200.rounded-2xl.p-5.space-y-5 { border-radius: 20px; box-shadow: 0 5px 24px rgba(15, 40, 48, .035); }
+.zoovio-owner-portal :is(input,select,textarea) { min-width: 0; }
+.zoovio-owner-portal :is(button,a):focus-visible { outline: 2px solid var(--focus-ring, #0d9488); outline-offset: 3px; }
+.petbot-window { inline-size: min(560px, calc(100vw - 28px)); max-inline-size: calc(100vw - 28px); max-block-size: min(760px, calc(100dvh - 104px)); border-radius: 22px; overflow: hidden; }
+.petbot-window .petbot-header, .petbot-window .petbot-composer { flex: 0 0 auto; }
+.petbot-window :is(.petbot-messages,.petbot-message-list,.petbot-conversation) { min-block-size: 120px; overflow-y: auto; overscroll-behavior: contain; }
+.petbot-launcher-slot .petbot-launcher-btn { min-block-size: 48px; border-radius: 999px; }
+.petbot-window .petbot-header-controls { flex-wrap: wrap; }
+@media (min-width: 900px) { .petbot-window.zds-petbot-expanded { inline-size: min(760px, calc(100vw - 40px)); } .petbot-window.zds-petbot-side { inline-size: min(620px, calc(100vw - 40px)); } }
+@media (max-width: 760px) {
+ .zws-owner-dashboard .zp-ref-hero-identity { align-items: flex-start; }
+ .zws-owner-dashboard .zp-ref-hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .zws-owner-dashboard .zp-ref-stat { min-width: 0; }
+ .zoovio-owner-portal > section:first-child { border-radius: 17px; }
+ .petbot-window { inset-inline: 10px !important; inset-block-end: max(76px, env(safe-area-inset-bottom)) !important; inline-size: auto; max-inline-size: none; max-block-size: calc(100dvh - 104px); border-radius: 18px; }
+ .petbot-window.zds-petbot-expanded, .petbot-window.zds-petbot-side { inline-size: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .zws-owner-dashboard *, .zoovio-owner-portal *, .petbot-window * { scroll-behavior: auto !important; } }
