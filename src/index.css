@@ -13644,3 +13644,55 @@ dialog.pp-dialog::backdrop {
   margin-inline-start: 0.24em;
   white-space: nowrap;
 }
+
+
+/* Auth landing safety notices: constrain copy to each card at all breakpoints.
+   The icon has a fixed track; the text receives the remaining width and can wrap. */
+.auth-gate-pillars,
+.auth-gate-pillars li,
+.auth-gate-pillars li > div {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.auth-gate-pillars li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.auth-gate-pillars li > svg {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.auth-gate-pillars li > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.auth-gate-pillars li strong,
+.auth-gate-pillars li span {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: auto;
+}
+@media (max-width: 640px) {
+  .auth-gate-pillars li {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .auth-gate-pillars li strong {
+    line-height: 1.35;
+  }
+  .auth-gate-pillars li span {
+    line-height: 1.5;
+  }
+}
