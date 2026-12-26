@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { doc, getDocFromServer, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, db, PRIVACY_POLICY_VERSION } from '../../lib/firebase';
+import { clearPublicRegistrationRole } from '../../lib/publicRegistrationIntent';
 import type { AccountType } from '../../types/zoovioPet';
 
 interface Props {
@@ -80,6 +81,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
+      clearPublicRegistrationRole();
 
       const confirmation = role === 'vet'
         ? vetApprovalStatus === 'aprobado'
