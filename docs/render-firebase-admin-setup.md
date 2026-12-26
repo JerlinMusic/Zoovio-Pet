@@ -1,63 +1,97 @@
-# Configuración segura de Firebase Admin y Google Maps en Render
+# Zoovio PET — requisito de proyecto Firebase estándar y backend seguro sin Blaze
 
-Esta guía es necesaria para habilitar las operaciones de servidor de Zoovio Market, archivos clínicos, geocodificación y servicios que usan Firebase Admin. No contiene ni debe contener credenciales reales.
+## Estado del proyecto actual
 
-## 1. Crear una identidad exclusiva para el backend
+El proyecto `quantum-house-43rp2` aparece en Firebase Console como **Google AI Studio Starter Tier**. No es un proyecto estándar administrado por el propietario. Google documenta que los Starter Tier son administrados por Google, no permiten modificar roles IAM ni crear cuentas de servicio, y no admiten operaciones server-side de Firebase Admin SDK que requieran permisos IAM.
 
-En Google Cloud Console, dentro del proyecto `quantum-house-43rp2`:
+Por eso, cargar un archivo de cuenta de servicio en Render **no resuelve** el problema del proyecto actual. El backend registra `market/store: unavailable` porque no puede obtener acceso Admin a Firestore. No concedas roles ni generes claves dentro de este Starter Tier: no es un proyecto en el que el propietario pueda administrar IAM.
 
-1. Crea una cuenta de servicio dedicada a Zoovio PET Runtime, distinta de la cuenta personal y distinta de la identidad federada de GitHub Actions.
-2. Concede el rol `roles/datastore.user` en el proyecto para las operaciones de lectura/escritura Firestore. Google documenta este rol para aplicaciones y cuentas de servicio.
-3. Concede `roles/storage.objectUser` en el bucket `quantum-house-43rp2.firebasestorage.app` para crear, leer, actualizar y eliminar objetos de almacenamiento. No concedas `Storage Admin` ni `Editor` al proyecto.
-4. Genera una clave JSON únicamente si el entorno de ejecución de Render no puede usar una federación directa compatible. Guarda el archivo localmente en un lugar seguro; no lo pegues en el repositorio, en un issue, en logs o en el chat.
+Referencias:
+- https://firebase.google.com/docs/ai-assistance/ai-studio-integration
+- https://docs.cloud.google.com/docs/starter-tier/
 
-La identidad del backend no necesita permisos de administración de IAM, despliegue de reglas ni administración del proyecto.
+## Arquitectura objetivo compatible con Spark y sin facturación
 
-## 2. Cargar la credencial como Secret File en Render
+Para conservar el objetivo de no activar facturación:
 
-En Render Dashboard:
+- **Firebase Authentication:** correo/contraseña y Google Sign-In. Microsoft se puede habilitar en un proyecto estándar si se configura el proveedor OAuth externo.
+- **Cloud Firestore:** proyecto estándar propiedad del titular, plan Spark, con cuotas y reglas de seguridad. Crear y controlar las reglas con CI.
+- **Archivos clínicos y adjuntos:** Cloudflare R2 en clase Standard, con límites de uso y monitoreo. Cloud Storage for Firebase ya requiere Blaze incluso para sus buckets predeterminados; no se debe intentar usarlo en Spark.
+- **Autenticación SMS:** mantenerla deshabilitada mientras el proyecto siga en Spark, porque Phone Auth requiere facturación/Blaze. No mostrar un método de acceso que no pueda completarse.
+- **Backend Render:** mantener plan Free. El servicio recibe acceso Firestore mediante una identidad de servicio del nuevo proyecto estándar, y acceso a R2 mediante credenciales S3 restringidas al bucket.
+- **Reglas:** los usuarios del navegador siguen sujetos a Firestore Security Rules. La credencial Admin del servidor no sustituye validación de ID tokens, control RBAC/ABAC ni autorización por propietario/clínica/tienda.
 
-1. Abre el servicio `zoovio-pet` (plan Free).
-2. Ve a **Environment → Secret Files** y agrega un archivo, por ejemplo:
+Cloudflare publica un nivel gratuito de R2 con 10 GB-mes de almacenamiento Standard, 1 millón de operaciones clase A y 10 millones clase B por mes, con egreso gratuito. El uso que exceda esos límites puede generar cargos; el lanzamiento debe aplicar cuotas de archivos, límites por usuario y alertas.
+
+## 1. Crear un proyecto estándar propiedad del titular
+
+En Firebase Console:
+
+1. Crea un proyecto nuevo de propiedad del usuario. No reutilices `quantum-house-43rp2` como destino de producción mientras siga siendo Starter Tier.
+2. No vincules una cuenta de Cloud Billing. Mantén el plan Spark.
+3. Registra la aplicación web de Zoovio PET y guarda la configuración Firebase pública actualizada.
+4. Habilita Email/Password y Google Sign-In. Configura dominios autorizados, URL de soporte y OAuth. No habilites Phone/SMS en Spark.
+5. Crea la base Firestore con el ID que se acuerde para Zoovio PET y en la región seleccionada para producción. Evita que la nueva base dependa del grupo de cuota compartida del proyecto Starter Tier.
+6. Aplica las reglas Firestore probadas desde este repositorio.
+
+No cambies el proyecto de producción ni migres datos hasta que exista un respaldo verificable y un plan de migración de Auth, Firestore y referencias de archivos.
+
+## 2. Cuenta de servicio de Runtime del proyecto estándar
+
+Solo después de crear el proyecto estándar:
+
+1. Crea una cuenta de servicio dedicada a Zoovio PET Runtime, separada de la identidad de GitHub Actions.
+2. Concede `roles/datastore.user` en el proyecto para lectura/escritura Firestore. No asignes Owner ni Editor.
+3. Si el código de servidor utiliza `verifyIdToken(token, true)` (comprobación de revocación por Admin SDK), concede también el rol mínimo de Firebase Authentication Viewer que exige esa operación. El modo `rest` actual verifica revocación a través de la API autenticada de Firebase y evita requerir ese permiso Admin adicional.
+4. Genera una clave de servicio solo cuando no exista una alternativa federada admitida por Render. Guárdala de forma segura fuera de Git.
+5. En Render Dashboard → servicio `zoovio-pet` → **Environment → Secret Files**, carga el archivo, por ejemplo:
 
    `/etc/secrets/zoovio-firebase-admin.json`
 
-3. Carga allí el JSON de la cuenta de servicio de Runtime. No lo crees como variable de texto multilínea ni como archivo versionado en Git.
-4. En **Environment → Environment Variables**, define:
+6. En las variables de Render establece:
 
    | Variable | Valor |
    |---|---|
    | `GOOGLE_APPLICATION_CREDENTIALS` | `/etc/secrets/zoovio-firebase-admin.json` |
-   | `FIREBASE_PROJECT_ID` | `quantum-house-43rp2` |
-   | `FIRESTORE_DATABASE_ID` | `ai-studio-d9fde5aa-286d-4c98-a54a-01c4bbbef94d` |
-   | `FIREBASE_STORAGE_BUCKET` | `quantum-house-43rp2.firebasestorage.app` |
+   | `FIREBASE_PROJECT_ID` | ID del nuevo proyecto estándar |
+   | `FIRESTORE_DATABASE_ID` | ID de la base Firestore nueva |
+   | `FIREBASE_STORAGE_BUCKET` | No usar Firebase Storage en Spark; retirar la dependencia al completar R2 |
 
-5. Guarda los cambios y espera el redeploy. Mantén el servicio en el plan Free; esta guía no requiere cambiar de plan ni habilitar facturación.
+No pegues la clave en el chat, no la incluyas en archivos versionados y no la imprimas en logs.
 
-El código de `src/lib/firebaseAdmin.ts` comprueba que la ruta indicada exista y utiliza Application Default Credentials a través de Google Auth.
+## 3. Cloudflare R2 para archivos privados
 
-## 3. Configurar Google Maps por separado
+1. Crea un bucket privado de R2 en clase Standard.
+2. Crea credenciales S3 con permiso únicamente sobre ese bucket y con operaciones necesarias para crear, leer, listar cuando sea imprescindible, sobrescribir y borrar objetos.
+3. Configura CORS para los dominios oficiales, pero no habilites acceso público al bucket.
+4. En Render guarda las credenciales como variables cifradas: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y el endpoint S3 del account.
+5. Las descargas clínicas deben pasar por endpoints autorizados del backend o URL firmadas de corta duración. Nunca persistir URLs públicas ni dar acceso anónimo a expedientes.
+6. Mantén nombres de objeto no adivinables, metadatos mínimos, verificación MIME/tamaño, aislamiento por mascota/propietario/clínica, auditoría y eliminación controlada.
+7. Impón cuotas y límites para permanecer dentro de la asignación gratuita; activa alertas y revisa mensualmente el uso de R2.
 
-La geocodificación de clínicas requiere una clave de servidor. Define `GOOGLE_MAPS_SERVER_API_KEY` en las variables cifradas de Render. Habilita únicamente las APIs de Google Maps necesarias para las operaciones que utiliza Zoovio PET y restringe la clave según las capacidades de restricción disponibles para el proyecto.
+La migración de documentos existentes debe conservar IDs y checksums, verificar que cada archivo se puede recuperar, actualizar referencias y conservar una ruta de rollback antes de retirar el proveedor anterior.
 
-La clave del navegador es distinta. `VITE_GOOGLE_MAPS_API_KEY` se incorpora durante el build del frontend y debe restringirse por HTTP referrer a los dominios oficiales. No reutilices la clave de servidor en el navegador. Para builds de Vercel, define esa variable en el entorno de Vercel correspondiente si el frontend se compila allí.
+## 4. Identidad federada de GitHub para publicar reglas
 
-## 4. Verificación posterior al despliegue
+El workflow `.github/workflows/firebase-rules-deploy.yml` debe apuntar al ID del nuevo proyecto estándar. En Google Cloud crea Workload Identity Pool/Provider para GitHub Actions, restringido al repositorio `JerlinMusic/Zoovio-Pet` y a `refs/heads/main`. Concede a la cuenta de servicio de CI:
 
-No consideres listo el backend hasta comprobar:
+- `roles/firebaserules.admin` para publicar reglas Firebase.
+- `roles/iam.workloadIdentityUser` en la cuenta de servicio para permitir la suplantación del principal federado.
 
-- En el inicio de Render, desaparece el mensaje `market/store: unavailable` por credenciales Admin ausentes.
-- `GET /api/health` responde correctamente.
-- Las rutas autorizadas de Zoovio Market pueden consultar categorías/productos y persistir cambios de prueba sin datos reales.
-- Una carga clínica de prueba puede subirse, leerse y eliminarse en Storage usando una cuenta clínica sintética y reglas de prueba.
-- `/api/maps/geocode-clinics` deja de responder 503 por ausencia de configuración, y la geocodificación devuelve una respuesta válida para una dirección de prueba no sensible.
-- No aparecen claves, tokens ni contenido de archivos secretos en logs.
+Guarda en GitHub Actions los secretos `GCP_WIF_PROVIDER` y `GCP_SERVICE_ACCOUNT`. No uses claves JSON de larga duración en GitHub.
 
-Realiza las comprobaciones de escritura con cuentas sintéticas y registros claramente marcados como prueba. Elimina esos registros al terminar.
+## 5. Validación antes del corte
 
-## 5. Cierre de seguridad
+Antes de mover usuarios reales:
 
-- No concedas Owner, Editor, Firebase Admin o Storage Admin a la cuenta de servicio Runtime.
-- No subas una clave JSON al repositorio ni la insertes en `.env`, `render.yaml`, `vercel.json` o el historial de Git.
-- Rota inmediatamente la clave si se expone accidentalmente.
-- Comprueba que los permisos Firestore y Storage en cliente sigan siendo los definidos por `firestore.rules` y `storage.rules`; una credencial Admin no sustituye esas reglas para los usuarios del frontend.
+- Respaldo exportable de Firestore y plan de restauración verificado.
+- Inventario y plan de migración de usuarios Firebase Auth; conservar UIDs cuando sea posible.
+- Inventario de todas las referencias a objetos de Storage y migración a R2 con checksum.
+- Pruebas de Rules, RBAC/ABAC y aislamiento con cuentas sintéticas.
+- Pruebas de carga/descarga R2 para owner, vet aprobado, vet pendiente y tienda.
+- Pruebas de autenticación reales de email/password y Google; no mostrar SMS mientras Spark esté activo.
+- Despliegue de reglas correcto, backend Render sano, Market persistente y sin errores de credenciales.
+- Prueba de recuperación/rollback antes de abrir la inscripción pública.
+
+**No se debe habilitar el registro real en producción, cambiar el proyecto activo ni retirar el Starter Tier hasta que los pasos de migración, datos, archivos y autenticación hayan pasado.**
+
