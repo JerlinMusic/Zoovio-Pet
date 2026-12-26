@@ -590,28 +590,52 @@ test('public owner registration requires verified email and explicit privacy con
   }
 });
 
-test('public store registration creates an isolated store workspace without an invitation code', async ({ context, page }) => {
+test('public store signup preserves the selected store role through email verification', async ({ context, page, request }) => {
   await isolate(context);
   const suffix = randomUUID().slice(0, 8);
   const email = `store-public-${suffix}@example.test`;
-  const password = 'ZoovioMobile!2026';
   const admin = initializeApp({ projectId }, `store-public-${suffix}`);
   try {
-    const storeUser = await getAuth(admin).createUser({
-      email,
-      password,
-      emailVerified: true,
-      displayName: 'Tienda pública de prueba',
-    });
     const db = getFirestore(admin, nominalDatabaseId);
-
     await page.goto('/');
-    await page.locator('#gateEmailInput').fill(email);
-    await page.locator('#gatePasswordInput').fill(password);
-    await page.locator('#gateSubmitLoginBtn').click();
+    await page.locator('#gateCreateAccountBtn').click();
+    await page.getByRole('radio', { name: /Tienda.*Socio Market/ }).click();
+    await page.locator('#regOwnerName').fill('Tienda pública de prueba');
+    await page.locator('#regOwnerEmail').fill(email);
+    await page.locator('#regOwnerPwd').fill('ZoovioMobile!2026');
+    await page.locator('#regOwnerPwdConfirm').fill('ZoovioMobile!2026');
 
+    const register = page.getByRole('button', { name: 'Registrarme con correo' });
+    await expect(register).toBeDisabled();
+    await page.getByRole('checkbox').check();
+    await expect(register).toBeEnabled();
+    await expect(page.locator('#regPilotInviteCode')).toHaveCount(0);
+    await register.click();
+    await expect(page.locator('#verifyEmailTitle')).toBeVisible();
+
+    const storeUser = await getAuth(admin).getUserByEmail(email);
+    expect(storeUser.emailVerified).toBe(false);
+    const profileRef = db.collection('users').doc(storeUser.uid);
+    expect((await profileRef.get()).exists).toBe(false);
+
+    let code = '';
+    await expect.poll(async () => {
+      const response = await request.get(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/oobCodes`);
+      const { oobCodes } = await response.json();
+      code = oobCodes.find((item: { email: string; requestType: string }) =>
+        item.email === email && item.requestType === 'VERIFY_EMAIL')?.oobCode || '';
+      return Boolean(code);
+    }).toBe(true);
+
+    const verification = await request.post(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local-emulator-key',
+      { data: { oobCode: code } },
+    );
+    expect(verification.ok()).toBe(true);
+
+    await page.getByRole('button', { name: 'Ya verifiqué mi correo', exact: true }).click();
     await expect(page.locator('#publicRegistrationTitle')).toBeVisible();
-    await page.locator('#publicProfileRole').selectOption('store');
+    await expect(page.locator('#publicProfileRole')).toHaveValue('store');
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Crear mi perfil' }).click();
 
@@ -619,7 +643,7 @@ test('public store registration creates an isolated store workspace without an i
     await expect(navigation).toBeVisible();
     await expect(navigation.getByRole('tab', { name: 'Perfil de la tienda', exact: true })).toBeVisible();
 
-    const profile = await db.collection('users').doc(storeUser.uid).get();
+    const profile = await profileRef.get();
     expect(profile.get('accountType')).toBe('store');
     expect(profile.get('preferredPortal')).toBe('store');
     expect(profile.get('privacyPolicyAccepted')).toBe(true);
