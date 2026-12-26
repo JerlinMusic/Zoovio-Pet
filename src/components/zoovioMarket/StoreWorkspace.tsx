@@ -429,26 +429,24 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({ userUid, userLab
                   <span>{group.label}</span>
                   <ChevronRight size={16} aria-hidden="true" className={expanded ? 'is-expanded' : ''} />
                 </button>
-                {expanded ? (
-                  <div className="zml-workspace-nav-items" id={panelId} role="tablist" aria-label={group.label}>
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={tab === item.id}
-                          className={`zml-workspace-nav-item ${tab === item.id ? 'is-active' : ''}`}
-                          onClick={() => setTab(item.id as StoreWorkspaceTab)}
-                        >
-                          <Icon size={17} aria-hidden="true" />
-                          <span>{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
+                <div className="zml-workspace-nav-items" id={panelId} role="tablist" aria-label={group.label} hidden={!expanded}>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === item.id}
+                        className={`zml-workspace-nav-item ${tab === item.id ? 'is-active' : ''}`}
+                        onClick={() => setTab(item.id as StoreWorkspaceTab)}
+                      >
+                        <Icon size={17} aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </section>
             );
           })}
