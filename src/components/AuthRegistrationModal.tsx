@@ -446,6 +446,11 @@ export function AuthRegistrationModal({
         return;
       }
       const cred = outcome.credential;
+      if (view === 'register' && cred.user.email) {
+        // Bind the intended profile to the identity actually returned by OAuth,
+        // including when the sign-up form did not ask the user to type an email.
+        rememberPublicRegistrationRole(cred.user.email, targetRole);
+      }
       const verifiedIdentity = isVerifiedAuthUser(cred.user);
       if (view === 'register' && !verifiedIdentity) {
         if (!cred.user.email) {
@@ -735,6 +740,7 @@ export function AuthRegistrationModal({
       setErrorMsg(vetEmailCheck.error || 'Ingresa el correo electrónico empresarial válido.');
       return;
     }
+    rememberPublicRegistrationRole(emailToUse, 'vet');
     if (vetAddress.trim().length < 3 || vetCity.trim().length < 2 || vetBusinessPhone.trim().length < 5) {
       setErrorMsg('Completa dirección, ciudad y teléfono del establecimiento.');
       return;
@@ -752,7 +758,6 @@ export function AuthRegistrationModal({
         return;
       }
 
-      rememberPublicRegistrationRole(emailToUse, 'vet');
       setLoadingAction('vet_stage1_create');
       try {
         const cred = await createUserWithEmailAndPassword(auth, emailToUse, vetPassword);
