@@ -118,7 +118,8 @@ dialog.pp-dialog { box-shadow: var(--zds-shadow-float); }
 }
 
 
-/* Auth landing: keep explanatory copy inside its cards on narrow screens. */
+/* Auth landing: ensure every explanatory card owns its content at every viewport.
+   Use an explicit icon/text grid so flex sizing cannot push copy beyond the card. */
 .auth-gate-layout,
 .auth-gate-layout > *,
 .auth-gate-intro,
@@ -129,21 +130,55 @@ dialog.pp-dialog { box-shadow: var(--zds-shadow-float); }
   max-width: 100%;
   box-sizing: border-box;
 }
+.auth-gate-pillars {
+  width: 100%;
+}
+.auth-gate-pillars li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+}
 .auth-gate-pillars li > svg {
-  flex: 0 0 auto;
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.auth-gate-pillars li > div {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 .auth-gate-pillars li strong,
 .auth-gate-pillars li span {
+  display: block;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
   word-break: normal;
+  hyphens: auto;
 }
 @media (max-width: 900px) {
   .auth-gate-pillars li {
-    align-items: flex-start;
+    align-items: start;
   }
-  .auth-gate-pillars li > div {
-    flex: 1 1 0;
+}
+@media (max-width: 640px) {
+  .auth-gate-pillars li {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .auth-gate-pillars li strong {
+    line-height: 1.35;
+  }
+  .auth-gate-pillars li span {
+    line-height: 1.5;
   }
 }
 
