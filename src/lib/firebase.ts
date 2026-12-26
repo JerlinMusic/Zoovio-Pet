@@ -147,14 +147,14 @@ export const PRIVACY_POLICY_VERSION = '1.0-2026-12-26';
 
 /**
  * Auth providers exposed in Zoovio Pet login and registration flows.
- * Microsoft OAuth and Phone (SMS) must also be toggled ON inside Firebase Console -> Authentication.
+ * Only configured, cost-compatible providers are exposed. Phone/SMS stays disabled on Spark.
  */
 export const ENABLED_AUTH_PROVIDERS = {
   emailPassword: true,
   google: true,
   facebook: false,
   microsoft: true,
-  phoneSms: true,
+  phoneSms: false,
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
