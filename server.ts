@@ -39,7 +39,9 @@ import {
   detectMarketSupportTopic,
   serializeOwnerMarketSupport,
 } from './src/market/petbotOrders.ts';
-import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID } from './src/lib/firebaseAdmin.ts';
+import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, getAdminAuth, hasAdminCredentials } from './src/lib/firebaseAdmin.ts';
+import { createTransactionalEmailService, readTransactionalEmailConfig } from './src/lib/transactionalEmail.ts';
+import { createTransactionalEmailRouter } from './src/lib/transactionalEmailRouter.ts';
 import {
   requireVerifiedFirebaseBearerToken,
   requireVerifiedFirebaseSession,
@@ -849,6 +851,32 @@ async function startServer() {
       isAllowedApiOrigin,
       checkRateLimit,
       sanitizeText,
+    })
+  );
+  // Correo transaccional propio: apagado por defecto; con mode:"native" el
+  // cliente usa Firebase Auth nativo y la autenticación no se interrumpe.
+  app.use(
+    '/api/auth-email',
+    createTransactionalEmailRouter({
+      service: createTransactionalEmailService({
+        config: readTransactionalEmailConfig(),
+        hasAdminCredentials,
+        links: () => getAdminAuth(),
+        log: (event, fields) => console.info(JSON.stringify({ event, ...fields })),
+      }),
+      verifyIdToken: async authorization => {
+        const match = /^Bearer\s+([^\s]+)$/i.exec((authorization || '').trim());
+        if (!match) throw new Error('MISSING_AUTH_HEADER');
+        const decoded = await getAdminAuth().verifyIdToken(match[1]);
+        return {
+          uid: decoded.uid,
+          email: decoded.email,
+          name: decoded.name,
+          emailVerified: decoded.email_verified === true,
+          admin: decoded.admin === true,
+        };
+      },
+      checkRateLimit,
     })
   );
   app.use(express.json({ limit: '4mb' }));
