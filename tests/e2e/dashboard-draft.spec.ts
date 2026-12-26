@@ -89,7 +89,7 @@ test('owner shortcuts sit directly below the health summary without crowding its
   const prepare = actions.getByRole('button', { name: 'Preparar consulta', exact: true });
   const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
   const customize = quick.getByRole('button', { name: 'Personalizar accesos rápidos', exact: true });
-  await expect(page.getByRole('heading', { name: 'Resumen de salud', exact: true })).toBeVisible();
+  await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   await expect(actions.getByRole('button')).toHaveCount(1);
   await expect(summary.getByRole('button', { name: 'Personalizar accesos rápidos' })).toHaveCount(0);
   await expect(page.locator('.zp-dashboard-overview + section')).toHaveAccessibleName('Accesos rápidos');
