@@ -10,8 +10,6 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   RecaptchaVerifier,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,
@@ -183,6 +181,8 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/wrong-password':
     case 'auth/invalid-credential':
       return 'Correo o contraseña incorrectos. Verifica tus datos o usa «¿Olvidaste tu contraseña?».';
+    case 'auth/zoovio-email-service-unavailable':
+      return 'El servicio de correo de Zoovio PET no está configurado o no está disponible. Intenta más tarde.';
     case 'auth/too-many-requests':
       return 'Demasiados intentos en poco tiempo. Espera unos minutos antes de volver a intentarlo.';
     case 'auth/popup-closed-by-user':
@@ -331,6 +331,29 @@ export async function signInWithProviderSafe(
     }
     throw err;
   }
+}
+
+async function requestZoovioAuthEmail(path: string, payload: Record<string, string>, token?: string): Promise<void> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) {
+    const error = new Error(data.error || 'No se pudo enviar el correo de Zoovio PET.') as Error & { code?: string };
+    error.code = response.status === 429 ? 'auth/too-many-requests' : 'auth/zoovio-email-service-unavailable';
+    throw error;
+  }
+}
+
+export async function sendEmailVerification(user: User): Promise<void> {
+  if (!user.email) throw new Error('La cuenta no tiene un correo electrónico asociado.');
+  await requestZoovioAuthEmail('/api/auth/email/verification', {}, await user.getIdToken());
+}
+
+export async function sendPasswordResetEmail(_auth: ReturnType<typeof getAuth>, email: string): Promise<void> {
+  await requestZoovioAuthEmail('/api/auth/email/password-reset', { email: email.trim() });
 }
 
 export {

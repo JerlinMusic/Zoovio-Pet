@@ -853,6 +853,117 @@ async function startServer() {
   );
   app.use(express.json({ limit: '4mb' }));
 
+  // Zoovio-owned transactional Firebase Auth email delivery.
+  app.post('/api/auth/email/verification', async (req, res) => {
+    const clientIp = (trustProxyHops ? req.ip : req.socket.remoteAddress) || 'unknown';
+    const match = /^Bearer\s+([^\s]+)$/i.exec(String(req.headers.authorization || '').trim());
+    if (!match) {
+      res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Inicia sesión para solicitar la verificación.' });
+      return;
+    }
+    let decoded;
+    try {
+      decoded = await getAdminAuth().verifyIdToken(match[1], true);
+    } catch {
+      res.status(401).json({ code: 'INVALID_SESSION', error: 'La sesión expiró. Inicia sesión nuevamente.' });
+      return;
+    }
+    if (!decoded.email || decoded.email_verified === true) {
+      res.status(409).json({ code: 'EMAIL_ALREADY_VERIFIED', error: 'La cuenta ya está verificada o no tiene correo asociado.' });
+      return;
+    }
+    if (!checkRateLimit('auth-email-verification:uid:' + decoded.uid, 3, 15 * 60_000) ||
+        !checkRateLimit('auth-email-verification:ip:' + clientIp, 12, 15 * 60_000)) {
+      res.status(429).json({ code: 'AUTH_EMAIL_RATE_LIMITED', error: 'Has solicitado demasiados correos. Espera unos minutos.' });
+      return;
+    }
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.AUTH_EMAIL_FROM?.trim();
+    const appUrl = process.env.APP_URL?.trim();
+    if (!apiKey || !from || !appUrl) {
+      res.status(503).json({ code: 'AUTH_EMAIL_NOT_CONFIGURED', error: 'El servicio de correo de Zoovio PET aún no está configurado.' });
+      return;
+    }
+    try {
+      const adminAuth = getAdminAuth();
+      const account = await adminAuth.getUser(decoded.uid);
+      if (account.disabled || account.emailVerified || !account.email ||
+          account.email.toLowerCase() !== decoded.email.toLowerCase()) {
+        res.status(409).json({ code: 'EMAIL_STATE_CHANGED', error: 'El estado de la cuenta cambió. Actualiza la sesión e inténtalo de nuevo.' });
+        return;
+      }
+      const continueUrl = new URL(appUrl);
+      if (process.env.NODE_ENV === 'production' && continueUrl.protocol !== 'https:') {
+        throw new Error('AUTH_EMAIL_APP_URL_MUST_USE_HTTPS');
+      }
+      continueUrl.searchParams.set('zoovio_auth_action', 'verified');
+      const actionLink = await adminAuth.generateEmailVerificationLink(account.email, {
+        url: continueUrl.toString(),
+        handleCodeInApp: false,
+      });
+      const message = buildZoovioAuthEmail('verification', account.email, actionLink);
+      await sendZoovioAuthEmail({ apiKey, from, to: account.email, message });
+      res.json({ ok: true });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'AUTH_EMAIL_DELIVERY_FAILED';
+      console.warn(JSON.stringify({ event: 'auth_email_delivery_failed', flow: 'verification', code: /^[A-Z0-9_]{3,80}$/.test(code) ? code : 'AUTH_EMAIL_DELIVERY_FAILED' }));
+      res.status(502).json({ code: 'AUTH_EMAIL_DELIVERY_FAILED', error: 'No pudimos enviar el correo de verificación. Intenta nuevamente más tarde.' });
+    }
+  });
+
+  app.post('/api/auth/email/password-reset', async (req, res) => {
+    const clientIp = (trustProxyHops ? req.ip : req.socket.remoteAddress) || 'unknown';
+    if (!checkRateLimit('auth-password-reset:ip:' + clientIp, 8, 15 * 60_000)) {
+      res.status(429).json({ code: 'AUTH_EMAIL_RATE_LIMITED', error: 'Has solicitado demasiados correos. Espera unos minutos.' });
+      return;
+    }
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ code: 'INVALID_EMAIL', error: 'Ingresa un correo electrónico válido.' });
+      return;
+    }
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.AUTH_EMAIL_FROM?.trim();
+    const appUrl = process.env.APP_URL?.trim();
+    if (!apiKey || !from || !appUrl) {
+      res.status(503).json({ code: 'AUTH_EMAIL_NOT_CONFIGURED', error: 'El servicio de correo de Zoovio PET aún no está configurado.' });
+      return;
+    }
+    try {
+      const adminAuth = getAdminAuth();
+      let account;
+      try {
+        account = await adminAuth.getUserByEmail(email);
+      } catch (error) {
+        if ((error as { code?: string })?.code === 'auth/user-not-found') {
+          res.json({ ok: true });
+          return;
+        }
+        throw error;
+      }
+      if (!account.disabled && account.providerData.some(provider => provider.providerId === 'password')) {
+        const continueUrl = new URL(appUrl);
+        if (process.env.NODE_ENV === 'production' && continueUrl.protocol !== 'https:') {
+          throw new Error('AUTH_EMAIL_APP_URL_MUST_USE_HTTPS');
+        }
+        continueUrl.searchParams.set('zoovio_auth_action', 'password-reset');
+        const actionLink = await adminAuth.generatePasswordResetLink(account.email || email, {
+          url: continueUrl.toString(),
+          handleCodeInApp: false,
+        });
+        const message = buildZoovioAuthEmail('password-reset', account.email || email, actionLink);
+        await sendZoovioAuthEmail({ apiKey, from, to: account.email || email, message });
+      }
+      // Identical response for existing, missing, disabled and non-password accounts.
+      res.json({ ok: true });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'AUTH_EMAIL_DELIVERY_FAILED';
+      console.warn(JSON.stringify({ event: 'auth_email_delivery_failed', flow: 'password_reset', code: /^[A-Z0-9_]{3,80}$/.test(code) ? code : 'AUTH_EMAIL_DELIVERY_FAILED' }));
+      res.status(502).json({ code: 'AUTH_EMAIL_DELIVERY_FAILED', error: 'No pudimos procesar la solicitud. Intenta nuevamente más tarde.' });
+    }
+  });
+
+
   const getAiElapsedMs = (res: express.Response) =>
     typeof res.locals.aiCoreStartMs === 'number'
       ? Math.max(0, Date.now() - res.locals.aiCoreStartMs)

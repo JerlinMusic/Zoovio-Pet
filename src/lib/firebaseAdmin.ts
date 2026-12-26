@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -17,6 +17,7 @@ export const ADMIN_STORAGE_BUCKET =
 export function hasAdminCredentials(): boolean {
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd && process.env.FIRESTORE_EMULATOR_HOST) return true;
+  if (process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON?.trim()) return true;
   const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
   if (credentialsPath && fs.existsSync(credentialsPath)) return true;
   if (typeof process.env.FIREBASE_CONFIG === 'string' && process.env.FIREBASE_CONFIG.trim()) return true;
@@ -34,9 +35,24 @@ export function getAdminApp(): App {
     }
     return getApp();
   }
+  const rawServiceAccount = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON?.trim();
+  let credential;
+  if (rawServiceAccount) {
+    try {
+      const serviceAccount = JSON.parse(rawServiceAccount) as { project_id?: unknown; client_email?: unknown; private_key?: unknown };
+      if (typeof serviceAccount.client_email !== 'string' || typeof serviceAccount.private_key !== 'string' ||
+          (serviceAccount.project_id && serviceAccount.project_id !== ADMIN_FIREBASE_PROJECT_ID)) {
+        throw new Error('INVALID_FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON');
+      }
+      credential = cert(serviceAccount);
+    } catch {
+      throw new Error('INVALID_FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON');
+    }
+  }
   return initializeApp({
     projectId: ADMIN_FIREBASE_PROJECT_ID,
     storageBucket: ADMIN_STORAGE_BUCKET,
+    ...(credential ? { credential } : {}),
   });
 }
 

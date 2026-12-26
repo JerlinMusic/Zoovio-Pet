@@ -23,6 +23,12 @@ services:
         sync: false
       - key: GOOGLE_APPLICATION_CREDENTIALS
         sync: false
+      - key: FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: AUTH_EMAIL_FROM
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GOOGLE_MAPS_SERVER_API_KEY
