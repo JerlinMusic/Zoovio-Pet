@@ -189,8 +189,8 @@ dialog.pp-dialog { box-shadow: var(--zds-shadow-float); }
   right: 0 !important;
   width: 100% !important;
   height: var(--zsearch-visible-height, 100dvh) !important;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+  padding: max(16px, env(safe-area-inset-top)) 16px
+    max(16px, env(safe-area-inset-bottom)) 16px !important;
   box-sizing: border-box;
 }
 .znative-search-backdrop > .znative-search-sheet {
@@ -204,8 +204,8 @@ dialog.pp-dialog { box-shadow: var(--zds-shadow-float); }
   .znative-search-backdrop {
     align-items: center !important;
     justify-content: center !important;
-    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+    padding: max(12px, env(safe-area-inset-top)) 12px
+      max(12px, env(safe-area-inset-bottom)) 12px !important;
   }
   .znative-search-backdrop > .znative-search-sheet {
     width: 100% !important;
