@@ -116,3 +116,33 @@ dialog.pp-dialog { box-shadow: var(--zds-shadow-float); }
   html { scroll-behavior: auto; }
   *,*::before,*::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* Auth landing: keep explanatory copy inside its cards on narrow screens. */
+.auth-gate-layout,
+.auth-gate-layout > *,
+.auth-gate-intro,
+.auth-gate-pillars,
+.auth-gate-pillars li,
+.auth-gate-pillars li > div {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.auth-gate-pillars li > svg {
+  flex: 0 0 auto;
+}
+.auth-gate-pillars li strong,
+.auth-gate-pillars li span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+@media (max-width: 900px) {
+  .auth-gate-pillars li {
+    align-items: flex-start;
+  }
+  .auth-gate-pillars li > div {
+    flex: 1 1 0;
+  }
+}
