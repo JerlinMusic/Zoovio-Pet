@@ -4,6 +4,7 @@ import type {
   MarketBrandRecord,
   MarketCartQuote,
   MarketCartRecord,
+  InvoiceDto,
   MarketCategoryRecord,
   MarketInventoryRecord,
   MarketOrderRecord,
@@ -790,4 +791,86 @@ export async function fetchAdminMarketStats(getIdToken: MarketApiOptions['getIdT
     await fetch('/api/market/admin/stats', { headers: await authHeaders(getIdToken, false) })
   );
   return data.stats;
+}
+
+export interface InvoiceListResult {
+  invoices: InvoiceDto[];
+  summary: { count: number; issuedCop: number; paidCop: number; annulledCop: number; pendingCop: number };
+  legalNotice: string;
+}
+
+async function invoiceList(path: string, getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  const query = month ? `?month=${encodeURIComponent(month)}` : '';
+  return parseJson<InvoiceListResult>(await fetch(`${path}${query}`, { headers: await authHeaders(getIdToken, false) }));
+}
+
+export function fetchMyInvoices(getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  return invoiceList('/api/market/invoices', getIdToken, month);
+}
+
+export function fetchProviderInvoices(getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  return invoiceList('/api/market/provider/invoices', getIdToken, month);
+}
+
+export function fetchClinicInvoices(getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  return invoiceList('/api/market/clinic/invoices', getIdToken, month);
+}
+
+export async function issueStoreInvoice(
+  getIdToken: MarketApiOptions['getIdToken'],
+  suborderId: string,
+  buyerName = ''
+): Promise<InvoiceDto> {
+  const data = await parseJson<{ invoice: InvoiceDto }>(
+    await fetch('/api/market/provider/invoices', {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ suborderId, buyerName }),
+    })
+  );
+  return data.invoice;
+}
+
+export async function issueClinicInvoice(
+  getIdToken: MarketApiOptions['getIdToken'],
+  appointmentId: string,
+  concepts: { description: string; quantity: number; unitPriceCop: number }[]
+): Promise<InvoiceDto> {
+  const data = await parseJson<{ invoice: InvoiceDto }>(
+    await fetch('/api/market/clinic/invoices', {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ appointmentId, concepts }),
+    })
+  );
+  return data.invoice;
+}
+
+export async function annulInvoice(
+  getIdToken: MarketApiOptions['getIdToken'],
+  invoiceId: string,
+  reason: string
+): Promise<InvoiceDto> {
+  const data = await parseJson<{ invoice: InvoiceDto }>(
+    await fetch(`/api/market/invoices/${encodeURIComponent(invoiceId)}/annul`, {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({ reason }),
+    })
+  );
+  return data.invoice;
+}
+
+export async function markInvoicePaid(
+  getIdToken: MarketApiOptions['getIdToken'],
+  invoiceId: string
+): Promise<InvoiceDto> {
+  const data = await parseJson<{ invoice: InvoiceDto }>(
+    await fetch(`/api/market/invoices/${encodeURIComponent(invoiceId)}/mark-paid`, {
+      method: 'POST',
+      headers: await authHeaders(getIdToken),
+      body: JSON.stringify({}),
+    })
+  );
+  return data.invoice;
 }

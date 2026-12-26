@@ -294,6 +294,7 @@ export type ZoovioVetSectionId =
   | 'mensajes'
   | 'seguimientos'
   | 'equipo_sedes'
+  | 'facturas'
   | 'reportes_auditoria';
 
 export interface ZoovioVetNavSectionMeta {
@@ -466,6 +467,13 @@ export const ZOOVIO_VET_NAV_GROUPS: ZoovioVetNavGroupMeta[] = [
         description: 'Multisede, profesionales, matriz RBAC/ABAC de 9 roles y servicios.',
       },
       {
+        id: 'facturas',
+        groupId: 'gestion_profesional',
+        label: 'Facturas digitales',
+        shortLabel: 'Facturas',
+        description: 'Emite comprobantes de servicios a propietarios y controla estados y totales.',
+      },
+      {
         id: 'reportes_auditoria',
         groupId: 'gestion_profesional',
         label: 'Reportes KPI y auditoría',
@@ -488,6 +496,7 @@ export type ZoovioStoreSectionId =
   | 'catalogo'
   | 'servicios'
   | 'pedidos'
+  | 'facturas'
   | 'logistica'
   | 'ventas'
   | 'market';
@@ -557,6 +566,13 @@ export const ZOOVIO_STORE_NAV_GROUPS: ZoovioStoreNavGroupMeta[] = [
         label: 'Pedidos y despachos',
         shortLabel: 'Pedidos',
         description: 'Seguimiento de subpedidos aislados, transportadora y número de guía.',
+      },
+      {
+        id: 'facturas',
+        groupId: 'operacion',
+        label: 'Facturas digitales',
+        shortLabel: 'Facturas',
+        description: 'Emite comprobantes de pedidos pagados y controla estados y totales.',
       },
       {
         id: 'logistica',

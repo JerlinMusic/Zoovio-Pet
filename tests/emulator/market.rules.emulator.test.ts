@@ -102,6 +102,10 @@ test.beforeEach(async () => {
       parentOrderId: 'ord1',
       status: 'pagado',
     });
+    await setDoc(doc(db, 'invoices', 'invA'), {
+      issuerUid: 'providerA', buyerUid: 'owner1', issuerType: 'tienda',
+      number: 'ZV-2026-000001', totalCop: 97900, status: 'pagada',
+    });
     await setDoc(doc(db, 'market_payments', 'pay1'), {
       buyerUid: 'owner1',
       orderId: 'ord1',
@@ -246,4 +250,18 @@ test('market product images cannot be uploaded directly by clients', async () =>
     })
   );
   await assertFails(getMetadata(ref(testEnv.unauthenticatedContext().storage(), 'marketProducts/providerA/prodA/foto.jpg')));
+});
+
+test('invoices stay isolated between issuer, buyer and third parties', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const providerB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const anon = testEnv.unauthenticatedContext().firestore();
+
+  await assertSucceeds(getDoc(doc(owner, 'invoices', 'invA')));
+  await assertSucceeds(getDoc(doc(providerA, 'invoices', 'invA')));
+  await assertFails(getDoc(doc(providerB, 'invoices', 'invA')));
+  await assertFails(getDoc(doc(anon, 'invoices', 'invA')));
+  await assertFails(setDoc(doc(providerA, 'invoices', 'invA'), { totalCop: 1 }));
+  await assertFails(setDoc(doc(owner, 'invoices', 'invFake'), { issuerUid: 'providerA', buyerUid: 'owner1' }));
 });

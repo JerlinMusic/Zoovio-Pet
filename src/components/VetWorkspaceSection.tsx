@@ -1,4 +1,5 @@
 import { VetPetBotTools } from './zoovioVet/VetPetBotTools';
+import { InvoicesPanel } from './invoices/InvoicesPanel';
 import { queueWorkspaceReveal } from '../lib/workspaceViewport';
 import { createPortal } from 'react-dom';
 import { OwnerFloatingChat } from './OwnerFloatingChat';
@@ -1411,6 +1412,10 @@ export function VetWorkspaceSection({
           </div>
         );
       }
+      case 'facturas':
+        return (
+          <InvoicesPanel variant="clinic" getIdToken={getIdToken} appointments={appointments} />
+        );
       case 'equipo_sedes':
       case 'reportes_auditoria':
         return (
