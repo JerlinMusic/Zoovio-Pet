@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: firebase-firestore-rules-production
@@ -31,19 +32,19 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
       - name: Install Firebase CLI
         run: npm install --global firebase-tools@15.38.0
 
-      - name: Verify Firebase deployment credential
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: |
-          if [ -z "${FIREBASE_TOKEN}" ]; then
-            echo "::error::Missing GitHub Actions secret FIREBASE_TOKEN. Firestore production rules were not changed."
-            exit 1
-          fi
+      - name: Verify Firebase project access
+        run: firebase projects:list --non-interactive
 
       - name: Deploy Firestore rules to the Zoovio PET Firebase project
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: firebase deploy --only firestore:rules --project quantum-house-43rp2 --non-interactive
