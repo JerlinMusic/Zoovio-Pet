@@ -43,8 +43,5 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools@15.38.0
 
-      - name: Verify Firebase project access
-        run: firebase projects:list --non-interactive
-
       - name: Deploy Firestore rules to the Zoovio PET Firebase project
         run: firebase deploy --only firestore:rules --project quantum-house-43rp2 --non-interactive
