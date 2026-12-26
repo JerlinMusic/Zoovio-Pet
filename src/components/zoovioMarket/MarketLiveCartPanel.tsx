@@ -12,6 +12,7 @@ import {
   type MarketOrderBundle,
 } from '../../market/marketApi.ts';
 import type { MarketCartQuote, MarketProductRecord } from '../../market/types.ts';
+import { buildOrderTimeline, orderStatusLabel, shipmentStatusLabel } from '../../lib/orderTracking.ts';
 
 interface MarketLiveCartPanelProps {
   getIdToken?: () => Promise<string | undefined | null>;
@@ -293,16 +294,21 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
           ) : (
             orders.map((bundle) => (
               <article key={bundle.order.id} className="zml-provider-block">
-                <strong>{bundle.order.id}</strong>
-                <p>Estado: {bundle.order.status} · Pago: {bundle.order.paymentStatus || 'sin iniciar'} · Total {formatMarketCop(bundle.order.totalCop)}</p>
-                {bundle.suborders.map((suborder) => (
+                <strong>Pedido {orderStatusLabel(String(bundle.order.status)).toLowerCase()}</strong>
+                <p>Estado: {orderStatusLabel(String(bundle.order.status))} · Total {formatMarketCop(bundle.order.totalCop)}</p>
+                <ol aria-label="Seguimiento de tu pedido">
+                  {buildOrderTimeline(String(bundle.order.status), bundle.shipments.map((s) => String(s.status))).map((step) => (
+                    <li key={step.id} data-state={step.state}>{step.state === 'done' ? '✓ ' : step.state === 'alert' ? '⚠ ' : ''}{step.label}</li>
+                  ))}
+                </ol>
+                {bundle.suborders.map((suborder, index) => (
                   <p key={suborder.id} className="zml-muted">
-                    Subpedido {suborder.providerId}: {suborder.status} · {formatMarketCop(suborder.totalCop)}
+                    Tienda {index + 1}: {orderStatusLabel(String(suborder.status))} · {formatMarketCop(suborder.totalCop)}
                   </p>
                 ))}
-                {bundle.shipments.map((shipment) => (
+                {bundle.shipments.map((shipment, index) => (
                   <p key={shipment.id} className="zml-muted">
-                    Envío {shipment.providerId}: {shipment.status} {shipment.trackingCode ? `· ${shipment.trackingCode}` : ''}
+                    Envío {index + 1}: {shipmentStatusLabel(String(shipment.status))} {shipment.trackingCode ? `· Guía ${shipment.trackingCode}` : ''}
                   </p>
                 ))}
                 {bundle.order.status === 'pendiente_pago' ? (

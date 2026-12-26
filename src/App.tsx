@@ -16584,6 +16584,8 @@ function ZoovioPetApp() {
             canLaunchTour={true}
             canLaunchSetup={true}
             canReportFeedback={true}
+            initialCategory={portalMode === 'vet' ? 'zoovio_vet' : 'zoovio_pet'}
+            contextLabel={portalMode === 'vet' ? 'Ayuda para tu clínica' : 'Ayuda para propietarios'}
             onStartTour={() => {
               setPilotTourStepIndex(0);
               setPilotTourOpen(true);
