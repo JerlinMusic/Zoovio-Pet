@@ -22,5 +22,5 @@ test('every owner and clinic navigation title stays indexed; catalog actions sta
   assert.deepEqual(routes,['tutor:catalogo','clinica:catalogo']);
   assert.ok(!buildVetSearchSections(() => {}).some(item => item.id === 'section:catalogo'));
   assert.equal(groupAuthorizedSearch(ownerIndex,'radiografías').total,0);
-  assert.equal(groupAuthorizedSearch(vetIndex,'mascota perdida').total,0);
+  assert.equal(groupAuthorizedSearch(vetIndex,'mascota perdida').groups[0]?.items[0]?.id,'section:red_extraviadas');
 });

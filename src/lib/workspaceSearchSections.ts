@@ -38,6 +38,7 @@ const VET_ALIASES: Record<ZoovioVetSectionId, string> = {
   consentimientos: 'autorizacion consentimiento informado firma documentos legales',
   mensajes: 'chat bandeja mensajes recibidos no leídos tutor propietario comunicación',
   seguimientos: 'fichas control seguimiento tutor',
+  red_extraviadas: 'mascota perdida extraviada encontrada avistamiento red comunidad zona',
   equipo_sedes: 'personal empleados colaboradores sucursales establecimientos',
   reportes_auditoria: 'informes indicadores metricas auditoria kpi',
 };

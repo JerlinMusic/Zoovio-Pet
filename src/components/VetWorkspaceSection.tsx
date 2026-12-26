@@ -1,4 +1,5 @@
 import { VetPetBotTools } from './zoovioVet/VetPetBotTools';
+import { LostPetNetworkSection } from './zoovioPet/LostPetNetworkSection';
 import { queueWorkspaceReveal } from '../lib/workspaceViewport';
 import { createPortal } from 'react-dom';
 import { OwnerFloatingChat } from './OwnerFloatingChat';
@@ -1411,6 +1412,17 @@ export function VetWorkspaceSection({
           </div>
         );
       }
+      case 'red_extraviadas':
+        return (
+          <LostPetNetworkSection
+            role="vet"
+            userUid={userUid}
+            userName={userName}
+            clinicName={activeClinic?.name || ''}
+            canMarkInClinic={vetApprovalStatus === 'aprobado'}
+            demo={demo}
+          />
+        );
       case 'equipo_sedes':
       case 'reportes_auditoria':
         return (

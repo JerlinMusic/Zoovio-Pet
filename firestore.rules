@@ -1325,6 +1325,125 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // Red de mascotas extraviadas: tarjetas seguras sin UID ni datos clínicos.
+    function isValidLostNetworkCard(data) {
+      return data.keys().hasAll([
+        'kind', 'petName', 'species', 'breed', 'photoUrl', 'physicalTraits',
+        'lostDate', 'lastSeenZone', 'contactPhone', 'rewardNote', 'status',
+        'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'kind', 'petName', 'species', 'breed', 'photoUrl', 'physicalTraits',
+          'lostDate', 'lastSeenZone', 'contactPhone', 'rewardNote', 'status',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.kind == 'extraviada'
+        && isBoundedString(data.petName, 1, 60)
+        && data.species in ['Perro', 'Gato', 'Conejo', 'Otro']
+        && isStrMax(data.breed, 80)
+        && isStrMax(data.photoUrl, 250000)
+        && isStrMax(data.physicalTraits, 260)
+        && isBoundedString(data.lostDate, 4, 20)
+        && isBoundedString(data.lastSeenZone, 2, 140)
+        && isStrMax(data.contactPhone, 40)
+        && isStrMax(data.rewardNote, 160)
+        && data.status == 'activo'
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function lostCardMatchesSource(reportId, data) {
+      let src = getAfter(/databases/$(database)/documents/lostPetReports/$(reportId)).data;
+      return src.ownerId == request.auth.uid
+        && src.status == 'activo'
+        && data.petName == src.petName
+        && data.species == src.species
+        && data.breed == src.breed
+        && data.photoUrl == src.photoUrl
+        && data.physicalTraits == src.physicalTraits
+        && data.lostDate == src.lostDate
+        && data.lastSeenZone == src.lastSeenZone
+        && data.contactPhone == src.contactPhone
+        && data.rewardNote == src.rewardNote;
+    }
+
+    function isValidFoundPetReport(data) {
+      return data.keys().hasAll([
+        'reporterId', 'reporterKind', 'species', 'breed', 'physicalTraits',
+        'zone', 'photoUrl', 'contactPhone', 'notes', 'clinicName', 'inClinic',
+        'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'reporterId', 'reporterKind', 'species', 'breed', 'physicalTraits',
+          'zone', 'photoUrl', 'contactPhone', 'notes', 'clinicName', 'inClinic',
+          'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.reporterId)
+        && data.reporterKind in ['owner', 'vet', 'store']
+        && data.species in ['Perro', 'Gato', 'Conejo', 'Otro']
+        && isStrMax(data.breed, 80)
+        && isBoundedString(data.physicalTraits, 6, 260)
+        && isBoundedString(data.zone, 3, 140)
+        && isStrMax(data.photoUrl, 2000)
+        && isBoundedString(data.contactPhone, 7, 40)
+        && isStrMax(data.notes, 400)
+        && isStrMax(data.clinicName, 120)
+        && data.inClinic is bool
+        && (data.inClinic == false || (data.reporterKind == 'vet' && isApprovedVetApplicant()))
+        && data.status in ['activo', 'resuelto']
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFoundNetworkCard(data) {
+      return data.keys().hasAll([
+        'kind', 'species', 'breed', 'physicalTraits', 'zone', 'photoUrl',
+        'contactPhone', 'notes', 'reporterKind', 'clinicName', 'inClinic',
+        'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'kind', 'species', 'breed', 'physicalTraits', 'zone', 'photoUrl',
+          'contactPhone', 'notes', 'reporterKind', 'clinicName', 'inClinic',
+          'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.kind == 'encontrada'
+        && data.species in ['Perro', 'Gato', 'Conejo', 'Otro']
+        && isStrMax(data.breed, 80)
+        && isBoundedString(data.physicalTraits, 6, 260)
+        && isBoundedString(data.zone, 3, 140)
+        && isStrMax(data.photoUrl, 2000)
+        && isBoundedString(data.contactPhone, 7, 40)
+        && isStrMax(data.notes, 400)
+        && data.reporterKind in ['owner', 'vet', 'store']
+        && isStrMax(data.clinicName, 120)
+        && data.inClinic is bool
+        && data.status == 'activo'
+        && isBoundedString(data.createdAtIso, 10, 40)
+        && isBoundedString(data.updatedAtIso, 10, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function foundCardMatchesSource(foundId, data) {
+      let src = getAfter(/databases/$(database)/documents/foundPetReports/$(foundId)).data;
+      return src.reporterId == request.auth.uid
+        && src.status == 'activo'
+        && data.species == src.species
+        && data.breed == src.breed
+        && data.physicalTraits == src.physicalTraits
+        && data.zone == src.zone
+        && data.photoUrl == src.photoUrl
+        && data.contactPhone == src.contactPhone
+        && data.notes == src.notes
+        && data.reporterKind == src.reporterKind
+        && data.clinicName == src.clinicName
+        && data.inClinic == src.inClinic;
+    }
+
     function isValidOwnerPrivacySettings(data) {
       return data.keys().hasAll([
         'ownerId', 'language', 'unitSystem', 'themePreference',
@@ -3164,6 +3283,77 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/lostPetReports/$(reportId))
           && get(/databases/$(database)/documents/lostPetReports/$(reportId)).data.ownerId == request.auth.uid;
       }
+    }
+
+    // Red de mascotas extraviadas: muro comunitario solo con sesión.
+    // Las tarjetas son proyecciones seguras; el documento crudo sigue privado.
+    match /lostPetNetworkCards/{reportId} {
+      allow get: if isVerifiedUser()
+        && isValidId(reportId)
+        && existing().status == 'activo';
+      allow list: if isVerifiedUser()
+        && existing().status == 'activo';
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && reportId.size() >= 12
+        && isValidLostNetworkCard(incoming())
+        && lostCardMatchesSource(reportId, incoming());
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidLostNetworkCard(incoming())
+        && lostCardMatchesSource(reportId, incoming());
+      // El dueño la retira al cerrar la alerta; admin modera retirándola del muro.
+      allow delete: if isVerifiedUser()
+        && isValidId(reportId)
+        && (isAdmin()
+          || (exists(/databases/$(database)/documents/lostPetReports/$(reportId))
+            && get(/databases/$(database)/documents/lostPetReports/$(reportId)).data.ownerId == request.auth.uid));
+    }
+
+    match /foundPetReports/{foundId} {
+      allow get: if isVerifiedUser()
+        && isValidId(foundId)
+        && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (existing().reporterId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(foundId)
+        && foundId.size() >= 12
+        && isValidFoundPetReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'activo'
+        && okCTs();
+      allow update: if isVerifiedUser()
+        && isValidId(foundId)
+        && isValidFoundPetReport(incoming())
+        && existing().reporterId == request.auth.uid
+        && incoming().reporterId == existing().reporterId
+        && okUTs();
+      allow delete: if isVerifiedUser()
+        && isValidId(foundId)
+        && (existing().reporterId == request.auth.uid || isAdmin());
+    }
+
+    match /foundPetNetworkCards/{foundId} {
+      allow get: if isVerifiedUser()
+        && isValidId(foundId)
+        && existing().status == 'activo';
+      allow list: if isVerifiedUser()
+        && existing().status == 'activo';
+      allow create: if isVerifiedUser()
+        && isValidId(foundId)
+        && foundId.size() >= 12
+        && isValidFoundNetworkCard(incoming())
+        && foundCardMatchesSource(foundId, incoming());
+      allow update: if isVerifiedUser()
+        && isValidId(foundId)
+        && isValidFoundNetworkCard(incoming())
+        && foundCardMatchesSource(foundId, incoming());
+      allow delete: if isVerifiedUser()
+        && isValidId(foundId)
+        && (isAdmin()
+          || (exists(/databases/$(database)/documents/foundPetReports/$(foundId))
+            && get(/databases/$(database)/documents/foundPetReports/$(foundId)).data.reporterId == request.auth.uid));
     }
 
     // ====================

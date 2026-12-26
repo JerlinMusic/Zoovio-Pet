@@ -209,6 +209,7 @@ const CareCalendarNotificationsSection = deferWorkspace<React.ComponentProps<typ
 const LostPetEmergencySection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/LostPetEmergencySection')['LostPetEmergencySection']>>(async () => ({ default: (await import('./components/zoovioPet/LostPetEmergencySection')).LostPetEmergencySection }));
 const DocumentsInsurancePrivacySection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/DocumentsInsurancePrivacySection')['DocumentsInsurancePrivacySection']>>(async () => ({ default: (await import('./components/zoovioPet/DocumentsInsurancePrivacySection')).DocumentsInsurancePrivacySection }), 'documents');
 const LostPetPublicView = deferWorkspace<React.ComponentProps<typeof import('./components/LostPetPublicView')['LostPetPublicView']>>(async () => ({ default: (await import('./components/LostPetPublicView')).LostPetPublicView }));
+const LostPetNetworkSection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/LostPetNetworkSection')['LostPetNetworkSection']>>(async () => ({ default: (await import('./components/zoovioPet/LostPetNetworkSection')).LostPetNetworkSection }));
 import {
   buildSmartOwnerNotifications,
   createDefaultOwnerPrivacySettings,
@@ -226,6 +227,7 @@ import {
   type VetWeightReferencePoint,
   type WellnessLogPayload,
 } from './lib/zoovioPet';
+import { toLostNetworkCard } from './lib/lostPetNetwork';
 import {
   getBrowserPermissionStatus,
   registerMessagingServiceWorker,
@@ -2235,6 +2237,25 @@ function ZoovioPetApp() {
         .join(','),
     [cloudLostReports]
   );
+
+  // Red de extraviadas: sincroniza la tarjeta segura de las alertas propias
+  // activas (incluye alertas anteriores a la red) y retira las cerradas.
+  useEffect(() => {
+    if (!authReady || !user || !isEmailVerified) return;
+    for (const report of cloudLostReports) {
+      const card = toLostNetworkCard(report);
+      if (card) {
+        const { id: _cardId, ...cardPayload } = card;
+        void setDoc(doc(db, 'lostPetNetworkCards', report.id), {
+          ...cardPayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      } else {
+        void deleteDoc(doc(db, 'lostPetNetworkCards', report.id)).catch(() => {});
+      }
+    }
+  }, [authReady, user, isEmailVerified, cloudLostReports]);
 
   useEffect(() => {
     if (!authReady || !user || !isEmailVerified || !activeCloudLostReportIdsKey) {
@@ -14587,6 +14608,7 @@ function ZoovioPetApp() {
                   ) : null}
 
                   {zoovioPetSection === 'extraviada' ? (
+                    <>
                     <LostPetEmergencySection
                       activePetId={currentPetSummary.id}
                       activePetName={currentPetSummary.name}
@@ -14613,6 +14635,14 @@ function ZoovioPetApp() {
                       }}
                       onGoToReservations={() => handleSelectZoovioPetSection('reservas_chat')}
                     />
+                    {user ? (
+                      <LostPetNetworkSection
+                        role="owner"
+                        userUid={user.uid}
+                        userName={user.displayName || 'Propietario Zoovio'}
+                      />
+                    ) : null}
+                    </>
                   ) : null}
 
                   {zoovioPetSection === 'documentos_seguros' ? (

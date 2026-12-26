@@ -293,6 +293,7 @@ export type ZoovioVetSectionId =
   | 'consentimientos'
   | 'mensajes'
   | 'seguimientos'
+  | 'red_extraviadas'
   | 'equipo_sedes'
   | 'reportes_auditoria';
 
@@ -452,6 +453,13 @@ export const ZOOVIO_VET_NAV_GROUPS: ZoovioVetNavGroupMeta[] = [
         shortLabel: 'Seguimiento y chat',
         description: 'Seguimientos activos, fichas pre-consulta y chat con propietarios en el mismo espacio.',
       },
+      {
+        id: 'red_extraviadas',
+        groupId: 'coordinacion',
+        label: 'Red de mascotas extraviadas',
+        shortLabel: 'Extraviadas',
+        description: 'Alertas comunitarias por zona, avistamientos y mascotas encontradas en clínica.',
+      },
     ],
   },
   {
@@ -490,7 +498,8 @@ export type ZoovioStoreSectionId =
   | 'pedidos'
   | 'logistica'
   | 'ventas'
-  | 'market';
+  | 'market'
+  | 'red_extraviadas';
 
 export interface ZoovioStoreNavSectionMeta {
   id: ZoovioStoreSectionId;
@@ -584,6 +593,13 @@ export const ZOOVIO_STORE_NAV_GROUPS: ZoovioStoreNavGroupMeta[] = [
         label: 'Vista pública Market',
         shortLabel: 'Ver Market',
         description: 'Explora cómo ven los propietarios el catálogo público aprobado.',
+      },
+      {
+        id: 'red_extraviadas',
+        groupId: 'crecimiento',
+        label: 'Red de mascotas extraviadas',
+        shortLabel: 'Extraviadas',
+        description: 'Alertas comunitarias por zona: ayuda a reunir mascotas con su familia.',
       },
     ],
   },
