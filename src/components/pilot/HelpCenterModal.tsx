@@ -27,6 +27,8 @@ interface HelpCenterModalProps {
   onOpenSetup?: () => void;
   onOpenFeedback?: () => void;
   onClose: () => void;
+  initialCategory?: PilotFaqItem['category'];
+  contextLabel?: string;
 }
 
 export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
@@ -39,12 +41,14 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   onOpenSetup,
   onOpenFeedback,
   onClose,
+  initialCategory,
+  contextLabel,
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   useAccessibleModal(open, panelRef, onClose);
 
   const [activeTab, setActiveTab] = useState<'faq' | 'legal'>('faq');
-  const [selectedCategory, setSelectedCategory] = useState<'all' | PilotFaqItem['category']>('all');
+  const [selectedCategory, setSelectedCategory] = useState<'all' | PilotFaqItem['category']>(initialCategory ?? 'all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredFaq = useMemo(() => {
@@ -79,7 +83,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
           <div className="pilot-modal-head-copy">
             <span className="active-pet-kicker">
               <BookOpen size={13} aria-hidden="true" />
-              <span>Centro de ayuda y preguntas frecuentes · Piloto Zoovio Pet</span>
+              <span>{contextLabel ?? 'Centro de ayuda y preguntas frecuentes'} · Piloto Zoovio Pet</span>
             </span>
             <h2 id="pilotHelpCenterTitle">Guía operativa, FAQ y documentos legales</h2>
           </div>

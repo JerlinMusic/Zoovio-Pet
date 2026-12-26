@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ContextAlert } from './contextAlerts';
 import type { PushAlert } from '../types/zoovioPet';
 
-export type SmartFilter = 'all' | 'unread' | 'mensaje' | 'cita' | 'alerta';
+export type SmartFilter = 'all' | 'unread' | 'mensaje' | 'cita' | 'alerta' | 'pedido';
 export type ReadReceipts = Record<string, string>;
 const LIMIT = 300;
 export function alertRevision(alert: ContextAlert): string { return alert.revision || '1'; }
