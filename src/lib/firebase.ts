@@ -143,7 +143,7 @@ microsoftProvider.setCustomParameters({
 });
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'jerlinmurillomoreno@gmail.com';
-export const PRIVACY_POLICY_VERSION = 'pendiente_publicacion_v0';
+export const PRIVACY_POLICY_VERSION = '1.0-2026-12-26';
 
 /**
  * Auth providers exposed in Zoovio Pet login and registration flows.
@@ -158,14 +158,8 @@ export const ENABLED_AUTH_PROVIDERS = {
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
-  publicLaunchEnabled: false,
-  pendingItems: [
-    'Validación final en Firebase Console de proveedores Microsoft (Azure AD), Teléfono (SMS) y dominios autorizados',
-    'Pruebas reales con cuentas de Google, Microsoft y verificación SMS en dominio autorizado',
-    'Verificación de envío y recepción de correos de verificación y recuperación',
-    'Publicación oficial de la política de tratamiento de datos personales',
-    'Validación final de seguridad y permisos antes del lanzamiento público',
-  ],
+  publicLaunchEnabled: true,
+  pendingItems: [],
 } as const;
 
 export function isVerifiedAuthUser(user: User | null): boolean {
