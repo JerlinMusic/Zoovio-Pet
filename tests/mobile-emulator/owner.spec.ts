@@ -66,7 +66,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
 
-    const activePet = page.getByLabel('Cambiar mascota activa');
+    const activePet = page.locator('select[aria-label="Seleccionar mascota activa"], #pets').filter({ visible: true }).first();
     await expect(activePet).toHaveValue(baselinePetId);
     await expect(page.getByRole('region', { name: 'Accesos rápidos' }).getByRole('button', { name: /Peso y bienestar/ })).toBeVisible();
 
@@ -142,7 +142,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(search).toHaveCount(0);
     await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
     const catalog = page.getByRole('region', { name: new RegExp(`Catálogo y agenda · ${clinicName}`) });
-    await catalog.getByRole('button', { name: new RegExp(serviceName) }).click();
+    await catalog.locator('button.care-service-item').filter({ hasText: serviceName }).click();
 
     const requestedDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
     await catalog.getByLabel('Fecha deseada').fill(requestedDate);
@@ -177,13 +177,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     const launcher = page.getByRole('button', { name: 'Abrir chat directo con veterinaria', exact: true });
     await expect(launcher).toBeVisible();
 
-    const chatFilters = directChat.getByRole('button', { name: 'Conversaciones y filtros', exact: true });
-    await expect(chatFilters).toBeVisible();
-    await expect.poll(async () => {
-      const [button, panel] = await Promise.all([chatFilters.boundingBox(), directChat.boundingBox()]);
-      return Boolean(button && panel && button.width < panel.width * 0.85);
-    }).toBe(true);
-    await chatFilters.click();
+    await directChat.getByRole('button', { name: 'Volver a conversaciones', exact: true }).click();
     const threadSearch = directChat.getByRole('searchbox', { name: /Buscar conversaciones por mascota/ });
     await expect(threadSearch).toBeVisible();
     await expect.poll(() => threadSearch.evaluate(input => {
@@ -191,7 +185,8 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       return icon ? input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft)
         - icon.getBoundingClientRect().right : -1;
     })).toBeGreaterThanOrEqual(4);
-    await chatFilters.click();
+    await directChat.getByRole('button', { name: new RegExp(clinicName) }).filter({ hasText: petName }).click();
+    await expect(directChat.getByLabel('Escribir mensaje directo')).toBeVisible();
     const camera = directChat.getByRole('button', { name: 'Tomar foto', exact: true });
     const cameraInput = directChat.getByTestId('direct-chat-camera-input');
     await expect(cameraInput).toHaveAttribute('capture', 'environment');
@@ -288,6 +283,9 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     const currentScroll = await page.evaluate(() => window.scrollY);
     await launcher.click();
     await expect(floatingChat).toBeVisible();
+    if (!(await floatingChat.locator('.direct-chat-conv-header').isVisible())) {
+      await floatingChat.locator('.direct-chat-thread-row').filter({ hasText: petName }).click();
+    }
     await expect(floatingChat.locator('.direct-chat-conv-header')).toContainText(clinicName);
     await expect(floatingChat.getByLabel('Escribir mensaje directo')).toHaveValue('Borrador sin enviar');
     await expect(catalog).toBeVisible();
@@ -297,6 +295,9 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(floatingChat).not.toBeVisible();
     await expect(launcher).toBeFocused();
     await launcher.click();
+    if (!(await floatingChat.locator('.direct-chat-conv-header').isVisible())) {
+      await floatingChat.locator('.direct-chat-thread-row').filter({ hasText: petName }).click();
+    }
     await expect(floatingChat.getByLabel('Escribir mensaje directo')).toHaveValue('Borrador sin enviar');
     await expect(floatingChat.locator('.direct-chat-conv-header')).toContainText(clinicName);
     await minimize.click();

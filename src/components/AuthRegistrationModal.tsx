@@ -27,6 +27,7 @@ import { doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc, writeB
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { evaluatePasswordSecurity, validateEmailFormat } from '../lib/authValidation';
 import { processUploadedFile, sanitizeDocId } from '../lib/files';
+import { rememberPilotCode, validAdmissionCode } from '../lib/pilotAdmission';
 import {
   auth,
   createUserWithEmailAndPassword,
@@ -96,6 +97,7 @@ export function AuthRegistrationModal({
   const [ownerPassword, setOwnerPassword] = useState('');
   const [ownerPasswordConfirm, setOwnerPasswordConfirm] = useState('');
   const [ownerAcceptPolicy, setOwnerAcceptPolicy] = useState(false);
+  const [pilotInviteCode, setPilotInviteCode] = useState('');
   const [showOwnerPwd, setShowOwnerPwd] = useState(false);
   const [showOwnerPwdConfirm, setShowOwnerPwdConfirm] = useState(false);
   const [showVetPwd, setShowVetPwd] = useState(false);
@@ -199,7 +201,8 @@ export function AuthRegistrationModal({
     ownerEmailValidation.valid &&
     ownerPwdSecurity.valid &&
     ownerPwdMatch &&
-    ownerAcceptPolicy;
+    ownerAcceptPolicy &&
+    validAdmissionCode(pilotInviteCode, 'owner');
 
   const vetEmailValue = (vetCorporateEmail || currentUser?.email || '').trim();
   const vetEmailValidation = validateEmailFormat(vetEmailValue);
@@ -251,6 +254,8 @@ export function AuthRegistrationModal({
     ? 'Confirma que ambas contraseñas coincidan.'
     : !ownerAcceptPolicy
     ? 'Marca la aceptación de tratamiento de datos personales.'
+    : !validAdmissionCode(pilotInviteCode, 'owner')
+    ? 'Ingresa un código vigente de invitación al piloto.'
     : '';
 
   const vetStage1BlockReason =
@@ -290,33 +295,20 @@ export function AuthRegistrationModal({
       const privateSnap = await tx.get(privateRef);
 
       if (!existingSnap.exists()) {
-        if (!isVerifiedAuthUser(params.signedUser)) {
-          try {
-            const normalizedEmail = (params.email || params.signedUser.email || '').trim().toLowerCase();
-            if (normalizedEmail) {
-              sessionStorage.setItem(
-                'zoovio_pending_signup_role',
-                JSON.stringify({ email: normalizedEmail, role: params.role })
-              );
-            }
-          } catch {
-            // ignore storage errors
+        // New profiles are created only by PilotAdmissionGate, atomically with
+        // the pilot admission proof that firestore.rules require (RC3).
+        try {
+          const normalizedEmail = (params.email || params.signedUser.email || '').trim().toLowerCase();
+          if (normalizedEmail) {
+            sessionStorage.setItem(
+              'zoovio_pending_signup_role',
+              JSON.stringify({ email: normalizedEmail, role: params.role })
+            );
           }
-          return;
+        } catch {
+          // ignore storage errors
         }
-        tx.set(userRef, {
-          uid: params.signedUser.uid,
-          displayName: cleanName,
-          photoURL: cleanPhoto,
-          preferredPortal: params.role,
-          accountType: params.role,
-          vetApprovalStatus: params.vetStatus || (params.role === 'vet' ? 'pendiente_revision' : 'none'),
-          privacyPolicyAccepted: params.privacyAccepted,
-          privacyPolicyVersion: PRIVACY_POLICY_VERSION,
-          authProvider: params.authProvider.slice(0, 40),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        return;
       } else if (!params.preserveExistingRole) {
         const existingData = existingSnap.data() as {
           vetApprovalStatus?: string;
@@ -400,6 +392,11 @@ export function AuthRegistrationModal({
     }
 
     const registerRole: AccountType = accountType === 'store' ? 'store' : 'owner';
+    if (!validAdmissionCode(pilotInviteCode, 'owner')) {
+      setErrorMsg('Ingresa un código válido de invitación al piloto.');
+      return;
+    }
+    rememberPilotCode(cleanEmail, 'owner', pilotInviteCode);
     try {
       sessionStorage.setItem(
         'zoovio_pending_signup_role',
@@ -1431,6 +1428,21 @@ export function AuthRegistrationModal({
                         ) : null}
                       </label>
                     </div>
+
+                    <label className="pp-label" htmlFor="regPilotInviteCode">
+                      Código de invitación al piloto *
+                      <input
+                        id="regPilotInviteCode"
+                        type="text"
+                        className="pp-input"
+                        maxLength={24}
+                        placeholder="ZV-TUT-… (16 caracteres)"
+                        required
+                        autoComplete="off"
+                        value={pilotInviteCode}
+                        onChange={(e) => setPilotInviteCode(e.target.value.toUpperCase())}
+                      />
+                    </label>
 
                     <label className="wizard-checkbox-row auth-policy-check">
                       <input

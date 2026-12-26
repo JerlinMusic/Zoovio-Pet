@@ -58,7 +58,7 @@ test('el chat flotante conserva el borrador y avisa de mensajes nuevos cuando es
     await expect(launcher).toBeVisible();
     await expect(launcher).toHaveAttribute('aria-expanded', 'false');
     await expect(badge).toHaveCount(0);
-    const conversation = chat.getByRole('button', { name: /^Luna del chat · Veterinaria ficticia/ });
+    const conversation = chat.getByRole('button', { name: /Mensaje previo del tutor/ });
     await launcher.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Chat con veterinaria' })).toBeFocused();
