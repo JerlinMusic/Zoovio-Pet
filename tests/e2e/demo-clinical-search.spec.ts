@@ -12,13 +12,13 @@ test('demo owner search opens the clinical sections for the current pet', async 
 
   await searchButton.click();
   await searchDialog.getByRole('textbox').fill('Certificado Vacuna Antirrábica');
-  await searchDialog.getByRole('button', { name: /Certificado Vacuna Antirrábica/ }).click();
+  await searchDialog.getByRole('button', { name: /^Certificado Vacuna Antirrábica/ }).click();
   await expect(healthNav.getByRole('button', { name: 'Documentos clínicos' })).toHaveAttribute('aria-current', 'page');
   await expect(pet).toBeVisible();
 
   await searchButton.click();
   await searchDialog.getByRole('textbox').fill('Control preventivo y refuerzo antirrábico');
-  await searchDialog.getByRole('button', { name: /Control preventivo y refuerzo antirrábico/ }).click();
+  await searchDialog.getByRole('button', { name: /^Control preventivo y refuerzo antirrábico/ }).click();
   await expect(healthNav.getByRole('button', { name: 'Historial de salud' })).toHaveAttribute('aria-current', 'page');
   await expect(pet).toBeVisible();
 });
