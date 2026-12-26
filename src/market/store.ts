@@ -549,7 +549,11 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
 }
 
 export function newMarketId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 10);
+  // Cryptographic randomness: these ids include the public store identifier,
+  // which must be opaque and unguessable. Format stays prefix_timestamp_rand.
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
   return `${prefix}_${Date.now().toString(36)}_${rand}`.slice(0, 128);
 }
 

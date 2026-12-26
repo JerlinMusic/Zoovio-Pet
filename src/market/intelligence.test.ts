@@ -28,6 +28,7 @@ import type { MarketProductRecord, MarketProviderRecord } from './types.ts';
 
 const provider: MarketProviderRecord = {
   id: 'providerA',
+  publicStoreId: 'store_public_opaque_a',
   ownerUid: 'providerA',
   commercialName: 'NutriPatas',
   vendorType: 'proveedor_nutricion',
@@ -115,6 +116,12 @@ describe('zoovio market intelligent search', () => {
     assert.ok(result.products.some((item) => item.id === 'foodPuppy'));
     assert.equal(result.products.some((item) => item.id === 'hidden'), false);
     assert.equal(catalog.some((item) => item.id === 'hidden'), false);
+  });
+
+  it('exposes only the public store id, never the internal provider UID', () => {
+    assert.ok(catalog.length > 0);
+    assert.equal(catalog.every((item) => item.providerId === 'store_public_opaque_a'), true);
+    assert.equal(JSON.stringify(catalog).includes('providerA'), false);
   });
 
   it('filters by species so cat food is not ranked for a dog query', () => {

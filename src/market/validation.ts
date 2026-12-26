@@ -78,25 +78,43 @@ export function parseIdList(value: unknown, maxItems: number): string[] | null {
   return unique;
 }
 
-export function isSafePhotoUrl(value: unknown): boolean {
+function isPrivateOrLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host === '::1') return true;
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ipv4) return false;
+  const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+  return a === 10 || a === 127 || a === 0
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168)
+    || (a === 169 && b === 254);
+}
+
+export function isSafePhotoUrl(value: unknown, ownerIds: readonly string[] = []): boolean {
   if (typeof value !== 'string' || value.length < 8 || value.length > 500) return false;
   if (value.startsWith('/api/market/media/')) {
-    return /^\/api\/market\/media\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(value);
+    // Internal media paths must belong to the requesting provider; pointing
+    // at another store's path would leak that store's internal id publicly.
+    const match = value.match(/^\/api\/market\/media\/([a-zA-Z0-9_-]+)\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/);
+    return Boolean(match) && ownerIds.includes(match![1]);
   }
   try {
     const url = new URL(value);
-    return url.protocol === 'https:';
+    return url.protocol === 'https:'
+      && !url.username
+      && !url.password
+      && !isPrivateOrLocalHost(url.hostname);
   } catch {
     return false;
   }
 }
 
-export function validatePhotoUrls(value: unknown): string[] | null {
+export function validatePhotoUrls(value: unknown, ownerIds: readonly string[] = []): string[] | null {
   if (value == null) return [];
   if (!Array.isArray(value) || value.length > MARKET_MAX_PHOTOS) return null;
   const urls: string[] = [];
   for (const item of value) {
-    if (!isSafePhotoUrl(item)) return null;
+    if (!isSafePhotoUrl(item, ownerIds)) return null;
     urls.push(item);
   }
   return urls;
@@ -184,7 +202,10 @@ export function validateProviderApplication(
   };
 }
 
-export function validateProductInput(input: Record<string, unknown>): MarketProductInput | { error: string } {
+export function validateProductInput(
+  input: Record<string, unknown>,
+  ownerIds: readonly string[] = []
+): MarketProductInput | { error: string } {
   const name = sanitizeMarketText(input.name, 140);
   const description = sanitizeMarketText(input.description, 2000);
   const categoryId = sanitizeMarketText(input.categoryId, 128);
@@ -193,7 +214,7 @@ export function validateProductInput(input: Record<string, unknown>): MarketProd
   const priceCop = validatePriceCop(input.priceCop);
   const stock = validateStock(input.stock);
   const species = parseSpeciesList(input.species);
-  const photoUrls = validatePhotoUrls(input.photoUrls);
+  const photoUrls = validatePhotoUrls(input.photoUrls, ownerIds);
 
   if (name.length < 3) return { error: 'El nombre del producto es obligatorio.' };
   if (description.length < 12) return { error: 'La descripción del producto es demasiado corta.' };

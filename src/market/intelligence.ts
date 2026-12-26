@@ -310,12 +310,14 @@ export function interpretMarketSearchIntent(query: string): MarketSearchIntent {
 
 export function toAiCatalogProduct(
   product: MarketProductRecord,
-  providerName: string
+  provider: MarketProviderRecord
 ): MarketAiCatalogProduct {
+  if (!provider.publicStoreId) throw new Error('Provider is missing its public store identifier');
   return {
     id: product.id,
-    providerId: product.providerId,
-    providerName,
+    // Public identifier only: the internal providerId is the owner's UID.
+    providerId: provider.publicStoreId,
+    providerName: provider.commercialName || 'Proveedor aliado',
     name: product.name,
     brand: product.brand,
     description: product.description.slice(0, 180),
@@ -333,8 +335,11 @@ export function listPublicAiCatalog(
   providersById: ReadonlyMap<string, MarketProviderRecord>
 ): MarketAiCatalogProduct[] {
   return products
-    .filter((product) => isPublicCatalogProduct(product, providersById.get(product.providerId)))
-    .map((product) => toAiCatalogProduct(product, providersById.get(product.providerId)?.commercialName || 'Proveedor aliado'));
+    .filter((product) => {
+      const provider = providersById.get(product.providerId);
+      return Boolean(provider?.publicStoreId) && isPublicCatalogProduct(product, provider);
+    })
+    .map((product) => toAiCatalogProduct(product, providersById.get(product.providerId)!));
 }
 
 function needMatches(product: MarketAiCatalogProduct, need: MarketNeedKind): boolean {

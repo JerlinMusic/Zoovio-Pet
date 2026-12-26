@@ -116,6 +116,7 @@ test.beforeEach(async () => {
     });
     await setDoc(doc(db, 'market_promotions', 'promo1'), {
       code: 'ZOOVIO10',
+      providerId: 'providerA',
       active: true,
     });
     await setDoc(doc(db, 'market_subscriptions', 'subsc1'), { buyerUid: 'owner1', productId: 'prodA', status: 'activa' });
@@ -129,15 +130,27 @@ test.beforeEach(async () => {
   });
 });
 
-test('published market products are readable, drafts and foreign inventory stay isolated', async () => {
+test('raw market catalog documents are not readable anonymously or by buyers; only owner provider/admin', async () => {
   const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
   const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
   const providerB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
   const admin = testEnv.authenticatedContext('admin_emu', { email_verified: true }).firestore();
   const anon = testEnv.unauthenticatedContext().firestore();
 
-  await assertSucceeds(getDoc(doc(owner, 'market_products', 'prodA')));
-  await assertSucceeds(getDoc(doc(anon, 'market_products', 'prodA')));
+  // Public exploration uses the backend DTO API; raw documents contain the
+  // owner UID and moderation fields and must not be readable directly.
+  await assertFails(getDoc(doc(owner, 'market_products', 'prodA')));
+  await assertFails(getDoc(doc(anon, 'market_products', 'prodA')));
+  await assertFails(getDoc(doc(anon, 'market_services', 'svcA')));
+  await assertFails(getDoc(doc(owner, 'market_services', 'svcA')));
+  await assertFails(getDoc(doc(providerB, 'market_products', 'prodA')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_products', 'prodA')));
+  await assertSucceeds(getDoc(doc(admin, 'market_products', 'prodA')));
+  await assertFails(getDoc(doc(anon, 'market_promotions', 'promo1')));
+  await assertFails(getDoc(doc(owner, 'market_promotions', 'promo1')));
+  await assertFails(getDoc(doc(providerB, 'market_promotions', 'promo1')));
+  await assertSucceeds(getDoc(doc(providerA, 'market_promotions', 'promo1')));
+  await assertFails(getDoc(doc(anon, 'market_providers', 'providerA')));
   await assertFails(getDoc(doc(owner, 'market_products', 'prodDraft')));
   await assertSucceeds(getDoc(doc(providerA, 'market_products', 'prodDraft')));
   await assertFails(getDoc(doc(providerB, 'market_products', 'prodDraft')));
@@ -199,7 +212,7 @@ test('phase 2 carts, orders, payments and shipments stay isolated by buyer and p
   await assertSucceeds(getDoc(doc(admin, 'market_payments', 'pay1')));
   await assertSucceeds(getDoc(doc(providerA, 'market_shipments', 'shpA')));
   await assertFails(getDoc(doc(other, 'market_shipments', 'shpA')));
-  await assertSucceeds(getDoc(doc(owner, 'market_promotions', 'promo1')));
+  await assertFails(getDoc(doc(owner, 'market_promotions', 'promo1')));
   await assertFails(setDoc(doc(owner, 'market_carts', 'owner1'), { buyerUid: 'owner1', items: [{ productId: 'prodA', quantity: 99 }] }));
   await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
 });
@@ -210,7 +223,7 @@ test('phase 3 keeps providers away from clinical pets and buyer carts used by Ma
   await assertFails(getDoc(doc(providerA, 'pets', 'pet-secret')));
   await assertFails(getDoc(doc(providerA, 'market_carts', 'owner1')));
   await assertFails(getDoc(doc(providerA, 'market_orders', 'ord1')));
-  await assertSucceeds(getDoc(doc(owner, 'market_products', 'prodA')));
+  await assertFails(getDoc(doc(owner, 'market_products', 'prodA')));
 });
 
 test('phase 4 rewards, subscriptions, logistics and trust alerts stay least privilege', async () => {

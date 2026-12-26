@@ -22,6 +22,7 @@ import {
   updateCartItem,
 } from './commerce.ts';
 import { registerMarketAiRoutes, type MarketAiJsonGenerator } from './aiRoutes.ts';
+import { publicStoreIdsByProviderId, toBuyerCart, toBuyerOrder, toBuyerOrderBundle, toBuyerQuote } from './buyerDto.ts';
 import { registerMarketFase4Routes } from './fase4Routes.ts';
 import { notifyShipmentChange } from './logistics.ts';
 import { isMarketAdminAccount, MARKET_PERSISTENCE_UNAVAILABLE } from './firestoreStore.ts';
@@ -240,7 +241,11 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     const publicPrefix = `/api/market/media/${provider.publicStoreId}/`;
     return {
       id: product.id, providerId: provider.publicStoreId, name: product.name, description: product.description,
-      photoUrls: product.photoUrls.map((url) => url.replaceAll(internalPrefix, publicPrefix)),
+      // Drop legacy media paths that do not belong to this provider instead
+      // of republishing another store's internal id.
+      photoUrls: product.photoUrls
+        .filter((url) => !url.startsWith('/api/market/media/') || url.startsWith(internalPrefix) || url.startsWith(publicPrefix))
+        .map((url) => url.replaceAll(internalPrefix, publicPrefix)),
       categoryId: product.categoryId, subcategory: product.subcategory, brand: product.brand,
       priceCop: product.priceCop, stock: product.stock, species: [...product.species],
       publicationStatus: product.publicationStatus, featured: product.featured,
@@ -541,7 +546,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
   router.post('/provider/products', async (req, res) => {
     const scoped = await requireApprovedProvider(req, res);
     if (!scoped) return;
-    const parsed = validateProductInput((req.body || {}) as Record<string, unknown>);
+    const parsed = validateProductInput((req.body || {}) as Record<string, unknown>, [scoped.provider.id, scoped.provider.publicStoreId || '']);
     if ('error' in parsed) {
       res.status(400).json({ error: parsed.error });
       return;
@@ -604,7 +609,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       res.status(400).json({ error: 'Invalid product id' });
       return;
     }
-    const parsed = validateProductInput((req.body || {}) as Record<string, unknown>);
+    const parsed = validateProductInput((req.body || {}) as Record<string, unknown>, [scoped.provider.id, scoped.provider.publicStoreId || '']);
     if ('error' in parsed) {
       res.status(400).json({ error: parsed.error });
       return;
@@ -1162,6 +1167,10 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     }
   });
 
+  async function loadPublicStoreIds() {
+    return publicStoreIdsByProviderId(await deps.store.listProviders());
+  }
+
   async function loadParentBundle(order: MarketOrderRecord) {
     const suborders = (
       await Promise.all(order.suborderIds.map((id) => deps.store.getOrder(id)))
@@ -1176,7 +1185,8 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
     try {
       const cart = await getOrCreateCart(deps.store, user.uid);
       const quote = await quoteBuyerCart(deps.store, user.uid);
-      res.json({ cart, quote: 'error' in quote ? null : quote, quoteError: 'error' in quote ? quote.error : '' });
+      const publicIds = await loadPublicStoreIds();
+      res.json({ cart: toBuyerCart(cart, publicIds), quote: 'error' in quote ? null : toBuyerQuote(quote, publicIds), quoteError: 'error' in quote ? quote.error : '' });
     } catch {
       res.status(503).json({ error: 'El carrito no está disponible.' });
     }
@@ -1194,7 +1204,8 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         return;
       }
       const quote = await quoteBuyerCart(deps.store, user.uid);
-      res.status(201).json({ cart: result, quote: 'error' in quote ? null : quote });
+      const publicIds = await loadPublicStoreIds();
+      res.status(201).json({ cart: toBuyerCart(result, publicIds), quote: 'error' in quote ? null : toBuyerQuote(quote, publicIds) });
     } catch {
       res.status(503).json({ error: 'No se pudo actualizar el carrito.' });
     }
@@ -1212,7 +1223,8 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         return;
       }
       const quote = await quoteBuyerCart(deps.store, user.uid);
-      res.json({ cart: result, quote: 'error' in quote ? null : quote });
+      const publicIds = await loadPublicStoreIds();
+      res.json({ cart: toBuyerCart(result, publicIds), quote: 'error' in quote ? null : toBuyerQuote(quote, publicIds) });
     } catch {
       res.status(503).json({ error: 'No se pudo actualizar el carrito.' });
     }
@@ -1227,7 +1239,8 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         res.status(409).json({ error: quote.error });
         return;
       }
-      res.json({ quote, cart: await getOrCreateCart(deps.store, user.uid) });
+      const publicIds = await loadPublicStoreIds();
+      res.json({ quote: toBuyerQuote(quote, publicIds), cart: toBuyerCart(await getOrCreateCart(deps.store, user.uid), publicIds) });
     } catch {
       res.status(503).json({ error: 'No se pudo aplicar el cupón.' });
     }
@@ -1249,7 +1262,12 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         res.status(result.status).json({ error: result.error });
         return;
       }
-      res.status(result.replayed ? 200 : 201).json(result);
+      const publicIds = await loadPublicStoreIds();
+      res.status(result.replayed ? 200 : 201).json({
+        ...toBuyerOrderBundle(result, publicIds),
+        quote: toBuyerQuote(result.quote, publicIds),
+        replayed: result.replayed,
+      });
     } catch {
       res.status(503).json({ error: 'No se pudo crear el pedido.' });
     }
@@ -1262,7 +1280,8 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       await expireStaleOrders(deps.store);
       const orders = await deps.store.listParentOrdersByBuyer(user.uid);
       const bundles = await Promise.all(orders.map((order) => loadParentBundle(order)));
-      res.json({ orders: bundles });
+      const publicIds = await loadPublicStoreIds();
+      res.json({ orders: bundles.map((bundle) => toBuyerOrderBundle(bundle, publicIds)) });
     } catch {
       res.status(503).json({ error: 'El historial de pedidos no está disponible.' });
     }
@@ -1279,7 +1298,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         res.status(404).json({ error: 'Pedido no encontrado' });
         return;
       }
-      res.json(await loadParentBundle(order));
+      res.json(toBuyerOrderBundle(await loadParentBundle(order), await loadPublicStoreIds()));
     } catch {
       res.status(503).json({ error: 'El pedido no está disponible.' });
     }
@@ -1300,7 +1319,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         res.status(409).json({ error: result.error });
         return;
       }
-      res.json({ order: result });
+      res.json({ order: toBuyerOrder(result, await loadPublicStoreIds()) });
     } catch {
       res.status(503).json({ error: 'No se pudo cancelar el pedido.' });
     }
@@ -1321,7 +1340,17 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
         return;
       }
       res.status(200).json({
-        payment: result.payment,
+        payment: {
+          id: result.payment.id,
+          orderId: result.payment.orderId,
+          status: result.payment.status,
+          amountCop: result.payment.amountCop,
+          currency: result.payment.currency,
+          reference: result.payment.reference,
+          checkoutUrl: result.payment.checkoutUrl,
+          createdAtIso: result.payment.createdAtIso,
+          updatedAtIso: result.payment.updatedAtIso,
+        },
         checkout: result.checkout,
         gateway: {
           provider: 'wompi',
@@ -1353,7 +1382,11 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       await expireStaleOrders(deps.store);
       const suborders = await deps.store.listSubordersByProvider(scoped.provider.id);
       const shipments = await deps.store.listShipmentsByProvider(scoped.provider.id);
-      res.json({ suborders, shipments, stats: providerSalesStats(suborders) });
+      res.json({
+        suborders: suborders.map(({ buyerUid: _buyerUid, idempotencyKey: _idempotencyKey, ...suborder }) => suborder),
+        shipments: shipments.map(({ buyerUid: _buyerUid, ...shipment }) => shipment),
+        stats: providerSalesStats(suborders),
+      });
     } catch {
       res.status(503).json({ error: 'Los pedidos de la tienda no están disponibles.' });
     }
