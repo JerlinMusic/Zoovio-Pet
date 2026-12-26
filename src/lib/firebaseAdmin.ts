@@ -36,7 +36,7 @@ export function getAdminApp(): App {
     return getApp();
   }
   const rawServiceAccount = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON?.trim();
-  let credential;
+  let credential: ReturnType<typeof cert> | undefined;
   if (rawServiceAccount) {
     try {
       const serviceAccount = JSON.parse(rawServiceAccount) as { project_id?: unknown; client_email?: unknown; private_key?: unknown };
@@ -44,7 +44,7 @@ export function getAdminApp(): App {
           (serviceAccount.project_id && serviceAccount.project_id !== ADMIN_FIREBASE_PROJECT_ID)) {
         throw new Error('INVALID_FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON');
       }
-      credential = cert(serviceAccount);
+      credential = cert(serviceAccount as Parameters<typeof cert>[0]);
     } catch {
       throw new Error('INVALID_FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON');
     }
