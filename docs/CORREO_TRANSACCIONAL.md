@@ -100,3 +100,12 @@ Este PR se fusiona después de la cola #19–#25 y solo con CI verde completo,
 con informe breve previo y despliegue sincronizado en Vercel, Render y
 Cloudflare al mismo SHA. La activación con proveedor es un paso posterior,
 con autorización expresa de Jerlin.
+
+## Página propia de acción (/auth/action)
+
+Rescatada del PR #27 e integrada a este enfoque: los enlaces de
+verificación, recuperación y cambio de correo se reescriben hacia
+`/auth/action` en el dominio de `APP_URL`. La página valida el código sin
+consumirlo y exige confirmación explícita (botón o formulario), de modo
+que los escáneres automáticos de enlaces no queman el código. Requiere que
+el dominio de `APP_URL` esté en los dominios autorizados de Firebase Auth.

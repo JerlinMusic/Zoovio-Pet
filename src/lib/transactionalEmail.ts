@@ -288,6 +288,34 @@ export function createProviderSender(
   };
 }
 
+
+/**
+ * Reescribe el enlace de acción de Firebase hacia la página propia
+ * /auth/action (rescatada del PR #27). La página exige confirmación
+ * explícita, de modo que los escáneres automáticos de enlaces no consumen
+ * el código al visitar la URL. Sin APP_URL válida o sin oobCode se devuelve
+ * el enlace original de Firebase.
+ */
+export function buildZoovioActionHandlerUrl(firebaseLink: string, appUrl: string | null): string {
+  if (!appUrl) return firebaseLink;
+  try {
+    const source = new URL(firebaseLink);
+    const oobCode = source.searchParams.get('oobCode');
+    const mode = source.searchParams.get('mode');
+    if (!oobCode || !mode) return firebaseLink;
+    const target = new URL('/auth/action', appUrl);
+    target.searchParams.set('mode', mode);
+    target.searchParams.set('oobCode', oobCode);
+    const continueUrl = source.searchParams.get('continueUrl');
+    if (continueUrl) target.searchParams.set('continueUrl', continueUrl);
+    const lang = source.searchParams.get('lang');
+    if (lang) target.searchParams.set('lang', lang);
+    return target.toString();
+  } catch {
+    return firebaseLink;
+  }
+}
+
 export interface AuthLinkGenerator {
   generateEmailVerificationLink(email: string, settings?: { url: string }): Promise<string>;
   generatePasswordResetLink(email: string, settings?: { url: string }): Promise<string>;
@@ -353,7 +381,7 @@ export function createTransactionalEmailService(deps: TransactionalEmailServiceD
       } catch {
         return { mode: 'native', reason: 'provider-error' };
       }
-      return deliver('verification', email, { name, actionUrl: link });
+      return deliver('verification', email, { name, actionUrl: buildZoovioActionHandlerUrl(link, deps.config.appUrl) });
     },
 
     async sendPasswordReset(email: string, name?: string): Promise<SendOutcome> {
@@ -368,7 +396,7 @@ export function createTransactionalEmailService(deps: TransactionalEmailServiceD
         if (code === 'auth/user-not-found') return { mode: 'sent' };
         return { mode: 'native', reason: 'provider-error' };
       }
-      return deliver('password-reset', email, { name, actionUrl: link });
+      return deliver('password-reset', email, { name, actionUrl: buildZoovioActionHandlerUrl(link, deps.config.appUrl) });
     },
 
     async sendChangeEmail(email: string, newEmail: string, name?: string): Promise<SendOutcome> {
@@ -380,7 +408,7 @@ export function createTransactionalEmailService(deps: TransactionalEmailServiceD
       } catch {
         return { mode: 'native', reason: 'provider-error' };
       }
-      return deliver('change-email', newEmail, { name, actionUrl: link });
+      return deliver('change-email', newEmail, { name, actionUrl: buildZoovioActionHandlerUrl(link, deps.config.appUrl) });
     },
 
     async sendWelcome(email: string, name?: string): Promise<SendOutcome> {

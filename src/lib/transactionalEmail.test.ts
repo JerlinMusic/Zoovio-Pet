@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildZoovioActionHandlerUrl,
   createProviderSender,
   createTransactionalEmailService,
   isTransactionalEmailReady,
@@ -190,4 +191,22 @@ test('cliente: mode native o red caída usa el flujo nativo; sent no lo usa', as
   assert.equal(await sendVerificationWithFallback(deps(sentFetch), async () => 'token'), 'transactional');
   assert.equal(await sendPasswordResetWithFallback(deps(downFetch), 'a@ejemplo.co'), 'native');
   assert.equal(nativeCalls, 2);
+});
+
+test('página de acción: el enlace de Firebase se reescribe a /auth/action con confirmación', () => {
+  const firebaseLink =
+    'https://quantum-house-43rp2.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=ABC123&continueUrl=https%3A%2F%2Fejemplo.co%2F&lang=es';
+  const rewritten = buildZoovioActionHandlerUrl(firebaseLink, 'https://ejemplo.co');
+  const url = new URL(rewritten);
+  assert.equal(url.origin, 'https://ejemplo.co');
+  assert.equal(url.pathname, '/auth/action');
+  assert.equal(url.searchParams.get('mode'), 'verifyEmail');
+  assert.equal(url.searchParams.get('oobCode'), 'ABC123');
+  assert.equal(url.searchParams.get('continueUrl'), 'https://ejemplo.co/');
+  // Sin APP_URL o sin oobCode se conserva el enlace original de Firebase.
+  assert.equal(buildZoovioActionHandlerUrl(firebaseLink, null), firebaseLink);
+  assert.equal(
+    buildZoovioActionHandlerUrl('https://auth.ejemplo.co/verify?u=a@ejemplo.co', 'https://ejemplo.co'),
+    'https://auth.ejemplo.co/verify?u=a@ejemplo.co',
+  );
 });

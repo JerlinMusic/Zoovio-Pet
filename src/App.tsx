@@ -102,6 +102,7 @@ function parsePassportCommaList(raw: string): string[] {
     .filter(Boolean)
     .slice(0, 20);
 }
+const AuthActionHandler = deferWorkspace<Record<string, never>>(async () => ({ default: (await import('./components/AuthActionHandler')).AuthActionHandler }));
 const PassportPublicView = deferWorkspace<React.ComponentProps<typeof import('./components/PassportPublicView')['PassportPublicView']>>(async () => ({ default: (await import('./components/PassportPublicView')).PassportPublicView }));
 const HealthSummaryModal = deferOpenModal<React.ComponentProps<typeof import('./components/HealthSummaryModal')['HealthSummaryModal']>>(async () => ({ default: (await import('./components/HealthSummaryModal')).HealthSummaryModal }));
 
@@ -13048,6 +13049,16 @@ function ZoovioPetApp() {
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onExitDemo={() => setDemoRole(null)}
       />
+    );
+  }
+
+  // Página propia de acción de cuenta: enlaces de correo con confirmación
+  // explícita (verificación, recuperación y cambio de correo).
+  if (window.location.pathname === '/auth/action') {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
+        <AuthActionHandler />
+      </React.Suspense>
     );
   }
 
