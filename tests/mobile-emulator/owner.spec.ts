@@ -590,6 +590,48 @@ test('public owner registration requires verified email and explicit privacy con
   }
 });
 
+test('public store registration creates an isolated store workspace without an invitation code', async ({ context, page }) => {
+  await isolate(context);
+  const suffix = randomUUID().slice(0, 8);
+  const email = `store-public-${suffix}@example.test`;
+  const password = 'ZoovioMobile!2026';
+  const admin = initializeApp({ projectId }, `store-public-${suffix}`);
+  try {
+    const storeUser = await getAuth(admin).createUser({
+      email,
+      password,
+      emailVerified: true,
+      displayName: 'Tienda pública de prueba',
+    });
+    const db = getFirestore(admin, nominalDatabaseId);
+
+    await page.goto('/');
+    await page.locator('#gateEmailInput').fill(email);
+    await page.locator('#gatePasswordInput').fill(password);
+    await page.locator('#gateSubmitLoginBtn').click();
+
+    await expect(page.locator('#publicRegistrationTitle')).toBeVisible();
+    await page.locator('#publicProfileRole').selectOption('store');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Crear mi perfil' }).click();
+
+    const navigation = page.getByRole('navigation', { name: 'Menú de gestión de la tienda' });
+    await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole('tab', { name: 'Perfil de la tienda', exact: true })).toBeVisible();
+
+    const profile = await db.collection('users').doc(storeUser.uid).get();
+    expect(profile.get('accountType')).toBe('store');
+    expect(profile.get('preferredPortal')).toBe('store');
+    expect(profile.get('privacyPolicyAccepted')).toBe(true);
+    expect(profile.get('privacyPolicyVersion')).toBe('1.0-2026-12-26');
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= window.innerWidth + 1
+    )).toBe(true);
+  } finally {
+    await deleteApp(admin);
+  }
+});
+
 test('SMS authentication without verified pilot email cannot create a pet', async ({ context, page, request }) => {
   await isolate(context);
   const phone = '+16505550123';
