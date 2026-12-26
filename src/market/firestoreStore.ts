@@ -7,6 +7,7 @@ import {
   type MarketBrandRecord,
   type MarketCartRecord,
   type MarketCategoryRecord,
+  type InvoiceRecord,
   type MarketIdempotencyRecord,
   type MarketInventoryMutation,
   type MarketInventoryRecord,
@@ -395,6 +396,48 @@ function mapShippingConfig(id: string, data: Record<string, unknown>): MarketShi
     freeShippingMinCop: asNumber(data.freeShippingMinCop, 150000),
     localDeliveryEnabled: asBoolean(data.localDeliveryEnabled, true),
     localDeliveryCop: asNumber(data.localDeliveryCop, 5000),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapInvoice(id: string, data: Record<string, unknown>): InvoiceRecord {
+  const lines = Array.isArray(data.lines)
+    ? data.lines.map((raw) => {
+        const line = (raw || {}) as Record<string, unknown>;
+        return {
+          description: asString(line.description),
+          quantity: asNumber(line.quantity),
+          unitPriceCop: asNumber(line.unitPriceCop),
+          lineTotalCop: asNumber(line.lineTotalCop),
+        };
+      })
+    : [];
+  return {
+    id,
+    number: asString(data.number),
+    issuerType: asString(data.issuerType, 'tienda') as InvoiceRecord['issuerType'],
+    issuerUid: asString(data.issuerUid),
+    issuerName: asString(data.issuerName),
+    issuerTaxId: asString(data.issuerTaxId),
+    issuerPublicId: asString(data.issuerPublicId),
+    buyerUid: asString(data.buyerUid),
+    buyerName: asString(data.buyerName),
+    sourceType: asString(data.sourceType, 'market_suborder') as InvoiceRecord['sourceType'],
+    sourceId: asString(data.sourceId),
+    petName: asString(data.petName),
+    lines,
+    subtotalCop: asNumber(data.subtotalCop),
+    discountCop: asNumber(data.discountCop),
+    shippingCop: asNumber(data.shippingCop),
+    taxCop: asNumber(data.taxCop),
+    totalCop: asNumber(data.totalCop),
+    currency: 'COP',
+    status: asString(data.status, 'emitida') as InvoiceRecord['status'],
+    issuedAtIso: asString(data.issuedAtIso),
+    paidAtIso: asString(data.paidAtIso),
+    annulledAtIso: asString(data.annulledAtIso),
+    annulReason: asString(data.annulReason),
+    createdAtIso: asString(data.createdAtIso),
     updatedAtIso: asString(data.updatedAtIso),
   };
 }
@@ -873,6 +916,34 @@ export function createFirestoreMarketStore(): MarketStore {
     async upsertTrustAlert(alert) {
       await db().collection(MARKET_COLLECTIONS.trustAlerts).doc(alert.id).set(alert);
     },
+    async getInvoice(id) {
+      const snap = await db().collection(MARKET_COLLECTIONS.invoices).doc(id).get();
+      return snap.exists ? mapInvoice(snap.id, (snap.data() || {}) as Record<string, unknown>) : null;
+    },
+    async upsertInvoice(invoice) {
+      await db().collection(MARKET_COLLECTIONS.invoices).doc(invoice.id).set(invoice);
+    },
+    async listInvoicesByIssuer(issuerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.invoices).where('issuerUid', '==', issuerUid).limit(500).get();
+      return snap.docs.map((doc) => mapInvoice(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.issuedAtIso.localeCompare(a.issuedAtIso));
+    },
+    async listInvoicesByBuyer(buyerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.invoices).where('buyerUid', '==', buyerUid).limit(500).get();
+      return snap.docs.map((doc) => mapInvoice(doc.id, doc.data() as Record<string, unknown>))
+        .sort((a, b) => b.issuedAtIso.localeCompare(a.issuedAtIso));
+    },
+    async findInvoiceBySource(issuerUid, sourceType, sourceId) {
+      const snap = await db().collection(MARKET_COLLECTIONS.invoices)
+        .where('issuerUid', '==', issuerUid).where('sourceId', '==', sourceId).limit(20).get();
+      const found = snap.docs.map((doc) => mapInvoice(doc.id, doc.data() as Record<string, unknown>))
+        .find((item) => item.sourceType === sourceType && item.status !== 'anulada');
+      return found || null;
+    },
+    async countInvoicesByIssuer(issuerUid) {
+      const snap = await db().collection(MARKET_COLLECTIONS.invoices).where('issuerUid', '==', issuerUid).limit(1000).get();
+      return snap.size;
+    },
     async saveMedia(path, buffer, contentType) {
       await getAdminStorageBucket().file(path).save(buffer, {
         resumable: false,
@@ -941,4 +1012,56 @@ export async function isMarketAdminAccount(uid: string, email: string | undefine
   if (!canUseAdminFirestore()) return false;
   const snap = await getAdminFirestore().collection('admins').doc(uid).get();
   return snap.exists;
+}
+
+export interface ClinicInvoiceContext {
+  clinicName: string;
+  clinicTaxId: string;
+  appointment: {
+    id: string;
+    ownerId: string;
+    ownerName: string;
+    petName: string;
+    clinicName: string;
+    clinicOwnerId: string;
+    status: string;
+  } | null;
+}
+
+/**
+ * Verifica en backend que quien emite como clínica es veterinario aprobado
+ * y dueño de la cita. Devuelve null si no está aprobado; la cita puede ser
+ * null si no existe o no le pertenece.
+ */
+export async function resolveClinicInvoiceContext(
+  uid: string,
+  appointmentId: string
+): Promise<ClinicInvoiceContext | null> {
+  if (!canUseAdminFirestore()) return null;
+  const db = getAdminFirestore();
+  const registration = await db.collection('vetRegistrations').doc(uid).get();
+  if (!registration.exists) return null;
+  const reg = (registration.data() || {}) as Record<string, unknown>;
+  if (asString(reg.approvalStatus) !== 'aprobado') return null;
+  const clinicName = asString(reg.clinicName) || asString(reg.commercialName) || asString(reg.fullName) || 'Clínica veterinaria';
+  const clinicTaxId = asString(reg.nit) || asString(reg.taxId);
+  let appointment: ClinicInvoiceContext['appointment'] = null;
+  if (appointmentId) {
+    const snap = await db.collection('appointments').doc(appointmentId).get();
+    if (snap.exists) {
+      const data = (snap.data() || {}) as Record<string, unknown>;
+      if (asString(data.clinicOwnerId) === uid) {
+        appointment = {
+          id: snap.id,
+          ownerId: asString(data.ownerId),
+          ownerName: asString(data.ownerName),
+          petName: asString(data.petName),
+          clinicName: asString(data.clinicName) || clinicName,
+          clinicOwnerId: uid,
+          status: asString(data.status),
+        };
+      }
+    }
+  }
+  return { clinicName, clinicTaxId, appointment };
 }

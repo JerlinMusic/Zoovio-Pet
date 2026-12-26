@@ -3768,6 +3768,13 @@ service cloud.firestore {
       allow list: if isAdminOrProvider();
       allow create, update, delete: if false;
     }
+    match /invoices/{invoiceId} {
+      // Factura digital interna: solo emisor dueño, propietario receptor o admin.
+      // La escritura es exclusiva del backend (Admin SDK); sin borrado ni edición directa.
+      allow get: if isValidId(invoiceId) && (isAdmin() || (isVerifiedUser() && (existing().issuerUid == request.auth.uid || existing().buyerUid == request.auth.uid)));
+      allow list: if isAdmin() || (isVerifiedUser() && (existing().issuerUid == request.auth.uid || existing().buyerUid == request.auth.uid));
+      allow create, update, delete: if false;
+    }
     match /market_trust_alerts/{alertId} {
       allow get, list: if isAdmin() && isValidId(alertId);
       allow create, update, delete: if false;

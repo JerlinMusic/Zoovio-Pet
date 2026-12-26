@@ -22,6 +22,7 @@ export const MARKET_COLLECTIONS = {
   shippingConfigs: 'market_shipping_configs',
   trustAlerts: 'market_trust_alerts',
   returns: 'market_returns',
+  invoices: 'invoices',
 } as const;
 
 export const MARKET_PROVIDER_STATUSES = [
@@ -307,6 +308,57 @@ export interface MarketPaymentRecord {
   createdAtIso: string;
   updatedAtIso: string;
 }
+
+/** Factura digital interna de la plataforma. NO es factura electrónica DIAN. */
+export const INVOICE_STATUSES = ['emitida', 'pagada', 'anulada'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+export const INVOICE_ISSUER_TYPES = ['tienda', 'clinica'] as const;
+export type InvoiceIssuerType = (typeof INVOICE_ISSUER_TYPES)[number];
+export const INVOICE_SOURCE_TYPES = ['market_suborder', 'clinic_appointment'] as const;
+export type InvoiceSourceType = (typeof INVOICE_SOURCE_TYPES)[number];
+
+export interface InvoiceLineRecord {
+  description: string;
+  quantity: number;
+  unitPriceCop: number;
+  lineTotalCop: number;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  /** Numeración interna por emisor y año: ZV-2026-000001. Sin validez DIAN. */
+  number: string;
+  issuerType: InvoiceIssuerType;
+  /** UID interno del emisor; nunca se expone al propietario. */
+  issuerUid: string;
+  issuerName: string;
+  issuerTaxId: string;
+  /** ID público opaco de tienda cuando aplica; vacío para clínicas. */
+  issuerPublicId: string;
+  /** UID interno del propietario receptor; nunca se expone al emisor en DTO. */
+  buyerUid: string;
+  buyerName: string;
+  sourceType: InvoiceSourceType;
+  sourceId: string;
+  petName: string;
+  lines: InvoiceLineRecord[];
+  subtotalCop: number;
+  discountCop: number;
+  shippingCop: number;
+  taxCop: number;
+  totalCop: number;
+  currency: 'COP';
+  status: InvoiceStatus;
+  issuedAtIso: string;
+  paidAtIso: string;
+  annulledAtIso: string;
+  annulReason: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+/** Vista segura para propietario y emisor: sin UID internos de la contraparte. */
+export interface InvoiceDto extends Omit<InvoiceRecord, 'issuerUid' | 'buyerUid'> {}
 
 export interface MarketSettlementRecord {
   providerId: string;

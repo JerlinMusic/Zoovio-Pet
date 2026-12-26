@@ -15,6 +15,7 @@ import {
   MessageSquareWarning,
   Package,
   Pill,
+  Receipt,
   Search,
   Settings,
   ShieldCheck,
@@ -48,7 +49,7 @@ const sectionIcons = {
   cirugias: Scissors, odontograma: ClipboardCheck, consentimientos: ShieldCheck, seguimientos: ListChecks, mensajes: MessageSquare,
   equipo_sedes: Users, reportes_auditoria: ChartNoAxesColumn,
   tienda: Store, catalogo: Package, servicios: Scissors, pedidos: ClipboardCheck,
-  logistica: Truck, ventas: ChartNoAxesColumn, market: ShoppingBag,
+  logistica: Truck, ventas: ChartNoAxesColumn, market: ShoppingBag, facturas: Receipt,
 } satisfies Record<ZoovioPetSectionId | ZoovioVetSectionId | ZoovioStoreSectionId, typeof Activity>;
 
 // Fallback if a browser skips transitionend; normal exit uses the actual CSS transition.

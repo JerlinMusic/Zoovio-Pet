@@ -39,6 +39,7 @@ const VET_ALIASES: Record<ZoovioVetSectionId, string> = {
   mensajes: 'chat bandeja mensajes recibidos no leídos tutor propietario comunicación',
   seguimientos: 'fichas control seguimiento tutor',
   equipo_sedes: 'personal empleados colaboradores sucursales establecimientos',
+  facturas: 'facturas comprobantes cobros pagos ventas ingresos',
   reportes_auditoria: 'informes indicadores metricas auditoria kpi',
 };
 

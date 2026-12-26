@@ -57,6 +57,7 @@ import {
 import { ZOOVIO_MODULES, type ZoovioModuleDefinition, type ZoovioModuleId } from '../../modules/registry';
 import type { PortalMode } from '../../types/zoovioPet';
 import { InstitutionalHeader } from '../shell/InstitutionalHeader';
+import { InvoicesPanel } from '../invoices/InvoicesPanel';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
 import { UniversalSearchModal, type ZoovioSearchResult } from '../shell/UniversalSearchModal';
 import { MarketLivePublicStore } from './MarketLivePublicStore';
@@ -1574,6 +1575,14 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
               </p>
             </section>
           </div>
+        ) : null}
+
+        {section === 'facturas' ? (
+          isApproved ? (
+            <InvoicesPanel variant="store" getIdToken={demo ? undefined : getIdToken} suborders={suborders} />
+          ) : (
+            <section className="zml-card"><p className="zml-muted">Tu tienda debe estar aprobada para emitir facturas.</p></section>
+          )
         ) : null}
 
         {section === 'market' ? (
