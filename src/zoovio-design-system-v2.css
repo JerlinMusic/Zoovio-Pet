@@ -146,3 +146,66 @@ dialog.pp-dialog { box-shadow: var(--zds-shadow-float); }
     flex: 1 1 0;
   }
 }
+
+
+/* Header quick actions: icon-only controls with accessible names and alert count. */
+.institutional-header .header-search-trigger,
+.institutional-header .header-alerts-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  position: relative;
+}
+.institutional-header .header-search-trigger .header-btn-text-desktop,
+.institutional-header .header-alerts-btn .header-btn-text-desktop {
+  display: none !important;
+}
+.institutional-header .header-alerts-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--bg-card);
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* Search opens as a centered dialog, matching the Alerts interaction. */
+.znative-search-backdrop {
+  align-items: center !important;
+  justify-content: center !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+  box-sizing: border-box;
+}
+.znative-search-backdrop > .znative-search-sheet {
+  width: min(720px, 100%) !important;
+  max-height: min(90dvh, 900px) !important;
+  margin: auto !important;
+  transform-origin: center center !important;
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .znative-search-backdrop {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  }
+  .znative-search-backdrop > .znative-search-sheet {
+    width: 100% !important;
+    max-height: min(88dvh, 760px) !important;
+    border-radius: 18px;
+  }
+}
