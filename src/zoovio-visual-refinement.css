@@ -1,0 +1,143 @@
+/* Zoovio PET — visual refinement layer
+ * Presentation-only: preserves routes, module visibility, permissions and business logic.
+ * Loaded after the existing design system so every module shares one calm visual language.
+ */
+:root {
+  --zv-surface-elevated: #fff;
+  --zv-surface-soft: #f7f9fa;
+  --zv-line-soft: color-mix(in srgb, var(--border-card) 78%, transparent);
+  --zv-shadow-soft: 0 1px 2px rgba(20, 35, 45, .025), 0 8px 24px rgba(20, 35, 45, .045);
+  --zv-shadow-hover: 0 5px 18px rgba(20, 35, 45, .075);
+  --zv-radius-panel: 18px;
+  --zv-radius-control: 12px;
+}
+.dark {
+  --zv-surface-elevated: #18252b;
+  --zv-surface-soft: #202d33;
+  --zv-line-soft: color-mix(in srgb, var(--border-card) 82%, transparent);
+  --zv-shadow-soft: 0 2px 8px rgba(0, 0, 0, .18);
+  --zv-shadow-hover: 0 7px 20px rgba(0, 0, 0, .24);
+}
+
+/* Calm typography and page rhythm */
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+.zoovio-main { min-width: 0; }
+.zoovio-main :is(h1,h2,h3,h4) { text-wrap: balance; }
+.zoovio-main :is(p,li,label) { overflow-wrap: anywhere; }
+.zoovio-workspace-main { max-width: 100%; }
+.zoovio-workspace-main > :first-child { margin-top: 0; }
+
+/* Consistent surfaces: flatter, quieter, less visual competition */
+:where(.zoovio-workspace-main .card,
+  .zoovio-workspace-main .zh-panel-card,
+  .zoovio-workspace-main .zv-vet-form-card,
+  .zoovio-workspace-main .zv-vet-subpanel,
+  .zoovio-workspace-main .zp-form-panel,
+  .zoovio-workspace-main .zp-pet-card,
+  .zoovio-workspace-main .zp-subpanel) {
+  border: 1px solid var(--zv-line-soft);
+  border-radius: var(--zv-radius-panel);
+  box-shadow: var(--zv-shadow-soft);
+}
+.zoovio-workspace-main :is(.card,.zh-panel-card,.zp-form-panel,.zv-vet-form-card) {
+  min-width: 0;
+}
+.zoovio-workspace-main :is(.card,.zh-panel-card) > :is(h2,h3,h4):first-child {
+  margin-top: 0;
+}
+.zoovio-workspace-main :is(.card,.zh-panel-card) + :is(.card,.zh-panel-card) {
+  margin-top: 0;
+}
+
+/* Unified controls without changing their dimensions or handlers */
+.zoovio-main :is(.pp-btn,button.pp-btn,a.action,.pp-input,.pp-select,.pp-textarea,
+  .module-drawer-link,.zh-subnav-btn,.zv-vet-group-tab,.zv-vet-subtab,.zp-nav-btn) {
+  border-radius: var(--zv-radius-control);
+}
+.zoovio-main :is(input,select,textarea):not([type=checkbox]):not([type=radio]) {
+  min-width: 0;
+}
+.zoovio-main :is(button,a,[role=button]) { -webkit-tap-highlight-color: transparent; }
+.zoovio-main :is(button,a,[role=button]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.zoovio-main :is(.pp-btn,.action) { font-weight: 600; }
+.zoovio-main :is(.pp-btn.alt,.action.secondary) {
+  border: 1px solid var(--border-card);
+  box-shadow: none;
+}
+
+/* Header and module navigation: restrained glass, clear active state */
+.institutional-header {
+  background: color-mix(in srgb, var(--zp-shell-bg) 94%, transparent);
+  border-bottom: 1px solid var(--zv-line-soft);
+  box-shadow: none;
+}
+.institutional-header :is(.header-icon-btn,.header-alerts-btn,.header-user-menu-btn) {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.module-drawer { border-right: 1px solid var(--zv-line-soft); box-shadow: none; }
+.module-drawer-link { transition: background-color .16s ease, color .16s ease; }
+.module-drawer-link.is-active {
+  box-shadow: inset 2px 0 0 var(--accent-text);
+}
+.module-drawer-group-title { letter-spacing: .045em; }
+
+/* Dashboards: use whitespace and hierarchy instead of more color blocks */
+.zoovio-workspace-main :is(.zp-kpi-card,.zv-vet-kpi-card) {
+  border: 1px solid var(--zv-line-soft);
+  box-shadow: none;
+  border-radius: 15px;
+}
+.zoovio-workspace-main :is(.zp-kpi-value,.zv-vet-kpi-value) {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+.zoovio-workspace-main :is(.zp-quick-tile,.zp-pet-card,.zp-subpanel,.zv-vet-subcard) {
+  border: 1px solid var(--zv-line-soft);
+  box-shadow: none;
+}
+.zoovio-workspace-main :is(.zp-quick-tile,.zp-pet-card) {
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+@media (hover:hover) {
+  .zoovio-workspace-main :is(.zp-quick-tile,.zp-pet-card):hover {
+    border-color: color-mix(in srgb, var(--accent-text) 30%, var(--border-card));
+    box-shadow: var(--zv-shadow-hover);
+    transform: translateY(-1px);
+  }
+}
+
+/* Clinical data remains readable and calm; status semantics stay intact */
+.zoovio-workspace-main :is(.zh-table-wrap,.zh-summary-group,.zv-vet-patient-context-bar) {
+  border-radius: 15px;
+}
+.zoovio-workspace-main :is(.zh-table th,.zh-table td) { line-height: 1.5; }
+.zoovio-workspace-main :is(.zh-summary-card,.zp-ref-rail-card) {
+  box-shadow: none;
+}
+
+/* Chat and assistant remain available without competing with the workspace */
+.petbot-window {
+  border: 1px solid var(--zv-line-soft);
+  box-shadow: 0 16px 48px rgba(20, 35, 45, .16);
+}
+.dark .petbot-window { box-shadow: 0 18px 52px rgba(0, 0, 0, .42); }
+
+/* Responsive density: preserve every feature and prevent horizontal overflow */
+@media (max-width: 760px) {
+  .zoovio-workspace-main { padding-inline: 14px; padding-top: 16px; }
+  .zoovio-workspace-main :is(.card,.zh-panel-card,.zp-form-panel) { border-radius: 15px; }
+  .zoovio-workspace-main :is(.zp-kpi-grid,.zv-vet-kpi-grid) { gap: 10px; }
+  .institutional-header { backdrop-filter: saturate(140%) blur(16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoovio-main *, .zoovio-main *::before, .zoovio-main *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
