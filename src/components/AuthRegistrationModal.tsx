@@ -951,7 +951,7 @@ export function AuthRegistrationModal({
                 : 'Recuperar contraseña'}
             </h2>
             <p className="muted pp-modal-subtitle">
-              Acceso seguro mediante Firebase Authentication para propietarios y establecimientos veterinarios.
+              Registro de propietarios, clínicas veterinarias y tiendas, con verificación de identidad y permisos independientes.
             </p>
           </div>
           <button
