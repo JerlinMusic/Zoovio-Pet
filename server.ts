@@ -39,7 +39,9 @@ import {
   detectMarketSupportTopic,
   serializeOwnerMarketSupport,
 } from './src/market/petbotOrders.ts';
-import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID } from './src/lib/firebaseAdmin.ts';
+import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, getAdminAuth } from './src/lib/firebaseAdmin.ts';
+import type { DecodedIdToken } from 'firebase-admin/auth';
+import { buildZoovioAuthEmail, sendZoovioAuthEmail } from './src/lib/transactionalAuthEmail.ts';
 import {
   requireVerifiedFirebaseBearerToken,
   requireVerifiedFirebaseSession,
@@ -861,7 +863,7 @@ async function startServer() {
       res.status(401).json({ code: 'AUTH_REQUIRED', error: 'Inicia sesión para solicitar la verificación.' });
       return;
     }
-    let decoded;
+    let decoded: DecodedIdToken;
     try {
       decoded = await getAdminAuth().verifyIdToken(match[1], true);
     } catch {
