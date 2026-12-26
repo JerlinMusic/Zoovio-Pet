@@ -667,7 +667,8 @@ const ZoovioPetDashboardBase = ({
       {/* Top Page Header mirroring the screenshot's title + pet dropdown pill */}
       <div className="zp-ref-topbar">
         <div className="zp-ref-topbar-title">
-          <h2 id="zpDashboardTitle">Resumen de salud</h2>
+          <p className="zp-ref-eyebrow">TU ESPACIO DE SALUD</p>
+          <h2 id="zpDashboardTitle">Hola, aquí está tu resumen</h2>
           <p>
             {activePet
               ? `Seguimiento, bienestar e historial clínico de ${activePet.name}`
