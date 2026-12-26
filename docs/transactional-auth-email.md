@@ -36,7 +36,7 @@ No pegar claves privadas ni API keys en GitHub, en el frontend ni en conversacio
 - Recuperación de contraseña con cuenta existente, inexistente, deshabilitada y cuenta sin proveedor password.
 - Comprobar que la respuesta pública de recuperación no revela si existe una cuenta.
 - Límites por usuario/IP, errores del proveedor y fallos de credenciales.
-- Confirmar que los enlaces se procesan correctamente con el action handler de Firebase y que los escáneres automáticos de enlaces de los proveedores de correo no completan acciones de cuenta sin intervención del usuario. Si el handler predeterminado no satisface esa condición, crear y configurar un handler web personalizado antes de producción.
+- Confirmar que los enlaces se procesan mediante la página propia `/auth/action`. La verificación de correo requiere pulsar explícitamente «Confirmar mi correo»; el restablecimiento solo valida el código al cargar y cambia la contraseña después de que el usuario complete y envíe el formulario. Probar también escáneres automáticos de enlaces para confirmar que no consumen códigos ni completan acciones.
 
 ## Límites conocidos
 
