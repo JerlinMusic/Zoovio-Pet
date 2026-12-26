@@ -506,10 +506,8 @@ export function AuthRegistrationModal({
     setErrorMsg('');
     setInfoMsg('');
 
-    if (view === 'register' && accountType === 'owner' && !ownerAcceptPolicy) {
-      setErrorMsg(
-        'Acepta primero la casilla de tratamiento de datos personales antes de verificar por SMS.'
-      );
+    if (view === 'register' && (accountType === 'vet' ? !vetAcceptPolicy : !ownerAcceptPolicy)) {
+      setErrorMsg('Lee y acepta la Política de Tratamiento de Datos Personales antes de continuar con la verificación por SMS.');
       return;
     }
 
