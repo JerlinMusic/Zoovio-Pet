@@ -1789,6 +1789,12 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 }
 @media (max-width: 640px) {
   .znative-search-backdrop {
+    /* Keep the input anchored to the top on phones: the centered desktop
+       modal above must not re-center the sheet as results shrink. */
+    align-items: flex-start;
+    top: var(--zsearch-visible-top, 0px);
+    bottom: auto;
+    height: var(--zsearch-visible-height, 100dvh);
     padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .znative-search-sheet {
