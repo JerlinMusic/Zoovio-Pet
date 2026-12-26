@@ -3,7 +3,6 @@ import { AvatarInitial } from '../AvatarInitial';
 import {
   Activity,
   Apple, Bell, ChevronRight, PanelLeftClose, PanelLeftOpen, PawPrint, HeartPulse, Syringe, FolderOpen, Users, FlaskConical, BedDouble, Scissors, ClipboardCheck, ChartNoAxesColumn,
-  BookOpen,
   CalendarClock,
   Compass,
   FileText,
@@ -248,22 +247,19 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
 
   const hasModule = (id: ZoovioModuleId) => authorizedModules.some((m) => m.id === id);
 
-  const showConnectLinksTogether = compact || !!deferredQuery || activeModuleId === 'zoovio_connect';
+  // Health y Connect son capacidad, no otra puerta: no aparecen como grupo
+  // ni como módulo separado dentro del rol (simplificación 2026-12-26).
   const filteredPetGroups = ZOOVIO_PET_NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
-      matchesFilter(`${group.label} ${item.label} ${item.shortLabel} ${item.description}`) &&
-      !(portalMode === 'owner' && hasModule('zoovio_connect') && showConnectLinksTogether &&
-        ((item.id === 'reservas_chat' && matchesFilter('Zoovio Connect Atención Reservas mapa chat veterinaria')) ||
-         (item.id === 'tratamientos' && matchesFilter('Zoovio Connect Atención Tratamientos dosis'))))
+      matchesFilter(`${group.label} ${item.label} ${item.shortLabel} ${item.description}`)
     ),
   })).filter((g) => g.items.length > 0);
 
   const filteredVetGroups = ZOOVIO_VET_NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
-      matchesFilter(`${group.label} ${item.shortLabel} ${item.description}`) &&
-      !((compact || !!deferredQuery) && ((item.id === 'historia' && hasModule('zoovio_health') && matchesFilter('Zoovio Health Salud HCE historia clínica y signos vitales')) || (item.id === 'seguimientos' && hasModule('zoovio_connect') && matchesFilter('Zoovio Connect Atención Seguimiento y chat fichas directa tutores'))))
+      matchesFilter(`${group.label} ${item.shortLabel} ${item.description}`)
     ),
   })).filter((g) => g.items.length > 0);
 
@@ -275,22 +271,10 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   })).filter((g) => g.items.length > 0);
 
   // Keep every authorized route searchable, but reveal only the current workspace by default.
-  const showOwnerSections = portalMode === 'owner' && (compact || !!deferredQuery || activeModuleId === 'zoovio_pet');
-  const showVetSections = portalMode === 'vet' && (compact || !!deferredQuery || activeModuleId === 'zoovio_vet');
+  const showOwnerSections = portalMode === 'owner' && (compact || !!deferredQuery || ['zoovio_pet', 'zoovio_health', 'zoovio_connect'].includes(activeModuleId));
+  const showVetSections = portalMode === 'vet' && (compact || !!deferredQuery || ['zoovio_vet', 'zoovio_health', 'zoovio_connect'].includes(activeModuleId));
   const showStoreSections = portalMode === 'store' && Boolean(onSelectZoovioStoreSection) && (compact || !!deferredQuery || activeModuleId === 'zoovio_tiendas');
   const groupExpanded = (key: string, current: boolean) => compact || !!deferredQuery || (collapsedGroups[key] === undefined ? current : !collapsedGroups[key]);
-
-  const showHealthGroup =
-    hasModule('zoovio_health') &&
-    (portalMode === 'vet' ? matchesFilter('Zoovio Health Salud HCE historia clínica y signos vitales') :
-      (matchesFilter('Zoovio Health Salud Expediente documentos') || matchesFilter('Zoovio Health Salud Historial salud peso')));
-
-  const showConnectReservas = portalMode === 'owner' && matchesFilter('Zoovio Connect Atención Reservas mapa chat veterinaria');
-  const showConnectCatalog = portalMode === 'owner' && matchesFilter('Zoovio Connect Atención Catálogo de servicios clínica veterinaria');
-  const showConnectTratamientos = portalMode === 'owner' && matchesFilter('Zoovio Connect Atención Tratamientos dosis');
-  const showVetConnect = portalMode === 'vet' && matchesFilter('Zoovio Connect Atención Seguimiento y chat fichas directa tutores');
-  const showConnectGroup =
-    hasModule('zoovio_connect') && (showConnectReservas || showConnectCatalog || showConnectTratamientos || showVetConnect);
 
   const showTiendasGroup =
     hasModule('zoovio_tiendas') && matchesFilter('Zoovio Market Tiendas Comida Ropa Juguetes Accesorios Peluquería Guardería Paseos');
@@ -301,12 +285,10 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   const showAdminGroup =
     hasModule('zoovio_admin') && matchesFilter('Zoovio Admin Gobierno Validación veterinarias');
 
-  const matchingModules = authorizedModules.filter(mod => matchesFilter(`${mod.name} ${mod.shortLabel} ${mod.tagline}`));
+  const matchingModules = authorizedModules.filter(mod => mod.id !== 'zoovio_health' && mod.id !== 'zoovio_connect' && matchesFilter(`${mod.name} ${mod.shortLabel} ${mod.tagline}`));
   const hasAnyMatches = matchingModules.length > 0 ||
     (portalMode === 'owner' && hasModule('zoovio_pet') && (!onSelectZoovioPetSection || filteredPetGroups.length > 0)) ||
     (portalMode === 'store' && showStoreSections && filteredStoreGroups.length > 0) ||
-    showHealthGroup ||
-    showConnectGroup ||
     showTiendasGroup ||
     showPetBotGroup ||
     (portalMode === 'vet' && hasModule('zoovio_vet') && (!onSelectZoovioVetSection || filteredVetGroups.length > 0)) ||
@@ -394,7 +376,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
             <section className="module-drawer-group zds-module-overview" aria-label="Tus módulos disponibles">
               <p className="module-drawer-group-title">Tus módulos</p>
               <div className="zds-module-grid">
-                {(deferredQuery ? matchingModules : authorizedModules).map(mod => {
+                {(deferredQuery ? matchingModules : authorizedModules.filter(mod => mod.id !== 'zoovio_health' && mod.id !== 'zoovio_connect')).map(mod => {
                   const Icon = {
                     zoovio_pet: PawPrint,
                     zoovio_health: HeartPulse,
@@ -520,120 +502,6 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
                   </button>
                 </>
               )}
-            </div>
-          ) : null}
-
-          {showHealthGroup && (compact || !!deferredQuery || activeModuleId === 'zoovio_health') ? (
-            <div className="module-drawer-group">
-              <p className="module-drawer-group-title">Zoovio Health · Salud</p>
-              {portalMode === 'vet' ? (
-                <button type="button" className={`module-drawer-link${activeModuleId === 'zoovio_health' ? ' is-active' : ''}`} aria-current={activeModuleId === 'zoovio_health' ? 'page' : undefined} onClick={() => {
-                  onSelectModule('zoovio_health'); if (!desktop) onClose();
-                }}><FileText size={16} aria-hidden="true" /><span>Historia clínica y signos vitales</span></button>
-              ) : <>
-              <button
-                type="button"
-                aria-current={
-                  activeModuleId === 'zoovio_health' && expedienteViewMode === 'records'
-                    ? 'page'
-                    : undefined
-                }
-                className={`module-drawer-link ${
-                  activeModuleId === 'zoovio_health' && expedienteViewMode === 'records'
-                    ? 'is-active'
-                    : ''
-                }`}
-                onClick={() => {
-                  onNavigateOwnerView('records');
-                  if (!desktop) onClose();
-                }}
-              >
-                <FileText size={16} aria-hidden="true" />
-                <span>Expediente y documentos</span>
-              </button>
-              <button
-                type="button"
-                aria-current={
-                  activeModuleId === 'zoovio_health' && expedienteViewMode === 'timeline'
-                    ? 'page'
-                    : undefined
-                }
-                className={`module-drawer-link ${
-                  activeModuleId === 'zoovio_health' && expedienteViewMode === 'timeline'
-                    ? 'is-active'
-                    : ''
-                }`}
-                onClick={() => {
-                  onNavigateOwnerView('timeline');
-                  if (!desktop) onClose();
-                }}
-              >
-                <Activity size={16} aria-hidden="true" />
-                <span>Historial de salud y peso</span>
-              </button>
-              </>}
-            </div>
-          ) : null}
-
-          {showConnectGroup && (compact || !!deferredQuery || activeModuleId === 'zoovio_connect') ? (
-            <div className="module-drawer-group">
-              <p className="module-drawer-group-title">Zoovio Connect · Atención</p>
-              {showVetConnect ? (
-                <button type="button" className={`module-drawer-link${activeModuleId === 'zoovio_connect' ? ' is-active' : ''}`} aria-current={activeModuleId === 'zoovio_connect' ? 'page' : undefined} onClick={() => {
-                  onSelectModule('zoovio_connect'); if (!desktop) onClose();
-                }}><MessageSquare size={16} aria-hidden="true" /><span>Mensajes y seguimiento</span></button>
-              ) : null}
-              {showConnectReservas ? (
-                <button
-                  type="button"
-                  aria-current={(ownerTab === 'reservas' || ownerTab === 'chat') && portalMode === 'owner' && ownerConnectView === "reservas" ? 'page' : undefined}
-                  className={`module-drawer-link ${
-                    (ownerTab === 'reservas' || ownerTab === 'chat') && portalMode === 'owner' && ownerConnectView === "reservas" ? 'is-active' : ''
-                  }`}
-                  onClick={() => {
-                    onNavigateOwnerView('reservas');
-                    if (!desktop) onClose();
-                  }}
-                >
-                  <CalendarClock size={16} aria-hidden="true" />
-                  <span>Reservas y chat</span>
-                  {unreadChatCount > 0 ? (
-                    <span className="module-drawer-badge tabular-nums">{unreadChatCount}</span>
-                  ) : null}
-                </button>
-              ) : null}
-              {showConnectCatalog ? (
-                <button
-                  type="button"
-                  aria-current={portalMode === 'owner' && ownerTab === 'reservas' && ownerConnectView === 'catalogo' ? 'page' : undefined}
-                  className={`module-drawer-link ${portalMode === 'owner' && ownerTab === 'reservas' && ownerConnectView === 'catalogo' ? 'is-active' : ''}`}
-                  onClick={() => {
-                    onNavigateOwnerView('catalogo');
-                    if (!desktop) onClose();
-                  }}
-                >
-                  <BookOpen size={16} aria-hidden="true" />
-                  <span>Catálogo de servicios</span>
-                </button>
-              ) : null}
-              {showConnectTratamientos ? (
-                <button
-                  type="button"
-                  aria-current={
-                    ownerTab === 'tratamientos' && portalMode === 'owner' ? 'page' : undefined
-                  }
-                  className={`module-drawer-link ${
-                    ownerTab === 'tratamientos' && portalMode === 'owner' ? 'is-active' : ''
-                  }`}
-                  onClick={() => {
-                    onNavigateOwnerView('tratamientos');
-                    if (!desktop) onClose();
-                  }}
-                >
-                  <Pill size={16} aria-hidden="true" />
-                  <span>Tratamientos y dosis</span>
-                </button>
-              ) : null}
             </div>
           ) : null}
 

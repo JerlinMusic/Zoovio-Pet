@@ -150,7 +150,7 @@ test('motion journey: private PDF paints and returns focus on escape', async ({ 
   await ensureDrawer();
   await drawer.getByRole('button', { name: 'Zoovio Pet', exact: true }).click();
   await ensureDrawer();
-  const group = drawer.getByRole('button', { name: 'Documentación', exact: true });
+  const group = drawer.getByRole('button', { name: 'Documentos', exact: true });
   if (await group.getAttribute('aria-expanded') !== 'true') await group.click();
   await drawer.getByRole('button', { name: /Bóveda.*seguros|Documentos.*privacidad/i }).click();
   const vault = page.locator('.zws-vault-upload');

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  PawPrint, FlaskConical, Pill, ArrowRight,
+  PawPrint, Pill, ArrowRight,
   AlertTriangle,
   BedDouble,
   CalendarCheck2,
@@ -226,7 +226,7 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
           <div className="zpw-heading-copy">
             <span className="zpw-eyebrow">Espacio profesional · Atención veterinaria</span>
             <h2 id="zvDashTitle">
-              <Activity size={18} aria-hidden="true" /> Tu jornada clínica ·{' '}
+              <Activity size={18} aria-hidden="true" /> Hoy en la clínica ·{' '}
               {activeClinic?.name || 'Establecimiento veterinario'}
             </h2>
             <p className="muted completeness-meta">
@@ -270,11 +270,6 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
           </div>
         )}
 
-        <div className="premium-clinic-shortcuts" role="group" aria-label="Acciones clínicas frecuentes">
-          <button type="button" className="pp-btn alt" onClick={() => onNavigateSection('pacientes')}><PawPrint size={17} aria-hidden="true" /> Pacientes <ArrowRight size={14} aria-hidden="true" /></button>
-          <button type="button" className="pp-btn alt" onClick={() => onNavigateSection('prescripciones')}><Pill size={17} aria-hidden="true" /> Prescripciones <ArrowRight size={14} aria-hidden="true" /></button>
-          <button type="button" className="pp-btn alt" onClick={() => onNavigateSection('laboratorio')}><FlaskConical size={17} aria-hidden="true" /> Exámenes <ArrowRight size={14} aria-hidden="true" /></button>
-        </div>
         <div className="zws-day-summary" aria-label="Resumen operativo">
           <div><span>Citas de hoy</span><strong>{activeQueue.filter(a => a.requestedDate === todayIso).length}</strong></div>
           <div><span>Triaje activo</span><strong>{sortedTriage.length}</strong></div>
@@ -322,8 +317,18 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
                       <AppointmentStatusBadge appointmentId={appt.id} status={appt.status} />
                     </div>
                     <small className="muted tabular-nums">
-                      {formatClinicalDate(appt.requestedDate)} {appt.requestedTime} · Tutor: {appt.ownerName}
+                      {formatClinicalDate(appt.requestedDate)} {appt.requestedTime} · Propietario: {appt.ownerName}
                     </small>
+                    {(() => {
+                      const triage = sortedTriage.find((t) => t.petId === appt.petId);
+                      if (!triage) return null;
+                      const meta = TRIAGE_PRIORITY_META[triage.priority];
+                      return (
+                        <small className="zv-status-chip" role="status">
+                          Triaje: {meta?.label || triage.priority} · {TRIAGE_STATUS_LABELS[triage.status] || triage.status} · espera {calculateWaitMinutes(triage.arrivalAtIso)} min
+                        </small>
+                      );
+                    })()}
                   </div>
                   <div className="controls">
                     {appt.status === 'solicitada' ? (
@@ -352,10 +357,15 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
                     ) : null}
                     <button
                       type="button"
-                      className="pp-btn alt"
+                      className={appt.status === 'solicitada' ? 'pp-btn alt' : 'pp-btn'}
+                      aria-label={`Abrir consulta de ${appt.petName}`}
                       onClick={() => onOpenAppointmentConsultation ? onOpenAppointmentConsultation(appt) : openPatientSection(appt.petId, 'consultas')}
                     >
-                      Abrir consulta
+                      {sortedTriage.some((t) => t.petId === appt.petId)
+                        ? 'Atender ahora'
+                        : appt.status === 'confirmada' || appt.status === 'reprogramada'
+                          ? 'Registrar consulta'
+                          : 'Abrir consulta'}
                     </button>
                   </div>
                 </article>
@@ -367,7 +377,7 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
         <section className={`card ${sortedTriage.some(t=>t.priority==='critico_I' || t.priority==='urgente_II') ? 'zsq-triage-attention' : ''}`} aria-labelledby="zvDashTriageTitle">
           <div className="bar">
             <h3 id="zvDashTriageTitle">
-              <AlertTriangle size={17} aria-hidden="true" /> Sala de triaje y hospitalización
+              <AlertTriangle size={17} aria-hidden="true" /> En sala de espera y hospitalización
             </h3>
             <button
               type="button"
@@ -405,13 +415,23 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
                         Motivo: {t.chiefComplaint} · Espera: {waitMin} min
                       </small>
                     </div>
-                    <button
-                      type="button"
-                      className="pp-btn alt"
-                      onClick={() => openPatientSection(t.petId, 'triaje')}
-                    >
-                      Ver triaje
-                    </button>
+                    <div className="controls">
+                      <button
+                        type="button"
+                        className="pp-btn"
+                        aria-label={`Atender a ${t.petName}`}
+                        onClick={() => openPatientSection(t.petId, 'consultas')}
+                      >
+                        Atender
+                      </button>
+                      <button
+                        type="button"
+                        className="pp-btn alt"
+                        onClick={() => openPatientSection(t.petId, 'triaje')}
+                      >
+                        Ver triaje
+                      </button>
+                    </div>
                   </article>
                 );
               })}

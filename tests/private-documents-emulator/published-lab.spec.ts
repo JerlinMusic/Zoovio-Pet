@@ -111,7 +111,7 @@ test('authenticated clinic publishes the original PDF for the authorized owner u
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
     await drawer.getByRole('button', { name: 'Zoovio Pet', exact: true }).click();
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
-    const docsGroup = drawer.getByRole('button', { name: 'Documentación', exact: true });
+    const docsGroup = drawer.getByRole('button', { name: 'Documentos', exact: true });
     if (await docsGroup.getAttribute('aria-expanded') !== 'true') await docsGroup.click();
     const catalogMatch = (url: string) => new URL(url).pathname === '/api/files/clinical' && new URL(url).searchParams.get('petId') === authorizedPet;
     const pendingCatalog = ownerPage.waitForResponse(response => catalogMatch(response.url()));

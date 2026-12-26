@@ -48,7 +48,7 @@ test('la clínica abre el chat flotante, conserva el borrador y responde al tuto
   await expect(launcher).toBeFocused();
 
   // The clinic's regular Messages entry and the floating chat share the draft.
-  await page.getByRole('button', { name: 'Mensajes de tutores', exact: true }).click();
+  await page.getByRole('button', { name: 'Mensajes', exact: true }).click();
   const workspaceChat = page.getByRole('region', { name: 'Chat con propietarios' });
   await workspaceChat.getByRole('button', { name: /Ana Tutor Demo.*Luna Demo/ }).click();
   await expect(workspaceChat.getByRole('textbox', { name: input })).toHaveValue(answer);

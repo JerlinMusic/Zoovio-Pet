@@ -35,7 +35,7 @@ test('owner sees a real multi-page PDF before and after saving it privately', as
   if ((page.viewportSize()?.width || 0) < 1100 && await page.locator('#toggleModuleDrawerBtn').getAttribute('aria-expanded') !== 'true') {
     await page.locator('#toggleModuleDrawerBtn').click();
   }
-  const group = drawer.getByRole('button', { name: 'Documentación', exact: true });
+  const group = drawer.getByRole('button', { name: 'Documentos', exact: true });
   if (await group.getAttribute('aria-expanded') !== 'true') await group.click();
   await drawer.getByRole('button', { name: /Bóveda.*seguros|Documentos.*privacidad/i }).click();
   const vault = page.locator('.zws-vault-upload');
@@ -137,9 +137,11 @@ test('clinic can read an issued certificate without exporting it first', async (
   const drawer = page.locator('#zoovioModuleDrawer');
   const toggleDrawer = page.locator('#toggleModuleDrawerBtn');
   if ((page.viewportSize()?.width || 0) < 1100 && await toggleDrawer.getAttribute('aria-expanded') !== 'true') await toggleDrawer.click();
-  const coordination = drawer.getByRole('button', { name: 'Coordinación', exact: true });
-  if (await coordination.getAttribute('aria-expanded') !== 'true') await coordination.click();
-  await drawer.getByRole('button', { name: 'Documentos legales', exact: true }).click();
+  const clinica = drawer.getByRole('button', { name: 'Clínica', exact: true });
+  if (await clinica.getAttribute('aria-expanded') !== 'true') await clinica.click();
+  await drawer.getByRole('button', { name: 'Equipo y sedes', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Secciones relacionadas' })
+    .getByRole('button', { name: 'Documentos legales', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Certificados clínicos veterinarios' })).toBeVisible();
   await page.getByLabel('Matrícula / Registro profesional').fill('DEMO-000');
   await page.getByRole('button', { name: 'Emitir certificado verificable' }).click();

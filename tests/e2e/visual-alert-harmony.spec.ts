@@ -11,7 +11,10 @@ test('Alertas por perfil, preferencias predeterminadas y expediente desplegado',
  await dialog.getByRole('button',{name:'Cerrar panel de notificaciones'}).click();
  const drawer=page.locator('#zoovioModuleDrawer');
  if(!await drawer.isVisible())await page.locator('#toggleModuleDrawerBtn').click();
- await drawer.getByRole('button',{name:'Zoovio Health',exact:true}).click();
+ await expect(drawer.getByRole('button',{name:'Zoovio Health',exact:true})).toHaveCount(0);
+ const miMascota=drawer.getByRole('button',{name:'Mi mascota',exact:true});
+ if(await miMascota.getAttribute('aria-expanded')!=='true')await miMascota.click();
+ await drawer.getByRole('button',{name:'Historial de salud',exact:true}).click();
  await expect(page.locator('.zws-health-more')).toHaveAttribute('open','');
  await page.locator('#demoSwitchVetBtn').click();await page.locator('#openPushAlertsBtn').click();
  await expect(dialog.getByText('Notificaciones de la clínica')).toBeVisible();await expect(enabled).toBeChecked();

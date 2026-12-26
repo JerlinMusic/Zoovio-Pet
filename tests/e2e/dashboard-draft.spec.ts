@@ -42,7 +42,7 @@ test('owner applies shortcut selections and editable card order only on confirma
   await expect(tile).toBeVisible();
 
   await customize.click();
-  for (const name of ['Alimentación y dieta', 'Calendario unificado', 'Extraviada y emergencias']) {
+  for (const name of ['Alimentación y peso', 'Calendario unificado', 'Extraviada y emergencias']) {
     await editor.getByRole('checkbox', { name, exact: true }).check();
   }
   const passport = editor.getByRole('checkbox', { name: 'Identificación QR', exact: true });
@@ -78,7 +78,7 @@ test('legacy settings cannot hide quick links after reload', async ({ page }) =>
   const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
   await expect(quick).toBeVisible();
   await expect(quick.locator('.zp-quick-tile')).toHaveCount(7);
-  await expect(quick.getByRole('button', { name: /^Alimentación y dieta/ })).toBeVisible();
+  await expect(quick.getByRole('button', { name: /^Alimentación y peso/ })).toBeVisible();
 });
 
 test('owner shortcuts sit directly below the health summary without crowding its header', async ({page}) => {
