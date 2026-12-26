@@ -1,15 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import {
-  collection,
-  doc,
-  getDocFromServer,
-  getDocsFromServer,
-  query,
-  serverTimestamp,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
+import { doc, getDocFromServer, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, db, PRIVACY_POLICY_VERSION } from '../../lib/firebase';
 import type { AccountType } from '../../types/zoovioPet';
 
@@ -55,22 +46,13 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
         return;
       }
 
-      let clinicInviteId: string | undefined;
       let vetApprovalStatus: 'none' | 'pendiente_revision' | 'aprobado' = 'none';
       if (role === 'vet') {
-        const [registration, invites] = await Promise.all([
-          getDocFromServer(doc(db, 'vetRegistrations', user.uid)),
-          getDocsFromServer(query(collection(db, 'clinicInvites'), where('invitedEmail', '==', email))),
-        ]);
+        const registration = await getDocFromServer(doc(db, 'vetRegistrations', user.uid));
         const applicationStatus = registration.exists()
           ? (registration.data() as { approvalStatus?: string }).approvalStatus
           : '';
         vetApprovalStatus = applicationStatus === 'aprobado' ? 'aprobado' : 'pendiente_revision';
-        const invite = invites.docs.find((entry) =>
-          entry.data().status === 'pendiente' ||
-          (entry.data().status === 'aceptada' && entry.data().acceptedByUid === user.uid)
-        );
-        if (invite) clinicInviteId = invite.id;
       }
 
       if (auth.currentUser?.uid !== user.uid) {
@@ -88,7 +70,6 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
         privacyPolicyAccepted: true,
         privacyPolicyVersion: PRIVACY_POLICY_VERSION,
         authProvider: (user.providerData[0]?.providerId || 'password').slice(0, 40),
-        ...(clinicInviteId ? { clinicInviteId } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
