@@ -3,6 +3,7 @@ import type { DecodedIdToken } from 'firebase-admin/auth';
 import { availableStock } from './pricing.ts';
 import {
   buildDeterministicAssistantReply,
+  buildOfficialStoresAndCatalogPrompt,
   buildPetBotMarketSuggestions,
   compactCatalogForPrompt,
   compareOfficialProducts,
@@ -404,4 +405,14 @@ export async function buildOfficialShoppingPromptContext(store: MarketStore, que
   const intent = interpretMarketSearchIntent(query);
   const context = prefilterCatalogForAiContext(catalog, intent);
   return compactCatalogForPrompt(context);
+}
+
+export async function buildOfficialStoresAndCatalogPromptContext(store: MarketStore, query = ''): Promise<string> {
+  const { providersById, catalog } = await loadPublicCatalog(store);
+  return buildOfficialStoresAndCatalogPrompt({
+    providers: [...providersById.values()],
+    catalog,
+    query,
+    limit: 20,
+  });
 }

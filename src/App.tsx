@@ -376,6 +376,7 @@ import type {
   PetBotNavigationTarget,
   PetBotOcrExtraction,
   PetBotOcrSaveDraft,
+  PetBotPetContext,
   PetBotReminderDraft,
 } from './lib/petbot';
 import {
@@ -12238,8 +12239,104 @@ function ZoovioPetApp() {
     effectiveLostReports,
   ]);
 
+  const ownerPetContextsById = useMemo<Record<string, PetBotPetContext>>(() => {
+    if (portalMode === 'vet') return {};
+    const map: Record<string, PetBotPetContext> = {};
+    for (const p of displayedPets) {
+      if (petBotContext.activePet && petBotContext.activePet.id === p.id) {
+        map[p.id] = petBotContext.activePet;
+        continue;
+      }
+      const passport = getPetPassportResolved(p.id);
+      const alertReasons = vaccineAlertsByPetId.get(p.id)?.reasons || [];
+      const cloudPet = isCloudMode ? cloudPets.find((cp) => cp.id === p.id) : undefined;
+      const localPet = !isCloudMode ? localPets.find((lp) => lp.id === p.id) : undefined;
+      const recs = isCloudMode ? cloudDataByPet[p.id]?.records || [] : [];
+      const petEntries = effectiveOwnerEntries.filter((e) => e.petId === p.id);
+      const nutritionPlan = petEntries.find((e) => e.entryType === 'nutrition_plan');
+      const nutritionSummary = nutritionPlan
+        ? (() => {
+            const parsed = parseEntryPayload<NutritionPlanPayload>(nutritionPlan, {
+              foodBrand: nutritionPlan.title,
+              foodType: 'concentrado',
+              gramsPerDay: 0,
+              mealsPerDay: 2,
+              waterTargetMl: 500,
+              restrictions: [],
+              supplements: [],
+              notes: '',
+            });
+            return `${parsed.foodBrand} (${parsed.gramsPerDay} g/día, ${parsed.mealsPerDay} raciones)`;
+          })()
+        : undefined;
+      const rawWeightKg = isCloudMode
+        ? cloudPet && cloudPet.notes !== NO_WEIGHT_MARKER && cloudPet.weightKg > 0
+          ? cloudPet.weightKg
+          : undefined
+        : localPet?.weightKg;
+      const recentEntries = recs
+        .slice(0, 8)
+        .map((r) =>
+          [r.date, r.category, r.title, r.clinicOrVet, r.nextDueDate ? `Próximo: ${r.nextDueDate}` : '', r.notes ? r.notes.slice(0, 100) : '']
+            .filter(Boolean)
+            .join(' · ')
+        );
+
+      map[p.id] = {
+        id: p.id,
+        name: p.name,
+        species: displaySpecies(p.species),
+        breed: cloudPet?.breed || 'Por completar',
+        sex: cloudPet?.sex || 'No especificado',
+        age: calculateAgeLabel(p.birth),
+        weight: formatWeightKg(rawWeightKg) || 'No registrado',
+        microchip: cloudPet?.microchip || '',
+        neutered: Boolean(cloudPet?.neutered),
+        completenessPercent: 0,
+        missingFields: [],
+        allergies: passport.allergies || [],
+        noKnownAllergies: Boolean(passport.noKnownAllergies),
+        chronicConditions: passport.chronicConditions || [],
+        permanentMedications: passport.permanentMedications || [],
+        vaccineAlerts: alertReasons,
+        passportCode: passport.passportCode || '',
+        habitualClinic: passport.habitualClinicName || '',
+        nutritionSummary,
+        personalRemindersCount: petEntries.filter((e) => e.entryType === 'personal_reminder').length,
+        insuranceCount: petEntries.filter((e) => e.entryType === 'insurance_policy').length,
+        collaboratorsCount: effectiveOwnedCollaborators.filter(
+          (c) => c.petId === p.id && c.status === 'activo'
+        ).length,
+        lostAlertActive: effectiveLostReports.some(
+          (r) => r.petId === p.id && r.status === 'activo'
+        ),
+        recentEntries,
+      };
+    }
+    return map;
+  }, [
+    portalMode,
+    displayedPets,
+    petBotContext.activePet,
+    getPetPassportResolved,
+    vaccineAlertsByPetId,
+    isCloudMode,
+    cloudPets,
+    localPets,
+    cloudDataByPet,
+    effectiveOwnerEntries,
+    effectiveOwnedCollaborators,
+    effectiveLostReports,
+  ]);
+
   const handlePetBotNavigate = (tab: PetBotNavigationTarget) => {
     setPortalMode('owner');
+    if (tab === 'market') {
+      setAdminConsoleOpen(false);
+      setTiendasOpen(true);
+      return;
+    }
+    setTiendasOpen(false);
     if (tab === 'timeline') {
       handleSelectZoovioPetSection('expediente');
       setExpedienteViewMode('timeline');
@@ -12293,14 +12390,15 @@ function ZoovioPetApp() {
     scrollElementIntoViewCleanly('records');
   };
 
-  const resolvePredictiveEntry = (item: PredictiveHistoryItem) => {
-    const match = findCurrentHistoryEntry(item, currentPetSummary?.id || '', allEntries);
-    if (!match) setStatusMessage('El registro ya no está disponible para la mascota activa. Actualiza la búsqueda.');
+  const resolvePredictiveEntry = (item: PredictiveHistoryItem, expectedPetId?: string) => {
+    const scopedPetId = expectedPetId || currentPetSummary?.id || '';
+    const match = findCurrentHistoryEntry(item, scopedPetId, allEntries);
+    if (!match) setStatusMessage('El registro ya no está disponible para la mascota seleccionada. Actualiza la búsqueda.');
     return match;
   };
 
-  const handlePredictiveSelectItem = (item: PredictiveHistoryItem) => {
-    const matched = resolvePredictiveEntry(item);
+  const handlePredictiveSelectItem = (item: PredictiveHistoryItem, expectedPetId?: string) => {
+    const matched = resolvePredictiveEntry(item, expectedPetId);
     if (!matched) return;
     setHistoryPetFilter(matched.petId);
     setTypeFilter('');
@@ -12314,8 +12412,8 @@ function ZoovioPetApp() {
     scrollHistoryRecordsIntoView();
   };
 
-  const handlePredictivePreviewDocument = (item: PredictiveHistoryItem) => {
-    const matched = resolvePredictiveEntry(item);
+  const handlePredictivePreviewDocument = (item: PredictiveHistoryItem, expectedPetId?: string) => {
+    const matched = resolvePredictiveEntry(item, expectedPetId);
     if (!matched) return;
     const dataUrl = matched.fileDataUrl || '';
     if (!dataUrl) { setStatusMessage('El archivo ya no está disponible.'); return; }
@@ -13001,7 +13099,6 @@ function ZoovioPetApp() {
           }
           onStartDemo={(role) => setDemoRole(role)}
           onStartStoreDemo={() => setDemoStoreOpen(true)}
-          onStartAdminMarketDemo={() => setDemoAdminMarketOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
@@ -13293,12 +13390,72 @@ function ZoovioPetApp() {
 
   const handleContextualUniversalSearch = () => { if (adminConsoleOpen) return; if (portalMode==='vet') window.dispatchEvent(new Event('zoovio-vet-search')); else setUniversalSearchOpen(true); };
   // Use only already-authorized workspace data. No global database lookups.
+  const authorizedPetIdSet = new Set(displayedPets.map((p) => p.id));
+  const canOpenMarketFromSearch = authorizedModules.some((m) => m.id === 'zoovio_tiendas');
   const universalSearchResults: ZoovioSearchResult[] = !universalSearchOpen ? [] : portalMode === 'owner' && accessDecision.canAccessOwnerWorkspace
     ? [
       ...buildOwnerSearchSections(handleSelectZoovioPetSection, () => handleDrawerNavigateOwnerView('catalogo')),
-      ...displayedPets.map(p=>({id:'pet:'+p.id, group:'Mascotas', title:p.name, detail:displaySpecies(p.species), action:()=>{ if(isCloudMode) setActiveCloudPetId(p.id); else setActiveLocalPetId(p.id); handleSelectZoovioPetSection('resumen'); }})),
-      ...predictiveSearchItems.filter(i=>i.petId===currentPetSummary?.id).map(i=>({id:'record:'+i.key, group:i.kind==='documento'?'Documentos':'Historial', title:i.title, detail:i.date+' · '+i.typeLabel, action:()=>{handleSelectZoovioPetSection('expediente'); if(i.kind==='documento'&&i.hasFile) handlePredictivePreviewDocument(i); else handlePredictiveSelectItem(i);}})),
-      ...effectiveOwnerAppointments.filter(a=>displayedPets.some(p=>p.id===a.petId)).map(a=>({id:'appointment:'+a.id,group:'Citas',title:a.reason,detail:a.petName+' · '+a.requestedDate+' · '+a.clinicName,action:()=>{if(isCloudMode)setActiveCloudPetId(a.petId);else setActiveLocalPetId(a.petId);handleSelectZoovioPetSection('reservas_chat');}}))
+      ...(canOpenMarketFromSearch
+        ? [{
+            id: 'section:zoovio_market',
+            group: 'Secciones',
+            title: 'Zoovio Market',
+            detail: 'Explora tiendas verificadas, productos, servicios y tus pedidos.',
+            keywords: ['tienda', 'tiendas', 'comprar', 'productos', 'pedidos', 'carrito', 'alimento'],
+            action: () => handleSelectModule('zoovio_tiendas'),
+          }]
+        : []),
+      {
+        id: 'section:ayuda',
+        group: 'Secciones',
+        title: 'Centro de ayuda',
+        detail: 'Guías rápidas, preguntas frecuentes y soporte contextual.',
+        keywords: ['ayuda', 'soporte', 'guia', 'preguntas', 'tutorial', 'contacto'],
+        action: () => setPilotHelpOpen(true),
+      },
+      ...displayedPets.map((p) => ({
+        id: 'pet:' + p.id,
+        group: 'Mascotas',
+        title: p.name,
+        detail: [displaySpecies(p.species), p.birth || ''].filter(Boolean).join(' · '),
+        keywords: [p.name, displaySpecies(p.species), p.birth || ''].filter(Boolean),
+        action: () => {
+          if (isCloudMode) setActiveCloudPetId(p.id);
+          else setActiveLocalPetId(p.id);
+          handleSelectZoovioPetSection('resumen');
+        },
+      })),
+      ...predictiveSearchItems
+        .filter((i) => authorizedPetIdSet.has(i.petId))
+        .map((i) => ({
+          id: 'record:' + i.key,
+          group: i.kind === 'documento' ? 'Documentos' : 'Historial',
+          title: i.title,
+          detail: [i.petName, i.date, i.typeLabel].filter(Boolean).join(' · '),
+          keywords: [i.petName, i.categoryLabel, i.typeLabel, i.clinic || '', i.fileName || '', i.statusLabel || ''].filter(Boolean),
+          action: () => {
+            if (!authorizedPetIdSet.has(i.petId)) return;
+            if (isCloudMode) setActiveCloudPetId(i.petId);
+            else setActiveLocalPetId(i.petId);
+            handleSelectZoovioPetSection('expediente');
+            if (i.kind === 'documento' && i.hasFile) handlePredictivePreviewDocument(i, i.petId);
+            else handlePredictiveSelectItem(i, i.petId);
+          },
+        })),
+      ...effectiveOwnerAppointments
+        .filter((a) => authorizedPetIdSet.has(a.petId))
+        .map((a) => ({
+          id: 'appointment:' + a.id,
+          group: 'Citas',
+          title: a.reason,
+          detail: [a.petName, a.requestedDate, a.clinicName].filter(Boolean).join(' · '),
+          keywords: [a.petName, a.clinicName, a.status, a.requestedDate].filter(Boolean),
+          action: () => {
+            if (isCloudMode) setActiveCloudPetId(a.petId);
+            else setActiveLocalPetId(a.petId);
+            handleSelectZoovioPetSection('reservas_chat');
+          },
+        })),
     ] : [];
 
   const userRoleLabel = isAdminUser
@@ -13317,8 +13474,25 @@ function ZoovioPetApp() {
         <StoreWorkspace
           userUid={user.uid}
           userLabel={user.displayName || user.email || user.phoneNumber || 'Tienda'}
+          userSecondaryLabel={user.email || user.phoneNumber || ''}
           getIdToken={getAuthIdToken}
           onSignOut={() => void handleSignOut()}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          authorizedModules={authorizedModules}
+          canSwitchPortals={accessDecision.canSwitchPortals}
+          canAccessOwnerWorkspace={accessDecision.canAccessOwnerWorkspace}
+          canAccessVetWorkspace={accessDecision.canAccessVetWorkspace}
+          onSwitchPortal={(nextMode) => {
+            if (nextMode === 'owner' && !accessDecision.canAccessOwnerWorkspace) return;
+            if (nextMode === 'vet' && !accessDecision.canAccessVetWorkspace && !accessDecision.canSwitchPortals) return;
+            setAdminConsoleOpen(false);
+            setTiendasOpen(nextMode === 'store');
+            setPortalMode(nextMode);
+          }}
+          onSelectModule={handleSelectModule}
+          onOpenHelpCenter={() => setPilotHelpOpen(true)}
+          onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
         />
       </React.Suspense>
     );
@@ -13401,7 +13575,14 @@ function ZoovioPetApp() {
         onSignOut={() => void handleSignOut()}
       />
 
-      <UniversalSearchModal open={universalSearchOpen && !adminConsoleOpen && !tiendasOpen && portalMode==="owner"} onClose={()=>setUniversalSearchOpen(false)} results={universalSearchResults} />
+      <UniversalSearchModal
+        open={universalSearchOpen && !adminConsoleOpen && !tiendasOpen && portalMode === 'owner'}
+        onClose={() => setUniversalSearchOpen(false)}
+        results={universalSearchResults}
+        scopeKey="owner"
+        ariaLabel="Buscar en Zoovio PET"
+        placeholder="Busca mascotas, historial, documentos, citas, Market o secciones"
+      />
 
       <ModuleDrawer
         petBotOpen={petBotModuleOpen}
@@ -16279,10 +16460,11 @@ function ZoovioPetApp() {
           key={JSON.stringify([user?.uid || 'guest', portalMode, portalMode === 'vet' ? effectiveClinicOwnerUid : ''])}
           portalMode={portalMode === 'vet' ? 'vet' : 'owner'}
           shoppingMode={tiendasOpen || portalMode === 'store'}
-          shoppingContext={tiendasOpen || portalMode === 'store' ? marketShoppingContext : null}
+          shoppingContext={portalMode === 'vet' ? null : marketShoppingContext}
           userDisplayName={user?.displayName || undefined}
           onVetToolsHostChange={portalMode === 'vet' ? setPetBotToolsHost : undefined}
           petPassContext={petBotContext}
+          petContextsById={ownerPetContextsById}
           ownerPets={displayedPets.map((p) => ({
             id: p.id,
             name: p.name,

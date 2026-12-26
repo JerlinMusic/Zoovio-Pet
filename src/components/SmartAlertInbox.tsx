@@ -23,7 +23,7 @@ export const SmartAlertInbox = memo(function SmartAlertInbox({alerts,receipts,on
   <div className="zse-filter" role="group" aria-label="Filtrar notificaciones">{filters.map(f=><button key={f.id} type="button" aria-pressed={filter===f.id} onClick={()=>setFilter(f.id)}>{f.label}{f.id==='unread'&&unread.length>0?' '+unread.length:''}</button>)}</div>
   {markable.length>0&&<button className="pp-btn alt zse-mark" type="button" onClick={()=>onMark(markable)}><Check size={14}/> Marcar avisos como leídos</button>}
   {ordered.length===0?<div className="zse-empty" role="status"><ShieldCheck size={28} aria-hidden="true"/><strong>{filter==='all'?'Todo al día':'No hay avisos en esta categoría'}</strong><p>{filter==='all'?'Aquí aparecerán los mensajes, citas y novedades de tu perfil.':'Puedes consultar las demás categorías.'}</p>{filter!=='all'&&<button className="pp-btn alt" onClick={()=>setFilter('all')}>Ver todas</button>}</div>:
-   <div className="zse-feed">{ordered.map(a=>{const fresh=isContextUnread(a,receipts);const Icon=a.category==='mensaje'?MessageCircle:a.category==='cita'?CalendarClock:Bell;return <article key={a.id} className="zse-feed-row" data-unread={fresh}>
+   <div className="zse-feed">{ordered.map(a=>{const fresh=isContextUnread(a,receipts);const Icon=a.category==='mensaje'?MessageCircle:a.category==='cita'?CalendarClock:Bell;return <article key={a.id} className="zse-feed-row" data-unread={fresh} data-category={a.category} data-priority={a.priority}>
     <span className="zse-feed-icon"><Icon size={18} aria-hidden="true"/></span>
     <div className="zse-feed-copy">
      <div className="zse-feed-meta">

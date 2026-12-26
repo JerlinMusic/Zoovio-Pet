@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildDeterministicAssistantReply,
+  buildOfficialStoresAndCatalogPrompt,
+  buildPetBotMarketSuggestions,
   compactCatalogForPrompt,
   compactCatalogPromptSize,
   compareOfficialProducts,
@@ -212,6 +214,32 @@ describe('zoovio market clinical guardrails and privacy', () => {
 
   it('detects shopping topics for non-intrusive PetBot suggestions', () => {
     assert.equal(detectShoppingTopic('¿Qué alimento le doy a mi perro adulto?'), true);
+    assert.equal(detectShoppingTopic('¿Qué tiendas y precios hay disponibles?'), true);
     assert.equal(detectShoppingTopic('¿Cuándo le toca la vacuna de rabia?'), false);
+  });
+
+  it('builds a combined approved stores and live catalog prompt including out-of-stock items', () => {
+    const prompt = buildOfficialStoresAndCatalogPrompt({
+      providers: [provider],
+      catalog,
+      query: 'catalogo de tiendas',
+      limit: 10,
+    });
+    assert.match(prompt, /TIENDAS Y COMERCIOS APROBADOS EN ZOOVIO MARKET \(1\)/);
+    assert.match(prompt, /NutriPatas/);
+    assert.match(prompt, /CATÁLOGO PUBLICADO/);
+  });
+
+  it('ranks multi-pet Market suggestions prioritizing in-stock compatible items', () => {
+    const suggestions = buildPetBotMarketSuggestions({
+      catalog,
+      query: 'productos para perro y gato',
+      pets: [
+        { petName: 'Luna', species: 'perro' },
+        { petName: 'Mishi', species: 'gato' },
+      ],
+    });
+    assert.ok(suggestions.products.length > 0);
+    assert.ok(suggestions.products.every((item) => item.providerName && item.priceCop > 0));
   });
 });

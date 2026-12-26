@@ -13,6 +13,7 @@ import {
   ListChecks,
   MessageSquare,
   MessageSquareWarning,
+  Package,
   Pill,
   Search,
   Settings,
@@ -20,15 +21,19 @@ import {
   ShoppingBag,
   Sparkles,
   Stethoscope,
+  Store,
+  Truck,
   X,
 } from 'lucide-react';
 import type { ZoovioModuleDefinition, ZoovioModuleId } from '../../modules/registry';
 import {
   ZOOVIO_PET_NAV_GROUPS,
+  ZOOVIO_STORE_NAV_GROUPS,
   ZOOVIO_VET_NAV_GROUPS,
   type ExpedienteViewMode,
   type OwnerWorkspaceTab,
   type ZoovioPetSectionId,
+  type ZoovioStoreSectionId,
   type ZoovioVetSectionId,
 } from '../../lib/workspaceNavigation';
 import type { PortalMode } from '../../types/zoovioPet';
@@ -42,7 +47,9 @@ const sectionIcons = {
   prescripciones: Pill, laboratorio: FlaskConical, imagenologia: FileText, hospitalizacion: BedDouble,
   cirugias: Scissors, odontograma: ClipboardCheck, consentimientos: ShieldCheck, seguimientos: ListChecks, mensajes: MessageSquare,
   equipo_sedes: Users, reportes_auditoria: ChartNoAxesColumn,
-} satisfies Record<ZoovioPetSectionId | ZoovioVetSectionId, typeof Activity>;
+  tienda: Store, catalogo: Package, servicios: Scissors, pedidos: ClipboardCheck,
+  logistica: Truck, ventas: ChartNoAxesColumn, market: ShoppingBag,
+} satisfies Record<ZoovioPetSectionId | ZoovioVetSectionId | ZoovioStoreSectionId, typeof Activity>;
 
 // Fallback if a browser skips transitionend; normal exit uses the actual CSS transition.
 const DRAWER_EXIT_FALLBACK_MS = 450;
@@ -68,6 +75,8 @@ interface ModuleDrawerProps {
   onSelectZoovioPetSection?: (section: ZoovioPetSectionId) => void;
   activeZoovioVetSection?: ZoovioVetSectionId;
   onSelectZoovioVetSection?: (section: ZoovioVetSectionId) => void;
+  activeZoovioStoreSection?: ZoovioStoreSectionId;
+  onSelectZoovioStoreSection?: (section: ZoovioStoreSectionId) => void;
   unreadChatCount: number;
   onNavigateOwnerView: (target: OwnerWorkspaceTab | 'timeline' | 'records' | 'catalogo') => void;
   onSelectModule: (moduleId: ZoovioModuleId) => void;
@@ -93,6 +102,8 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   onSelectZoovioPetSection,
   activeZoovioVetSection,
   onSelectZoovioVetSection,
+  activeZoovioStoreSection,
+  onSelectZoovioStoreSection,
   unreadChatCount,
   onNavigateOwnerView,
   onSelectModule,
@@ -108,7 +119,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   const [animateDock, setAnimateDock] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups(prev => ({...prev, [key]: expanded}));
-  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection]);
+  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection]);
   useEffect(() => {
     try { window.localStorage.setItem('zoovio.navigation.compact', String(compactPreference)); } catch { /* optional preference */ }
   }, [compactPreference]);
@@ -256,9 +267,17 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
     ),
   })).filter((g) => g.items.length > 0);
 
+  const filteredStoreGroups = ZOOVIO_STORE_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      matchesFilter(`${group.label} ${item.label} ${item.shortLabel} ${item.description}`)
+    ),
+  })).filter((g) => g.items.length > 0);
+
   // Keep every authorized route searchable, but reveal only the current workspace by default.
   const showOwnerSections = portalMode === 'owner' && (compact || !!deferredQuery || activeModuleId === 'zoovio_pet');
   const showVetSections = portalMode === 'vet' && (compact || !!deferredQuery || activeModuleId === 'zoovio_vet');
+  const showStoreSections = portalMode === 'store' && Boolean(onSelectZoovioStoreSection) && (compact || !!deferredQuery || activeModuleId === 'zoovio_tiendas');
   const groupExpanded = (key: string, current: boolean) => compact || !!deferredQuery || (collapsedGroups[key] === undefined ? current : !collapsedGroups[key]);
 
   const showHealthGroup =
@@ -285,6 +304,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   const matchingModules = authorizedModules.filter(mod => matchesFilter(`${mod.name} ${mod.shortLabel} ${mod.tagline}`));
   const hasAnyMatches = matchingModules.length > 0 ||
     (portalMode === 'owner' && hasModule('zoovio_pet') && (!onSelectZoovioPetSection || filteredPetGroups.length > 0)) ||
+    (portalMode === 'store' && showStoreSections && filteredStoreGroups.length > 0) ||
     showHealthGroup ||
     showConnectGroup ||
     showTiendasGroup ||
@@ -617,7 +637,53 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
             </div>
           ) : null}
 
-          {showTiendasGroup && (compact || !!deferredQuery) ? (
+          {showStoreSections && onSelectZoovioStoreSection && filteredStoreGroups.length > 0 ? (
+            <div className="module-drawer-group">
+              <p className="module-drawer-group-title">Zoovio Market · Tienda</p>
+              {filteredStoreGroups.map((group) => {
+                const expanded = groupExpanded('store:' + group.id, group.items.some(item => item.id === activeZoovioStoreSection));
+                const panelId = `drawer-store-${group.id}`;
+                return (
+                  <div key={group.id} className="module-drawer-subgroup">
+                    <button
+                      type="button"
+                      className="module-drawer-subgroup-toggle"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      disabled={!!deferredQuery}
+                      onClick={() => toggleGroup('store:' + group.id, expanded)}
+                    >
+                      {group.label} <ChevronRight className="zvi-drawer-chevron" size={14} aria-hidden="true" />
+                    </button>
+                    <div className="zvi-drawer-panel" id={panelId} data-expanded={expanded} inert={!expanded} aria-hidden={!expanded}>
+                      <div className="zvi-drawer-panel-inner">
+                        {group.items.map((item) => {
+                          const SectionIcon = sectionIcons[item.id];
+                          const isActive = portalMode === 'store' && activeZoovioStoreSection === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              title={item.label}
+                              aria-label={item.label}
+                              type="button"
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`module-drawer-link ${isActive ? 'is-active' : ''}`}
+                              onClick={() => {
+                                onSelectZoovioStoreSection(item.id);
+                                if (!desktop) onClose();
+                              }}
+                            >
+                              <SectionIcon size={17} aria-hidden="true" /><span>{item.shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : showTiendasGroup && (compact || !!deferredQuery) ? (
             <div className="module-drawer-group">
               <p className="module-drawer-group-title">Zoovio Market · Productos</p>
               <button
@@ -767,7 +833,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
                 </span>
                 <div className="module-drawer-profile-copy">
                   <strong>{userDisplayName || 'Mi cuenta'}</strong>
-                  <small>{userRoleLabel || (portalMode === 'vet' ? 'Veterinaria' : 'Propietario')}</small>
+                  <small>{userRoleLabel || (portalMode === 'vet' ? 'Veterinaria' : portalMode === 'store' ? 'Tienda · Zoovio Market' : 'Propietario')}</small>
                 </div>
               </div>
             ) : null}

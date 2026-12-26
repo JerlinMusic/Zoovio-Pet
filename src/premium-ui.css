@@ -571,6 +571,7 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
 .auth-gate-intro .pilot-landing-demo-box p { margin: 0; line-height: 1.6; }
 .auth-gate-intro .pilot-landing-demo-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .auth-gate-intro .pilot-landing-demo-actions .pp-btn { min-height: 44px; white-space: normal; }
+.auth-gate-intro #launchStoreDemoBtn { grid-column: 1/-1; }
 .auth-gate-intro #openHelpFromLandingBtn { grid-column: 1/-1; background: transparent; border: 1px solid var(--border-card); }
 .auth-gate-card {
   padding: clamp(20px,2.6vw,34px);
@@ -1737,27 +1738,24 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 }
 
 
-/* Zoovio Seamless Experience — expandable search bar deploying leftward from the header Buscar button. */
+/* Zoovio Seamless Experience — centered universal search modal matching the notifications modal. */
 .znative-search-backdrop {
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding-top: var(--zsearch-anchor-top, 10px);
-  padding-right: var(--zsearch-anchor-right, 16px);
-  padding-left: max(12px, env(safe-area-inset-left));
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
-  background: rgba(7, 26, 43, 0.28);
-  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(4px);
 }
 .znative-search-sheet {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
-  width: min(560px, calc(100vw - var(--zsearch-anchor-right, 16px) - 16px));
-  max-height: min(76dvh, calc(var(--zsearch-visible-height, 100dvh) - var(--zsearch-anchor-top, 10px) - 24px));
-  padding: 10px 14px 14px;
+  width: min(672px, 100%);
+  max-height: min(85dvh, calc(var(--zsearch-visible-height, 100dvh) - 32px));
+  padding: 16px 18px 14px;
   border-radius: 16px;
-  transform-origin: right top;
+  transform-origin: center center;
 }
 .znative-search-sheet > .zds-search-heading,
 .znative-search-sheet > [role=status] { flex:0 0 auto; }
@@ -1769,21 +1767,19 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
   scroll-padding-block:8px; padding:4px; margin:-4px;
 }
 .znative-search-sheet .zds-search-result { scroll-margin-block:4px; }
-@keyframes zsearch-expand-left {
+@keyframes zsearch-modal-in {
   from {
     opacity: 0;
-    clip-path: inset(0 0 0 92% round 16px);
-    transform: translateX(18px) scaleX(0.92);
+    transform: translateY(10px) scale(0.98);
   }
   to {
     opacity: 1;
-    clip-path: inset(0 0 0 0 round 16px);
-    transform: translateX(0) scaleX(1);
+    transform: translateY(0) scale(1);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .znative-search-backdrop > .znative-search-sheet {
-    animation: zsearch-expand-left 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: zsearch-modal-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1793,14 +1789,12 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 }
 @media (max-width: 640px) {
   .znative-search-backdrop {
-    padding-top: max(8px, env(safe-area-inset-top));
-    padding-right: max(8px, env(safe-area-inset-right));
-    padding-left: max(8px, env(safe-area-inset-left));
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .znative-search-sheet {
     width: 100%;
-    max-height: calc(var(--zsearch-visible-height, 100dvh) - 16px);
-    padding: 12px;
+    max-height: calc(var(--zsearch-visible-height, 100dvh) - 24px);
+    padding: 14px;
   }
 }
 @media (pointer:coarse) {
@@ -3059,10 +3053,18 @@ dialog.pp-dialog .zv-save-error {
   box-shadow: var(--zp-shadow);
 }
 .auth-gate-main .auth-gate-pillars li {
+  padding: 16px 20px;
   border-radius: 18px;
   background: var(--bg-card);
   border: 1px solid var(--border-card);
   box-shadow: 0 2px 10px rgba(0, 110, 101, 0.045);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.auth-gate-main .auth-gate-pillars li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .auth-gate-main .account-type-card {
   border-radius: 18px;
@@ -3167,10 +3169,10 @@ dialog.pp-dialog .zv-save-error {
     animation: zv-disclosure-in 240ms var(--zv-motion-ease) both;
   }
 
-  /* Fluid entrance for the header search sheet */
+  /* Fluid centered entrance for the global search modal */
   .znative-search-backdrop > .znative-search-sheet {
-    animation: zv-search-sheet-in 260ms var(--zv-motion-ease) both;
-    transform-origin: top right;
+    animation: zsearch-modal-in 220ms var(--zv-motion-ease) both;
+    transform-origin: center center;
   }
 
   /* Smooth focus/view reveal when switching major cards/status notices */

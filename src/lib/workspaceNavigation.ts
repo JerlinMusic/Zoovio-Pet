@@ -476,4 +476,115 @@ export const ZOOVIO_VET_NAV_GROUPS: ZoovioVetNavGroupMeta[] = [
   },
 ];
 
+export type ZoovioStoreNavGroupId =
+  | 'general'
+  | 'catalogo'
+  | 'operacion'
+  | 'crecimiento';
 
+export type ZoovioStoreSectionId =
+  | 'resumen'
+  | 'tienda'
+  | 'catalogo'
+  | 'servicios'
+  | 'pedidos'
+  | 'logistica'
+  | 'ventas'
+  | 'market';
+
+export interface ZoovioStoreNavSectionMeta {
+  id: ZoovioStoreSectionId;
+  groupId: ZoovioStoreNavGroupId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export interface ZoovioStoreNavGroupMeta {
+  id: ZoovioStoreNavGroupId;
+  label: string;
+  items: ZoovioStoreNavSectionMeta[];
+}
+
+export const ZOOVIO_STORE_NAV_GROUPS: ZoovioStoreNavGroupMeta[] = [
+  {
+    id: 'general',
+    label: 'General',
+    items: [
+      {
+        id: 'resumen',
+        groupId: 'general',
+        label: 'Resumen comercial',
+        shortLabel: 'Resumen',
+        description: 'Estado de tu tienda, KPIs del día, alertas y accesos rápidos.',
+      },
+      {
+        id: 'tienda',
+        groupId: 'general',
+        label: 'Perfil y registro',
+        shortLabel: 'Mi tienda',
+        description: 'Identidad comercial, contacto, ubicación, NIT y especies atendidas.',
+      },
+    ],
+  },
+  {
+    id: 'catalogo',
+    label: 'Catálogo',
+    items: [
+      {
+        id: 'catalogo',
+        groupId: 'catalogo',
+        label: 'Productos e inventario',
+        shortLabel: 'Productos',
+        description: 'Alta, edición, precios, existencias y estado de publicación.',
+      },
+      {
+        id: 'servicios',
+        groupId: 'catalogo',
+        label: 'Servicios de la tienda',
+        shortLabel: 'Servicios',
+        description: 'Baño, peluquería, guardería u otros servicios no veterinarios.',
+      },
+    ],
+  },
+  {
+    id: 'operacion',
+    label: 'Operación',
+    items: [
+      {
+        id: 'pedidos',
+        groupId: 'operacion',
+        label: 'Pedidos y despachos',
+        shortLabel: 'Pedidos',
+        description: 'Seguimiento de subpedidos aislados, transportadora y número de guía.',
+      },
+      {
+        id: 'logistica',
+        groupId: 'operacion',
+        label: 'Logística y tarifas',
+        shortLabel: 'Logística',
+        description: 'Transportadoras habilitadas, costo estándar, envío gratis y entrega local.',
+      },
+    ],
+  },
+  {
+    id: 'crecimiento',
+    label: 'Crecimiento',
+    items: [
+      {
+        id: 'ventas',
+        groupId: 'crecimiento',
+        label: 'Ventas y analítica',
+        shortLabel: 'Ventas',
+        description: 'Ingresos netos, comisiones, liquidación, ticket promedio y recompra.',
+      },
+      {
+        id: 'market',
+        groupId: 'crecimiento',
+        label: 'Vista pública Market',
+        shortLabel: 'Ver Market',
+        description: 'Explora cómo ven los propietarios el catálogo público aprobado.',
+      },
+    ],
+  },
+];

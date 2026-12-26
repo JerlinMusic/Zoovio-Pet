@@ -1428,11 +1428,34 @@ export function VetWorkspaceSection({
 
   return (
     <div className={`vet-workspace-stack zws-clinical-workspace ${currentSection === 'dashboard' ? 'zsq-clinic-home' : ''} ${consultationFocus && currentSection==="consultas"?"zds-clinic-focus":""}`}>
-      <UniversalSearchModal open={clinicalSearchOpen} onClose={()=>setClinicalSearchOpen(false)} results={clinicalSearchOpen?[
-        ...buildVetSearchSections(navigateSection, activeClinic ? openCatalogFromSearch : undefined),
-        ...clinicPatients.map(p=>({id:'patient:'+p.petId,group:'Pacientes del directorio',title:p.petName,detail:[p.species,p.breed,p.zoovioId||'',p.microchip||''].filter(Boolean).join(' · '),action:()=>{selectPatient(p.petId);navigateSection('pacientes')}})),
-        ...appointments.filter(a=>clinicPatients.some(p=>p.petId===a.petId)&&(!activeBranchId||!a.branchId||a.branchId===activeBranchId)).map(a=>({id:'appt:'+a.id,group:'Citas',title:a.reason,detail:a.petName+' · '+a.requestedDate,action:()=>{selectPatient(a.petId);navigateSection('agenda')}}))
-      ]:[]} />
+      <UniversalSearchModal
+        open={clinicalSearchOpen}
+        onClose={() => setClinicalSearchOpen(false)}
+        scopeKey="vet"
+        ariaLabel="Buscar en Zoovio Vet"
+        placeholder="Busca pacientes, ZV-PET, microchip, citas o secciones"
+        results={clinicalSearchOpen ? [
+          ...buildVetSearchSections(navigateSection, activeClinic ? openCatalogFromSearch : undefined),
+          ...clinicPatients.map((p) => ({
+            id: 'patient:' + p.petId,
+            group: 'Pacientes del directorio',
+            title: p.petName,
+            detail: [p.species, p.breed, p.zoovioId || '', p.microchip || ''].filter(Boolean).join(' · '),
+            keywords: [p.petName, p.species, p.breed || '', p.zoovioId || '', p.microchip || ''].filter(Boolean),
+            action: () => { selectPatient(p.petId); navigateSection('pacientes'); },
+          })),
+          ...appointments
+            .filter((a) => clinicPatients.some((p) => p.petId === a.petId) && (!activeBranchId || !a.branchId || a.branchId === activeBranchId))
+            .map((a) => ({
+              id: 'appt:' + a.id,
+              group: 'Citas',
+              title: a.reason,
+              detail: a.petName + ' · ' + a.requestedDate,
+              keywords: [a.petName, a.reason, a.requestedDate, a.status || ''].filter(Boolean),
+              action: () => { selectPatient(a.petId); navigateSection('agenda'); },
+            })),
+        ] : []}
+      />
       <section className="card vet-panel zaw-clinic-identity" aria-labelledby="vetOverviewTitle">
         <div className="bar">
           <div>

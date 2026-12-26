@@ -379,21 +379,21 @@ export function AuthLanding({
                 <div>
                   <strong>Paneles separados por perfil</strong>
                   <span>
-                    Cada cuenta accede únicamente a su entorno autorizado de propietario o clínica
-                    veterinaria verificada.
+                    Cada cuenta accede únicamente a su entorno autorizado de propietario, clínica
+                    veterinaria verificada o tienda aliada.
                   </span>
                 </div>
               </li>
             </ul>
 
             {(onStartDemo || onOpenHelpCenter) ? (
-              <div className="pilot-landing-demo-box" aria-label="Explorar modo demostración del piloto">
+              <div className="pilot-landing-demo-box" aria-label="Recorrido interactivo de demostración">
                 <div className="pilot-landing-demo-head">
                   <FlaskConical size={16} aria-hidden="true" />
-                  <strong>Explora el piloto en modo demostración</strong>
+                  <strong>Explora Zoovio Pet en modo demostración</strong>
                 </div>
                 <p className="muted">
-                  Prueba los flujos de propietario o veterinaria independiente con datos sintéticos aislados, sin afectar cuentas ni registros reales.
+                  El registro ya está abierto para propietarios, clínicas y tiendas reales. Si deseas probar la plataforma antes de registrarte, explora datos de ejemplo aislados.
                 </p>
                 <div className="pilot-landing-demo-actions">
                   {onStartDemo ? (
@@ -421,14 +421,6 @@ export function AuthLanding({
                         onClick={() => onStartStoreDemo?.()}
                       >
                         Demo Tienda
-                      </button>
-                      <button
-                        type="button"
-                        id="launchAdminMarketDemoBtn"
-                        className="pp-btn alt"
-                        onClick={() => onStartAdminMarketDemo?.()}
-                      >
-                        Demo Admin Market
                       </button>
                     </>
                   ) : null}

@@ -158,14 +158,8 @@ export const ENABLED_AUTH_PROVIDERS = {
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
-  publicLaunchEnabled: false,
-  pendingItems: [
-    'Validación final en Firebase Console de proveedores Microsoft (Azure AD), Teléfono (SMS) y dominios autorizados',
-    'Pruebas reales con cuentas de Google, Microsoft y verificación SMS en dominio autorizado',
-    'Verificación de envío y recepción de correos de verificación y recuperación',
-    'Publicación oficial de la política de tratamiento de datos personales',
-    'Validación final de seguridad y permisos antes del lanzamiento público',
-  ],
+  publicLaunchEnabled: true,
+  pendingItems: [] as readonly string[],
 } as const;
 
 export function isVerifiedAuthUser(user: User | null): boolean {

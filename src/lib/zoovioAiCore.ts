@@ -13,7 +13,7 @@ export interface ZoovioAiAuditEvent {
   timestampIso: string;
   feature: ZoovioAiFeature;
   outcome: ZoovioAiOutcome;
-  roleMode: 'owner' | 'vet' | 'system';
+  roleMode: 'owner' | 'vet' | 'store' | 'system';
   durationMs: number;
   usedFallback: boolean;
   errorCode?: string;
@@ -45,7 +45,7 @@ export interface ZoovioAiCoreSummary {
 export interface RecordAiCoreEventInput {
   feature: ZoovioAiFeature;
   outcome: ZoovioAiOutcome;
-  roleMode?: 'owner' | 'vet' | 'system';
+  roleMode?: 'owner' | 'vet' | 'store' | 'system';
   durationMs?: number;
   usedFallback?: boolean;
   errorCode?: string;
@@ -180,7 +180,7 @@ export function createZoovioAiCore(options: ZoovioAiCoreOptions = {}) {
   function recordEvent(input: RecordAiCoreEventInput): ZoovioAiAuditEvent {
     const now = ensureCurrentDay();
     const feature = ALL_FEATURES.includes(input.feature) ? input.feature : 'chat_assistant';
-    const roleMode = input.roleMode === 'vet' || input.roleMode === 'owner' ? input.roleMode : 'system';
+    const roleMode = input.roleMode === 'vet' || input.roleMode === 'owner' || input.roleMode === 'store' ? input.roleMode : 'system';
     const durationMs =
       typeof input.durationMs === 'number' && Number.isFinite(input.durationMs) && input.durationMs >= 0
         ? Math.min(Math.round(input.durationMs), 300_000)

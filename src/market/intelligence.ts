@@ -436,6 +436,49 @@ export function compactCatalogForPrompt(products: readonly MarketAiCatalogProduc
     .join('\n');
 }
 
+export function buildOfficialStoresAndCatalogPrompt(params: {
+  providers: readonly MarketProviderRecord[];
+  catalog: readonly MarketAiCatalogProduct[];
+  query?: string;
+  limit?: number;
+}): string {
+  const approvedProviders = params.providers.filter((provider) => provider.status === 'aprobado');
+  const countByProviderId = new Map<string, number>();
+  for (const product of params.catalog) {
+    countByProviderId.set(product.providerId, (countByProviderId.get(product.providerId) || 0) + 1);
+  }
+  const storeLines = approvedProviders.length > 0
+    ? approvedProviders.slice(0, 20).map((provider) => {
+        const productCount = countByProviderId.get(provider.id) || 0;
+        const city = provider.city || 'Colombia';
+        return `- ${provider.commercialName} (${city}) | Tipo: ${provider.vendorType} | Productos publicados: ${productCount}`;
+      })
+    : ['- No hay tiendas aprobadas con catálogo público en este momento.'];
+
+  const limit = Math.max(6, Math.min(30, params.limit ?? 18));
+  const intent = interpretMarketSearchIntent(params.query || '');
+  const matched = params.query ? prefilterCatalogForAiContext(params.catalog, intent, limit) : [];
+  const seenIds = new Set(matched.map((item) => item.id));
+  const combined = [
+    ...matched,
+    ...params.catalog.filter((item) => !seenIds.has(item.id)),
+  ].slice(0, limit);
+
+  const productLines = combined.length > 0
+    ? combined.map(
+        (product) =>
+          `${product.id}|${product.name}|${product.brand}|Tienda:${product.providerName}|${product.priceCop} COP|${product.stock > 0 ? `stock:${product.stock}` : 'AGOTADO'}|${product.species.join(',')}|${product.categoryId}|${product.description.slice(0, 80)}`
+      )
+    : ['Sin productos publicados actualmente.'];
+
+  return [
+    `TIENDAS Y COMERCIOS APROBADOS EN ZOOVIO MARKET (${approvedProviders.length}):`,
+    ...storeLines,
+    `CATÁLOGO PUBLICADO (${params.catalog.length} total, mostrando ${combined.length}):`,
+    ...productLines,
+  ].join('\n');
+}
+
 export function fullCatalogPromptSize(products: readonly MarketProductRecord[]): number {
   return estimateMarketAiTokens(JSON.stringify(products));
 }
@@ -580,7 +623,7 @@ export function compareOfficialProducts(params: {
 
 export function detectShoppingTopic(text: string): boolean {
   const normalized = normalizeMarketAiText(text);
-  return /(alimento|comida|croqueta|higiene|shampoo|champu|juguete|accesorio|collar|correa|cama|snack|premio|market|comprar|tienda)/.test(
+  return /(alimento|comida|croqueta|concentrado|pienso|nutricion|higiene|shampoo|champu|bano|juguete|accesorio|collar|correa|arnes|cama|snack|premio|market|comprar|compra|compro|tienda|tiendas|catalogo|proveedor|comercio|aliado|disponib|stock|agotado|precio|cuesta|vale|cuanto|oferta|descuento|cupon|arena|arenilla|rascador|plato|bebedero|comedero|transportadora|guacal|cepillo|suplemento|vitamina|carrito|agregar|pedir|reposicion|suscripcion|venden|donde compro|shop|store|buy|price)/.test(
     normalized
   );
 }
@@ -590,23 +633,48 @@ export function buildPetBotMarketSuggestions(params: {
   query: string;
   pets?: readonly MarketPetProfileInput[];
 }): { intro: string; products: MarketAssistantProductCard[] } {
-  const search = deterministicSmartSearch(params.catalog, params.query, 3);
+  const pets = params.pets || [];
+  const search = deterministicSmartSearch(params.catalog, params.query, 6);
   const recs = recommendOfficialProducts({
     catalog: params.catalog,
-    pets: params.pets || [],
-    limit: 3,
+    pets,
+    limit: 6,
   });
-  const picked = (search.products.length > 0 ? search.products : recs.map((item) => item.product)).slice(0, 3);
+  const byId = new Map<string, { product: MarketAiCatalogProduct; reason: string; compatCount: number }>();
+  for (const product of search.products) {
+    const compatCount = pets.filter((pet) => evaluateSpeciesCompatibility(product, pet).compatible).length;
+    byId.set(product.id, {
+      product,
+      compatCount,
+      reason: product.stock > 0 ? `Disponible en ${product.providerName}` : `Agotado en ${product.providerName}`,
+    });
+  }
+  for (const rec of recs) {
+    if (!byId.has(rec.product.id)) {
+      byId.set(rec.product.id, {
+        product: rec.product,
+        compatCount: rec.compatibility.filter((c) => c.compatible).length,
+        reason: rec.matchReasons[0] || `Disponible en ${rec.product.providerName}`,
+      });
+    }
+  }
+  const picked = [...byId.values()]
+    .sort((a, b) => {
+      const aAvail = a.product.stock > 0 ? 1 : 0;
+      const bAvail = b.product.stock > 0 ? 1 : 0;
+      return bAvail - aAvail || b.compatCount - a.compatCount;
+    })
+    .slice(0, 4);
   return {
     intro:
-      'Si te sirve, en Zoovio Market hay opciones publicadas relacionadas. Son sugerencias de compra, no un diagnóstico ni una fórmula veterinaria.',
-    products: picked.map((product) => ({
+      'Opciones publicadas de Zoovio Market según tu consulta y mascotas seleccionadas. Son sugerencias de compra, no un diagnóstico ni una fórmula veterinaria.',
+    products: picked.map(({ product, reason }) => ({
       productId: product.id,
       name: product.name,
       priceCop: product.priceCop,
       providerName: product.providerName,
       stock: product.stock,
-      reason: `Disponible en ${product.providerName}`,
+      reason,
     })),
   };
 }

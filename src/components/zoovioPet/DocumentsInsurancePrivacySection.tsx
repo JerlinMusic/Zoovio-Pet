@@ -748,8 +748,37 @@ export function DocumentsInsurancePrivacySection({
       <section className="card zrf-privacy-center" aria-labelledby="zpPrivacyCenterTitle">
         <div className="bar"><div>
           <h2 id="zpPrivacyCenterTitle" tabIndex={-1} className="zrf-privacy-heading"><Settings2 size={18} aria-hidden="true" /> Centro de privacidad, preferencias y portabilidad</h2>
-          <p className="muted completeness-meta">Personaliza tu experiencia y decide cómo utilizar tus datos.</p>
+          <p className="muted completeness-meta">Personaliza tu experiencia, revisa quién puede consultar cada información y administra tus autorizaciones.</p>
         </div></div>
+
+        <section className="zpr-matrix" aria-labelledby="zprMatrixTitle">
+          <h3 id="zprMatrixTitle">
+            <Shield size={16} aria-hidden="true" /> Quién puede consultar tu información
+          </h3>
+          <div className="zpr-matrix-grid">
+            <article className="zpr-matrix-card">
+              <strong>Perfil y fotografía</strong>
+              <small>Tú y las clínicas con atención autorizada.</small>
+            </article>
+            <article className="zpr-matrix-card">
+              <strong>Historial clínico verificado</strong>
+              <small>Clínicas autorizadas durante la vigencia del acceso o pase temporal.</small>
+            </article>
+            <article className="zpr-matrix-card">
+              <strong>Documentos de la bóveda</strong>
+              <small>Privados del propietario; solo visibles si tú decides compartirlos.</small>
+            </article>
+            <article className="zpr-matrix-card">
+              <strong>Pasaporte QR temporal</strong>
+              <small>Muestra únicamente los datos básicos elegidos hasta que venza o lo revoques.</small>
+            </article>
+            <article className="zpr-matrix-card">
+              <strong>Zoovio Market</strong>
+              <small>Las tiendas ven solo tus pedidos y datos de envío, nunca tu historial clínico ni alergias.</small>
+            </article>
+          </div>
+        </section>
+
         <fieldset className="zrf-privacy-fields" aria-label="Preferencias de interfaz y privacidad" disabled={savingPreference} aria-busy={savingPreference}>
           <section className="zrf-privacy-group" aria-labelledby="zrfDisplayTitle">
             <h3 id="zrfDisplayTitle"><Settings2 size={17} aria-hidden="true" /> Preferencias de visualización</h3>

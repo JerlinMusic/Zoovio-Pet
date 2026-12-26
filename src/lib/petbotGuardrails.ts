@@ -50,7 +50,7 @@ export type PetBotTriageLevel = 'orientacion_general' | 'senal_alarma' | 'atenci
 
 export function sanitizePetBotOutput(params: {
   rawReply: string;
-  roleMode: 'owner' | 'vet';
+  roleMode: 'owner' | 'vet' | 'store';
 }): {
   reply: string;
   isUrgency: boolean;

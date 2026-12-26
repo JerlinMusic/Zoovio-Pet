@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buildPersonalizedPetBotGreeting,
+  formatPetListLabel,
+  getPetBotQuickPrompts,
   PETBOT_WELCOME_BY_LANG,
 } from './petbot.ts';
 import {
@@ -188,3 +190,101 @@ test('validateAiTextInput validates type, empty string, and maxLength', () => {
   assert.deepEqual(validateAiTextInput('abcdef', 5), { ok: false, reason: 'too_long' });
   assert.deepEqual(validateAiTextInput('  hola mundo  ', 20), { ok: true, value: 'hola mundo' });
 });
+
+test('buildPersonalizedPetBotGreeting and getPetBotQuickPrompts support multiple selected pets and Market awareness', () => {
+  assert.equal(formatPetListLabel(['Luna', 'Max'], 'es'), 'Luna y Max');
+  assert.equal(formatPetListLabel(['Luna', 'Max', 'Mishi'], 'es'), 'Luna, Max y Mishi');
+
+  const petBase = {
+    breed: 'Mestizo',
+    sex: 'Hembra',
+    age: '3 años',
+    weight: '12 kg',
+    microchip: '',
+    neutered: true,
+    completenessPercent: 80,
+    missingFields: [],
+    allergies: [],
+    noKnownAllergies: false,
+    chronicConditions: [],
+    permanentMedications: [],
+    passportCode: 'ZV-1',
+    habitualClinic: 'Vet Central',
+    recentEntries: [],
+  };
+
+  const greeting = buildPersonalizedPetBotGreeting({
+    roleMode: 'owner',
+    language: 'es',
+    userDisplayName: 'Jerlin',
+    historyAuthorized: true,
+    context: {
+      portalMode: 'owner',
+      activePet: { ...petBase, id: 'p1', name: 'Luna', species: 'Perro', vaccineAlerts: ['Rabia próxima'] },
+      selectedPets: [
+        { ...petBase, id: 'p1', name: 'Luna', species: 'Perro', vaccineAlerts: ['Rabia próxima'] },
+        { ...petBase, id: 'p2', name: 'Mishi', species: 'Gato', vaccineAlerts: ['Triple felina'] },
+      ],
+    },
+  });
+
+  assert.match(greeting, /Luna y Mishi/);
+  assert.match(greeting, /2 mascotas seleccionadas/);
+  assert.match(greeting, /2 alerta\(s\) de vacunación/);
+  assert.match(greeting, /Zoovio Market/);
+
+  const prompts = getPetBotQuickPrompts('owner', 'es', 'Luna', 'general', ['Luna', 'Mishi']);
+  assert.ok(prompts.some((p) => p.label.includes('Luna y Mishi')));
+  assert.ok(prompts.some((p) => p.id === 'owner-market' && /Zoovio Market/.test(p.prompt)));
+});
+
+test('unified PetBot IA maintains a single identity across owner Market browsing, store operations, and vet clinic mode', () => {
+  const shoppingGreeting = buildPersonalizedPetBotGreeting({
+    roleMode: 'owner',
+    assistantMode: 'shopping',
+    language: 'es',
+    userDisplayName: 'Jerlin',
+    historyAuthorized: true,
+    context: {
+      portalMode: 'owner',
+      assistantMode: 'shopping',
+    },
+  });
+  assert.match(shoppingGreeting, /PetBot IA/);
+  assert.equal(/Zoovio Shopping AI/i.test(shoppingGreeting), false);
+
+  const storeGreeting = buildPersonalizedPetBotGreeting({
+    roleMode: 'store',
+    language: 'es',
+    context: {
+      portalMode: 'store',
+      storeContext: {
+        commercialName: 'NutriPatas',
+        productsCount: 12,
+        servicesCount: 2,
+        lowStockCount: 3,
+        outOfStockCount: 1,
+        pendingApprovalCount: 2,
+        ordersCount: 8,
+        pendingOrdersCount: 4,
+        unshippedOrdersCount: 2,
+        products: [],
+        orders: [],
+      },
+    },
+  });
+  assert.match(storeGreeting, /PetBot IA/);
+  assert.match(storeGreeting, /NutriPatas/);
+  assert.match(storeGreeting, /12 producto\(s\)/);
+  assert.match(storeGreeting, /1 agotado\(s\)/);
+  assert.match(storeGreeting, /4 pedido\(s\) pendiente\(s\)/);
+
+  const storePrompts = getPetBotQuickPrompts('store', 'es');
+  assert.ok(storePrompts.some((p) => p.id === 'store-pending-orders'));
+  assert.ok(storePrompts.some((p) => p.id === 'store-stock'));
+  assert.ok(storePrompts.some((p) => p.id === 'store-sales'));
+
+  const vetPrompts = getPetBotQuickPrompts('vet', 'es');
+  assert.ok(vetPrompts.some((p) => p.id === 'vet-admin'));
+});
+

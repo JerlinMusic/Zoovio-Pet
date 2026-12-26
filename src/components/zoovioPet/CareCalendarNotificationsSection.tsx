@@ -77,6 +77,7 @@ export function CareCalendarNotificationsSection({
 }: CareCalendarNotificationsSectionProps) {
   const todayIso = localDateIso(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('week');
+  const [layoutMode, setLayoutMode] = useState<'calendario' | 'agenda' | 'lista'>('calendario');
   const [scopeAllPets, setScopeAllPets] = useState(false);
   const [anchorDate,setAnchorDate] = useState(todayIso);
   const [selectedEventId,setSelectedEventId] = useState<string|null>(null);
@@ -229,28 +230,56 @@ export function CareCalendarNotificationsSection({
           </div>
         </div>
 
-        <div className="controls" role="group" aria-label="Rango de vista del calendario">
-          <button
-            type="button"
-            className={`pp-btn ${viewMode === 'day' ? '' : 'alt'}`}
-            onClick={() => setViewMode('day')}
-          >
-            Día
-          </button>
-          <button
-            type="button"
-            className={`pp-btn ${viewMode === 'week' ? '' : 'alt'}`}
-            onClick={() => setViewMode('week')}
-          >
-            Semana
-          </button>
-          <button
-            type="button"
-            className={`pp-btn ${viewMode === 'month' ? '' : 'alt'}`}
-            onClick={() => setViewMode('month')}
-          >
-            Mes
-          </button>
+        <div className="zcal-toolbar">
+          <div className="controls" role="group" aria-label="Rango de vista del calendario">
+            <button
+              type="button"
+              className={`pp-btn ${viewMode === 'day' ? '' : 'alt'}`}
+              onClick={() => setViewMode('day')}
+            >
+              Día
+            </button>
+            <button
+              type="button"
+              className={`pp-btn ${viewMode === 'week' ? '' : 'alt'}`}
+              onClick={() => setViewMode('week')}
+            >
+              Semana
+            </button>
+            <button
+              type="button"
+              className={`pp-btn ${viewMode === 'month' ? '' : 'alt'}`}
+              onClick={() => setViewMode('month')}
+            >
+              Mes
+            </button>
+          </div>
+          <div className="controls" role="group" aria-label="Formato de visualización">
+            <button
+              type="button"
+              className={`pp-btn ${layoutMode === 'calendario' ? '' : 'alt'}`}
+              aria-pressed={layoutMode === 'calendario'}
+              onClick={() => setLayoutMode('calendario')}
+            >
+              Calendario
+            </button>
+            <button
+              type="button"
+              className={`pp-btn ${layoutMode === 'agenda' ? '' : 'alt'}`}
+              aria-pressed={layoutMode === 'agenda'}
+              onClick={() => setLayoutMode('agenda')}
+            >
+              Agenda
+            </button>
+            <button
+              type="button"
+              className={`pp-btn ${layoutMode === 'lista' ? '' : 'alt'}`}
+              aria-pressed={layoutMode === 'lista'}
+              onClick={() => setLayoutMode('lista')}
+            >
+              Lista
+            </button>
+          </div>
         </div>
 
         <div className="zds-calendar-controls">
@@ -261,10 +290,79 @@ export function CareCalendarNotificationsSection({
           <label className="pp-label">Tipo de actividad<select className="pp-select" value={eventCategory} onChange={e=>{setEventCategory(e.target.value);setSelectedEventId(null)}}><option value="all">Todos</option>{Object.entries(eventLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
         </div>
         <p className="muted">{dates[0]} — {dates[dates.length-1]} · {visibleEvents.length} eventos registrados. Las dosis aparecen según los registros disponibles.</p>
-        <div className={`zds-calendar-grid is-${viewMode}`}>
-          {viewMode==='month'&&Array.from({length:(new Date(dates[0]+'T12:00:00').getDay()+6)%7},(_,i)=><span key={'blank'+i} aria-hidden="true"/>)}
-          {dates.map(date=><div key={date} className={`zds-calendar-day ${date===todayIso?'is-today':''}`}><strong>{new Date(date+'T12:00:00').toLocaleDateString('es-CO',{weekday:'short',day:'numeric'})}</strong>{visibleEvents.filter(ev=>ev.date===date).map(ev=><button key={ev.id} type="button" className={`zds-calendar-event is-${ev.category}`} onClick={()=>setSelectedEventId(ev.id)}><small>{ev.time ? ev.time + ' · ' : ''}{eventLabels[ev.category]}</small><span>{ev.title}</span></button>)}</div>)}
-        </div>
+        {layoutMode === 'calendario' ? (
+          <div className={`zds-calendar-grid is-${viewMode}`}>
+            {viewMode==='month'&&Array.from({length:(new Date(dates[0]+'T12:00:00').getDay()+6)%7},(_,i)=><span key={'blank'+i} aria-hidden="true"/>)}
+            {dates.map(date=><div key={date} className={`zds-calendar-day ${date===todayIso?'is-today':''}`}><strong>{new Date(date+'T12:00:00').toLocaleDateString('es-CO',{weekday:'short',day:'numeric'})}</strong>{visibleEvents.filter(ev=>ev.date===date).map(ev=><button key={ev.id} type="button" className={`zds-calendar-event is-${ev.category}`} onClick={()=>setSelectedEventId(ev.id)}><small>{ev.time ? ev.time + ' · ' : ''}{eventLabels[ev.category]}</small><span>{ev.title}</span></button>)}</div>)}
+          </div>
+        ) : layoutMode === 'agenda' ? (
+          <div className="zcal-agenda" role="region" aria-label="Vista agenda cronológica">
+            {dates
+              .map((date) => ({ date, items: visibleEvents.filter((ev) => ev.date === date) }))
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
+                <section key={group.date} className={`zcal-agenda-day${group.date === todayIso ? ' is-today' : ''}`}>
+                  <header className="zcal-agenda-date">
+                    <strong>{formatClinicalDate(group.date)}</strong>
+                    {group.date === todayIso ? <span className="zcal-today-tag">Hoy</span> : null}
+                  </header>
+                  <div className="zcal-agenda-items">
+                    {group.items.map((ev) => (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        className={`zcal-agenda-item is-${ev.category}`}
+                        onClick={() => setSelectedEventId(ev.id)}
+                      >
+                        <div className="zcal-agenda-copy">
+                          <small>{[ev.time || 'Todo el día', eventLabels[ev.category], ev.petName, ev.statusLabel].filter(Boolean).join(' · ')}</small>
+                          <strong>{ev.title}</strong>
+                        </div>
+                        <span className="zcal-agenda-source">{PROVENANCE_LABELS[ev.provenance]}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+          </div>
+        ) : (
+          <div className="zml-table-wrap zcal-list" role="region" aria-label="Vista lista de actividades">
+            <table className="zml-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Actividad</th>
+                  <th>Tipo</th>
+                  <th>Mascota</th>
+                  <th>Estado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...visibleEvents]
+                  .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+                  .map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="zml-num">{formatClinicalDate(ev.date)}{ev.time ? ` · ${ev.time}` : ''}</td>
+                      <td><strong>{ev.title}</strong></td>
+                      <td>{eventLabels[ev.category]}</td>
+                      <td>{ev.petName}</td>
+                      <td>{ev.statusLabel}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="pp-btn alt"
+                          onClick={() => setSelectedEventId(ev.id)}
+                        >
+                          Ver
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {selectedEvent && visibleEvents.some(e=>e.id===selectedEvent.id) && <div className="zds-event-detail" role="region" aria-label="Detalle del evento"><div className="bar"><h3>{selectedEvent.title}</h3><button type="button" className="pp-btn alt" onClick={()=>setSelectedEventId(null)}>Cerrar</button></div><p>{selectedEvent.petName} · {formatClinicalDate(selectedEvent.date)} {selectedEvent.time} · {selectedEvent.statusLabel}</p><p>{selectedEvent.detail}</p><button type="button" className="pp-btn alt zv-qr-secondary" onClick={()=>openForPet(selectedEvent.petId,selectedEvent.category==='control_clinico'?'expediente':selectedEvent.category==='cita'?'reservas_chat':selectedEvent.category==='medicamento'?'tratamientos':selectedEvent.category==='nutricion'?'nutricion':selectedEvent.category==='recordatorio_personal'?'calendario':'prevencion')}>{selectedEvent.category==='control_clinico'?'Ver historia clínica':'Ir a la sección'}</button></div>}
         {visibleEvents.length===0 && <p className="muted">No hay eventos programados en este periodo.</p>}
 

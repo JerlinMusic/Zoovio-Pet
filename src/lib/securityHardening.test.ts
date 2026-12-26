@@ -208,7 +208,11 @@ test('firestore.rules & zoovioPet enforce owner entries isolation, collaborator 
   // 1. OwnerPetEntries require ownerId == auth.uid, parent pet ownership, immutable sourceOrigin & entryType (via affectedKeys allowlist)
   assert.match(
     firestoreRules,
-    /match \/ownerPetEntries\/\{entryId\}[\s\S]*isValidOwnerPetEntry\(incoming\(\)\)[\s\S]*existing\(\)\.ownerId == request\.auth\.uid[\s\S]*incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(\[\s*'entryDate', 'title', 'notes', 'payloadJson',\s*'storagePath', 'fileName', 'mimeType', 'fileSizeBytes',\s*'updatedAtIso', 'updatedAt'\s*\]\)/
+    /function exOwn\(\)\s*\{\s*return existing\(\)\.ownerId == request\.auth\.uid;\s*\}/
+  );
+  assert.match(
+    firestoreRules,
+    /match \/ownerPetEntries\/\{entryId\}[\s\S]*isValidOwnerPetEntry\(incoming\(\)\)[\s\S]*(?:existing\(\)\.ownerId == request\.auth\.uid|exOwn\(\))[\s\S]*incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(\[\s*'entryDate', 'title', 'notes', 'payloadJson',\s*'storagePath', 'fileName', 'mimeType', 'fileSizeBytes',\s*'updatedAtIso', 'updatedAt'\s*\]\)/
   );
   assert.match(
     firestoreRules,
@@ -240,7 +244,7 @@ test('firestore.rules & zoovioPet enforce owner entries isolation, collaborator 
   // 5. PrivacySettings strictly scoped to ownerUid
   assert.match(
     firestoreRules,
-    /match \/privacySettings\/\{settingId\}[\s\S]*isVerifiedUser\(\) && isValidId\(userId\) && isValidId\(settingId\)[\s\S]*isOwner\(userId\) && existing\(\)\.ownerId == request\.auth\.uid/
+    /match \/privacySettings\/\{settingId\}[\s\S]*isVerifiedUser\(\) && isValidId\(userId\) && isValidId\(settingId\)[\s\S]*isOwner\(userId\) && (?:existing\(\)\.ownerId == request\.auth\.uid|exOwn\(\))/
   );
 
   // 6. Owner cannot mutate Pet.weightKg directly from client update paths or add clinic-verified records from owner wellness

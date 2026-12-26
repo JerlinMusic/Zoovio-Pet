@@ -31,6 +31,7 @@ import {
   type VaccineLeadDays,
 } from '../lib/vaccineAlerts';
 import { SmartAlertInbox } from './SmartAlertInbox';
+import { PendingTasksPanel } from './PendingTasksPanel';
 import { combineAlertFeed, groupPushAlerts, type ReadReceipts } from '../lib/smartExperience';
 import type { ContextAlert } from '../lib/contextAlerts';
 import type { PushAlert, PushSubscriptionRecord } from '../types/zoovioPet';
@@ -202,6 +203,28 @@ export function PushAlertsModal({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-5">
+          <PendingTasksPanel
+            profile={profile}
+            contextAlerts={contextAlerts}
+            receipts={receipts}
+            upcomingVaccineAlerts={upcomingVaccineAlerts}
+            tomorrowAppointmentAlerts={tomorrowAppointmentAlerts}
+            dueMedicationAlerts={dueMedicationAlerts}
+            onOpenTask={(task) => {
+              if (task.contextAlert) {
+                markFeed([task.contextAlert]);
+                if (task.contextAlert.pushType) {
+                  onOpenAlertTarget({ alertType: task.contextAlert.pushType, petId: task.contextAlert.petId || '' });
+                } else {
+                  onContextAlert?.(task.contextAlert);
+                }
+                return;
+              }
+              if (task.targetAlertType) {
+                onOpenAlertTarget({ alertType: task.targetAlertType, petId: task.petId || '' });
+              }
+            }}
+          />
           <SmartAlertInbox key={profile} alerts={combinedFeed} receipts={receipts} onMark={markFeed} onOpen={a=>a.pushType?onOpenAlertTarget({alertType:a.pushType,petId:a.petId||''}):onContextAlert?.(a)} profile={profile} enabled={contextEnabled} onEnabledChange={onContextEnabledChange}/>
           {demo && demoPreferences}
           {!demo && <>

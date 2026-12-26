@@ -852,7 +852,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
                 className="pp-btn alt min-h-[42px] whitespace-nowrap"
               >
                 <Sparkles size={15} aria-hidden="true" />
-                Zoovio Shopping AI
+                PetBot IA
               </button>
             ) : activePetName && petSpecies ? (
               <button
@@ -1114,7 +1114,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                 <div className="space-y-0.5">
                   <p className="zm-meta-line">
-                    Zoovio Shopping AI · Integración Zoovio Health
+                    PetBot IA · Zoovio Market
                   </p>
                   <h3 className="text-base font-bold text-[var(--text-primary)] m-0">
                     {activePetName
@@ -1143,7 +1143,7 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
                       className="pp-btn min-h-[36px] text-xs whitespace-nowrap"
                     >
                       <Sparkles size={14} aria-hidden="true" />
-                      Preguntar a Shopping AI
+                      Preguntar a PetBot IA
                     </button>
                   ) : null}
                 </div>
