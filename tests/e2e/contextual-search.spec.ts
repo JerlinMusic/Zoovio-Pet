@@ -4,6 +4,17 @@ test('the tutor can find and open the catalog and other sections using everyday 
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
   const open = () => page.locator('#headerContextualSearchBtn').click();
+  const searchTrigger = page.locator('#headerContextualSearchBtn');
+  await expect(searchTrigger).toBeVisible();
+  await expect(searchTrigger).not.toContainText('Buscar');
+  await expect(searchTrigger.locator('svg')).toHaveCount(1);
+  const alertsTrigger = page.locator('#openPushAlertsBtn');
+  if (await alertsTrigger.count()) {
+    await expect(alertsTrigger).not.toContainText('Alertas');
+    await expect(alertsTrigger.locator('svg')).toHaveCount(1);
+    const badge = alertsTrigger.locator('.header-alerts-badge');
+    if (await badge.count()) await expect(badge).toHaveText(/^\\d+$/);
+  }
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
   const input = dialog.getByRole('textbox');
   await open();
