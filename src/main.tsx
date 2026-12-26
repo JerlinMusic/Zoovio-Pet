@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import './index.css';
 import './premium-ui.css';
 import './zoovio-visual-refinement.css';
+import './zoovio-design-system-v2.css';
 import { boundedSample, percentile95 } from './lib/signatureExperience';
 
 // Local, bounded diagnostics only: no identifiers, payloads or transmission.
