@@ -21,7 +21,7 @@
 .zoovio-owner-portal > section:first-child { border-radius: 22px; padding: clamp(16px, 2vw, 24px); box-shadow: 0 5px 24px rgba(15, 40, 48, .045); }
 .zoovio-owner-portal > section:first-child img { object-position: center; }
 .zoovio-owner-portal > section:first-child h1 { letter-spacing: -.035em; }
-.zoovio-owner-portal .grid.grid-cols-2.lg\\:grid-cols-4 > div { min-width: 0; border-radius: 16px; box-shadow: none; }
+.zoovio-owner-portal .grid.grid-cols-2[class~="lg:grid-cols-4"] > div { min-width: 0; border-radius: 16px; box-shadow: none; }
 .zoovio-owner-portal .bg-white.border.border-slate-200.rounded-2xl.p-5.space-y-5 { border-radius: 20px; box-shadow: 0 5px 24px rgba(15, 40, 48, .035); }
 .zoovio-owner-portal :is(input,select,textarea) { min-width: 0; }
 .zoovio-owner-portal :is(button,a):focus-visible { outline: 2px solid var(--focus-ring, #0d9488); outline-offset: 3px; }
