@@ -13636,3 +13636,11 @@ dialog.pp-dialog::backdrop {
     justify-content: flex-end;
   }
 }
+
+
+/* Login heading: preserve a visible gap before the Zoovio PET brand on narrow screens. */
+.auth-gate-card-head h2 .auth-gate-heading-brand {
+  display: inline-block;
+  margin-inline-start: 0.24em;
+  white-space: nowrap;
+}
