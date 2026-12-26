@@ -450,7 +450,7 @@ export function AuthLanding({
 
           <div className="card auth-gate-card">
             <div className="auth-gate-card-head">
-              <h2>Inicia sesión en Zoovio Pet</h2>
+              <h2><span>Inicia sesión en</span><span className="auth-gate-heading-brand">Zoovio Pet</span></h2>
               <p className="muted">Elige tu tipo de perfil para continuar.</p>
             </div>
 
