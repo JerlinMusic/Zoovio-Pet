@@ -609,6 +609,7 @@ test('public veterinarian email signup defers profile and private data until ver
     await page.locator('#vetCity').fill('Bogotá');
     await page.locator('#vetPwd').fill('ZoovioMobile!2026');
     await page.locator('#vetPwdConfirm').fill('ZoovioMobile!2026');
+    await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: /Continuar a Etapa/i }).click();
 
     await expect(page.locator('#verifyEmailTitle')).toBeVisible();
@@ -773,6 +774,7 @@ test('public veterinarian registration creates a pending profile and keeps clini
     await page.locator('#vetPhone').fill('+573001112233');
     await page.locator('#vetAddress').fill('Calle de prueba 90');
     await page.locator('#vetCity').fill('Bogotá');
+    await page.getByRole('checkbox').check();
     await page.getByRole('button',{name:/Continuar a Etapa 2/}).click();
     await page.getByLabel('Nombre completo *').fill('Contacto de prueba');
     await page.locator('#vetContactEmailInput').fill(email);
@@ -782,7 +784,6 @@ test('public veterinarian registration creates a pending profile and keeps clini
     await page.getByLabel('Entidad que expide *').fill('Entidad de prueba');
     await page.locator('.vet-docs-upload-box input[type=file]').setInputFiles({name:'soporte-sintetico.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n% Zoovio emulator fixture\n%%EOF')});
     await page.getByRole('button',{name:/Continuar a Etapa 3/}).click();
-    await page.getByRole('checkbox').check();
     await page.getByRole('button',{name:'Enviar solicitud para validación'}).click();
     await expect.poll(async()=> (await db.collection('vetRegistrations').doc(vet.uid).get()).get('approvalStatus')).toBe('pendiente_revision');
     await expect.poll(async()=> (await db.collection('vetRegistrations').doc(vet.uid).collection('documents').get()).size).toBe(1);
