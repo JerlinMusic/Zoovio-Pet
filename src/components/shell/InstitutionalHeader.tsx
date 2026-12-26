@@ -206,7 +206,7 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
               onClick={onOpenContextualSearch}
             >
               <Search size={16} aria-hidden="true" />
-              <span className="header-btn-text-desktop">Buscar</span>
+              
             </button>
           ) : null}
 
@@ -223,7 +223,7 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
               onClick={onOpenAlerts}
             >
               <Bell size={16} aria-hidden="true" />
-              <span className="header-btn-text-desktop">Alertas</span>
+              
               {alertBadgeCount > 0 ? (
                 <span className="header-alerts-badge tabular-nums">{alertBadgeCount}</span>
               ) : null}
