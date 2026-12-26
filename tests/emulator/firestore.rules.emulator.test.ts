@@ -101,9 +101,9 @@ test('public registration creates verified owner/store profiles and pending clin
   await assertFails(setDoc(doc(anonymousDb, 'users', 'anonymous_public'), makeProfile('anonymous_public', 'owner')));
 
   // An applicant cannot self-approve a clinic by changing the requested role/status.
-  await assertFails(setDoc(doc(vetDb, 'users', 'spoofed_approved_vet'), {
-    ...makeProfile('spoofed_approved_vet', 'vet'),
+  await assertFails(updateDoc(doc(vetDb, 'users', 'public_vet'), {
     vetApprovalStatus: 'aprobado',
+    updatedAt: serverTimestamp(),
   }));
 
   // An owner cannot turn an existing personal account into a store/clinic account.
