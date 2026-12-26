@@ -49,7 +49,9 @@ test('store navigation stays usable without horizontal overflow on a narrow mobi
 
   const nav = page.getByRole('navigation', { name: 'Menú de gestión de la tienda' });
   await expect(nav).toBeVisible();
-  await nav.getByRole('button', { name: 'Gestión comercial', exact: true }).click();
+  const commercial = nav.getByRole('button', { name: 'Gestión comercial', exact: true });
+  if (await commercial.getAttribute('aria-expanded') !== 'true') await commercial.click();
+  await expect(commercial).toHaveAttribute('aria-expanded', 'true');
   await nav.getByRole('tab', { name: 'Servicios', exact: true }).click();
 
   await expect.poll(() => page.evaluate(() =>
