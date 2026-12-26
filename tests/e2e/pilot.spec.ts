@@ -53,6 +53,47 @@ async function measureTask(
 }
 
 test.describe('Zoovio PET — Piloto Controlado: Demo Aislada, Onboarding, Ayuda y Feedback', () => {
+  test('AuthLanding mantiene los avisos de seguridad dentro de sus tarjetas en móvil, tablet y escritorio', async ({ page }) => {
+    for (const width of [320, 375, 588, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const cards = page.locator('.auth-gate-pillars li');
+      await expect(cards).toHaveCount(2);
+
+      const measurements = await cards.evaluateAll((items) => items.map((item) => {
+        const content = item.querySelector('div');
+        if (!content) return { missingContent: true };
+        const cardRect = item.getBoundingClientRect();
+        const contentRect = content.getBoundingClientRect();
+        return {
+          cardClientWidth: item.clientWidth,
+          cardScrollWidth: item.scrollWidth,
+          contentClientWidth: content.clientWidth,
+          contentScrollWidth: content.scrollWidth,
+          contentRight: contentRect.right,
+          cardRight: cardRect.right,
+        };
+      }));
+
+      for (const measurement of measurements) {
+        expect('missingContent' in measurement, `Missing copy container at viewport ${width}px`).toBe(false);
+        if ('missingContent' in measurement) continue;
+        expect(
+          measurement.cardScrollWidth,
+          `Security card overflows at viewport ${width}px`
+        ).toBeLessThanOrEqual(measurement.cardClientWidth + 1);
+        expect(
+          measurement.contentScrollWidth,
+          `Security copy overflows at viewport ${width}px`
+        ).toBeLessThanOrEqual(measurement.contentClientWidth + 1);
+        expect(
+          measurement.contentRight,
+          `Security copy extends beyond card at viewport ${width}px`
+        ).toBeLessThanOrEqual(measurement.cardRight - 12);
+      }
+    }
+  });
+
   test('1. AuthLanding abre Centro de Ayuda / FAQ y lanza Demo Propietario aislada sin errores', async ({
     page,
   }) => {
