@@ -536,16 +536,12 @@ test('pending clinic sees the review gate even with an existing directory listin
   }
 });
 
-test('invited email registration records explicit consent and unlocks the owner portal after verification', async ({ context, page, request }) => {
+test('public owner registration requires verified email and explicit privacy consent, without an invitation code', async ({ context, page, request }) => {
   await isolate(context);
   const suffix = randomUUID().slice(0, 8);
   const email = `registration-${suffix}@example.test`;
   const admin = initializeApp({ projectId }, suffix);
   try {
-    const db = getFirestore(admin, nominalDatabaseId);
-    const inviteCode = 'ZV-TUT-ABCDEFGHJKLMNPQR';
-    await db.collection('pilotParticipants').doc(`registration-${suffix}`).set({ email, participantType: 'owner', status: 'invitado', inviteCode });
-    await db.collection('pilotEnrollment').doc(email).set({ participantId: `registration-${suffix}` });
     await page.goto('/');
     await page.locator('#gateCreateAccountBtn').click();
     await page.locator('#regOwnerName').fill('Propietario de prueba');
@@ -554,15 +550,17 @@ test('invited email registration records explicit consent and unlocks the owner 
     await page.locator('#regOwnerPwdConfirm').fill('ZoovioMobile!2026');
     const register = page.getByRole('button', { name: 'Registrarme con correo' });
     await expect(register).toBeDisabled();
-    await page.getByRole('checkbox', { name: /Acepto el tratamiento/ }).check();
-    await expect(register).toBeDisabled();
-    await page.locator('#regPilotInviteCode').fill(inviteCode);
+    await page.getByRole('checkbox').check();
+    await expect(register).toBeEnabled();
+    await expect(page.locator('#regPilotInviteCode')).toHaveCount(0);
     await register.click();
     await expect(page.locator('#verifyEmailTitle')).toBeVisible();
+
     const account = await getAuth(admin).getUserByEmail(email);
     expect(account.emailVerified).toBe(false);
     const profile = getFirestore(admin, nominalDatabaseId).collection('users').doc(account.uid);
     expect((await profile.get()).exists).toBe(false);
+
     let code = '';
     await expect.poll(async () => {
       const outbox = await request.get(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/oobCodes`);
@@ -571,26 +569,22 @@ test('invited email registration records explicit consent and unlocks the owner 
         item.email === email && item.requestType === 'VERIFY_EMAIL')?.oobCode || '';
       return Boolean(code);
     }).toBe(true);
-    // Reload must not create a profile before the invitation is redeemed.
+
+    // The profile must not exist until the email is verified and the user confirms the privacy policy.
     await page.reload();
     await expect(page.locator('#verifyEmailTitle')).toBeVisible();
     expect((await profile.get()).exists).toBe(false);
     const verification = await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local-emulator-key', { data: { oobCode: code } });
     expect(verification.ok()).toBe(true);
-    const verifyButton = page.getByRole('button', { name: 'Ya verifiqué mi correo', exact: true });
-    const dialog = page.getByRole('dialog');
-    if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Ya verifiqué mi correo' }).click();
-    else await verifyButton.click();
-    await expect(page.locator('#pilotAdmissionTitle')).toBeVisible();
-    await page.locator('#pilotAdmissionCode').fill('ZV-TUT-AAAAAAAAAAAAAAAA');
-    await page.getByRole('checkbox', {name:/Confirmo la aceptación/}).check();
-    await page.getByRole('button',{name:'Validar invitación'}).click();
-    await expect(page.getByText('No se pudo confirmar la admisión.', {exact:false})).toBeVisible();
-    expect((await profile.get()).exists).toBe(false);
-    await page.locator('#pilotAdmissionCode').fill(inviteCode);
-    await page.getByRole('button',{name:'Validar invitación'}).click();
-    await expect(page.getByRole('heading', {name:'Registra tu primera mascota'})).toBeVisible();
-    expect((await profile.get()).get('privacyPolicyAccepted')).toBe(true);
+
+    await page.reload();
+    await expect(page.locator('#publicRegistrationTitle')).toBeVisible();
+    await expect(page.locator('#pilotAdmissionCode')).toHaveCount(0);
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Crear mi perfil' }).click();
+    await expect(page.getByRole('heading', { name: 'Tu día con tu mascota' })).toBeVisible();
+    await expect.poll(async () => (await profile.get()).get('privacyPolicyVersion')).toBe('1.0-2026-12-26');
+    expect((await profile.get()).get('accountType')).toBe('owner');
   } finally {
     await deleteApp(admin);
   }
@@ -624,30 +618,26 @@ test('SMS authentication without verified pilot email cannot create a pet', asyn
   }
 });
 
-test('invited veterinarian enters administrative onboarding, submits documents and remains gated until approval', async ({ context, page }) => {
+test('public veterinarian registration creates a pending profile and keeps clinical access gated until approval', async ({ context, page }) => {
   await isolate(context);
   const suffix = randomUUID().slice(0, 8);
-  const email = `vet-invite-${suffix}@example.test`;
+  const email = `vet-public-${suffix}@example.test`;
   const password = 'ZoovioMobile!2026';
-  const admin = initializeApp({ projectId }, `vet-invite-${suffix}`);
+  const admin = initializeApp({ projectId }, `vet-public-${suffix}`);
   try {
-    const vet = await getAuth(admin).createUser({ email, password, emailVerified: true, displayName: 'Clínica Invitada' });
+    const vet = await getAuth(admin).createUser({ email, password, emailVerified: true, displayName: 'Clínica Pública' });
     const db = getFirestore(admin, nominalDatabaseId);
-    const inviteCode = 'ZV-VET-ABCDEFGHJKLMNPQR';
-    const participantId = `vet-invite-${suffix}`;
-    await db.collection('pilotParticipants').doc(participantId).set({ email, participantType:'vet_independent', status:'invitado', inviteCode });
-    await db.collection('pilotEnrollment').doc(email).set({participantId});
     await page.goto('/');
     await page.locator('#loginRoleVet').click();
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
-    await expect(page.locator('#pilotAdmissionTitle')).toBeVisible();
-    await page.getByLabel('Perfil de invitación').selectOption('vet');
-    await page.locator('#pilotAdmissionCode').fill(inviteCode);
-    await page.getByRole('checkbox',{name:/Confirmo la aceptación/}).check();
-    await page.getByRole('button',{name:'Validar invitación'}).click();
+    await expect(page.locator('#publicRegistrationTitle')).toBeVisible();
+    await page.locator('#publicProfileRole').selectOption('vet');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Crear mi perfil' }).click();
     await expect(page.locator('#vetGateTitle')).toContainText('validación administrativa');
+    expect((await db.collection('users').doc(vet.uid).get()).get('vetApprovalStatus')).toBe('pendiente_revision');
     await page.getByRole('button',{name:'Registrar establecimiento veterinario'}).click();
     await page.locator('#vetCommName').fill('Clínica Invitada');
     await page.locator('#vetNit').fill('901234567-1');
@@ -664,7 +654,7 @@ test('invited veterinarian enters administrative onboarding, submits documents a
     await page.getByLabel('Entidad que expide *').fill('Entidad de prueba');
     await page.locator('.vet-docs-upload-box input[type=file]').setInputFiles({name:'soporte-sintetico.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n% Zoovio emulator fixture\n%%EOF')});
     await page.getByRole('button',{name:/Continuar a Etapa 3/}).click();
-    await page.getByRole('checkbox',{name:/Acepto el tratamiento/}).check();
+    await page.getByRole('checkbox').check();
     await page.getByRole('button',{name:'Enviar solicitud para validación'}).click();
     await expect.poll(async()=> (await db.collection('vetRegistrations').doc(vet.uid).get()).get('approvalStatus')).toBe('pendiente_revision');
     await expect.poll(async()=> (await db.collection('vetRegistrations').doc(vet.uid).collection('documents').get()).size).toBe(1);
