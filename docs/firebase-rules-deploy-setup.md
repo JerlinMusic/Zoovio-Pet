@@ -1,6 +1,6 @@
 # Conectar GitHub Actions con Firebase para desplegar reglas
 
-El repositorio ya contiene `.github/workflows/firebase-rules-deploy.yml`. El flujo publica **solo Firestore Security Rules** y es **manual**: solo corre cuando Jerlin lo lanza desde Actions con confirmación explícita. La versión original del PR #16 también se disparaba automáticamente al pasar el CI de `main`; esa parte no se rescató, para que ninguna publicación de reglas ocurra sin decisión humana (orden seguro: fusionar, desplegar frontend/backend y publicar reglas al final).
+El archivo `.github/workflows/firebase-rules-deploy.yml` quedó preparado en el rescate del PR #16, pero la GitHub App de Muse no tiene permiso de workflows (403 al subirlo), así que Jerlin debe crearlo manualmente en GitHub con el contenido documentado en el PR de rescate, o conceder el permiso Workflows a la instalación. El flujo publica **solo Firestore Security Rules** y es **manual**: solo corre cuando Jerlin lo lanza desde Actions con confirmación explícita. La versión original del PR #16 también se disparaba automáticamente al pasar el CI de `main`; esa parte no se rescató, para que ninguna publicación de reglas ocurra sin decisión humana (orden seguro: fusionar, desplegar frontend/backend y publicar reglas al final).
 
 La autenticación usa Workload Identity Federation (OIDC), sin descargar ni guardar una clave privada de cuenta de servicio.
 
