@@ -25,6 +25,19 @@ export function buildZoovioAuthEmail(kind: ZoovioAuthEmailKind, email: string, a
   return { subject, html, text };
 }
 
+export function buildZoovioActionHandlerUrl(firebaseActionLink: string, appUrl: string): string {
+  const source = new URL(firebaseActionLink);
+  const target = new URL('/auth/action', appUrl);
+  for (const key of ['mode', 'oobCode', 'apiKey', 'lang', 'continueUrl']) {
+    const value = source.searchParams.get(key);
+    if (value) target.searchParams.set(key, value);
+  }
+  if (!target.searchParams.get('mode') || !target.searchParams.get('oobCode') || !target.searchParams.get('apiKey')) {
+    throw new Error('INVALID_FIREBASE_ACTION_LINK');
+  }
+  return target.toString();
+}
+
 export async function sendZoovioAuthEmail(input: {
   apiKey: string; from: string; to: string; message: ZoovioAuthEmailMessage;
 }): Promise<void> {
