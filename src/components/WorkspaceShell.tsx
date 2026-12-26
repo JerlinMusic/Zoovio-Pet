@@ -123,6 +123,8 @@ export function WorkspaceShell({
                       key={item.id}
                       type="button"
                       onClick={() => onChangeOwnerSection(item.id)}
+                      title={sidebarCollapsed ? item.label : undefined}
+                      aria-current={active ? 'page' : undefined}
                       className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5'} py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-teal-50 text-teal-800 font-semibold'
@@ -142,14 +144,16 @@ export function WorkspaceShell({
                       key={item.id}
                       type="button"
                       onClick={() => onChangeVetSection(item.id)}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+                      title={sidebarCollapsed ? item.label : undefined}
+                      aria-current={active ? 'page' : undefined}
+                      className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5'} py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-teal-50 text-teal-800 font-semibold'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      {item.label}
+                      {!sidebarCollapsed && item.label}
                     </button>
                   );
                 })}
