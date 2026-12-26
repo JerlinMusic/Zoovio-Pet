@@ -360,8 +360,6 @@ export {
   createUserWithEmailAndPassword,
   getRedirectResult,
   RecaptchaVerifier,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,
