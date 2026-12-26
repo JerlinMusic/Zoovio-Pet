@@ -27,6 +27,7 @@ import { doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc, writeB
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { evaluatePasswordSecurity, validateEmailFormat } from '../lib/authValidation';
 import { processUploadedFile, sanitizeDocId } from '../lib/files';
+import { rememberPublicRegistrationRole } from '../lib/publicRegistrationIntent';
 
 import {
   auth,
@@ -375,6 +376,7 @@ export function AuthRegistrationModal({
     }
 
     const registerRole: AccountType = accountType === 'store' ? 'store' : 'owner';
+    rememberPublicRegistrationRole(cleanEmail, registerRole as 'owner' | 'store');
     setLoadingAction('owner_email_register');
     try {
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, ownerPassword);
@@ -413,6 +415,10 @@ export function AuthRegistrationModal({
     if (view === 'register' && (targetRole === 'vet' ? !vetAcceptPolicy : !ownerAcceptPolicy)) {
       setErrorMsg('Lee y acepta la Política de Tratamiento de Datos Personales antes de registrarte con un proveedor externo.');
       return;
+    }
+    if (view === 'register') {
+      const intendedEmail = targetRole === 'vet' ? vetEmailValue : ownerEmail;
+      rememberPublicRegistrationRole(intendedEmail, targetRole);
     }
 
     const provider =
