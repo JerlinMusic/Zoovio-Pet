@@ -458,7 +458,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       ownerId: owner.uid, petId: pet.id, clinicId, creatorUid: clinicOwnerId,
       verifiedByUid: clinicOwnerId, verificationStatus: 'registro_clinico_verificado', category: 'consulta',
     });
-    await clinicPage.getByRole('button', { name: 'HCE y vitales', exact: true }).click();
+    await clinicPage.getByRole('button', { name: 'Historia', exact: true }).click();
     const clinicalEntry = clinicPage.getByText(title, { exact: true }).first();
     await expect(clinicalEntry).toBeVisible();
     await page.getByRole('button', { name: 'Núcleo Zoovio Health' }).click();

@@ -181,10 +181,10 @@ test('Navegación compacta conserva accesos y preferencia en escritorio', async 
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
   const drawer = page.locator('#zoovioModuleDrawer');
-  await expect(drawer.getByRole('button', { name: 'Resumen integral', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
   await drawer.getByRole('button', { name: 'Compactar menú lateral' }).click();
   await expect(page.locator('.module-drawer-docked')).toHaveClass(/is-compact/);
-  await expect(drawer.getByRole('button', { name: 'Resumen integral', exact: true })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toBeVisible();
   await assertNoHorizontalOverflow(page);
   await page.reload();
   await page.locator('#launchOwnerDemoBtn').click();
@@ -347,7 +347,7 @@ test('ZDS: clínica conserva su perfil al abrir módulos compartidos',async({pag
     await expect(page.locator('#vetOverviewTitle')).toBeVisible();
     if (name === 'Zoovio Connect') {
       await expect(page.getByRole('navigation', { name: 'Secciones de Coordinación' })
-        .getByRole('button', { name: 'Seguimiento y chat', exact: true })).toHaveAttribute('aria-current', 'page');
+        .getByRole('button', { name: 'Mensajes', exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('heading', { name: 'Seguimientos activos post-atención' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Chat con propietarios' })).toBeVisible();
     }
@@ -909,7 +909,7 @@ test('mensajes de tutores: el propietario escribe y la clínica responde desde s
   await expect(tutor).toContainText('Tú: ' + reply);
   await assertNoHorizontalOverflow(page);
 
-  await page.getByRole('navigation', { name: 'Secciones de Coordinación' }).getByRole('button', { name: 'Seguimiento y chat', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Coordinación' }).getByRole('button', { name: 'Mensajes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Fichas pre-consulta y paquetes compartidos' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Seguimientos activos post-atención' })).toBeVisible();
   await expect(inbox).toBeVisible();

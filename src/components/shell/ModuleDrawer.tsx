@@ -413,7 +413,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
                       <span><strong>{mod.id === 'zoovio_tiendas' ? 'Zoovio Market' : mod.shortLabel}</strong><small>{({
                         zoovio_pet: 'Mis mascotas',
                         zoovio_health: 'Historial de salud',
-                        zoovio_connect: portalMode === 'owner' ? 'Citas y reservas' : 'Seguimiento y chat',
+                        zoovio_connect: portalMode === 'owner' ? 'Citas y reservas' : 'Mensajes y seguimiento',
                         zoovio_tiendas: 'Comida, ropa y servicios',
                         petbot_ia: 'Asistente',
                         zoovio_vet: 'Atención clínica',
@@ -581,7 +581,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
               {showVetConnect ? (
                 <button type="button" className={`module-drawer-link${activeModuleId === 'zoovio_connect' ? ' is-active' : ''}`} aria-current={activeModuleId === 'zoovio_connect' ? 'page' : undefined} onClick={() => {
                   onSelectModule('zoovio_connect'); if (!desktop) onClose();
-                }}><MessageSquare size={16} aria-hidden="true" /><span>Seguimiento y chat</span></button>
+                }}><MessageSquare size={16} aria-hidden="true" /><span>Mensajes y seguimiento</span></button>
               ) : null}
               {showConnectReservas ? (
                 <button
