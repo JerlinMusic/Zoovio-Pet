@@ -154,7 +154,7 @@ export const ENABLED_AUTH_PROVIDERS = {
   google: true,
   facebook: false,
   microsoft: true,
-  phoneSms: true,
+  phoneSms: false,
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
