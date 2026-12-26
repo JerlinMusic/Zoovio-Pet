@@ -289,11 +289,12 @@ export function AuthRegistrationModal({
     // Transaction retries reconcile both writers without losing explicit consent.
     await runTransaction(db, async (tx) => {
       const existingSnap = await tx.get(userRef);
+      // A new account gets no profile or private contact record before the
+      // verified public-admission flow has accepted the privacy policy.
+      if (!existingSnap.exists()) return;
       const privateSnap = await tx.get(privateRef);
 
-      if (!existingSnap.exists()) {
-        return; // Pilot admission is committed only after email verification.
-      } else if (!params.preserveExistingRole) {
+      if (!params.preserveExistingRole) {
         const existingData = existingSnap.data() as {
           vetApprovalStatus?: string;
           accountType?: AccountType;
@@ -445,6 +446,20 @@ export function AuthRegistrationModal({
         return;
       }
       const cred = outcome.credential;
+      const verifiedIdentity = isVerifiedAuthUser(cred.user);
+      if (view === 'register' && !verifiedIdentity) {
+        if (!cred.user.email) {
+          setErrorMsg('Este proveedor no devolvió un correo verificable. Usa el registro con correo electrónico para continuar.');
+          return;
+        }
+        // The public-admission gate creates both profile and private contact data
+        // only after identity verification and explicit privacy consent.
+        rememberPublicRegistrationRole(cred.user.email, targetRole);
+        await sendEmailVerification(cred.user).catch(() => {});
+        setInfoMsg(`Cuenta autenticada con ${providerLabel}. Verifica ${cred.user.email} y vuelve a Zoovio PET para aceptar la política y terminar el registro.`);
+        return;
+      }
+
       await persistUserProfile({
         signedUser: cred.user,
         displayName:
@@ -459,12 +474,7 @@ export function AuthRegistrationModal({
         preserveExistingRole: view === 'login',
       });
 
-      if (!isVerifiedAuthUser(cred.user) && cred.user.email) {
-        await sendEmailVerification(cred.user).catch(() => {});
-        setInfoMsg(
-          `Sesión iniciada con ${providerLabel}. Verifica tu correo electrónico (${cred.user.email}) para habilitar información clínica.`
-        );
-      } else if (targetRole === 'vet' && view === 'register') {
+      if (targetRole === 'vet' && view === 'register') {
         setVetCorporateEmail((prev) => prev || cred.user.email || '');
         setInfoMsg(
           `Autenticación empresarial con ${providerLabel} lista. Completa las etapas 2 y 3 para enviar tu establecimiento a aprobación administrativa.`
@@ -742,25 +752,18 @@ export function AuthRegistrationModal({
         return;
       }
 
+      rememberPublicRegistrationRole(emailToUse, 'vet');
       setLoadingAction('vet_stage1_create');
       try {
         const cred = await createUserWithEmailAndPassword(auth, emailToUse, vetPassword);
         await updateProfile(cred.user, { displayName: vetCommercialName.trim().slice(0, 80) });
-        await persistUserProfile({
-          signedUser: cred.user,
-          displayName: vetCommercialName.trim(),
-          role: 'vet',
-          phone: vetBusinessPhone.trim(),
-          email: emailToUse,
-          privacyAccepted: false,
-          authProvider: 'password',
-          vetStatus: 'pendiente_revision',
-        });
+        // Do not persist a profile or private contact data until email verification
+        // and explicit acceptance in the public-admission gate are complete.
         await sendEmailVerification(cred.user);
         setVetPassword('');
         setVetPasswordConfirm('');
         setInfoMsg(
-          `Cuenta empresarial creada para ${emailToUse}. Enviamos un correo de verificación; confirma el enlace antes de finalizar el envío en la Etapa 3.`
+          `Cuenta creada para ${emailToUse}. Verifica el correo y vuelve a Zoovio PET para completar el registro del establecimiento y aportar sus documentos.`
         );
       } catch (err) {
         setErrorMsg(mapFirebaseAuthError(err));
