@@ -198,3 +198,130 @@ img, video, canvas, svg { max-width: 100%; }
   .zoovio-workspace-main :is(h1) { font-size: 1.45rem; }
   :is(.pp-btn, .zm-btn-teal) { min-height: 46px; }
 }
+
+/* ==========================================================================
+   Pulido minimalista reversible (estilo Apple — identidad Zoovio intacta)
+   Alcance: sombras/bordes finos, transiciones cortas entre pantallas,
+   microinteracciones discretas, esqueletos de carga suaves y reduced-motion.
+   No altera estructura, permisos, seguridad, pantalla verde ni menú de cuenta.
+   ========================================================================== */
+
+/* A. Sombras y bordes más finos */
+:root:not(.dark) {
+  --zv-line-soft: color-mix(in srgb, var(--border-card) 66%, transparent);
+  --zv-shadow-xs: 0 1px 2px rgba(15, 35, 42, 0.03);
+  --zv-shadow-soft: 0 1px 2px rgba(15, 35, 42, 0.025), 0 6px 20px rgba(15, 35, 42, 0.038);
+  --zv-shadow-hover: 0 3px 10px rgba(15, 35, 42, 0.05), 0 10px 24px rgba(15, 35, 42, 0.055);
+  --zv-shadow-float: 0 12px 36px rgba(15, 35, 42, 0.12), 0 2px 6px rgba(15, 35, 42, 0.05);
+}
+.dark {
+  --zv-line-soft: color-mix(in srgb, var(--border-card) 72%, transparent);
+  --zv-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --zv-shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --zv-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --zv-shadow-float: 0 16px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+:is(.zoovio-workspace-main .card, .auth-gate-card, .auth-gate-pillars li, .header-user-dropdown) {
+  border-color: var(--zv-line-soft);
+}
+.auth-gate-card {
+  box-shadow: var(--zv-shadow-soft);
+}
+.header-user-dropdown {
+  box-shadow: var(--zv-shadow-float);
+}
+
+/* B. Esqueletos de carga elegantes y sin saltos de layout */
+.zv-workspace-placeholder {
+  min-block-size: 160px;
+  contain: layout style;
+}
+.zv-workspace-placeholder-layout b,
+.zv-workspace-placeholder-filters i {
+  border-color: var(--zv-line-soft);
+}
+
+@keyframes zv-apple-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes zv-apple-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes zv-apple-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* C. Transiciones suaves y cortas entre pantallas y menús */
+  :is(.portal-transition-panel, .workspace-tab-panel):not([hidden]),
+  .auth-gate-layout {
+    animation: zv-apple-screen-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .header-user-dropdown {
+    transform-origin: top right;
+    animation: zv-apple-menu-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* D. Microanimaciones discretas en botones y tarjetas */
+  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li) {
+    transition:
+      transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card):active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li):hover {
+      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--accent-text) 28%, var(--zv-line-soft));
+      box-shadow: var(--zv-shadow-hover);
+    }
+    .account-type-card:not(.active):hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--accent-text) 34%, var(--zv-line-soft));
+      box-shadow: var(--zv-shadow-xs);
+    }
+  }
+
+  /* E. Barrido de luz sutil en esqueletos de carga */
+  :is(.zv-workspace-placeholder-layout b, .zv-workspace-placeholder-filters i, .zv-skeleton-bar, .zv-skeleton-box, .zse-skeleton i) {
+    background-image: linear-gradient(
+      90deg,
+      var(--bg-subtle) 22%,
+      color-mix(in srgb, var(--bg-card) 72%, var(--bg-subtle) 28%) 50%,
+      var(--bg-subtle) 78%
+    );
+    background-size: 200% 100%;
+    animation: zv-apple-shimmer 1.5s ease-in-out infinite;
+  }
+}
+
+/* F. Respeto estricto a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  :is(.portal-transition-panel, .workspace-tab-panel, .auth-gate-layout, .header-user-dropdown, .pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li, .zv-workspace-placeholder, .zv-workspace-placeholder *, .zv-skeleton-bar, .zv-skeleton-box, .zse-skeleton i) {
+    animation: none !important;
+    transition: none !important;
+  }
+  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li):is(:hover, :active) {
+    transform: none !important;
+  }
+}
+
