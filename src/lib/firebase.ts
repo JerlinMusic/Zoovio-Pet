@@ -1,7 +1,9 @@
+import { Capacitor } from '@capacitor/core';
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   browserLocalPersistence,
+  inMemoryPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
   connectAuthEmulator,
@@ -67,6 +69,7 @@ type ResilientFirestoreSettings = FirestoreSettings & {
 
 function createFirestoreInstance(): Firestore {
   const isBrowser = typeof window !== 'undefined';
+  const isNativeShell = Capacitor.isNativePlatform();
   const transportSettings: ResilientFirestoreSettings = {
     ...(isBrowser ? { experimentalForceLongPolling: true } : {}),
     useFetchStreams: false,
@@ -77,9 +80,9 @@ function createFirestoreInstance(): Firestore {
       app,
       {
         ...transportSettings,
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
+        localCache: isNativeShell
+          ? memoryLocalCache()
+          : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
       } as FirestoreSettings,
       firebaseConfig.firestoreDatabaseId
     );
@@ -107,11 +110,14 @@ let authInitMode = 'getAuth';
 function createAuthInstance() {
   if (typeof window === 'undefined') return getAuth(app);
   try {
-    const instance = initializeAuth(app, {
-      persistence: [browserLocalPersistence, browserSessionPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
-    });
-    authInitMode = 'initializeAuth-local-session';
+    const isNativeShell = Capacitor.isNativePlatform();
+    const instance = initializeAuth(app, isNativeShell
+      ? { persistence: inMemoryPersistence }
+      : {
+          persistence: [browserLocalPersistence, browserSessionPersistence],
+          popupRedirectResolver: browserPopupRedirectResolver,
+        });
+    authInitMode = isNativeShell ? 'initializeAuth-native-memory' : 'initializeAuth-local-session';
     return instance;
   } catch (err) {
     authInitMode = `getAuth-fallback:${(err as { code?: string })?.code || 'error'}`;
@@ -121,7 +127,7 @@ function createAuthInstance() {
 export const auth = createAuthInstance();
 export const AUTH_INIT_MODE = authInitMode;
 const appCheckSiteKey = import.meta.env?.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
-if (typeof window !== 'undefined' && !useLocalEmulators && appCheckSiteKey) {
+if (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && !useLocalEmulators && appCheckSiteKey) {
   initializeAppCheck(app, {
     provider: new ReCaptchaV3Provider(appCheckSiteKey),
     isTokenAutoRefreshEnabled: true,
