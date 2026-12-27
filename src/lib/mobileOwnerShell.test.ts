@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   canInitializeNonOwnerData,
   canInitializeOwnerData,
@@ -137,4 +138,43 @@ test('la política no altera inicialización web para ningún rol; el router web
     );
   }
   assert.equal(canInitializeNonOwnerData(false), true);
+});
+
+const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+const firebaseSource = readFileSync(new URL('./firebase.ts', import.meta.url), 'utf8');
+
+test('App calcula el permiso móvil antes de crear el primer listener de mascotas', () => {
+  const policyIndex = appSource.indexOf('const mobileOwnerDataAccessAllowed = canInitializeOwnerData');
+  const firstOwnerListenerIndex = appSource.indexOf('const unsubPets = onSnapshot');
+  assert.notEqual(policyIndex, -1);
+  assert.notEqual(firstOwnerListenerIndex, -1);
+  assert.ok(policyIndex < firstOwnerListenerIndex);
+  assert.match(appSource, /!cloudUserProfile \|\| !mobileOwnerDataAccessAllowed/);
+});
+
+test('la suscripción a vetRegistrations queda fuera del shell móvil', () => {
+  const mobileBootstrapGuard = appSource.indexOf('if (!isEmailVerified || mobileOwnerShellActive)');
+  const vetRegistrationListener = appSource.indexOf("const unsubVetReg = onSnapshot");
+  assert.notEqual(mobileBootstrapGuard, -1);
+  assert.notEqual(vetRegistrationListener, -1);
+  assert.ok(mobileBootstrapGuard < vetRegistrationListener);
+});
+
+test('listeners de clínica, roster y vet solo pueden arrancar fuera del shell móvil', () => {
+  assert.match(appSource, /if \(mobileOwnerShellActive \|\| !authReady \|\| !user \|\| !isEmailVerified \|\| !cloudUserProfile\)/);
+  assert.match(appSource, /if \(mobileOwnerShellActive \|\| !authReady \|\| !user \|\| !isEmailVerified \|\| !activeUserStaffMembership\)/);
+  assert.match(appSource, /const hasVetAccessListeners = Boolean\(\s*mobileNonOwnerDataAccessAllowed/);
+  assert.match(appSource, /if \(!hasVetAccessListeners \|\| !user \|\| !activeVetClinic\?\.id\)/);
+});
+
+test('deep links públicos y Market no saltan la admisión del propietario en móvil', () => {
+  assert.match(appSource, /mobileOwnerDecision\.screen === 'owner-workspace'\) && publicPassportTokenId/);
+  assert.match(appSource, /mobileOwnerDecision\.screen === 'owner-workspace'\) && publicLostReportId/);
+  assert.match(appSource, /mobileOwnerDecision\.screen === 'owner-workspace'\) && \(window\.location\.pathname === '\/market'/);
+});
+
+test('Capacitor usa Auth en memoria y Firestore sin caché persistente del navegador', () => {
+  assert.match(firebaseSource, /persistence: inMemoryPersistence/);
+  assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
+  assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
 });
