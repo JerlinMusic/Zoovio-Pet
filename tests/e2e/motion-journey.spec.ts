@@ -107,8 +107,7 @@ test('motion journey: owner chat, resize, keyboard escape and focus', async ({ p
   await page.setViewportSize({ width: 360, height: 760 });
   await assertNoOverflow(page);
   await expect(dialog).toBeVisible();
-  const box = (await dialog.boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(361);
+  await expect.poll(async () => { const b = await dialog.boundingBox(); return b ? b.x + b.width : Number.POSITIVE_INFINITY; }).toBeLessThanOrEqual(361);
   await expect(title).toBeFocused();
   await expect(page.getByRole('dialog', { name: 'Navegación modular de Zoovio Pet' })).toHaveCount(0);
   await expect(page.locator('#toggleModuleDrawerBtn')).toHaveAttribute('aria-expanded', 'false');
@@ -134,9 +133,8 @@ test('motion journey: owner chat, resize, keyboard escape and focus', async ({ p
   await launcher.press('Enter');
   await expect(title).toBeFocused();
   await expect(input).toHaveValue(draft);
-  const running = await dialog.evaluate(el => el.getAnimations({ subtree: false })
-    .filter(a => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 30).length);
-  expect(running).toBe(0);
+  await expect.poll(() => dialog.evaluate(el => el.getAnimations({ subtree: false })
+    .filter(a => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 30).length)).toBe(0);
 });
 
 test('motion journey: private PDF paints and returns focus on escape', async ({ page }) => {

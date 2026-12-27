@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/mobile-emulator',
   workers: 1,
+  globalSetup: './tests/global-warmup.ts',
   // Same flake tolerance as the desktop/mobile E2E suite in CI.
   retries: process.env.CI ? 2 : 0,
   timeout: process.env.CI ? 90_000 : 60_000,
@@ -14,10 +15,12 @@ export default defineConfig({
     isMobile: true,
     hasTouch: true,
     serviceWorkers: 'block',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   webServer: {
     command: 'npm exec -- vite --host 127.0.0.1 --port 4174 --strictPort',
-    env: { VITE_ZOOVIO_EMULATORS: '1' },
+    env: { VITE_ZOOVIO_EMULATORS: '1', DISABLE_HMR: 'true' },
     url: 'http://127.0.0.1:4174',
     reuseExistingServer: false,
   },

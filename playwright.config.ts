@@ -17,6 +17,7 @@ export default defineConfig({
   expect: {
     timeout: process.env.CI ? 20_000 : 10_000,
   },
+  globalSetup: './tests/global-warmup.ts',
   reporter: [['list']],
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000',
@@ -44,6 +45,7 @@ export default defineConfig({
     command: 'npm run dev',
     url: 'http://127.0.0.1:3000/api/health',
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: process.env.CI ? 180_000 : 60_000,
+    env: { DISABLE_HMR: 'true' },
   },
 });

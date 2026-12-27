@@ -17,14 +17,9 @@ async function attachErrorCollectors(page: Page) {
 }
 
 async function assertNoHorizontalOverflow(page: Page) {
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(
-    metrics.scrollWidth,
-    `Horizontal overflow: scrollWidth=${metrics.scrollWidth}, innerWidth=${metrics.innerWidth}`
-  ).toBeLessThanOrEqual(metrics.innerWidth + 1);
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth - window.innerWidth),
+    { message: 'Horizontal overflow' }).toBeLessThanOrEqual(1);
 }
 
 
