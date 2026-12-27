@@ -856,11 +856,11 @@ export function VetWorkspaceSection({
     try {
       await seedPilotWorkspace(userUid, userName || 'Clínica Veterinaria');
       onRefreshSeedFeedback(
-        'Entorno veterinario de ejemplo cargado con servicios, citas, fichas y pacientes.'
+        'Entorno veterinario inicial cargado con servicios, citas, fichas y pacientes.'
       );
-      setVetMessage('Datos piloto veterinarios cargados en tu cuenta.');
+      setVetMessage('Datos iniciales de la clínica cargados en tu cuenta.');
     } catch {
-      setVetMessage('No se pudieron cargar los datos de ejemplo.');
+      setVetMessage('No se pudieron cargar los datos iniciales.');
     } finally {
       setSeeding(false);
     }

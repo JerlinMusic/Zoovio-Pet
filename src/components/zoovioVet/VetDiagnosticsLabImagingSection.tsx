@@ -316,7 +316,7 @@ export const VetDiagnosticsLabImagingSection: React.FC<Props> = ({
         if (currentLabScope.current !== previewScope) return;
         setLabFile({ scope: previewScope, fileName: result.fileName, fileDataUrl: result.fileDataUrl });
         setLabLocalFile({ file, scope: previewScope });
-        onStatusFeedback('Informe adjuntado a esta sesión de demostración.');
+        onStatusFeedback('Informe adjuntado localmente en esta sesión.');
       } catch (error) {
         if (error instanceof ClinicalUploadHttpError && error.status === 503) {
           reportFailure('La bóveda privada no está disponible. El PDF no se adjuntó. Intenta más tarde o continúa sin adjunto.');

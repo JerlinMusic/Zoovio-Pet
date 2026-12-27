@@ -160,8 +160,8 @@ function ClinicMapFallback({ directoryClinics, selectedClinicId, onSelectClinic,
     <div className="care-map-fallback">
       <MapPin size={18} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p role="status">{geocodingBusy ? 'Ubicando clínicas registradas…' : demo
-          ? 'Estás viendo una clínica de demostración. Su ubicación es ilustrativa.'
+        <p role="status">{geocodingBusy
+          ? 'Ubicando clínicas registradas…'
           : 'El mapa integrado no está disponible. Puedes abrir cómo llegar en Google Maps.'}</p>
         {selected ? (
           <>

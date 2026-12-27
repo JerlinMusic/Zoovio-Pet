@@ -279,7 +279,7 @@ img, video, canvas, svg { max-width: 100%; }
   }
 
   /* D. Microanimaciones discretas en botones y tarjetas */
-  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li) {
+  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile) {
     transition:
       transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
       background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -290,7 +290,7 @@ img, video, canvas, svg { max-width: 100%; }
     transform: scale(0.985);
   }
   @media (hover: hover) and (pointer: fine) {
-    :is(.zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li):hover {
+    :is(.zm-card, .pet-overview-card, .zml-quick-tile):hover {
       transform: translateY(-1px);
       border-color: color-mix(in srgb, var(--accent-text) 28%, var(--zv-line-soft));
       box-shadow: var(--zv-shadow-hover);
@@ -316,11 +316,11 @@ img, video, canvas, svg { max-width: 100%; }
 
 /* F. Respeto estricto a prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
-  :is(.portal-transition-panel, .workspace-tab-panel, .auth-gate-layout, .header-user-dropdown, .pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li, .zv-workspace-placeholder, .zv-workspace-placeholder *, .zv-skeleton-bar, .zv-skeleton-box, .zse-skeleton i) {
+  :is(.portal-transition-panel, .workspace-tab-panel, .auth-gate-layout, .header-user-dropdown, .pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .zv-workspace-placeholder, .zv-workspace-placeholder *, .zv-skeleton-bar, .zv-skeleton-box, .zse-skeleton i) {
     animation: none !important;
     transition: none !important;
   }
-  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile, .auth-gate-pillars li):is(:hover, :active) {
+  :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile):is(:hover, :active) {
     transform: none !important;
   }
 }

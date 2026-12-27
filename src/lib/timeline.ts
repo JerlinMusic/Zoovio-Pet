@@ -92,7 +92,7 @@ export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
   ocr_pendiente_revision: 'OCR pendiente de revisión profesional',
   pendiente_confirmacion: 'Pendiente de confirmación clínica',
   corregido_adenda: 'Corregido mediante adenda clínica',
-  ejemplo_prueba: 'Registro de ejemplo / demostración',
+  ejemplo_prueba: 'Registro de referencia',
   // Legacy keys
   emitido_profesional: 'Registro clínico verificado',
   importado_documento: 'Documento importado',

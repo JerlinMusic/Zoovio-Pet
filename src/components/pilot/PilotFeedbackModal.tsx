@@ -99,11 +99,7 @@ export const PilotFeedbackModal: React.FC<PilotFeedbackModalProps> = ({
       setTitle('');
       setDescription('');
       setStepsToReproduce('');
-      setSuccessMsg(
-        isDemoMode
-          ? 'Reporte registrado en la sesión de demostración (sin envío a servidores).'
-          : 'Reporte enviado correctamente al canal de la plataforma en Zoovio Admin.'
-      );
+      setSuccessMsg('Reporte enviado correctamente al canal de la plataforma en Zoovio Admin.');
     } catch {
       setErrorMsg('No pudimos guardar tu reporte. Verifica tu conexión e intenta nuevamente.');
     } finally {
@@ -146,7 +142,7 @@ export const PilotFeedbackModal: React.FC<PilotFeedbackModalProps> = ({
         <div className="pilot-security-notice" role="note">
           <ShieldAlert size={16} aria-hidden="true" />
           <span>
-            Por seguridad, no incluyas contraseñas, códigos OTP, nombres, documentos ni datos clínicos identificables. Describe el recorrido y el resultado observado. En la demo usa datos ficticios.
+            Por seguridad, no incluyas contraseñas, códigos OTP, nombres, documentos ni datos clínicos identificables. Describe el recorrido y el resultado observado.
           </span>
         </div>
 
@@ -252,9 +248,7 @@ export const PilotFeedbackModal: React.FC<PilotFeedbackModalProps> = ({
           ) : null}
 
           <div className="pilot-modal-actions">
-            <span className="muted">
-              {isDemoMode ? 'Almacenamiento temporal en memoria demo' : 'Envío directo a Zoovio Admin'}
-            </span>
+            <span className="muted">Envío directo a Zoovio Admin</span>
             <div className="pilot-modal-actions-right">
               <button type="button" className="pp-btn alt" onClick={requestClose}>
                 Cerrar

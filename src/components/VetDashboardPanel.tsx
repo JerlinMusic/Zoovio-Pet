@@ -293,14 +293,6 @@ export function VetDashboardPanel({
             <CalendarCheck2 className="w-4 h-4" />
             Ir a la agenda
           </button>
-          <button
-            type="button"
-            disabled={seeding}
-            onClick={() => void onSeedPilot()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors"
-          >
-            {seeding ? 'Cargando datos...' : 'Cargar datos de ejemplo'}
-          </button>
         </div>
       </div>
     );

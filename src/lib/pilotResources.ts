@@ -59,15 +59,6 @@ export function helpCategoryForRole(role: 'owner' | 'vet' | 'store' | 'admin'): 
 
 export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
   {
-    id: 'faq_demo_vs_real',
-    category: 'primeros_pasos',
-    categoryLabel: 'Primeros pasos',
-    question: '¿El modo demostración modifica o mezcla datos reales?',
-    answer:
-      'No. El modo demostración utiliza un conjunto de datos sintéticos ejecutado exclusivamente en memoria local de la sesión. No lee ni escribe en Firebase Firestore ni afecta cuentas reales.',
-    tags: ['demo', 'aislamiento', 'seguridad', 'ejemplo'],
-  },
-  {
     id: 'faq_invite_code',
     category: 'primeros_pasos',
     categoryLabel: 'Primeros pasos',

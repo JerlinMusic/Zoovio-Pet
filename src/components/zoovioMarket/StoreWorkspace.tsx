@@ -644,7 +644,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
         updatedAtIso: nowIso,
       };
       setProducts((prev) => [newProduct, ...prev]);
-      setNotice(`Borrador "${draft.name}" creado en modo demostración.`);
+      setNotice(`Borrador "${draft.name}" creado.`);
       return;
     }
     await createProviderProduct(getIdToken, {
@@ -1422,7 +1422,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
                                       if (demo) {
                                         setSuborders((current) => current.map((item) => (item.id === suborder.id ? { ...item, status } : item)));
                                         setShipments((current) => current.map((item) => (item.suborderId === suborder.id ? { ...item, status: status === 'preparando' ? 'preparando' : status, carrier: draft.carrier, trackingCode: draft.trackingCode } : item)));
-                                        setNotice(`Estado actualizado a "${status}" (modo demo).`);
+                                        setNotice(`Estado actualizado a "${status}".`);
                                         return;
                                       }
                                       try {

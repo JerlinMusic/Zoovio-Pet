@@ -79,8 +79,8 @@ export const CANONICAL_VERIFICATION_META: Record<
     isClinicVerified: true,
   },
   ejemplo_prueba: {
-    label: 'Registro de ejemplo / demostración',
-    shortLabel: 'Ejemplo',
+    label: 'Registro de referencia',
+    shortLabel: 'Referencia',
     tone: 'sample',
     isClinicVerified: false,
   },

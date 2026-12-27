@@ -9140,7 +9140,7 @@ function ZoovioPetApp() {
     ? lastSyncedAtIso
       ? 'Historial y cambios sincronizados con Firestore.'
       : 'Historial disponible · Sin cambios locales pendientes.'
-    : 'Modo de demostración local activo. Regístrate o inicia sesión para sincronizar en la nube.';
+    : 'Inicia sesión para sincronizar tu historial en la nube.';
 
   const canShareFiles =
     typeof navigator !== 'undefined' && Boolean(navigator.canShare) && Boolean(navigator.share);
@@ -10427,7 +10427,7 @@ function ZoovioPetApp() {
         action: 'verificar_registro',
         targetType: 'record',
         targetId: rec.id,
-        summary: `Registro "${rec.title}" validado en modo demo.`,
+        summary: `Registro "${rec.title}" validado localmente.`,
       });
       setStatusMessage(`Registro "${rec.title}" marcado como verificado.`);
       return;

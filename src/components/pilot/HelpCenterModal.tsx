@@ -177,7 +177,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     id="helpCenterSearchInput"
                     type="search"
                     className="pp-input"
-                    placeholder="Ej. identificación QR, permisos, vacunación, demo…"
+                    placeholder="Ej. identificación QR, permisos, vacunación, citas…"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />

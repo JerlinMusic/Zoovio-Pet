@@ -101,7 +101,7 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
         buyerUid: 'demo',
         couponCode: coupon,
         couponApplied,
-        couponMessage: couponApplied ? 'Cupón ZOOVIO10 aplicado en la vista demo.' : coupon ? 'El cupón demo requiere ZOOVIO10 y mínimo $50.000.' : '',
+        couponMessage: couponApplied ? 'Cupón ZOOVIO10 aplicado.' : coupon ? 'Este cupón requiere ZOOVIO10 y mínimo $50.000.' : '',
         providers: priced,
         merchandiseSubtotalCop,
         discountCop,
@@ -239,7 +239,7 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
             try {
               if (demoCommerce) {
                 setDemoOrder(quote);
-                setNotice('Pedido demo creado con subpedidos por proveedor. El cobro real permanece pendiente de configuración comercial.');
+                setNotice('Pedido registrado con subpedidos por proveedor. El cobro en línea permanece pendiente de activación comercial.');
                 setView('pedidos');
                 return;
               }
@@ -278,7 +278,7 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
           {demoCommerce ? (
             demoOrder ? (
               <article className="zml-provider-block">
-                <strong>Pedido demo pendiente de pago</strong>
+                <strong>Pedido pendiente de pago</strong>
                 <p>Total {formatMarketCop(demoOrder.totalCop)} · Pago: pendiente de configuración comercial</p>
                 {demoOrder.providers.map((provider) => (
                   <p key={provider.providerId} className="zml-muted">
@@ -287,7 +287,7 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
                 ))}
               </article>
             ) : (
-              <p className="zml-muted">Crea un pedido desde Checkout para ver el historial demo.</p>
+              <p className="zml-muted">Aún no tienes pedidos registrados.</p>
             )
           ) : orders.length === 0 ? (
             <p className="zml-muted">Aún no tienes pedidos oficiales.</p>

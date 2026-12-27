@@ -972,7 +972,7 @@ export const VetStaffBranchesReportsSection: React.FC<Props> = ({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      onStatusFeedback(`Reporte CSV minimizado (modo demostración) exportado (${fallback.filename}).`);
+      onStatusFeedback(`Reporte CSV minimizado exportado (${fallback.filename}).`);
     } finally {
       setExportingCsv(false);
     }

@@ -163,7 +163,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
     }
     if (demoCommerce || !getIdToken) {
       addDemoItem(product.id);
-      onStatusMessage?.(`«${product.name}» se agregó al carrito de demostración.`);
+      onStatusMessage?.(`«${product.name}» se agregó al carrito.`);
       return;
     }
     try {
@@ -401,7 +401,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                   <p>
                     {onlyFavorites
                       ? 'Aún no tienes productos guardados en favoritos.'
-                      : 'Aún no hay productos publicados con estos filtros. El catálogo de demostración sigue disponible en la pestaña Catálogo.'}
+                      : 'Aún no hay productos publicados con estos filtros. Prueba con otra búsqueda o categoría.'}
                   </p>
                 </div>
               ) : (

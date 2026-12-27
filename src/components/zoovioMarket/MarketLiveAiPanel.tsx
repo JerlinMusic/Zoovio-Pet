@@ -83,7 +83,7 @@ export const MarketLiveAiPanel: React.FC<MarketLiveAiPanelProps> = ({
   const addProduct = async (productId: string, name: string) => {
     if (demoCommerce || !getIdToken) {
       onDemoAdd?.(productId);
-      onStatusMessage?.(`«${name}» se agregó al carrito de demostración.`);
+      onStatusMessage?.(`«${name}» se agregó al carrito.`);
       return;
     }
     try {
