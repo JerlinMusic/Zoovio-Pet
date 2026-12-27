@@ -39,6 +39,7 @@ import { AppFooter } from './shell/AppFooter';
 
 interface AuthLandingProps {
   selectedProfile: AccountType;
+  mobileOwnerOnly?: boolean;
   onSelectProfile: (profile: AccountType) => void;
   onEmailSignIn: (email: string, password: string, profile: AccountType) => Promise<void>;
   onGoogleSignIn: (profile: AccountType) => Promise<void>;
@@ -67,6 +68,7 @@ export function AuthButtonSpinner({ size = 16 }: AuthButtonSpinnerProps) {
 
 export function AuthLanding({
   selectedProfile: initialProfile,
+  mobileOwnerOnly = false,
   onSelectProfile,
   onEmailSignIn,
   onGoogleSignIn,
@@ -81,10 +83,10 @@ export function AuthLanding({
   onToggleTheme,
 }: AuthLandingProps) {
   // Keep changes to the access screen local: the full workspace does not need to re-render.
-  const [selectedProfile, setSelectedProfile] = useState(initialProfile);
+  const [selectedProfile, setSelectedProfile] = useState<AccountType>(mobileOwnerOnly ? 'owner' : initialProfile);
   const [attempt] = useState(createExclusiveAttempt);
   const selectProfile = (profile: AccountType) => {
-    if (profile === selectedProfile || attempt.isActive() || signingIn) return;
+    if ((mobileOwnerOnly && profile !== 'owner') || profile === selectedProfile || attempt.isActive() || signingIn) return;
     setSelectedProfile(profile);
     onSelectProfile(profile);
     setLocalError('');
@@ -128,6 +130,13 @@ export function AuthLanding({
   };
 
   useEffect(() => {
+    if (mobileOwnerOnly && selectedProfile !== 'owner') {
+      setSelectedProfile('owner');
+      onSelectProfile('owner');
+    }
+  }, [mobileOwnerOnly, selectedProfile, onSelectProfile]);
+
+  useEffect(() => {
     return () => {
       clearGateRecaptcha();
     };
@@ -145,10 +154,11 @@ export function AuthLanding({
   const microsoftPending = pendingMethod === 'microsoft';
   const phonePending = Boolean(smsAction);
   const isBusy = signingIn || Boolean(pendingMethod) || phonePending;
-  const hasExternalProviders =
+  const hasExternalProviders = !mobileOwnerOnly && (
     ENABLED_AUTH_PROVIDERS.google ||
     ENABLED_AUTH_PROVIDERS.microsoft ||
-    ENABLED_AUTH_PROVIDERS.phoneSms;
+    ENABLED_AUTH_PROVIDERS.phoneSms
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -397,9 +407,10 @@ export function AuthLanding({
           <div className="card auth-gate-card">
             <div className="auth-gate-card-head">
               <h2><span>Inicia sesión en</span><span className="auth-gate-heading-brand">Zoovio Pet</span></h2>
-              <p className="muted">Elige tu tipo de perfil para continuar.</p>
+              <p className="muted">{mobileOwnerOnly ? 'Accede a tu espacio personal como propietario de mascota.' : 'Elige tu tipo de perfil para continuar.'}</p>
             </div>
 
+            {!mobileOwnerOnly ? (
             <div
               className="account-type-selector auth-gate-role-selector"
               role="radiogroup"
@@ -472,6 +483,7 @@ export function AuthLanding({
                 </div>
               </button>
             </div>
+            ) : null}
 
             {displayError ? (
               <div
@@ -608,6 +620,12 @@ export function AuthLanding({
                 )}
               </button>
             </form>
+
+            {mobileOwnerOnly ? (
+              <p className="muted auth-mobile-provider-note" role="note">
+                El acceso nativo con Google y Microsoft estará disponible cuando finalicemos su integración segura. Por ahora puedes ingresar con tu correo y contraseña.
+              </p>
+            ) : null}
 
             {hasExternalProviders ? (
               <>
