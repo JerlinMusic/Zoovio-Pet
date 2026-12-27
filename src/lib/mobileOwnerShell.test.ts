@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  isMobileOwnerPreview,
+  isMobileOwnerShell,
   isMobileOwnerTabId,
   isNativeMobileShell,
   MOBILE_OWNER_TABS,
@@ -50,4 +52,12 @@ test('navegación inferior: cinco destinos de propietario, sin clínica ni tiend
   assert.equal(isMobileOwnerTabId('clinica'), false);
   assert.equal(isMobileOwnerTabId('tienda'), false);
   assert.equal(isMobileOwnerTabId('admin'), false);
+});
+
+test('vista previa web solo con ?vista=movil explícito', () => {
+  assert.equal(isMobileOwnerPreview('?vista=movil'), true);
+  assert.equal(isMobileOwnerPreview('?vista=web'), false);
+  assert.equal(isMobileOwnerPreview(''), false);
+  assert.equal(isMobileOwnerShell(undefined, '?vista=movil'), true);
+  assert.equal(isMobileOwnerShell(undefined, ''), false);
 });

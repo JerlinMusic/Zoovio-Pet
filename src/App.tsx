@@ -6,7 +6,7 @@ import { canDisplaySharedGrant, nextGrantExpiryDelay, grantReadableTypes, validG
 import { findCurrentHistoryEntry } from './lib/experienceMastery';
 import { AvatarInitial } from './components/AvatarInitial';
 import { Capacitor } from '@capacitor/core';
-import { isNativeMobileShell, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
+import { isMobileOwnerShell, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
 import { MobileOwnerTabBar } from './components/MobileOwnerTabBar';
 import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
@@ -13073,7 +13073,7 @@ function ZoovioPetApp() {
 
   // App móvil solo propietarios: clínica/tienda/admin usan escritorio.
   const mobileOwnerDecision = resolveMobileOwnerDecision({
-    nativeShell: isNativeMobileShell(Capacitor),
+    nativeShell: isMobileOwnerShell(Capacitor, typeof window !== 'undefined' ? window.location.search : ''),
     hasUser: Boolean(user),
     accountType: cloudUserProfile?.accountType ?? null,
   });
@@ -16723,7 +16723,7 @@ function ZoovioPetApp() {
         </>
       ) : null}
 
-      {isNativeMobileShell(Capacitor) && accessDecision.canAccessOwnerWorkspace ? (
+      {isMobileOwnerShell(Capacitor, typeof window !== 'undefined' ? window.location.search : '') && accessDecision.canAccessOwnerWorkspace ? (
         <MobileOwnerTabBar
           activeTab={tiendasOpen ? 'market' : petBotModuleOpen ? 'petbot' : zoovioPetSection === 'mascotas' ? 'mascotas' : (zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario') ? 'citas' : 'inicio'}
           onSelect={(tab: MobileOwnerTabId) => {

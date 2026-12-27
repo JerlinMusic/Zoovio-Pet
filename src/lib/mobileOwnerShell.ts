@@ -30,6 +30,26 @@ export function isNativeMobileShell(
   }
 }
 
+/**
+ * Vista previa web del aspecto móvil (sin instalar): solo con ?vista=movil.
+ * Es únicamente presentación; autenticación y permisos por rol no cambian.
+ */
+export function isMobileOwnerPreview(search: string | undefined | null): boolean {
+  try {
+    return new URLSearchParams(search ?? '').get('vista') === 'movil';
+  } catch {
+    return false;
+  }
+}
+
+/** Shell propietario activo: nativo real o vista previa web explícita. */
+export function isMobileOwnerShell(
+  bridge: CapacitorBridge | undefined | null,
+  search?: string | null,
+): boolean {
+  return isNativeMobileShell(bridge) || isMobileOwnerPreview(search);
+}
+
 export function nativeMobilePlatform(
   bridge: CapacitorBridge | undefined | null,
 ): 'android' | 'ios' | 'web' {
