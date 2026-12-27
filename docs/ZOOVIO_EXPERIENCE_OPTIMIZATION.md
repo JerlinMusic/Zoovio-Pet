@@ -41,3 +41,13 @@ PetBot IA, Vet y Admin. Auditoría previa: gran parte ya existía y no se duplic
   acompaña, recuperación de interrumpidos, experiencia comercial continua,
   productividad clínica y validación automatizada quedan cubiertos por lo
   anterior, con las mismas salvedades diferidas.
+
+## Cierre del piloto
+
+Por orden de Jerlin la plataforma ya no muestra lenguaje de «piloto»: acceso
+por invitación, demostración, datos de ejemplo, participantes y ayuda/soporte
+son los términos visibles en los cinco módulos. Se conservan intactos los
+identificadores internos de admisión, colecciones, reglas y tipos documentales
+(`pilotAdmissions`, `consentimiento_piloto`) para no romper admisión, permisos
+ni seguridad ni datos existentes; renombrarlos sería una migración de datos,
+no un cambio visual.

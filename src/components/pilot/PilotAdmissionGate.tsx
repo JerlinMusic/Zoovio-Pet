@@ -139,10 +139,10 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
             <span className="zoovio-brand-pass">Pet</span>
           </span>
         </div>
-        <h1 id="pilotAdmissionTitle">Acceso por invitación al piloto</h1>
+        <h1 id="pilotAdmissionTitle">Acceso por invitación</h1>
         <p>El registro público permanece cerrado. Para acceder a un espacio real necesitas una invitación vigente vinculada a tu correo verificado.</p>
         {!verifiedEmail ? (
-          <p role="alert">Las cuentas nuevas requieren un correo electrónico verificado. El teléfono por sí solo no permite ingresar al piloto.</p>
+          <p role="alert">Las cuentas nuevas requieren un correo electrónico verificado. El teléfono por sí solo no permite ingresar a la plataforma.</p>
         ) : (
           <form className="auth-form-grid" onSubmit={(e) => { e.preventDefault(); void admit(false); }}>
             <p>

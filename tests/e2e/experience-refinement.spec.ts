@@ -200,7 +200,7 @@ test('Experience Precision: empty clinical queue offers a single contextual reco
 test('Pilot Readiness: the existing observer measures next care in one activation', async ({page})=>{
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const study=page.getByRole('region',{name:'Evaluación de usabilidad del piloto'});
+  const study=page.getByRole('region',{name:'Evaluación de usabilidad'});
   await study.getByRole('button',{name:'Evaluar tareas'}).click();
   await study.getByLabel('Tarea a evaluar').selectOption('owner_next_care');
   const care=page.getByRole('group',{name:'Próximo cuidado indicado'});

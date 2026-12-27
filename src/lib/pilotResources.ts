@@ -50,7 +50,7 @@ export const PILOT_FAQ_CATEGORIES: Array<{
   { id: 'zoovio_connect', label: 'Zoovio Connect' },
   { id: 'petbot_ia', label: 'PetBot IA' },
   { id: 'zoovio_vet', label: 'Zoovio Vet' },
-  { id: 'privacidad_piloto', label: 'Privacidad y Piloto' },
+  { id: 'privacidad_piloto', label: 'Privacidad' },
 ];
 
 export function helpCategoryForRole(role: 'owner' | 'vet' | 'store' | 'admin'): PilotFaqItem['category'] {
@@ -65,15 +65,15 @@ export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
     question: '¿El modo demostración modifica o mezcla datos reales?',
     answer:
       'No. El modo demostración utiliza un conjunto de datos sintéticos ejecutado exclusivamente en memoria local de la sesión. No lee ni escribe en Firebase Firestore ni afecta cuentas reales.',
-    tags: ['demo', 'aislamiento', 'seguridad', 'piloto'],
+    tags: ['demo', 'aislamiento', 'seguridad', 'ejemplo'],
   },
   {
     id: 'faq_invite_code',
     category: 'primeros_pasos',
     categoryLabel: 'Primeros pasos',
-    question: '¿Cómo ingreso o invito participantes al piloto controlado?',
+    question: '¿Cómo ingreso o invito participantes a la plataforma controlado?',
     answer:
-      'El administrador del piloto registra a cada tutor o veterinaria independiente desde Zoovio Admin > Participantes piloto y genera un código de invitación único. Las clínicas independientes siguen pasando por verificación documental y aprobación antes de acceder a registros clínicos.',
+      'El administrador de la plataforma registra a cada tutor o veterinaria independiente desde Zoovio Admin > Participantes y genera un código de invitación único. Las clínicas independientes siguen pasando por verificación documental y aprobación antes de acceder a registros clínicos.',
     tags: ['invitación', 'código', 'admin', 'registro'],
   },
   {
@@ -133,7 +133,7 @@ export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
   {
     id: 'faq_legal_versions',
     category: 'privacidad_piloto',
-    categoryLabel: 'Privacidad y Piloto',
+    categoryLabel: 'Privacidad',
     question: '¿Cómo se aprueban y actualizan los términos, consentimientos y política de privacidad?',
     answer:
       'Todo texto legal sigue un flujo estricto en Zoovio Admin: Borrador → En revisión → Revisado y aprobado → Publicado. No es posible publicar un texto sin revisión aprobada previa, y cada aceptación queda registrada con su número de versión.',
@@ -142,8 +142,8 @@ export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
   {
     id: 'faq_feedback_channel',
     category: 'privacidad_piloto',
-    categoryLabel: 'Privacidad y Piloto',
-    question: '¿Cómo reporto un error o envío sugerencias durante el piloto?',
+    categoryLabel: 'Privacidad',
+    question: '¿Cómo reporto un error o envío sugerencias en la plataforma?',
     answer:
       'Usa el botón «Reportar / Feedback» en el menú de usuario o en la barra de ayuda. Selecciona el módulo, la severidad y describe los pasos sin incluir contraseñas ni información sensible.',
     tags: ['error', 'bug', 'feedback', 'soporte'],
@@ -190,7 +190,7 @@ export function getPilotTourSteps(role: 'owner' | 'vet'): PilotTourStep[] {
         title: '4. Agenda, chat directo y asistente',
         description:
           'Coordina reservas con tutores, responde hilos clínicos por mascota y apóyate en PetBot IA para síntesis informativa.',
-        tip: 'Si encuentras fricciones durante el piloto, usa «Reportar / Feedback» en cualquier momento.',
+        tip: 'Si encuentras fricciones en la plataforma, usa «Reportar / Feedback» en cualquier momento.',
       },
     ];
   }
@@ -244,7 +244,7 @@ export function getPilotSetupChecklist(role: 'owner' | 'vet'): PilotSetupStepDef
       {
         id: 'datos_clinica',
         title: 'Identidad operativa de la veterinaria',
-        description: 'Confirma el nombre visible de la clínica y la sede inicial para el piloto.',
+        description: 'Confirma el nombre visible de la clínica y la sede inicial para tu cuenta.',
         required: true,
       },
       {
@@ -261,8 +261,8 @@ export function getPilotSetupChecklist(role: 'owner' | 'vet'): PilotSetupStepDef
       },
       {
         id: 'consentimiento_piloto',
-        title: 'Revisión de términos y consentimiento piloto',
-        description: 'Confirma la lectura de las condiciones y política de privacidad del piloto.',
+        title: 'Revisión de términos y consentimiento',
+        description: 'Confirma la lectura de las condiciones y política de privacidad de la plataforma.',
         required: true,
       },
     ];
@@ -289,7 +289,7 @@ export function getPilotSetupChecklist(role: 'owner' | 'vet'): PilotSetupStepDef
     },
     {
       id: 'consentimiento_piloto',
-      title: 'Revisión de términos y consentimiento piloto',
+      title: 'Revisión de términos y consentimiento',
       description: 'Confirma el uso de privacidad, datos mínimos y canales de soporte.',
       required: true,
     },

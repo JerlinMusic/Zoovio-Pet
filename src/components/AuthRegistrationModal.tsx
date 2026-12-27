@@ -267,7 +267,7 @@ export function AuthRegistrationModal({
     : !ownerAcceptPolicy
     ? 'Marca la aceptación de tratamiento de datos personales.'
     : !validAdmissionCode(pilotInviteCode, 'owner')
-    ? 'Ingresa un código vigente de invitación al piloto.'
+    ? 'Ingresa un código vigente de invitación.'
     : '';
 
   const vetStage1BlockReason =
@@ -420,7 +420,7 @@ export function AuthRegistrationModal({
 
     const registerRole: AccountType = accountType === 'store' ? 'store' : 'owner';
     if (!validAdmissionCode(pilotInviteCode, 'owner')) {
-      setErrorMsg('Ingresa un código válido de invitación al piloto.');
+      setErrorMsg('Ingresa un código válido de invitación.');
       return;
     }
     rememberPilotCode(cleanEmail, 'owner', pilotInviteCode);
@@ -1530,7 +1530,7 @@ export function AuthRegistrationModal({
                     </div>
 
                     <label className="pp-label" htmlFor="regPilotInviteCode">
-                      Código de invitación al piloto *
+                      Código de invitación *
                       <input
                         id="regPilotInviteCode"
                         type="text"

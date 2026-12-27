@@ -397,7 +397,7 @@ export function AuthLanding({
               <div className="pilot-landing-demo-box" aria-label="Recorrido interactivo de demostración">
                 <div className="pilot-landing-demo-head">
                   <FlaskConical size={16} aria-hidden="true" />
-                  <strong>Demostración del piloto</strong>
+                  <strong>Demostración</strong>
                 </div>
                 <p className="muted">
                   ¿Solo quieres mirar? Prueba con datos de ejemplo aislados, sin crear cuenta.

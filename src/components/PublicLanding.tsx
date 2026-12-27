@@ -147,7 +147,7 @@ export function PublicLanding({ theme, onToggleTheme, onAccess, onCreateAccount,
         </section>
 
         {(onStartDemo || onOpenHelpCenter) ? (
-          <section className="public-landing-demo" aria-label="Demostración del piloto">
+          <section className="public-landing-demo" aria-label="Demostración">
             <div><strong>¿Solo quieres mirar?</strong><span>Prueba la demostración con datos de ejemplo aislados, sin crear cuenta.</span></div>
             <div className="public-landing-demo-actions">
               {onStartDemo ? <>

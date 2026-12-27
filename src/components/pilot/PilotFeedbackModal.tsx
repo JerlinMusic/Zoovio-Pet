@@ -102,7 +102,7 @@ export const PilotFeedbackModal: React.FC<PilotFeedbackModalProps> = ({
       setSuccessMsg(
         isDemoMode
           ? 'Reporte registrado en la sesión de demostración (sin envío a servidores).'
-          : 'Reporte enviado correctamente al canal del piloto en Zoovio Admin.'
+          : 'Reporte enviado correctamente al canal de la plataforma en Zoovio Admin.'
       );
     } catch {
       setErrorMsg('No pudimos guardar tu reporte. Verifica tu conexión e intenta nuevamente.');

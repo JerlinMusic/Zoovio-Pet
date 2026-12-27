@@ -67,7 +67,7 @@ export const PilotSetupWizardModal: React.FC<PilotSetupWizardModalProps> = ({
     e.preventDefault();
     setErrorMsg('');
     if (!completedSteps.includes('consentimiento_piloto')) {
-      setErrorMsg('Confirma la lectura del consentimiento y términos del piloto antes de finalizar.');
+      setErrorMsg('Confirma la lectura del consentimiento y términos de la plataforma antes de finalizar.');
       return;
     }
 
@@ -111,7 +111,7 @@ export const PilotSetupWizardModal: React.FC<PilotSetupWizardModalProps> = ({
                 {roleContext === 'vet' ? 'Clínica Veterinaria' : 'Propietario'}
               </span>
             </span>
-            <h2 id="pilotSetupWizardTitle">Prepara tu entorno para el piloto</h2>
+            <h2 id="pilotSetupWizardTitle">Prepara tu entorno para tu cuenta</h2>
           </div>
           <button
             type="button"
@@ -219,7 +219,7 @@ export const PilotSetupWizardModal: React.FC<PilotSetupWizardModalProps> = ({
                 maxLength={120}
                 placeholder={
                   roleContext === 'vet'
-                    ? 'Ej. Línea clínica o recepción piloto'
+                    ? 'Ej. Línea clínica o recepción'
                     : 'Ej. Nombre y teléfono de contacto alternativo'
                 }
                 value={emergencyContactHint}
@@ -253,7 +253,7 @@ export const PilotSetupWizardModal: React.FC<PilotSetupWizardModalProps> = ({
             <span className="muted pilot-save-scope-note">
               {isDemoMode
                 ? 'Se guarda solo en la memoria temporal del modo demostración.'
-                : 'Se sincroniza de forma privada en tu perfil del piloto.'}
+                : 'Se sincroniza de forma privada en tu perfil de la plataforma.'}
             </span>
             <div className="pilot-modal-actions-right">
               <button type="button" className="pp-btn alt" onClick={onClose}>

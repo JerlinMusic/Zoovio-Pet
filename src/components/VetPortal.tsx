@@ -352,7 +352,7 @@ export function VetPortal({
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             Desde aquí podrás gestionar citas, revisar los antecedentes y archivos que envían las
-            familias y responder por chat. También puedes cargar el entorno completo de piloto.
+            familias y responder por chat. También puedes cargar el entorno completo de ejemplo.
           </p>
         </div>
 
@@ -459,7 +459,7 @@ export function VetPortal({
               onClick={onSeedPilot}
               className="px-5 py-3 min-h-[44px] rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
-              {seeding ? 'Cargando...' : 'Cargar datos de piloto'}
+              {seeding ? 'Cargando...' : 'Cargar datos de ejemplo'}
             </button>
           </div>
         </form>

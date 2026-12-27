@@ -925,7 +925,7 @@ export function OwnerPortal({
     if (!activePet) return;
     const targetClinic = clinics.find((c) => c.id === shareClinicId) || clinics[0];
     if (!targetClinic) {
-      setPacketNotice('Registra primero una clínica en la vista de Veterinaria o carga los datos de piloto.');
+      setPacketNotice('Registra primero una clínica en la vista de Veterinaria o carga los datos de ejemplo.');
       return;
     }
     if (!shareReason.trim()) return;
@@ -1014,7 +1014,7 @@ export function OwnerPortal({
     if (!activePet || !apptReason.trim()) return;
     const clinic = clinics.find((c) => c.id === apptClinicId) || clinics[0];
     if (!clinic) {
-      setApptNotice('No hay clínicas activas todavía. Crea una en Vista Veterinaria o carga datos de piloto.');
+      setApptNotice('No hay clínicas activas todavía. Crea una en Vista Veterinaria o carga datos de ejemplo.');
       return;
     }
 
@@ -1212,7 +1212,7 @@ export function OwnerPortal({
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
             Crea el perfil de tu perro o gato para organizar sus vacunas, alergias y documentos, o
-            carga un escenario completo de piloto para explorar cómo funciona con una clínica.
+            carga un escenario completo de ejemplo para explorar cómo funciona con una clínica.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -1230,7 +1230,7 @@ export function OwnerPortal({
             onClick={onSeedPilot}
             className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 transition-colors"
           >
-            {seeding ? 'Cargando ejemplo...' : 'Cargar datos de piloto (Luna, Milo y Clínica)'}
+            {seeding ? 'Cargando ejemplo...' : 'Cargar datos de ejemplo (Luna, Milo y Clínica)'}
           </button>
         </div>
       </div>

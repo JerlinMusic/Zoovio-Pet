@@ -3,7 +3,7 @@ import {expect,test} from '@playwright/test';
 test('RC3: cancellation does not fabricate an observed result; reset preserves completed observations',async({page})=>{
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const study=page.getByRole('region',{name:'Evaluación de usabilidad del piloto'});
+  const study=page.getByRole('region',{name:'Evaluación de usabilidad'});
   await study.getByRole('button',{name:'Evaluar tareas'}).click();
   await study.getByRole('button',{name:'Iniciar medición'}).click();
   await study.getByRole('button',{name:'Cancelar medición'}).click();

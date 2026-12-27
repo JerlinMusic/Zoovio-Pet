@@ -267,7 +267,7 @@ test('Madurez: bienvenida corporativa y calendario accesible en un paso', async 
 test('Excelencia operativa: observación anónima por perfil sin telemetría', async ({page})=>{
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
-  const study=page.getByRole('region',{name:'Evaluación de usabilidad del piloto'});
+  const study=page.getByRole('region',{name:'Evaluación de usabilidad'});
   await study.getByRole('button',{name:'Evaluar tareas'}).click();
   await study.getByRole('button',{name:'Iniciar medición'}).click();
   await page.getByRole('region',{name:'Tu día con tu mascota'}).getByRole('button',{name:'Ver calendario'}).click();

@@ -973,7 +973,7 @@ export function BookingsServicesSection({
       <div className="care-directory-empty">
         <p className="muted" role="status">
           {clinics.length === 0
-            ? onSeedPilotClinic ? 'Todavía no hay clínicas disponibles. Puedes activar la clínica piloto para explorar el catálogo.' : 'Todavía no hay clínicas disponibles. Cuando se habilite una, verás aquí sus servicios y horarios.'
+            ? onSeedPilotClinic ? 'Todavía no hay clínicas disponibles. Puedes activar la clínica de ejemplo para explorar el catálogo.' : 'Todavía no hay clínicas disponibles. Cuando se habilite una, verás aquí sus servicios y horarios.'
             : maxDistanceKmNumber !== null && userLocation
               ? `No hay clínicas registradas a menos de ${maxDistanceKmNumber} km. Quita los filtros para ampliar la búsqueda.`
               : 'No encontramos clínicas con esos criterios. Quita los filtros para ver el catálogo completo.'}
@@ -1124,14 +1124,14 @@ export function BookingsServicesSection({
                   setSeedingPilot(true);
                   try {
                     await onSeedPilotClinic();
-                    setFeedback('Clínica piloto y catálogo de servicios activados.');
+                    setFeedback('Clínica de ejemplo y catálogo de servicios activados.');
                   } finally {
                     setSeedingPilot(false);
                   }
                 }}
               >
                 <Sparkles size={16} aria-hidden="true" />
-                {seedingPilot ? 'Activando clínica…' : 'Activar clínica piloto'}
+                {seedingPilot ? 'Activando clínica…' : 'Activar clínica de ejemplo'}
               </button>
             ) : null}
           </div>
