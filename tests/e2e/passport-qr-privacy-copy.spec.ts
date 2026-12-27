@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('passport explains temporary QR link access before sharing', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.locator('#headerContextualSearchBtn').click();
   const search = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
   await search.getByRole('textbox').fill('Pasaporte y QR');
@@ -15,7 +15,7 @@ test('passport explains temporary QR link access before sharing', async ({ page 
 test('printing uses the identification PDF even with popups blocked', async ({ page }) => {
   await page.addInitScript(() => { window.open = () => null; });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   await page.locator('#activePetProfileSection').getByRole('button', { name: 'Identificación QR', exact: true }).click();
   const footer = page.locator('.passport-download-footer');
   await footer.getByRole('button', { name: 'Imprimir pasaporte', exact: true }).click();

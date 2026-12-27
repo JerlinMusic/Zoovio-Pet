@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 test('Native sheets respect viewport, focus and reduced motion without covering content',async({page})=>{
- await page.goto('/');await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/');await page.goto('/?demo=owner');
  const trigger=page.locator('#openPushAlertsBtn');
  await trigger.click();
  const alert=page.getByRole('dialog',{name:'Centro de notificaciones'});
@@ -19,7 +19,7 @@ test('Native sheets respect viewport, focus and reduced motion without covering 
 });
 
 test('Native search preserves authorized workspace and mobile input sizing',async({page})=>{
- await page.goto('/');await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/');await page.goto('/?demo=owner');
  await page.getByRole('button',{name:/Buscar/i}).first().click();
  const search=page.getByRole('dialog',{name:'Buscar en Zoovio PET'});
  const input=search.getByRole('textbox',{name:'Buscar en Zoovio PET'});

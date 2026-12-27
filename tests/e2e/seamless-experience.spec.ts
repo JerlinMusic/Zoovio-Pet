@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('Search keyboard journey retains controls, restores focus and preserves page position', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const trigger = page.locator('#headerContextualSearchBtn');
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
@@ -27,7 +27,7 @@ test('Search keyboard journey retains controls, restores focus and preserves pag
 
 test('Notifications use the accessible focus trap and restore workspace scroll lock', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const trigger = page.locator('#openPushAlertsBtn');
   const original = await page.evaluate(() => document.body.style.overflow);
   await trigger.click();

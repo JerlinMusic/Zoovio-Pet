@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('owner menu puts appointments next to chat without a separate Connect door', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const drawer = page.locator('#zoovioModuleDrawer');
   async function openMenu() {
     // In the desktop layout the navigation is docked and its toggle is
@@ -61,7 +61,7 @@ test('owner menu puts appointments next to chat without a separate Connect door'
 
 test('demo owner minimizes and restores the floating chat without leaving the workspace', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const dashboard = page.getByRole('heading', { name: 'Hola, aquí está tu resumen', exact: true });
   const launch = page.getByRole('button', { name: /^Abrir chat directo con veterinaria/ });
   const panel = page.getByRole('dialog', { name: 'Chat con veterinaria', exact: true });

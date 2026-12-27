@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('mobile search stays anchored as results change and the keyboard reduces the visible viewport', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) > 600, 'Mobile search layout');
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.locator('#headerContextualSearchBtn').click();
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
   const input = dialog.getByRole('textbox');

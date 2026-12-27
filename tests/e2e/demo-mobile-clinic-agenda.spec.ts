@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('demo clinic has one dashboard shortcut to the professional agenda on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+  await page.goto('/?demo=vet');
 
   const shortcuts = page.getByRole('group', { name: 'Acciones clínicas frecuentes', exact: true });
   await expect(shortcuts).toBeVisible();
@@ -21,7 +21,7 @@ test('demo clinic has one dashboard shortcut to the professional agenda on mobil
 test('clinic demo requires a new slot before saving a reschedule', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+  await page.goto('/?demo=vet');
   await page.getByRole('button', { name: 'Abrir agenda', exact: true }).click();
   const open = page.getByRole('button', { name: 'Reprogramar', exact: true });
   await open.click();
@@ -45,7 +45,7 @@ test('clinic demo requires a new slot before saving a reschedule', async ({ page
 
 test('agenda lists registered sites and only the treating staff assigned to the selected site', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+  await page.goto('/?demo=vet');
   await page.getByRole('button', { name: 'Abrir agenda', exact: true }).click();
   await page.getByText('Filtros de agenda', { exact: true }).click();
   const site = page.getByRole('combobox', { name: 'Sede', exact: true });

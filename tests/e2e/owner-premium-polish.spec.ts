@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('health overview visibly follows the active pet and keeps one primary action', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
 
   await expect(page.getByRole('heading', { name: 'Hola, aquí está tu resumen', exact: true })).toBeVisible();
   const context = page.locator('.zpw-active-pet');
@@ -23,7 +23,7 @@ test('health overview visibly follows the active pet and keeps one primary actio
 
 test('allergy information matches the vaccination card without becoming a button', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   const health = page.getByRole('region', { name: 'Ficha sanitaria inteligente' });
   const allergy = health.locator('.zds-health-fact--static');
   const vaccination = health.getByRole('button', { name: /^Vacunación/ });

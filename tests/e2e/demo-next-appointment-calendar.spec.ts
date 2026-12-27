@@ -5,7 +5,7 @@ test('a demo appointment opens the exact row and exports a synthetic calendar fi
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   const view = page.getByRole('button', { name: /Ver cita de hoy/ }).first();
   await expect(view).toBeVisible();
   await view.click();

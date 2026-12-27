@@ -115,7 +115,6 @@ const DirectChatSection = deferRecoverableOwnerFeature<React.ComponentProps<type
 import type { AuthModalView } from './components/AuthRegistrationModal';
 const AuthRegistrationModal = deferOpenModal<React.ComponentProps<typeof import('./components/AuthRegistrationModal')['AuthRegistrationModal']>>(async () => ({ default: (await import('./components/AuthRegistrationModal')).AuthRegistrationModal }));
 import { AuthLanding } from './components/AuthLanding';
-const PublicLanding = React.lazy(() => import('./components/PublicLanding').then(m=>({default:m.PublicLanding})));
 import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
 const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('./components/PrepareConsultModal')['PrepareConsultModal']>>(async () => ({ default: (await import('./components/PrepareConsultModal')).PrepareConsultModal }));
 import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
@@ -794,9 +793,11 @@ function ZoovioPetApp() {
 
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
-  const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(null);
-  const [publicEntry, setPublicEntry] = useState<'landing' | 'access'>(() => window.location.pathname === '/acceso' ? 'access' : 'landing');
-  const [demoStoreOpen, setDemoStoreOpen] = useState(false);
+  const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(() => {
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    return demo === 'owner' || demo === 'vet' ? demo : null;
+  });
+  const [demoStoreOpen, setDemoStoreOpen] = useState(() => new URLSearchParams(window.location.search).get('demo') === 'store');
   const [demoAdminMarketOpen, setDemoAdminMarketOpen] = useState(false);
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
   const [pilotTourStepIndex, setPilotTourStepIndex] = useState(0);
@@ -13113,45 +13114,6 @@ function ZoovioPetApp() {
     );
   }
 
-  // Landing pública sobria separada del acceso: propuesta de valor y Market
-  // explorable sin sesión. El acceso vive en /acceso.
-  if (accessDecision.screen === 'login' && publicEntry === 'landing') {
-    return (
-      <>
-        <a href="#main-content" className="skip-link">
-          Saltar al contenido principal
-        </a>
-        <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
-          <PublicLanding
-            theme={theme}
-            onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            onAccess={() => { window.history.pushState(null, '', '/acceso'); setPublicEntry('access'); }}
-            onCreateAccount={(profile) => openAuthModal('register', profile)}
-            onStartDemo={(role) => setDemoRole(role)}
-            onStartStoreDemo={() => setDemoStoreOpen(true)}
-            onOpenHelpCenter={() => setPilotHelpOpen(true)}
-          />
-        </React.Suspense>
-        <AuthRegistrationModal
-          open={authModalOpen}
-          initialView={authModalView}
-          initialAccountType={authModalAccountType}
-          initialRecoveryEmail={authModalRecoveryEmail}
-          currentUser={user}
-          onClose={() => setAuthModalOpen(false)}
-          onAuthFeedback={(msg) => setAuthMessage(msg)}
-          onEmailVerifiedRefresh={handleRefreshEmailVerification}
-          onVetApplicationSubmitted={() => setPortalMode('vet')}
-        />
-        <HelpCenterModal
-          open={pilotHelpOpen}
-          publishedLegalDocs={[]}
-          onClose={() => setPilotHelpOpen(false)}
-        />
-      </>
-    );
-  }
-
   // Exclusive initial access screen when unauthenticated (zero internal workspace DOM)
   if (accessDecision.screen === 'login') {
     return (
@@ -13180,10 +13142,7 @@ function ZoovioPetApp() {
           onOpenPasswordRecovery={(typedEmail) =>
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
-          onStartDemo={(role) => setDemoRole(role)}
-          onStartStoreDemo={() => setDemoStoreOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
-          onBackToLanding={() => { window.history.pushState(null, '', '/'); setPublicEntry('landing'); }}
           signingIn={signingIn}
           authError={authMessage}
           theme={theme}

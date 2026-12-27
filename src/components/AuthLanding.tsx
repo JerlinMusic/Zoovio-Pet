@@ -6,7 +6,6 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
-  FlaskConical,
   KeyRound,
   Loader2,
   LockKeyhole,
@@ -35,7 +34,7 @@ import {
 } from '../lib/firebase';
 import { createExclusiveAttempt } from '../lib/operationalRefinement';
 import { validateE164PhoneNumber } from '../lib/authValidation';
-import type { AccountType, PilotDemoRole } from '../types/zoovioPet';
+import type { AccountType } from '../types/zoovioPet';
 import { AppFooter } from './shell/AppFooter';
 
 interface AuthLandingProps {
@@ -47,11 +46,7 @@ interface AuthLandingProps {
   onPhoneAuthFeedback?: (msg: string) => void;
   onOpenCreateAccount: (profile: AccountType) => void;
   onOpenPasswordRecovery: (email: string) => void;
-  onStartDemo?: (role: PilotDemoRole) => void;
-  onStartStoreDemo?: () => void;
-  onStartAdminMarketDemo?: () => void;
   onOpenHelpCenter?: () => void;
-  onBackToLanding?: () => void;
   signingIn: boolean;
   authError: string;
   theme: 'light' | 'dark';
@@ -79,11 +74,7 @@ export function AuthLanding({
   onPhoneAuthFeedback,
   onOpenCreateAccount,
   onOpenPasswordRecovery,
-  onStartDemo,
-  onStartStoreDemo,
-  onStartAdminMarketDemo,
   onOpenHelpCenter,
-  onBackToLanding,
   signingIn,
   authError,
   theme,
@@ -328,11 +319,6 @@ export function AuthLanding({
           </span>
         </div>
 
-        {onBackToLanding ? (
-          <button type="button" id="backToLandingBtn" className="theme-toggle-btn" onClick={onBackToLanding}>
-            <span>← Conocer Zoovio</span>
-          </button>
-        ) : null}
         <button
           type="button"
           id="authThemeToggle"
@@ -393,57 +379,16 @@ export function AuthLanding({
               </li>
             </ul>
 
-            {(onStartDemo || onOpenHelpCenter) ? (
-              <div className="pilot-landing-demo-box" aria-label="Recorrido interactivo de demostración">
-                <div className="pilot-landing-demo-head">
-                  <FlaskConical size={16} aria-hidden="true" />
-                  <strong>Demostración</strong>
-                </div>
-                <p className="muted">
-                  ¿Solo quieres mirar? Prueba con datos de ejemplo aislados, sin crear cuenta.
-                </p>
-                <div className="pilot-landing-demo-actions">
-                  {onStartDemo ? (
-                    <>
-                      <button
-                        type="button"
-                        id="launchOwnerDemoBtn"
-                        className="pp-btn alt"
-                        onClick={() => onStartDemo('owner')}
-                      >
-                        Demo Propietario
-                      </button>
-                      <button
-                        type="button"
-                        id="launchVetDemoBtn"
-                        className="pp-btn alt"
-                        onClick={() => onStartDemo('vet')}
-                      >
-                        Demo Veterinaria
-                      </button>
-                      <button
-                        type="button"
-                        id="launchStoreDemoBtn"
-                        className="pp-btn alt"
-                        onClick={() => onStartStoreDemo?.()}
-                      >
-                        Demo Tienda
-                      </button>
-                    </>
-                  ) : null}
-                  {onOpenHelpCenter ? (
-                    <button
-                      type="button"
-                      id="openHelpFromLandingBtn"
-                      className="pp-btn alt"
-                      onClick={onOpenHelpCenter}
-                    >
-                      <BookOpen size={14} aria-hidden="true" />
-                      <span>Centro de ayuda</span>
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+            {onOpenHelpCenter ? (
+              <button
+                type="button"
+                id="openHelpFromLandingBtn"
+                className="pp-btn alt"
+                onClick={onOpenHelpCenter}
+              >
+                <BookOpen size={14} aria-hidden="true" />
+                <span>Centro de ayuda</span>
+              </button>
             ) : null}
           </div>
 
@@ -781,7 +726,7 @@ export function AuthLanding({
                       ) : (
                         <>
                           <Phone size={16} aria-hidden="true" />
-                          <span>Continuar con Teléfono (SMS)</span>
+                          <span>Continuar con número de celular</span>
                         </>
                       )}
                     </button>
