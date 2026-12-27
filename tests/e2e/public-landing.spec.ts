@@ -11,10 +11,8 @@ test('La raíz muestra directamente la única ventana de iniciar sesión, sin la
   await expect(page.locator('#launchVetDemoBtn')).toHaveCount(0);
   await expect(page.locator('#launchStoreDemoBtn')).toHaveCount(0);
   await expect(page.locator('#openHelpFromLandingBtn')).toBeVisible();
-  await expect(page.locator('#gatePhoneSignInBtn')).toContainText('Continuar con número de celular');
-  await page.locator('#gatePhoneSignInBtn').click();
-  await expect(page.locator('#gateSmsPhoneInput')).toBeVisible();
-  await expect(page.locator('#gateSendSmsCodeBtn')).toBeVisible();
+  // Celular: flujo listo en código, oculto hasta habilitar Teléfono + Blaze en Firebase.
+  await expect(page.locator('#gatePhoneSignInBtn')).toHaveCount(0);
 });
 
 test('Acceso directo en /acceso y Market público sin sesión en /market', async ({ page }) => {

@@ -158,7 +158,7 @@ export const ENABLED_AUTH_PROVIDERS = {
   google: true,
   facebook: false,
   microsoft: true,
-  phoneSms: true, // Reactivado por Jerlin (2026-12-27): flujo Firebase Phone Auth completo; el envío SMS requiere plan Blaze en Firebase.
+  phoneSms: false, // Flujo celular completo y listo; activar solo tras habilitar Teléfono en Firebase Console y plan Blaze (verificado 2026-12-27: proveedor apagado, plan sin costo).
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
