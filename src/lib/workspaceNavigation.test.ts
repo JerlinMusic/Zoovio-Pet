@@ -104,7 +104,7 @@ import {
   ZOOVIO_VET_SECONDARY_PARENT,
 } from './workspaceNavigation';
 
-test('menús principales: clínica 4/14, propietario 4/9, tienda 4/9', () => {
+test('menús principales: clínica 4/14, propietario 4/9, tienda 4/10', () => {
   const count = (groups: readonly { items: readonly unknown[] }[]) =>
     groups.reduce((sum, group) => sum + group.items.length, 0);
   assert.equal(ZOOVIO_VET_NAV_GROUPS.length, 4);
@@ -112,7 +112,7 @@ test('menús principales: clínica 4/14, propietario 4/9, tienda 4/9', () => {
   assert.equal(ZOOVIO_PET_NAV_GROUPS.length, 4);
   assert.equal(count(ZOOVIO_PET_NAV_GROUPS), 9);
   assert.equal(ZOOVIO_STORE_NAV_GROUPS.length, 4);
-  assert.equal(count(ZOOVIO_STORE_NAV_GROUPS), 9);
+  assert.equal(count(ZOOVIO_STORE_NAV_GROUPS), 10);
 });
 
 test('ningún destino se elimina: todas las secciones siguen registradas', () => {
@@ -171,7 +171,7 @@ test('paridad tienda: Zoovio Market · Tienda con catálogo, productos, servicio
     ['Mi tienda', 'Catálogo', 'Pedidos', 'Ventas'],
   );
   const ids = ZOOVIO_STORE_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
-  for (const id of ['resumen', 'tienda', 'catalogo', 'servicios', 'pedidos', 'facturas', 'logistica', 'ventas'] as const) {
+  for (const id of ['resumen', 'tienda', 'catalogo', 'inventario', 'servicios', 'pedidos', 'facturas', 'logistica', 'ventas'] as const) {
     assert.ok(ids.includes(id), id);
   }
   // Paridad estructural con Vet y Pet: 4 grupos desplegables por rol.

@@ -538,6 +538,7 @@ export type ZoovioStoreSectionId =
   | 'resumen'
   | 'tienda'
   | 'catalogo'
+  | 'inventario'
   | 'servicios'
   | 'pedidos'
   | 'facturas'
@@ -560,8 +561,7 @@ export interface ZoovioStoreNavGroupMeta {
   items: ZoovioStoreNavSectionMeta[];
 }
 
-// Tienda: 4 grupos, 7 opciones (antes 8). «Ver mi tienda en Market» es un
-// botón en Resumen, no una opción de menú.
+// Tienda: 4 grupos, 8 opciones con módulo dedicado de inventario en tiempo real.
 export const ZOOVIO_STORE_NAV_GROUPS: ZoovioStoreNavGroupMeta[] = [
   {
     id: 'mi_tienda',
@@ -590,9 +590,16 @@ export const ZOOVIO_STORE_NAV_GROUPS: ZoovioStoreNavGroupMeta[] = [
       {
         id: 'catalogo',
         groupId: 'catalogo',
-        label: 'Productos e inventario',
+        label: 'Productos',
         shortLabel: 'Productos',
-        description: 'Alta, edición, precios, existencias y estado de publicación.',
+        description: 'Alta, edición, precios y estado de publicación de cada referencia.',
+      },
+      {
+        id: 'inventario',
+        groupId: 'catalogo',
+        label: 'Inventario y stock',
+        shortLabel: 'Inventario',
+        description: 'Control de existencias en tiempo real, alertas de bajo stock y ajustes rápidos.',
       },
       {
         id: 'servicios',

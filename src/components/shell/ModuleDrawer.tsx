@@ -2,7 +2,7 @@ import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, u
 import { AvatarInitial } from '../AvatarInitial';
 import {
   Activity,
-  Apple, Bell, ChevronRight, PanelLeftClose, PanelLeftOpen, PawPrint, HeartPulse, Syringe, FolderOpen, Users, FlaskConical, BedDouble, Scissors, ClipboardCheck, ChartNoAxesColumn,
+  Apple, Bell, Boxes, ChevronRight, PanelLeftClose, PanelLeftOpen, PawPrint, HeartPulse, Syringe, FolderOpen, Users, FlaskConical, BedDouble, Scissors, ClipboardCheck, ChartNoAxesColumn,
   CalendarClock,
   Compass,
   FileText,
@@ -47,7 +47,7 @@ const sectionIcons = {
   prescripciones: Pill, laboratorio: FlaskConical, imagenologia: FileText, hospitalizacion: BedDouble,
   cirugias: Scissors, odontograma: ClipboardCheck, consentimientos: ShieldCheck, seguimientos: ListChecks, mensajes: MessageSquare,
   equipo_sedes: Users, reportes_auditoria: ChartNoAxesColumn,
-  tienda: Store, catalogo: Package, servicios: Scissors, pedidos: ClipboardCheck,
+  tienda: Store, catalogo: Package, inventario: Boxes, servicios: Scissors, pedidos: ClipboardCheck,
   logistica: Truck, ventas: ChartNoAxesColumn, market: ShoppingBag, facturas: Receipt, red_extraviadas: Bell,
 } satisfies Record<ZoovioPetSectionId | ZoovioVetSectionId | ZoovioStoreSectionId, typeof Activity>;
 
