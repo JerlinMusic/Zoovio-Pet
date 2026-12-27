@@ -142,6 +142,8 @@ test('la política no altera inicialización web para ningún rol; el router web
 
 const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const firebaseSource = readFileSync(new URL('./firebase.ts', import.meta.url), 'utf8');
+const authLandingSource = readFileSync(new URL('../components/AuthLanding.tsx', import.meta.url), 'utf8');
+const authModalSource = readFileSync(new URL('../components/AuthRegistrationModal.tsx', import.meta.url), 'utf8');
 
 test('App calcula el permiso móvil antes de crear el primer listener de mascotas', () => {
   const policyIndex = appSource.indexOf('const mobileOwnerDataAccessAllowed = canInitializeOwnerData');
@@ -187,4 +189,18 @@ test('el shell móvil no hidrata datos de invitado desde localStorage', () => {
 
 test('si Auth nativo no puede garantizar memoria, no cae a persistencia web insegura', () => {
   assert.match(firebaseSource, /if \(Capacitor\.isNativePlatform\(\)\) \{[\s\S]*?throw err;/);
+});
+
+test('la pantalla de acceso móvil solo ofrece perfil propietario y no muestra OAuth aún no integrado', () => {
+  assert.match(authLandingSource, /mobileOwnerOnly\?: boolean/);
+  assert.match(authLandingSource, /!mobileOwnerOnly \?/);
+  assert.match(authLandingSource, /const hasExternalProviders = !mobileOwnerOnly/);
+  assert.match(authLandingSource, /mobileOwnerOnly \? 'owner' : initialProfile/);
+});
+
+test('el registro móvil fuerza accountType owner y oculta roles de clínica/tienda', () => {
+  assert.match(authModalSource, /mobileOwnerOnly \? 'owner' : initialAccountType/);
+  assert.match(authModalSource, /!mobileOwnerOnly \?/);
+  assert.match(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.google/);
+  assert.match(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.microsoft/);
 });
