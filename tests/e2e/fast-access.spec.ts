@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('Access profile selection is immediate, isolated and preserves the form', async ({page}) => {
-  await page.goto('/');
+  await page.goto('/acceso');
   const owner = page.locator('#loginRoleOwner');
   const vet = page.locator('#loginRoleVet');
   const email = page.locator('#gateEmailInput');

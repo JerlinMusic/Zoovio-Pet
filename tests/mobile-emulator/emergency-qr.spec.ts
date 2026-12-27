@@ -27,7 +27,7 @@ test('an authenticated tutor issues and revokes the emergency QR from the mobile
       sex: 'Hembra', weightKg: 12, microchip: '', neutered: false, photoUrl: '', emergencyContact: '',
       notes: '', createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();

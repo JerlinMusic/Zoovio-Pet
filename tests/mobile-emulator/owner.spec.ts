@@ -61,7 +61,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       birthDate: '2023-01-01', sex: 'Hembra', weightKg: 12, microchip: '', neutered: false,
       photoUrl: '', emergencyContact: '', notes: '', createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
@@ -345,13 +345,13 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(savedAppointment).toContainText(`${clinicName} · ${formatClinicalDate(requestedDate)} a las ${requestedTime}`);
 
     const clinicPage = await clinicContext.newPage();
-    await clinicPage.goto('/');
+    await clinicPage.goto('/acceso');
     await clinicPage.locator('#loginRoleVet').click();
     await clinicPage.locator('#gateEmailInput').fill(vetEmail);
     await clinicPage.locator('#gatePasswordInput').fill(password);
     await clinicPage.locator('#gateSubmitLoginBtn').click();
     await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
-      .getByRole('button', { name: 'Atención clínica', exact: true }).click();
+      .getByRole('button', { name: 'Atención', exact: true }).click();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
     const clinicBooking = clinicPage.getByRole('article').filter({ hasText: petName }).filter({ hasText: reason });
     await clinicBooking.getByRole('button', { name: 'Confirmar', exact: true }).click();
@@ -524,7 +524,7 @@ test('pending clinic sees the review gate even with an existing directory listin
     await db.collection('clinics').doc(`pending-${suffix}`).set({
       ownerId: vet.uid, name: 'Clínica pendiente', isActive: true,
     });
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#loginRoleVet').click();
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
@@ -547,10 +547,11 @@ test('invited email registration records explicit consent and unlocks the owner 
     const inviteCode = 'ZV-TUT-ABCDEFGHJKLMNPQR';
     await db.collection('pilotParticipants').doc(`registration-${suffix}`).set({ email, participantType: 'owner', status: 'invitado', inviteCode });
     await db.collection('pilotEnrollment').doc(email).set({ participantId: `registration-${suffix}` });
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateCreateAccountBtn').click();
     await page.locator('#regOwnerName').fill('Propietario de prueba');
     await page.locator('#regOwnerEmail').fill(email);
+    await page.locator('#regOwnerContinueBtn').click();
     await page.locator('#regOwnerPwd').fill('ZoovioMobile!2026');
     await page.locator('#regOwnerPwdConfirm').fill('ZoovioMobile!2026');
     const register = page.getByRole('button', { name: 'Registrarme con correo' });
@@ -602,7 +603,7 @@ test('SMS authentication without verified pilot email cannot create a pet', asyn
   const phone = '+16505550123';
   const admin = initializeApp({ projectId }, randomUUID());
   try {
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.getByRole('button', { name: /Continuar con Teléfono/ }).click();
     await page.locator('#gateSmsPhoneInput').fill(phone);
     await page.locator('#gateSendSmsCodeBtn').click();
@@ -638,7 +639,7 @@ test('invited veterinarian enters administrative onboarding, submits documents a
     const participantId = `vet-invite-${suffix}`;
     await db.collection('pilotParticipants').doc(participantId).set({ email, participantType:'vet_independent', status:'invitado', inviteCode });
     await db.collection('pilotEnrollment').doc(email).set({participantId});
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#loginRoleVet').click();
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
@@ -651,12 +652,12 @@ test('invited veterinarian enters administrative onboarding, submits documents a
     await expect(page.locator('#vetGateTitle')).toContainText('validación administrativa');
     await page.getByRole('button',{name:'Registrar establecimiento veterinario'}).click();
     await page.locator('#vetCommName').fill('Clínica Invitada');
-    await page.locator('#vetNit').fill('901234567-1');
     await page.locator('#vetEmail').fill(email);
-    await page.locator('#vetPhone').fill('+573001112233');
-    await page.locator('#vetAddress').fill('Calle de prueba 90');
     await page.locator('#vetCity').fill('Bogotá');
+    await page.locator('#vetPhone').fill('+573001112233');
     await page.getByRole('button',{name:/Continuar a Etapa 2/}).click();
+    await page.locator('#vetNit').fill('901234567-1');
+    await page.locator('#vetAddress').fill('Calle de prueba 90');
     await page.getByLabel('Nombre completo *').fill('Contacto de prueba');
     await page.locator('#vetContactEmailInput').fill(email);
     await page.getByLabel('Teléfono *',{exact:true}).fill('+573001112233');

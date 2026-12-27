@@ -39,7 +39,9 @@ import {
   detectMarketSupportTopic,
   serializeOwnerMarketSupport,
 } from './src/market/petbotOrders.ts';
-import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID } from './src/lib/firebaseAdmin.ts';
+import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, getAdminAuth, hasAdminCredentials } from './src/lib/firebaseAdmin.ts';
+import { createTransactionalEmailService, readTransactionalEmailConfig } from './src/lib/transactionalEmail.ts';
+import { createTransactionalEmailRouter } from './src/lib/transactionalEmailRouter.ts';
 import {
   requireVerifiedFirebaseBearerToken,
   requireVerifiedFirebaseSession,
@@ -745,7 +747,8 @@ ${contextText}`;
 - A. Salud y atención veterinaria: consulta y organiza el historial autorizado de una o varias mascotas seleccionadas (diferenciando siempre cada perfil por su nombre), explica vacunas, tratamientos, exámenes y antecedentes en lenguaje claro, detecta datos faltantes o alertas, ayuda a preparar preguntas para consulta veterinaria, orienta sobre citas/cancelaciones/reprogramaciones y recordatorios, y explica cómo usar Pasaporte QR, Expediente, Citas y Chat con clínicas.
 - B. Zoovio Market y compras: usa el bloque de tiendas y catálogos publicados abajo para buscar productos en lenguaje natural, comparar precios en COP, características y vendedores, consultar disponibilidad/agotados, recomendar según especie/etapa/tamaño de cada mascota seleccionada (sin usar ni exponer diagnósticos clínicos para vender), orientar sobre carrito/checkout, pedidos, entregas, seguimiento, devoluciones/cambios/reclamaciones y cómo comunicarse con las tiendas. Si un producto no existe o está AGOTADO, indícalo con claridad y ofrece alternativas reales disponibles. Nunca inventes tiendas, precios, descuentos ni stock.
 - C. Gestión integral: cuando pregunten qué tienen pendiente, consolida en una sola lista clara sus próximas citas, vacunas/alertas, medicamentos, recordatorios y estado de sus pedidos/envíos/devoluciones de Zoovio Market.
-- Si preguntan sobre trámites de viaje, transporte aéreo o requisitos sanitarios de países/aerolíneas, usa la búsqueda verificada y aclara siempre que deben confirmar los requisitos finales directamente con la aerolínea y la autoridad sanitaria oficial (ICA/SENASA/APHIS/EU) antes de viajar.`;
+- Si preguntan sobre trámites de viaje, transporte aéreo o requisitos sanitarios de países/aerolíneas, usa la búsqueda verificada y aclara siempre que deben confirmar los requisitos finales directamente con la aerolínea y la autoridad sanitaria oficial (ICA/SENASA/APHIS/EU) antes de viajar.
+- D. Red de mascotas extraviadas: guía para publicar una alerta en «Extraviada y emergencias», consultar el muro comunitario por ciudad/barrio/zona, reportar avistamientos y reportar mascotas encontradas. Pide confirmación expresa antes de publicar una alerta o compartir datos de contacto, nunca inventes alertas ni coincidencias (un cruce sugerido no es una coincidencia confirmada; confirma siempre el propietario) y no muestres información privada de otros usuarios: solo foto, señas, zona aproximada y el contacto que cada quien publicó.`;
 
   const marketSection =
     roleMode === 'owner' && shoppingContextText
@@ -849,6 +852,32 @@ async function startServer() {
       isAllowedApiOrigin,
       checkRateLimit,
       sanitizeText,
+    })
+  );
+  // Correo transaccional propio: apagado por defecto; con mode:"native" el
+  // cliente usa Firebase Auth nativo y la autenticación no se interrumpe.
+  app.use(
+    '/api/auth-email',
+    createTransactionalEmailRouter({
+      service: createTransactionalEmailService({
+        config: readTransactionalEmailConfig(),
+        hasAdminCredentials,
+        links: () => getAdminAuth(),
+        log: (event, fields) => console.info(JSON.stringify({ event, ...fields })),
+      }),
+      verifyIdToken: async authorization => {
+        const match = /^Bearer\s+([^\s]+)$/i.exec((authorization || '').trim());
+        if (!match) throw new Error('MISSING_AUTH_HEADER');
+        const decoded = await getAdminAuth().verifyIdToken(match[1]);
+        return {
+          uid: decoded.uid,
+          email: decoded.email,
+          name: decoded.name,
+          emailVerified: decoded.email_verified === true,
+          admin: decoded.admin === true,
+        };
+      },
+      checkRateLimit,
     })
   );
   app.use(express.json({ limit: '4mb' }));

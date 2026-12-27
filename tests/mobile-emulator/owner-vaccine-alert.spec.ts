@@ -41,7 +41,7 @@ test('owner vaccine and exam notifications open their sections for the reference
       deliveryChannel: 'in_app', read: false, createdAt: stamp, updatedAt: stamp,
     });
     await batch.commit();
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();

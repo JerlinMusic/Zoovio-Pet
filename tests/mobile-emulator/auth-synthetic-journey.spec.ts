@@ -54,7 +54,7 @@ test('Zoovio checks email verification, sends recovery to the emulator, and acce
     await identities.createUser({uid, email, password: sandboxPassword, emailVerified: false});
     await getFirestore(admin, databaseId).collection('users').doc(uid)
       .set({uid, accountType: 'owner', displayName: 'Tutor sintético'});
-    await page.goto('/');
+    await page.goto('/acceso');
     await login(page, email, sandboxPassword);
     await expect(page.getByRole('heading', {name: 'Verifica tu correo electrónico para continuar'})).toBeVisible();
     await page.getByRole('button', {name:'Reenviar correo de verificación'}).click();
@@ -68,7 +68,7 @@ test('Zoovio checks email verification, sends recovery to the emulator, and acce
     try {
       await isolate(signedOutContext);
       const recovery = await signedOutContext.newPage();
-      await recovery.goto('/');
+      await recovery.goto('/acceso');
       await recovery.locator('#gateEmailInput').fill(email);
       await recovery.locator('#gateForgotPwdBtn').click();
       await recovery.getByRole('button', { name: 'Enviar enlace de recuperación', exact: true }).click();
@@ -89,7 +89,7 @@ test('Zoovio checks email verification, sends recovery to the emulator, and acce
 test('Zoovio accepts the six-digit code from the SMS emulator without contacting a carrier', async ({ context, page }) => {
   await isolate(context);
   const phone = '+16505550173';
-  await page.goto('/');
+  await page.goto('/acceso');
   await page.locator('#gatePhoneSignInBtn').click();
   await page.locator('#gateSmsDisplayNameInput').fill('Tutor móvil sintético');
   await page.locator('#gateSmsPhoneInput').fill(phone);
@@ -112,7 +112,7 @@ test('Zoovio exposes Google sign-in and local Auth accepts a synthetic Google id
   await isolate(context);
   const id = randomUUID();
   const email = 'google-auth-' + id + '@example.invalid';
-  await page.goto('/');
+  await page.goto('/acceso');
   await expect(page.locator('#gateGoogleSignInBtn')).toBeVisible();
   const project = initializeClient({apiKey: 'local-emulator-key', projectId, authDomain: 'localhost'}, id);
   try {

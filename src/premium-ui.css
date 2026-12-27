@@ -84,6 +84,33 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
 .institutional-header .header-user-dropdown { border-radius: 16px; box-shadow: var(--zp-float-shadow); }
 .institutional-header .module-switcher-bar { margin-left: 0; width: 166px; }
 .institutional-header .module-switch-select { background: var(--bg-subtle); border: 1px solid var(--zp-shell-line); border-radius: 11px; font-family: var(--zp-font); font-weight: 600; min-height: 40px; }
+/* Persistent role + active-pet context pill, next to the brand. */
+.institutional-header .header-active-context { display: inline-flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; min-height: 40px; margin-right: auto; padding: 6px 12px; border: 1px solid var(--zp-shell-line); border-radius: 999px; background: var(--bg-subtle); color: var(--zp-shell-text); font-family: var(--zp-font); font-size: .82rem; line-height: 1.2; white-space: nowrap; }
+.institutional-header .header-active-context > svg { flex: none; color: var(--zp-brand-purple); }
+.institutional-header .header-active-context-role { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--zp-brand-purple); }
+.institutional-header .header-active-context-sep { flex: none; color: var(--text-muted); }
+.institutional-header .header-active-context-pet { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.institutional-header .header-active-context-pet.is-empty { font-weight: 550; color: var(--text-muted); }
+.institutional-header .header-active-context-species { min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-weight: 550; color: var(--text-muted); }
+.institutional-header button.header-active-context { cursor: pointer; }
+.institutional-header button.header-active-context:hover { background: var(--bg-hero); border-color: var(--border-input); }
+.institutional-header button.header-active-context:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .institutional-header .header-active-context-species { display: none; }
+}
+@media (max-width: 760px) {
+  .institutional-header .header-active-context { min-height: 36px; padding: 5px 9px; font-size: .78rem; }
+  .institutional-header .header-active-context-pet { max-width: 110px; }
+}
+@media (max-width: 560px) {
+  /* Shorten instead of wrapping the header: with an active pet the pet name
+     wins the space and the role stays in the accessible name/title; without
+     a pet the role itself is what remains visible. */
+  .institutional-header .header-active-context { gap: 5px; padding-inline: 8px; }
+  .institutional-header .header-active-context.has-pet :is(.header-active-context-role, .header-active-context-sep) { display: none; }
+  .institutional-header .header-active-context-role { max-width: 118px; }
+  .institutional-header .header-active-context-pet { max-width: 76px; }
+}
 .module-drawer { background: var(--zp-shell-bg); border-right-color: var(--zp-shell-line); }
 .module-drawer-head { background: var(--zp-shell-bg); color: var(--zp-shell-text); border-bottom: 1px solid var(--zp-shell-line); }
 .dark .module-drawer-head { background: var(--zp-shell-bg); color: var(--zp-shell-text); }
@@ -3337,3 +3364,44 @@ dialog.pp-dialog .zv-save-error {
   color: var(--text-primary);
 }
 
+
+/* Mejoras visuales rápidas 2026-12-26: menos saturación, misma identidad. */
+/* Patrón de huellas/huesos más espaciado (menor densidad, mismo motivo). */
+.auth-gate-shell { background-size: 660px auto, auto, auto; }
+body:has(.institutional-header) { background-size: 660px auto; }
+/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado. */
+.auth-gate-pillars li { padding: 14px 16px; overflow: visible; }
+.auth-gate-pillars li > svg {
+  box-sizing: content-box; padding: 8px; border-radius: 10px;
+  background: var(--bg-hero); color: var(--accent-text);
+}
+/* Demos como sección secundaria del piloto, no compiten con el acceso. */
+.auth-gate-intro .pilot-landing-demo-box {
+  padding: 14px 16px; background: transparent;
+  border: 1px dashed var(--border-card); box-shadow: none;
+}
+.auth-gate-intro .pilot-landing-demo-head strong { font-size: .9rem; }
+.auth-gate-intro .pilot-landing-demo-box p { font-size: .86rem; }
+.auth-gate-intro .pilot-landing-demo-actions .pp-btn {
+  min-height: 44px; font-size: .86rem; font-weight: 600;
+  background: transparent; border: 1px solid var(--border-card); box-shadow: none;
+}
+/* Login más compacto: proveedores y crear cuenta sin bajar del pliegue. */
+.auth-gate-main { padding-block: clamp(20px,3vw,40px) 36px; }
+.auth-gate-card { gap: 13px; padding: clamp(18px,2.2vw,28px); }
+.auth-gate-card .auth-form-grid { gap: 10px; }
+.auth-gate-role-selector .account-type-card { padding: 10px; }
+.auth-gate-role-selector .account-type-card span { font-size: .82rem; line-height: 1.45; }
+.auth-gate-create-footer { padding-top: 12px; }
+.auth-gate-card .pp-input::placeholder { color: var(--text-muted); opacity: .85; }
+/* Áreas táctiles mínimas de 44px en ojo y cierres de modal. */
+.auth-password-toggle { width: 44px; height: 44px; }
+.pp-modal-close-btn { width: 44px; height: 44px; }
+.pp-modal-head .header-icon-btn { min-width: 44px; min-height: 44px; }
+/* FAQ: etiqueta y pregunta juntas a la izquierda, sin vacío central. */
+.pilot-faq-question { justify-content: flex-start; }
+.pilot-faq-cat-tag { flex: 0 0 auto; }
+.pilot-faq-question > span:last-child { text-align: left; }
+/* Registro: contraseñas alineadas arriba; el medidor no desplaza la confirmación. */
+.wizard-two-col { align-items: start; }
+.wizard-two-col > .pp-label { align-content: start; }

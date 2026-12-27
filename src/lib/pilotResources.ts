@@ -53,6 +53,10 @@ export const PILOT_FAQ_CATEGORIES: Array<{
   { id: 'privacidad_piloto', label: 'Privacidad y Piloto' },
 ];
 
+export function helpCategoryForRole(role: 'owner' | 'vet' | 'store' | 'admin'): PilotFaqItem['category'] {
+  return role === 'vet' ? 'zoovio_vet' : role === 'owner' ? 'zoovio_pet' : 'primeros_pasos';
+}
+
 export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
   {
     id: 'faq_demo_vs_real',

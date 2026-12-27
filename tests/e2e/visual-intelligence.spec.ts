@@ -36,7 +36,7 @@ test('Visual Intelligence: disclosure controls identify and exclude collapsed to
   await expect(page.getByRole('region',{name:'Seguimiento operativo'})).toBeVisible();
   const drawer=page.locator('#zoovioModuleDrawer');
   if (await page.locator('#toggleModuleDrawerBtn').getAttribute('aria-expanded') === 'false') await page.locator('#toggleModuleDrawerBtn').click();
-  const toggle=drawer.getByRole('button',{name:'Servicios especializados',exact:true});
+  const toggle=drawer.getByRole('button',{name:'Servicios',exact:true});
   const panel=page.locator('#'+await toggle.getAttribute('aria-controls'));
   await expect(panel).toHaveAttribute('inert','');
   await toggle.focus();

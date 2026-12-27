@@ -8,9 +8,9 @@ test('Refinement: direct navigation and grouped settings preserve the tutor pref
   const openMenu = page.getByRole('button', { name: 'Abrir menú de módulos', exact: true });
   if (await openMenu.isVisible()) await openMenu.click();
   const drawer = page.locator('#zoovioModuleDrawer');
-  const docs = drawer.getByRole('button', { name: 'Documentación', exact: true });
+  const docs = drawer.getByRole('button', { name: 'Documentos', exact: true });
   if (await docs.getAttribute('aria-expanded') === 'false') await docs.click();
-  await drawer.getByRole('button', { name: 'Bóveda, seguros y privacidad', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Documentos y privacidad', exact: true }).click();
   const shortcuts = page.getByRole('navigation',{name:'Accesos a documentos y privacidad'});
   await shortcuts.getByRole('button',{name:'Ir a privacidad'}).click();
   const heading = page.locator('#zpPrivacyCenterTitle');

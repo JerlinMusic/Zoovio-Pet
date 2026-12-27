@@ -84,13 +84,13 @@ for (const previousStatus of ['cancelada', 'reprogramada'] as const) {
       await seed.commit();
       expect((await lock.get()).get('appointmentId')).toBe(previous.id);
 
-      await page.goto('/');
+      await page.goto('/acceso');
       await page.locator('#loginRoleVet').click();
       await page.locator('#gateEmailInput').fill(email);
       await page.locator('#gatePasswordInput').fill(password);
       await page.locator('#gateSubmitLoginBtn').click();
       await page.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
-        .getByRole('button', { name: 'Atención clínica', exact: true }).click();
+        .getByRole('button', { name: 'Atención', exact: true }).click();
       await page.getByLabel('Fecha referencia').fill(date);
 
       const booking = page.getByRole('article').filter({ hasText: petName }).filter({ hasText: reason });

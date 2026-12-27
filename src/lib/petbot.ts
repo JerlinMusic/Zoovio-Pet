@@ -793,6 +793,11 @@ export function getPetBotQuickPrompts(
       label: '¿Cuándo es urgencia?',
       prompt: 'Diferencia entre síntomas que permiten orientación general, señales de alarma para consulta pronta y emergencias veterinarias inmediatas.',
     },
+    {
+      id: 'owner-lost-network',
+      label: 'Red de mascotas extraviadas',
+      prompt: 'Guíame paso a paso con la red de mascotas extraviadas de Zoovio: publicar una alerta, consultar alertas por zona, reportar un avistamiento o una mascota encontrada. Pídeme confirmación antes de publicar o compartir mi contacto.',
+    },
   ];
 }
 

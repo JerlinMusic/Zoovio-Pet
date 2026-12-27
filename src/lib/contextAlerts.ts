@@ -3,7 +3,7 @@ import type { SmartOwnerNotification } from './zoovioPet';
 
 export interface ContextAlert {
   id: string;
-  category: 'mensaje' | 'cita' | 'alerta';
+  category: 'mensaje' | 'cita' | 'alerta' | 'pedido';
   title: string;
   body: string;
   target: string;
@@ -21,6 +21,7 @@ export function collectContextAlerts(params: {
   uid: string; role: 'owner' | 'vet'; clinicOwnerId?: string; clinicId?: string;
   threads: ChatThread[]; appointments: Appointment[]; ownerAlerts?: SmartOwnerNotification[];
   today: string; clinicOps?: ClinicVetOp[]; ownerPetIds?: string[];
+  buyerOrders?: Array<{ id: string; status: string; shipmentStatus?: string; returnStatus?: string }>;
 }): ContextAlert[] {
   const { uid, role, clinicOwnerId, clinicId } = params;
   if (!uid || (role === 'vet' && (!clinicOwnerId || !clinicId))) return [];
@@ -41,7 +42,14 @@ export function collectContextAlerts(params: {
   const other = role === 'owner' ? (params.ownerAlerts || []).filter(a=>a.category !== 'cita' && (!a.petId || params.ownerPetIds?.includes(a.petId))).map(a=>({id:a.id,category:'alerta' as const,title:a.title,body:a.description,target:a.actionSection,petId:a.petId,priority:a.priority,revision:a.priority})) : [];
   const clinical = role === 'vet' ? (params.clinicOps || []).filter(op=>op.clinicOwnerId===clinicOwnerId && op.clinicId===clinicId && op.opType==='triage' && ['en_espera','en_atencion'].includes(op.status))
     .map(op=>({id:'triage:'+op.id,category:'alerta' as const,title:'Triaje · '+op.title,body:'Paciente pendiente de atención',target:'triaje',petId:op.petId,priority:'alta' as const,revision:op.status})) : [];
-  return [...messages, ...appointments, ...clinical, ...other];
+  const orders = role === 'owner' ? (params.buyerOrders || [])
+    .filter(o => ['pendiente_pago','pagado','en_preparacion','parcialmente_enviado','enviado'].includes(o.status) || (o.returnStatus && o.returnStatus !== 'rechazada'))
+    .map(o => ({ id: 'order:'+o.id, category: 'pedido' as const,
+      title: o.returnStatus ? 'Devolución en revisión' : o.status === 'pendiente_pago' ? 'Pedido pendiente de pago' : 'Tu pedido va en camino',
+      body: 'Consulta el seguimiento en Mis pedidos de Zoovio Market.',
+      target: 'market-pedidos', priority: (o.status === 'pendiente_pago' ? 'alta' : 'media') as 'alta'|'media',
+      revision: [o.status, o.shipmentStatus || '', o.returnStatus || ''].join(':') })) : [];
+  return [...messages, ...appointments, ...clinical, ...orders, ...other];
 }
 
 export function readContextAlertsEnabled(uid: string): boolean {

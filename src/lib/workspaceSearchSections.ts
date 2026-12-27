@@ -1,6 +1,6 @@
 import {
-  ZOOVIO_PET_NAV_GROUPS,
-  ZOOVIO_VET_NAV_GROUPS,
+  ZOOVIO_PET_ALL_SECTIONS,
+  ZOOVIO_VET_ALL_SECTIONS,
   type ZoovioPetSectionId,
   type ZoovioVetSectionId,
 } from './workspaceNavigation';
@@ -38,28 +38,30 @@ const VET_ALIASES: Record<ZoovioVetSectionId, string> = {
   consentimientos: 'autorizacion consentimiento informado firma documentos legales',
   mensajes: 'chat bandeja mensajes recibidos no leídos tutor propietario comunicación',
   seguimientos: 'fichas control seguimiento tutor',
+  red_extraviadas: 'mascota perdida extraviada encontrada avistamiento red comunidad zona',
   equipo_sedes: 'personal empleados colaboradores sucursales establecimientos',
+  facturas: 'facturas comprobantes cobros pagos ventas ingresos',
   reportes_auditoria: 'informes indicadores metricas auditoria kpi',
 };
 
 function sectionResults<T extends string>(
-  groups: readonly { items: readonly { id: T; label: string; shortLabel: string; description: string }[] }[],
+  sections: readonly { id: T; label: string; shortLabel: string; description: string }[],
   aliases: Record<T, string>,
   navigate: (id: T) => void,
 ) {
-  return groups.flatMap(group => group.items.map(section => ({
+  return sections.map(section => ({
     id: 'section:' + section.id,
     group: 'Secciones',
     title: section.label,
     detail: section.description,
     keywords: [section.shortLabel, aliases[section.id]],
     action: () => navigate(section.id),
-  })));
+  }));
 }
 
 export function buildOwnerSearchSections(navigate: (id: ZoovioPetSectionId) => void, openCatalog: () => void) {
   return [
-    ...sectionResults(ZOOVIO_PET_NAV_GROUPS, OWNER_ALIASES, navigate),
+    ...sectionResults(ZOOVIO_PET_ALL_SECTIONS, OWNER_ALIASES, navigate),
     {
       id: 'section:catalogo',
       group: 'Secciones',
@@ -72,7 +74,7 @@ export function buildOwnerSearchSections(navigate: (id: ZoovioPetSectionId) => v
 }
 
 export function buildVetSearchSections(navigate: (id: ZoovioVetSectionId) => void, openCatalog?: () => void) {
-  const sections = sectionResults(ZOOVIO_VET_NAV_GROUPS, VET_ALIASES, navigate);
+  const sections = sectionResults(ZOOVIO_VET_ALL_SECTIONS, VET_ALIASES, navigate);
   // A shortcut to the existing view; never grants the ability to edit services.
   if (openCatalog) sections.push({
     id: 'section:catalogo',

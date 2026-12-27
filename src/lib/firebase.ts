@@ -10,8 +10,8 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   RecaptchaVerifier,
-  sendEmailVerification,
-  sendPasswordResetEmail,
+  sendEmailVerification as sendEmailVerificationNative,
+  sendPasswordResetEmail as sendPasswordResetEmailNative,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,
@@ -40,6 +40,10 @@ import {
   isVerifiedSessionUser,
 } from './accessControl';
 import { evaluatePasswordSecurity } from './authValidation';
+import {
+  sendPasswordResetWithFallback,
+  sendVerificationWithFallback,
+} from './authEmailClient';
 import { firestoreErrorDiagnostic, safeFirestoreOperationError, type OperationType } from './firestoreDiagnostics';
 export { OperationType, type FirestoreErrorInfo } from './firestoreDiagnostics';
 
@@ -154,7 +158,7 @@ export const ENABLED_AUTH_PROVIDERS = {
   google: true,
   facebook: false,
   microsoft: true,
-  phoneSms: true,
+  phoneSms: false, // Phone Auth exige Blaze; en Spark no mostrar un acceso que no puede completarse (PR #16/#18).
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
@@ -333,12 +337,40 @@ export async function signInWithProviderSafe(
   }
 }
 
+/**
+ * Correo de autenticación con respaldo nativo: primero el correo
+ * transaccional propio; si está apagado o falla, Firebase Auth nativo.
+ * Misma firma que las funciones de Firebase para no tocar los llamadores.
+ */
+export async function sendEmailVerification(user: User): Promise<void> {
+  await sendVerificationWithFallback(
+    {
+      fetchImpl: fetch,
+      nativeVerification: () => sendEmailVerificationNative(user),
+      nativePasswordReset: async () => {},
+    },
+    () => user.getIdToken(),
+  );
+}
+
+export async function sendPasswordResetEmail(
+  authInstance: typeof auth,
+  email: string,
+): Promise<void> {
+  await sendPasswordResetWithFallback(
+    {
+      fetchImpl: fetch,
+      nativeVerification: async () => {},
+      nativePasswordReset: () => sendPasswordResetEmailNative(authInstance, email),
+    },
+    email,
+  );
+}
+
 export {
   createUserWithEmailAndPassword,
   getRedirectResult,
   RecaptchaVerifier,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('owner Connect highlights the active destination and puts appointments next to chat', async ({ page }) => {
+test('owner menu puts appointments next to chat without a separate Connect door', async ({ page }) => {
   await page.goto('/');
   await page.locator('#launchOwnerDemoBtn').click();
   const drawer = page.locator('#zoovioModuleDrawer');
@@ -20,22 +20,18 @@ test('owner Connect highlights the active destination and puts appointments next
     await expect(drawer.getByRole('searchbox')).toBeVisible();
   }
   await openMenu();
-  const connect = drawer.getByRole('button', { name: 'Zoovio Connect', exact: true });
-  await expect(connect).toContainText('Citas y reservas');
-  await expect(connect.locator('svg.lucide-message-square')).toBeVisible();
-  await connect.click();
+  await expect(drawer.getByRole('button', { name: 'Zoovio Connect', exact: true })).toHaveCount(0);
+  const citasGroup = drawer.getByRole('button', { name: 'Citas y ayuda', exact: true });
+  if (await citasGroup.getAttribute('aria-expanded') !== 'true') await citasGroup.click();
+  await drawer.getByRole('button', { name: 'Citas y chat veterinario', exact: true }).click();
   const reservationsTitle = page.locator('#appointmentsListTitle');
   await expect(reservationsTitle).toContainText('Mis citas y estado de reservas');
   await expect(reservationsTitle).toBeFocused();
-  await openMenu();
-  await drawer.getByRole('button', { name: 'Catálogo de servicios', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Secciones relacionadas' })
+    .getByRole('button', { name: 'Catálogo de servicios', exact: true }).click();
   await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
-  await openMenu();
-  const catalog = drawer.getByRole('button', { name: 'Catálogo de servicios', exact: true });
-  const appointments = drawer.getByRole('button', { name: /^Reservas y chat/ });
-  await expect(catalog).toHaveAttribute('aria-current', 'page');
-  await expect(appointments).not.toHaveAttribute('aria-current', 'page');
-  await appointments.click();
+  await page.getByRole('navigation', { name: 'Secciones relacionadas' })
+    .getByRole('button', { name: 'Citas y chat', exact: true }).click();
   await expect(page.locator('#appointmentsListTitle')).toBeFocused();
   const chat = page.locator('.care-appointments-chat-slot').getByRole('heading', { name: 'Chat veterinaria' });
   await expect(chat).toBeVisible();
@@ -56,9 +52,9 @@ test('owner Connect highlights the active destination and puts appointments next
   // Fictional clinics intentionally do not open routes to a real address.
   await expect(page.locator('.care-directory-list').getByRole('link', { name: /Cómo llegar/ })).toHaveCount(0);
   await openMenu();
-  await expect(drawer.getByRole('button', { name: /^Reservas y chat/ })).toHaveAttribute('aria-current', 'page');
-  await drawer.locator('.module-drawer-group').filter({ hasText: 'Zoovio Connect · Atención' })
-    .getByRole('button', { name: 'Tratamientos y dosis', exact: true }).click();
+  const saludGroup = drawer.getByRole('button', { name: 'Salud', exact: true });
+  if (await saludGroup.getAttribute('aria-expanded') !== 'true') await saludGroup.click();
+  await drawer.getByRole('button', { name: 'Tratamientos y dosis', exact: true }).click();
   await expect(page.locator('#medAdherenceTitle')).toBeFocused();
   await expect(page.locator('#unifiedCalendarTitle')).toHaveCount(0);
 });

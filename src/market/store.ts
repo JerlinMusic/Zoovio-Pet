@@ -5,6 +5,8 @@ import {
   type MarketBrandRecord,
   type MarketCartRecord,
   type MarketCategoryRecord,
+  type InvoiceRecord,
+  type InvoiceSourceType,
   type MarketIdempotencyRecord,
   type MarketInventoryMutation,
   type MarketInventoryRecord,
@@ -110,6 +112,12 @@ export interface MarketStore {
   listTrustAlerts(): Promise<MarketTrustAlertRecord[]>;
   getTrustAlert(id: string): Promise<MarketTrustAlertRecord | null>;
   upsertTrustAlert(alert: MarketTrustAlertRecord): Promise<void>;
+  getInvoice(id: string): Promise<InvoiceRecord | null>;
+  upsertInvoice(invoice: InvoiceRecord): Promise<void>;
+  listInvoicesByIssuer(issuerUid: string): Promise<InvoiceRecord[]>;
+  listInvoicesByBuyer(buyerUid: string): Promise<InvoiceRecord[]>;
+  findInvoiceBySource(issuerUid: string, sourceType: InvoiceSourceType, sourceId: string): Promise<InvoiceRecord | null>;
+  countInvoicesByIssuer(issuerUid: string): Promise<number>;
 }
 
 function nowIso(): string {
@@ -118,6 +126,10 @@ function nowIso(): string {
 
 function cloneOrder(order: MarketOrderRecord): MarketOrderRecord {
   return { ...order, items: order.items.map((item) => ({ ...item })), suborderIds: [...order.suborderIds] };
+}
+
+function cloneInvoice(invoice: InvoiceRecord): InvoiceRecord {
+  return { ...invoice, lines: invoice.lines.map((line) => ({ ...line })) };
 }
 
 export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = false): MarketStore {
@@ -144,6 +156,7 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
   const shippingConfigs = new Map<string, MarketShippingConfigRecord>();
   const trustAlerts = new Map<string, MarketTrustAlertRecord>();
   const returns = new Map<string, MarketReturnRecord>();
+  const invoices = new Map<string, InvoiceRecord>();
   let lock: Promise<void> = Promise.resolve();
 
   function withLock<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -544,6 +557,34 @@ export function createMemoryMarketStore(seedDefaults = true, seedDemoCatalog = f
     },
     async upsertTrustAlert(alert) {
       trustAlerts.set(alert.id, { ...alert });
+    },
+    async getInvoice(id) {
+      const item = invoices.get(id);
+      return item ? cloneInvoice(item) : null;
+    },
+    async upsertInvoice(invoice) {
+      invoices.set(invoice.id, cloneInvoice(invoice));
+    },
+    async listInvoicesByIssuer(issuerUid) {
+      return [...invoices.values()]
+        .filter((item) => item.issuerUid === issuerUid)
+        .sort((a, b) => b.issuedAtIso.localeCompare(a.issuedAtIso))
+        .map(cloneInvoice);
+    },
+    async listInvoicesByBuyer(buyerUid) {
+      return [...invoices.values()]
+        .filter((item) => item.buyerUid === buyerUid)
+        .sort((a, b) => b.issuedAtIso.localeCompare(a.issuedAtIso))
+        .map(cloneInvoice);
+    },
+    async findInvoiceBySource(issuerUid, sourceType, sourceId) {
+      const item = [...invoices.values()].find(
+        (entry) => entry.issuerUid === issuerUid && entry.sourceType === sourceType && entry.sourceId === sourceId && entry.status !== 'anulada'
+      );
+      return item ? cloneInvoice(item) : null;
+    },
+    async countInvoicesByIssuer(issuerUid) {
+      return [...invoices.values()].filter((item) => item.issuerUid === issuerUid).length;
     },
   };
 }
