@@ -1,16 +1,16 @@
 import type {
+  InvoiceDto,
   MarketAdminStats,
   MarketAuditLogRecord,
   MarketBrandRecord,
   MarketCartQuote,
   MarketCartRecord,
-  InvoiceDto,
   MarketCategoryRecord,
   MarketInventoryRecord,
   MarketOrderRecord,
   MarketPaymentRecord,
-  MarketProductRecord,
   MarketProductPublic,
+  MarketProductRecord,
   MarketPromotionRecord,
   MarketProviderPublic,
   MarketProviderRecord,
@@ -19,6 +19,81 @@ import type {
   MarketShipmentRecord,
 } from './types.ts';
 import type { MarketSuggestion } from './predictiveSearch.ts';
+import {
+  clientAddMarketCartItem,
+  clientAdjustAdminMarketInventory,
+  clientAnnulInvoice,
+  clientApplyAsMarketProvider,
+  clientApplyMarketCoupon,
+  clientCancelBuyerMarketOrder,
+  clientCheckoutMarketCart,
+  clientConfirmMarketReminder,
+  clientCreateAdminMarketPromotion,
+  clientCreateMarketSubscription,
+  clientCreateProviderProduct,
+  clientCreateProviderService,
+  clientDecideAdminMarketProduct,
+  clientDecideAdminMarketProvider,
+  clientDecideAdminMarketReturn,
+  clientFetchAdminMarketAnalytics,
+  clientFetchAdminMarketAuditLogs,
+  clientFetchAdminMarketBrands,
+  clientFetchAdminMarketCategories,
+  clientFetchAdminMarketInventory,
+  clientFetchAdminMarketOrderDetail,
+  clientFetchAdminMarketOrders,
+  clientFetchAdminMarketPayments,
+  clientFetchAdminMarketProducts,
+  clientFetchAdminMarketPromotions,
+  clientFetchAdminMarketProviders,
+  clientFetchAdminMarketReturns,
+  clientFetchAdminMarketStats,
+  clientFetchAdminTrustAlerts,
+  clientFetchBuyerMarketOrders,
+  clientFetchClinicInvoices,
+  clientFetchMarketCart,
+  clientFetchMarketCategories,
+  clientFetchMarketNotifications,
+  clientFetchMarketProductDetail,
+  clientFetchMarketProducts,
+  clientFetchMarketRewards,
+  clientFetchMarketSubscriptions,
+  clientFetchMarketSuggestions,
+  clientFetchMyInvoices,
+  clientFetchMyMarketProvider,
+  clientFetchProviderAnalytics,
+  clientFetchProviderInvoices,
+  clientFetchProviderMarketOrders,
+  clientFetchProviderProducts,
+  clientFetchProviderServices,
+  clientFetchProviderShippingConfig,
+  clientInitMarketPayment,
+  clientIssueClinicInvoice,
+  clientIssueStoreInvoice,
+  clientMarkInvoicePaid,
+  clientModerateAdminMarketProduct,
+  clientModerateAdminTrustTarget,
+  clientPatchMarketSubscription,
+  clientRedeemMarketReward,
+  clientRefundAdminMarketPayment,
+  clientRequestMarketReturn,
+  clientResolveAdminTrustAlert,
+  clientSaveAdminMarketBrand,
+  clientSaveAdminMarketCategory,
+  clientSaveProviderShippingConfig,
+  clientSeedAdminMarketCategories,
+  clientSetProviderProductPublication,
+  clientSetProviderServicePublication,
+  clientSkipMarketReminder,
+  clientUpdateAdminMarketPromotion,
+  clientUpdateMarketCartItem,
+  clientUpdateMyMarketProvider,
+  clientUpdateProviderProduct,
+  clientUpdateProviderService,
+  clientUpdateProviderStock,
+  clientUpdateProviderSuborder,
+  clientUploadProviderProductPhoto,
+} from './clientFirestoreStore.ts';
 
 export interface MarketOrderBundle {
   order: MarketOrderRecord;
@@ -46,9 +121,12 @@ async function parseJson<T>(response: Response): Promise<T> {
   return data;
 }
 
+// =============================================================================
+// Public Catalog (Firebase Client SDK + Firestore Security Rules)
+// =============================================================================
+
 export async function fetchMarketCategories(): Promise<MarketCategoryRecord[]> {
-  const data = await parseJson<{ categories: MarketCategoryRecord[] }>(await fetch('/api/market/categories'));
-  return data.categories || [];
+  return clientFetchMarketCategories();
 }
 
 export async function fetchMarketProducts(params: Record<string, string | number | boolean | undefined> = {}): Promise<{
@@ -56,13 +134,7 @@ export async function fetchMarketProducts(params: Record<string, string | number
   providers: MarketProviderPublic[];
   brands: string[];
 }> {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === '' || value === false) continue;
-    search.set(key, String(value));
-  }
-  const suffix = search.toString() ? `?${search.toString()}` : '';
-  return parseJson(await fetch(`/api/market/products${suffix}`));
+  return clientFetchMarketProducts(params);
 }
 
 export async function fetchMarketProductDetail(productId: string): Promise<{
@@ -70,728 +142,435 @@ export async function fetchMarketProductDetail(productId: string): Promise<{
   provider: MarketProviderPublic | null;
   related: MarketProductPublic[];
 }> {
-  return parseJson(await fetch(`/api/market/products/${encodeURIComponent(productId)}`));
+  return clientFetchMarketProductDetail(productId);
 }
 
-export async function fetchMyMarketProvider(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProviderRecord | null> {
-  const data = await parseJson<{ provider: MarketProviderRecord | null }>(
-    await fetch('/api/market/providers/me', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.provider;
+export async function fetchMarketSuggestions(query: string): Promise<MarketSuggestion[]> {
+  return clientFetchMarketSuggestions(query);
+}
+
+// =============================================================================
+// Provider / Store
+// =============================================================================
+
+export async function fetchMyMarketProvider(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProviderRecord | null> {
+  return clientFetchMyMarketProvider();
 }
 
 export async function applyAsMarketProvider(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<MarketProviderRecord> {
-  const data = await parseJson<{ provider: MarketProviderRecord }>(
-    await fetch('/api/market/providers/apply', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-  return data.provider;
+  return clientApplyAsMarketProvider(payload);
 }
 
 export async function updateMyMarketProvider(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<MarketProviderRecord> {
-  const data = await parseJson<{ provider: MarketProviderRecord }>(
-    await fetch('/api/market/providers/me', {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-  return data.provider;
+  return clientUpdateMyMarketProvider(payload);
 }
 
-export async function fetchProviderProducts(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProductRecord[]> {
-  const data = await parseJson<{ products: MarketProductRecord[] }>(
-    await fetch('/api/market/provider/products', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.products || [];
+export async function fetchProviderProducts(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProductRecord[]> {
+  return clientFetchProviderProducts();
 }
 
 export async function createProviderProduct(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<MarketProductRecord> {
-  const data = await parseJson<{ product: MarketProductRecord }>(
-    await fetch('/api/market/provider/products', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-  return data.product;
+  return clientCreateProviderProduct(payload);
 }
 
 export async function updateProviderProduct(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   payload: Record<string, unknown>
 ): Promise<MarketProductRecord> {
-  const data = await parseJson<{ product: MarketProductRecord }>(
-    await fetch(`/api/market/provider/products/${encodeURIComponent(productId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-  return data.product;
+  return clientUpdateProviderProduct(productId, payload);
 }
 
 export async function updateProviderStock(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   stock: number
 ): Promise<MarketProductRecord> {
-  const data = await parseJson<{ product: MarketProductRecord }>(
-    await fetch(`/api/market/provider/products/${encodeURIComponent(productId)}/stock`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ stock }),
-    })
-  );
-  return data.product;
+  return clientUpdateProviderStock(productId, stock);
 }
 
 export async function uploadProviderProductPhoto(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   file: File
 ): Promise<MarketProductRecord> {
-  const form = new FormData();
-  form.append('photo', file);
-  const data = await parseJson<{ product: MarketProductRecord }>(
-    await fetch(`/api/market/provider/products/${encodeURIComponent(productId)}/photos`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken, false),
-      body: form,
-    })
-  );
-  return data.product;
+  return clientUploadProviderProductPhoto(productId, file);
 }
 
 export async function setProviderProductPublication(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   action: 'borrador' | 'publicar' | 'pausar'
 ): Promise<MarketProductRecord> {
-  const data = await parseJson<{ product: MarketProductRecord }>(
-    await fetch(`/api/market/provider/products/${encodeURIComponent(productId)}/publication`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ action }),
-    })
-  );
-  return data.product;
+  return clientSetProviderProductPublication(productId, action);
 }
 
-export async function fetchProviderServices(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketServiceRecord[]> {
-  const data = await parseJson<{ services: MarketServiceRecord[] }>(
-    await fetch('/api/market/provider/services', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.services || [];
+export async function fetchProviderServices(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketServiceRecord[]> {
+  return clientFetchProviderServices();
 }
 
 export async function createProviderService(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<MarketServiceRecord> {
-  const data = await parseJson<{ service: MarketServiceRecord }>(
-    await fetch('/api/market/provider/services', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-  return data.service;
+  return clientCreateProviderService(payload);
 }
 
 export async function updateProviderService(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   serviceId: string,
   payload: Record<string, unknown>
 ): Promise<MarketServiceRecord> {
-  const data = await parseJson<{ service: MarketServiceRecord }>(
-    await fetch(`/api/market/provider/services/${encodeURIComponent(serviceId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-  return data.service;
+  return clientUpdateProviderService(serviceId, payload);
 }
 
 export async function setProviderServicePublication(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   serviceId: string,
   action: 'borrador' | 'publicar' | 'pausar'
 ): Promise<MarketServiceRecord> {
-  const data = await parseJson<{ service: MarketServiceRecord }>(
-    await fetch(`/api/market/provider/services/${encodeURIComponent(serviceId)}/publication`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ action }),
-    })
-  );
-  return data.service;
+  return clientSetProviderServicePublication(serviceId, action);
 }
 
-export async function fetchAdminMarketProviders(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProviderRecord[]> {
-  const data = await parseJson<{ providers: MarketProviderRecord[] }>(
-    await fetch('/api/market/admin/providers', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.providers || [];
+export async function fetchProviderMarketOrders(_getIdToken: MarketApiOptions['getIdToken']): Promise<{
+  suborders: MarketOrderRecord[];
+  shipments: MarketShipmentRecord[];
+  stats: { ordersCount: number; paidCount: number; merchandiseCop: number; commissionCop: number; payoutCop: number; pendingCount: number };
+}> {
+  return clientFetchProviderMarketOrders();
 }
 
-export async function decideAdminMarketProvider(
-  getIdToken: MarketApiOptions['getIdToken'],
-  providerId: string,
-  status: string,
-  reviewNotes: string
+export async function updateProviderSuborder(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  suborderId: string,
+  payload: { status: string; carrier?: string; trackingCode?: string }
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/providers/${encodeURIComponent(providerId)}/decision`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ status, reviewNotes }),
-    })
-  );
+  return clientUpdateProviderSuborder(suborderId, payload);
 }
 
-export async function fetchAdminMarketProducts(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProductRecord[]> {
-  const data = await parseJson<{ products: MarketProductRecord[] }>(
-    await fetch('/api/market/admin/products', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.products || [];
+export async function fetchProviderShippingConfig(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchProviderShippingConfig();
 }
 
-export async function decideAdminMarketProduct(
-  getIdToken: MarketApiOptions['getIdToken'],
-  productId: string,
-  publicationStatus: string,
-  featured: boolean,
-  reviewNotes: string
-): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/products/${encodeURIComponent(productId)}/decision`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ publicationStatus, featured, reviewNotes }),
-    })
-  );
-}
-
-export async function fetchAdminMarketCategories(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketCategoryRecord[]> {
-  const data = await parseJson<{ categories: MarketCategoryRecord[] }>(
-    await fetch('/api/market/admin/categories', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.categories || [];
-}
-
-export async function saveAdminMarketCategory(
-  getIdToken: MarketApiOptions['getIdToken'],
+export async function saveProviderShippingConfig(
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
-): Promise<void> {
-  await parseJson(
-    await fetch('/api/market/admin/categories', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
+) {
+  return clientSaveProviderShippingConfig(payload);
 }
 
-export async function seedAdminMarketCategories(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketCategoryRecord[]> {
-  const data = await parseJson<{ categories: MarketCategoryRecord[] }>(
-    await fetch('/api/market/admin/categories/seed', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({}),
-    })
-  );
-  return data.categories || [];
+export async function fetchProviderAnalytics(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchProviderAnalytics();
 }
 
-export async function fetchAdminMarketAuditLogs(
-  getIdToken: MarketApiOptions['getIdToken'],
-  filters: Record<string, string | undefined> = {}
-): Promise<MarketAuditLogRecord[]> {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) search.set(key, value);
-  }
-  const suffix = search.toString() ? `?${search.toString()}` : '';
-  const data = await parseJson<{ logs: MarketAuditLogRecord[] }>(
-    await fetch(`/api/market/admin/audit-logs${suffix}`, { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.logs || [];
-}
+// =============================================================================
+// Cart, Checkout & Buyer Orders
+// =============================================================================
 
-export async function fetchMarketCart(getIdToken: MarketApiOptions['getIdToken']): Promise<{
+export async function fetchMarketCart(_getIdToken: MarketApiOptions['getIdToken']): Promise<{
   cart: MarketCartRecord;
   quote: MarketCartQuote | null;
   quoteError: string;
 }> {
-  return parseJson(await fetch('/api/market/cart', { headers: await authHeaders(getIdToken, false) }));
+  return clientFetchMarketCart();
 }
 
 export async function addMarketCartItem(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   quantity = 1
 ): Promise<{ cart: MarketCartRecord; quote: MarketCartQuote | null }> {
-  return parseJson(
-    await fetch('/api/market/cart/items', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ productId, quantity }),
-    })
-  );
+  return clientAddMarketCartItem(productId, quantity);
 }
 
 export async function updateMarketCartItem(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   quantity: number
 ): Promise<{ cart: MarketCartRecord; quote: MarketCartQuote | null }> {
-  return parseJson(
-    await fetch(`/api/market/cart/items/${encodeURIComponent(productId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ quantity }),
-    })
-  );
+  return clientUpdateMarketCartItem(productId, quantity);
 }
 
 export async function applyMarketCoupon(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   couponCode: string
 ): Promise<{ cart: MarketCartRecord; quote: MarketCartQuote }> {
-  return parseJson(
-    await fetch('/api/market/cart/coupon', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ couponCode }),
-    })
-  );
+  return clientApplyMarketCoupon(couponCode);
 }
 
 export async function checkoutMarketCart(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<MarketOrderBundle & { quote: MarketCartQuote; replayed: boolean }> {
-  return parseJson(
-    await fetch('/api/market/checkout', {
-      method: 'POST',
-      headers: {
-        ...(await authHeaders(getIdToken)),
-        'Idempotency-Key': String(payload.idempotencyKey || ''),
-      },
-      body: JSON.stringify(payload),
-    })
-  );
+  return clientCheckoutMarketCart(payload);
 }
 
-export async function fetchBuyerMarketOrders(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketOrderBundle[]> {
-  const data = await parseJson<{ orders: MarketOrderBundle[] }>(
-    await fetch('/api/market/orders', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.orders || [];
+export async function fetchBuyerMarketOrders(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketOrderBundle[]> {
+  return clientFetchBuyerMarketOrders();
 }
 
 export async function cancelBuyerMarketOrder(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   orderId: string
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/orders/${encodeURIComponent(orderId)}/cancel`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({}),
-    })
-  );
+  return clientCancelBuyerMarketOrder(orderId);
 }
 
 export async function initMarketPayment(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   orderId: string,
   amountCop: number
 ): Promise<{
   payment: MarketPaymentRecord;
   checkout: { status: string; mode: string; message: string; checkoutUrl: string; requiredEnv: string[] };
 }> {
-  return parseJson(
-    await fetch('/api/market/payments/init', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ orderId, amountCop }),
-    })
-  );
+  return clientInitMarketPayment(orderId, amountCop);
 }
 
-export async function fetchProviderMarketOrders(getIdToken: MarketApiOptions['getIdToken']): Promise<{
-  suborders: MarketOrderRecord[];
-  shipments: MarketShipmentRecord[];
-  stats: { ordersCount: number; paidCount: number; merchandiseCop: number; commissionCop: number; payoutCop: number; pendingCount: number };
-}> {
-  return parseJson(await fetch('/api/market/provider/orders', { headers: await authHeaders(getIdToken, false) }));
+// =============================================================================
+// Admin Operations
+// =============================================================================
+
+export async function fetchAdminMarketProviders(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProviderRecord[]> {
+  return clientFetchAdminMarketProviders();
 }
 
-export async function updateProviderSuborder(
-  getIdToken: MarketApiOptions['getIdToken'],
-  suborderId: string,
-  payload: { status: string; carrier?: string; trackingCode?: string }
+export async function decideAdminMarketProvider(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  providerId: string,
+  status: string,
+  reviewNotes: string
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/provider/orders/${encodeURIComponent(suborderId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
+  return clientDecideAdminMarketProvider(providerId, status, reviewNotes);
 }
 
-export async function fetchAdminMarketOrders(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketOrderRecord[]> {
-  const data = await parseJson<{ orders: MarketOrderRecord[] }>(
-    await fetch('/api/market/admin/orders', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.orders || [];
+export async function fetchAdminMarketProducts(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProductRecord[]> {
+  return clientFetchAdminMarketProducts();
 }
 
-export async function fetchAdminMarketPayments(getIdToken: MarketApiOptions['getIdToken']): Promise<{
+export async function decideAdminMarketProduct(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  productId: string,
+  publicationStatus: string,
+  featured: boolean,
+  reviewNotes: string
+): Promise<void> {
+  return clientDecideAdminMarketProduct(productId, publicationStatus, featured, reviewNotes);
+}
+
+export async function moderateAdminMarketProduct(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  productId: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  return clientModerateAdminMarketProduct(productId, payload);
+}
+
+export async function fetchAdminMarketCategories(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketCategoryRecord[]> {
+  return clientFetchAdminMarketCategories();
+}
+
+export async function saveAdminMarketCategory(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  payload: Record<string, unknown>
+): Promise<void> {
+  return clientSaveAdminMarketCategory(payload);
+}
+
+export async function seedAdminMarketCategories(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketCategoryRecord[]> {
+  return clientSeedAdminMarketCategories();
+}
+
+export async function fetchAdminMarketAuditLogs(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  filters: Record<string, string | undefined> = {}
+): Promise<MarketAuditLogRecord[]> {
+  return clientFetchAdminMarketAuditLogs(filters);
+}
+
+export async function fetchAdminMarketOrders(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketOrderRecord[]> {
+  return clientFetchAdminMarketOrders();
+}
+
+export async function fetchAdminMarketOrderDetail(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  orderId: string
+): Promise<MarketOrderBundle> {
+  return clientFetchAdminMarketOrderDetail(orderId);
+}
+
+export async function fetchAdminMarketPayments(_getIdToken: MarketApiOptions['getIdToken']): Promise<{
   payments: MarketPaymentRecord[];
   settlements: Array<Record<string, unknown>>;
   gateway: { provider: string; configured: boolean; requiredEnv: string[] };
 }> {
-  return parseJson(await fetch('/api/market/admin/payments', { headers: await authHeaders(getIdToken, false) }));
+  return clientFetchAdminMarketPayments();
 }
 
-export async function postMarketAi<T>(
-  getIdToken: MarketApiOptions['getIdToken'],
-  path: string,
-  payload: Record<string, unknown>
-): Promise<T> {
-  return parseJson<T>(
-    await fetch(`/api/market/ai/${path}`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
+export async function fetchAdminMarketAnalytics(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchAdminMarketAnalytics();
 }
 
-export async function fetchMarketSubscriptions(getIdToken: MarketApiOptions['getIdToken']) {
-  return parseJson<{
-    subscriptions: Array<Record<string, unknown>>;
-    reminders: Array<Record<string, unknown>>;
-    history: Array<Record<string, unknown>>;
-    autoCharge: boolean;
-  }>(await fetch('/api/market/subscriptions', { headers: await authHeaders(getIdToken, false) }));
-}
-
-export async function createMarketSubscription(
-  getIdToken: MarketApiOptions['getIdToken'],
-  payload: Record<string, unknown>
-) {
-  return parseJson(await fetch('/api/market/subscriptions', {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify(payload),
-  }));
-}
-
-export async function patchMarketSubscription(
-  getIdToken: MarketApiOptions['getIdToken'],
-  subscriptionId: string,
-  payload: Record<string, unknown>
-) {
-  return parseJson(await fetch(`/api/market/subscriptions/${encodeURIComponent(subscriptionId)}`, {
-    method: 'PATCH',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify(payload),
-  }));
-}
-
-export async function confirmMarketReminder(getIdToken: MarketApiOptions['getIdToken'], reminderId: string) {
-  return parseJson(await fetch(`/api/market/reminders/${encodeURIComponent(reminderId)}/confirm`, {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify({}),
-  }));
-}
-
-export async function skipMarketReminder(getIdToken: MarketApiOptions['getIdToken'], reminderId: string) {
-  return parseJson(await fetch(`/api/market/reminders/${encodeURIComponent(reminderId)}/skip`, {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify({}),
-  }));
-}
-
-export async function fetchMarketRewards(getIdToken: MarketApiOptions['getIdToken']) {
-  return parseJson<{
-    account: { points: number; lifetimePoints: number; tier: string };
-    ledger: Array<Record<string, unknown>>;
-    catalog: Array<{ id: string; name: string; pointsCost: number }>;
-  }>(await fetch('/api/market/rewards', { headers: await authHeaders(getIdToken, false) }));
-}
-
-export async function redeemMarketReward(getIdToken: MarketApiOptions['getIdToken'], rewardId: string) {
-  return parseJson(await fetch('/api/market/rewards/redeem', {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify({ rewardId }),
-  }));
-}
-
-export async function fetchMarketNotifications(getIdToken: MarketApiOptions['getIdToken']) {
-  const data = await parseJson<{ notifications: Array<Record<string, unknown>> }>(
-    await fetch('/api/market/notifications', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.notifications || [];
-}
-
-export async function requestMarketReturn(
-  getIdToken: MarketApiOptions['getIdToken'],
-  payload: { orderId: string; reason: string }
-) {
-  return parseJson(await fetch('/api/market/returns', {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify(payload),
-  }));
-}
-
-export async function fetchProviderShippingConfig(getIdToken: MarketApiOptions['getIdToken']) {
-  const data = await parseJson<{ config: Record<string, unknown> }>(
-    await fetch('/api/market/provider/shipping', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.config;
-}
-
-export async function saveProviderShippingConfig(
-  getIdToken: MarketApiOptions['getIdToken'],
-  payload: Record<string, unknown>
-) {
-  return parseJson(await fetch('/api/market/provider/shipping', {
-    method: 'PATCH',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify(payload),
-  }));
-}
-
-export async function fetchProviderAnalytics(getIdToken: MarketApiOptions['getIdToken']) {
-  const data = await parseJson<{ analytics: Record<string, unknown> }>(
-    await fetch('/api/market/provider/analytics', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.analytics;
-}
-
-export async function fetchAdminMarketAnalytics(getIdToken: MarketApiOptions['getIdToken']) {
-  const data = await parseJson<{ analytics: Record<string, unknown> }>(
-    await fetch('/api/market/admin/analytics', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.analytics;
-}
-
-export async function fetchAdminTrustAlerts(getIdToken: MarketApiOptions['getIdToken']) {
-  const data = await parseJson<{ alerts: Array<Record<string, unknown>> }>(
-    await fetch('/api/market/admin/trust-alerts', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.alerts || [];
+export async function fetchAdminTrustAlerts(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchAdminTrustAlerts();
 }
 
 export async function resolveAdminTrustAlert(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   alertId: string,
   notes: string
 ) {
-  return parseJson(await fetch(`/api/market/admin/trust-alerts/${encodeURIComponent(alertId)}/resolve`, {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify({ notes }),
-  }));
+  return clientResolveAdminTrustAlert(alertId, notes);
 }
 
 export async function moderateAdminTrustTarget(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: { action: 'pausar_producto' | 'suspender_proveedor'; targetId: string; notes?: string }
 ) {
-  return parseJson(await fetch('/api/market/admin/trust/moderate', {
-    method: 'POST',
-    headers: await authHeaders(getIdToken),
-    body: JSON.stringify(payload),
-  }));
+  return clientModerateAdminTrustTarget(payload);
 }
 
-export async function fetchAdminMarketPromotions(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketPromotionRecord[]> {
-  const data = await parseJson<{ promotions: MarketPromotionRecord[] }>(
-    await fetch('/api/market/admin/promotions', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.promotions || [];
+export async function fetchAdminMarketPromotions(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketPromotionRecord[]> {
+  return clientFetchAdminMarketPromotions();
 }
 
-export async function fetchMarketSuggestions(query: string): Promise<MarketSuggestion[]> {
-  const data = await parseJson<{ suggestions: MarketSuggestion[] }>(
-    await fetch(`/api/market/suggest?q=${encodeURIComponent(query)}`)
-  );
-  return data.suggestions || [];
-}
-
-export async function moderateAdminMarketProduct(
-  getIdToken: MarketApiOptions['getIdToken'],
-  productId: string,
+export async function createAdminMarketPromotion(
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/products/${encodeURIComponent(productId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
+  return clientCreateAdminMarketPromotion(payload);
 }
 
-export async function fetchAdminMarketBrands(getIdToken: MarketApiOptions['getIdToken']): Promise<{
+export async function updateAdminMarketPromotion(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  promotionId: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  return clientUpdateAdminMarketPromotion(promotionId, payload);
+}
+
+export async function fetchAdminMarketBrands(_getIdToken: MarketApiOptions['getIdToken']): Promise<{
   brands: MarketBrandRecord[];
   derived: string[];
 }> {
-  return parseJson(await fetch('/api/market/admin/brands', { headers: await authHeaders(getIdToken, false) }));
+  return clientFetchAdminMarketBrands();
 }
 
 export async function saveAdminMarketBrand(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   payload: Record<string, unknown>
 ): Promise<void> {
-  await parseJson(
-    await fetch('/api/market/admin/brands', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
+  return clientSaveAdminMarketBrand(payload);
 }
 
-export async function fetchAdminMarketInventory(getIdToken: MarketApiOptions['getIdToken']): Promise<
+export async function fetchAdminMarketInventory(_getIdToken: MarketApiOptions['getIdToken']): Promise<
   Array<MarketInventoryRecord & { productName: string; availability: 'agotado' | 'bajo' | 'disponible' }>
 > {
-  const data = await parseJson<{
-    inventory: Array<MarketInventoryRecord & { productName: string; availability: 'agotado' | 'bajo' | 'disponible' }>;
-  }>(await fetch('/api/market/admin/inventory', { headers: await authHeaders(getIdToken, false) }));
-  return data.inventory || [];
+  return clientFetchAdminMarketInventory();
 }
 
 export async function adjustAdminMarketInventory(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   productId: string,
   stock: number
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/inventory/${encodeURIComponent(productId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ stock }),
-    })
-  );
+  return clientAdjustAdminMarketInventory(productId, stock);
 }
 
-export async function fetchAdminMarketOrderDetail(
-  getIdToken: MarketApiOptions['getIdToken'],
-  orderId: string
-): Promise<MarketOrderBundle> {
-  return parseJson(await fetch(`/api/market/admin/orders/${encodeURIComponent(orderId)}`, {
-    headers: await authHeaders(getIdToken, false),
-  }));
-}
-
-export async function fetchAdminMarketReturns(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketReturnRecord[]> {
-  const data = await parseJson<{ returns: MarketReturnRecord[] }>(
-    await fetch('/api/market/admin/returns', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.returns || [];
+export async function fetchAdminMarketReturns(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketReturnRecord[]> {
+  return clientFetchAdminMarketReturns();
 }
 
 export async function decideAdminMarketReturn(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   returnId: string,
   status: string,
   reviewNotes: string
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/returns/${encodeURIComponent(returnId)}/decision`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ status, reviewNotes }),
-    })
-  );
-}
-
-export async function requestBuyerMarketReturn(
-  getIdToken: MarketApiOptions['getIdToken'],
-  orderId: string,
-  reason: string
-): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/orders/${encodeURIComponent(orderId)}/returns`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ reason }),
-    })
-  );
-}
-
-export async function createAdminMarketPromotion(
-  getIdToken: MarketApiOptions['getIdToken'],
-  payload: Record<string, unknown>
-): Promise<void> {
-  await parseJson(
-    await fetch('/api/market/admin/promotions', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
-}
-
-export async function updateAdminMarketPromotion(
-  getIdToken: MarketApiOptions['getIdToken'],
-  promotionId: string,
-  payload: Record<string, unknown>
-): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/promotions/${encodeURIComponent(promotionId)}`, {
-      method: 'PATCH',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify(payload),
-    })
-  );
+  return clientDecideAdminMarketReturn(returnId, status, reviewNotes);
 }
 
 export async function refundAdminMarketPayment(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   paymentId: string
 ): Promise<void> {
-  await parseJson(
-    await fetch(`/api/market/admin/payments/${encodeURIComponent(paymentId)}/refund`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({}),
-    })
-  );
+  return clientRefundAdminMarketPayment(paymentId);
 }
 
-export async function fetchAdminMarketStats(getIdToken: MarketApiOptions['getIdToken']): Promise<MarketAdminStats> {
-  const data = await parseJson<{ stats: MarketAdminStats }>(
-    await fetch('/api/market/admin/stats', { headers: await authHeaders(getIdToken, false) })
-  );
-  return data.stats;
+export async function fetchAdminMarketStats(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketAdminStats> {
+  return clientFetchAdminMarketStats();
 }
+
+// =============================================================================
+// Growth: Subscriptions, Reminders, Rewards, Notifications & Returns
+// =============================================================================
+
+export async function fetchMarketSubscriptions(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchMarketSubscriptions();
+}
+
+export async function createMarketSubscription(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  payload: Record<string, unknown>
+) {
+  return clientCreateMarketSubscription(payload);
+}
+
+export async function patchMarketSubscription(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  subscriptionId: string,
+  payload: Record<string, unknown>
+) {
+  return clientPatchMarketSubscription(subscriptionId, payload);
+}
+
+export async function confirmMarketReminder(_getIdToken: MarketApiOptions['getIdToken'], reminderId: string) {
+  return clientConfirmMarketReminder(reminderId);
+}
+
+export async function skipMarketReminder(_getIdToken: MarketApiOptions['getIdToken'], reminderId: string) {
+  return clientSkipMarketReminder(reminderId);
+}
+
+export async function fetchMarketRewards(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchMarketRewards();
+}
+
+export async function redeemMarketReward(_getIdToken: MarketApiOptions['getIdToken'], rewardId: string) {
+  return clientRedeemMarketReward(rewardId);
+}
+
+export async function fetchMarketNotifications(_getIdToken: MarketApiOptions['getIdToken']) {
+  return clientFetchMarketNotifications();
+}
+
+export async function requestMarketReturn(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  payload: { orderId: string; reason: string }
+) {
+  return clientRequestMarketReturn(payload.orderId, payload.reason);
+}
+
+export async function requestBuyerMarketReturn(
+  _getIdToken: MarketApiOptions['getIdToken'],
+  orderId: string,
+  reason: string
+): Promise<void> {
+  return clientRequestMarketReturn(orderId, reason);
+}
+
+// =============================================================================
+// Invoices (Centralized Digital Receipts)
+// =============================================================================
 
 export interface InvoiceListResult {
   invoices: InvoiceDto[];
@@ -799,78 +578,71 @@ export interface InvoiceListResult {
   legalNotice: string;
 }
 
-async function invoiceList(path: string, getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
-  const query = month ? `?month=${encodeURIComponent(month)}` : '';
-  return parseJson<InvoiceListResult>(await fetch(`${path}${query}`, { headers: await authHeaders(getIdToken, false) }));
+export function fetchMyInvoices(_getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  return clientFetchMyInvoices(month);
 }
 
-export function fetchMyInvoices(getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
-  return invoiceList('/api/market/invoices', getIdToken, month);
+export function fetchProviderInvoices(_getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  return clientFetchProviderInvoices(month);
 }
 
-export function fetchProviderInvoices(getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
-  return invoiceList('/api/market/provider/invoices', getIdToken, month);
-}
-
-export function fetchClinicInvoices(getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
-  return invoiceList('/api/market/clinic/invoices', getIdToken, month);
+export function fetchClinicInvoices(_getIdToken: MarketApiOptions['getIdToken'], month?: string): Promise<InvoiceListResult> {
+  return clientFetchClinicInvoices(month);
 }
 
 export async function issueStoreInvoice(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   suborderId: string,
   buyerName = ''
 ): Promise<InvoiceDto> {
-  const data = await parseJson<{ invoice: InvoiceDto }>(
-    await fetch('/api/market/provider/invoices', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ suborderId, buyerName }),
-    })
-  );
-  return data.invoice;
+  return clientIssueStoreInvoice(suborderId, buyerName);
 }
 
 export async function issueClinicInvoice(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   appointmentId: string,
   concepts: { description: string; quantity: number; unitPriceCop: number }[]
 ): Promise<InvoiceDto> {
-  const data = await parseJson<{ invoice: InvoiceDto }>(
-    await fetch('/api/market/clinic/invoices', {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ appointmentId, concepts }),
-    })
-  );
-  return data.invoice;
+  return clientIssueClinicInvoice(appointmentId, concepts);
 }
 
 export async function annulInvoice(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   invoiceId: string,
   reason: string
 ): Promise<InvoiceDto> {
-  const data = await parseJson<{ invoice: InvoiceDto }>(
-    await fetch(`/api/market/invoices/${encodeURIComponent(invoiceId)}/annul`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({ reason }),
-    })
-  );
-  return data.invoice;
+  return clientAnnulInvoice(invoiceId, reason);
 }
 
 export async function markInvoicePaid(
-  getIdToken: MarketApiOptions['getIdToken'],
+  _getIdToken: MarketApiOptions['getIdToken'],
   invoiceId: string
 ): Promise<InvoiceDto> {
-  const data = await parseJson<{ invoice: InvoiceDto }>(
-    await fetch(`/api/market/invoices/${encodeURIComponent(invoiceId)}/mark-paid`, {
-      method: 'POST',
-      headers: await authHeaders(getIdToken),
-      body: JSON.stringify({}),
-    })
-  );
-  return data.invoice;
+  return clientMarkInvoicePaid(invoiceId);
+}
+
+// =============================================================================
+// Market AI Proxy (Optional Server Route)
+// =============================================================================
+
+export async function postMarketAi<T>(
+  getIdToken: MarketApiOptions['getIdToken'],
+  path: string,
+  payload: Record<string, unknown>
+): Promise<T> {
+  try {
+    return await parseJson<T>(
+      await fetch(`/api/market/ai/${path}`, {
+        method: 'POST',
+        headers: await authHeaders(getIdToken),
+        body: JSON.stringify(payload),
+      })
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (/no está disponible temporalmente|Failed to fetch|Error 503/i.test(message)) {
+      throw new Error('Las recomendaciones inteligentes requieren un catálogo activo en este momento.');
+    }
+    throw err;
+  }
 }

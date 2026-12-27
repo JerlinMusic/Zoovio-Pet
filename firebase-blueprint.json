@@ -4355,6 +4355,26 @@
         "createdAt"
       ]
     },
+    "MarketPublicStore": {
+      "title": "MarketPublicStore",
+      "description": "Non-PII public projection of approved Zoovio Market stores (no ownerUid, NIT, email, phone, or address).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "commercialName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "vendorType": { "type": "string", "enum": ["comercio_aliado", "clinica_veterinaria", "proveedor_nutricion", "boutique_bienestar"] },
+        "description": { "type": "string", "maxLength": 800 },
+        "city": { "type": "string", "maxLength": 80 },
+        "neighborhood": { "type": "string", "maxLength": 80 },
+        "specialty": { "type": "string", "maxLength": 160 },
+        "categories": { "type": "array", "maxItems": 12 },
+        "species": { "type": "array", "minItems": 1, "maxItems": 5 },
+        "status": { "type": "string", "enum": ["pendiente_revision", "aprobado", "rechazado", "observado", "suspendido"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "commercialName", "vendorType", "description", "city", "neighborhood", "specialty", "categories", "species", "status", "createdAtIso", "updatedAtIso"]
+    },
     "MarketCategory": {
       "title": "MarketCategory",
       "description": "Independent Zoovio Market category and optional subcategory metadata managed by admins.",
@@ -5480,6 +5500,12 @@
         "$ref": "#/entities/MarketCategory"
       },
       "description": "Catalog categories and subcategories for Zoovio Market."
+    },
+    "/market_public_stores/{storeId}": {
+      "schema": {
+        "$ref": "#/entities/MarketPublicStore"
+      },
+      "description": "Public non-PII projection of approved Zoovio Market stores."
     },
     "/market_providers/{providerId}": {
       "schema": {
