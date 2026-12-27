@@ -33,7 +33,7 @@ test('Authenticated owner: four real management cards fit desktop, tablet and mo
         ownerId:owner.uid,name,species,breed,sex,birthDate:'2023-01-01',weightKg:12,microchip:'',neutered:false,photoUrl:'',emergencyContact:'',notes:'',createdAt:Timestamp.now(),updatedAt:Timestamp.now()
       });
     }
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();

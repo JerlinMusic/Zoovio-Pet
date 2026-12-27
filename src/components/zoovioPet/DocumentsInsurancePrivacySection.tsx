@@ -1,4 +1,5 @@
 import { DocumentPreviewAction } from '../DocumentPreviewAction';
+import { InvoicesPanel } from '../invoices/InvoicesPanel';
 import { formatClinicalDate } from '../../lib/zoovioDesign';
 import { DocumentPreviewModal } from '../DocumentPreviewModal';
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -877,6 +878,7 @@ export function DocumentsInsurancePrivacySection({
           </button>
         </section>
       </section>
+      {isCloudMode ? <InvoicesPanel variant="owner" getIdToken={getIdToken} /> : null}
     </div>
   );
 }

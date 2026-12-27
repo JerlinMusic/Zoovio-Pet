@@ -1,4 +1,6 @@
 import { VetPetBotTools } from './zoovioVet/VetPetBotTools';
+import { InvoicesPanel } from './invoices/InvoicesPanel';
+import { LostPetNetworkSection } from './zoovioPet/LostPetNetworkSection';
 import { queueWorkspaceReveal } from '../lib/workspaceViewport';
 import { createPortal } from 'react-dom';
 import { OwnerFloatingChat } from './OwnerFloatingChat';
@@ -36,7 +38,10 @@ import {
 } from '../lib/vaccineSchedule';
 import { resolveClinicCatalog, type UnifiedTreatmentEvent } from '../lib/careHub';
 import {
+  secondarySiblingTabs,
+  ZOOVIO_VET_ALL_SECTIONS,
   ZOOVIO_VET_NAV_GROUPS,
+  ZOOVIO_VET_SECONDARY_PARENT,
   type ZoovioVetNavGroupId,
   type ZoovioVetSectionId,
 } from '../lib/workspaceNavigation';
@@ -498,10 +503,8 @@ export function VetWorkspaceSection({
   }, [currentSection]);
 
   const activeGroupId: ZoovioVetNavGroupId = useMemo(() => {
-    for (const g of ZOOVIO_VET_NAV_GROUPS) {
-      if (g.items.some((i) => i.id === currentSection)) return g.id;
-    }
-    return 'general';
+    const meta = ZOOVIO_VET_ALL_SECTIONS.find((i) => i.id === currentSection);
+    return meta?.groupId ?? 'hoy';
   }, [currentSection]);
 
   const activeGroup = useMemo(
@@ -1353,6 +1356,25 @@ export function VetWorkspaceSection({
     : loadingVariant === 'documents' ? 'Cargando documentos clínicos…'
     : 'Cargando módulo clínico de Zoovio Vet…';
 
+  // Servicios solo los que la clínica ofrece, cuando su catálogo está
+  // configurado y la categoría existe en los datos (laboratorio, vacunación).
+  const catalogConfigured = Boolean(activeClinic?.catalogConfigured) ||
+    clinicServices.some((service) => service.clinicId === activeClinic?.id);
+  const offeredCategories = new Set(
+    displayedServices.filter((service) => service.isActive).map((service) => service.category),
+  );
+  const isOfferedVetSection = (id: ZoovioVetSectionId) => {
+    if (!catalogConfigured || id === currentSection) return true;
+    if (id === 'laboratorio') return offeredCategories.has('laboratorio');
+    if (id === 'vacunacion') return offeredCategories.has('vacunacion') || offeredCategories.has('desparasitacion');
+    return true;
+  };
+  const secondaryTabs = secondarySiblingTabs(
+    currentSection,
+    ZOOVIO_VET_SECONDARY_PARENT,
+    ZOOVIO_VET_ALL_SECTIONS,
+  ).filter((item) => isOfferedVetSection(item.id));
+
   const renderActiveSection = () => {
     switch (currentSection) {
       case 'dashboard':
@@ -1411,6 +1433,21 @@ export function VetWorkspaceSection({
           </div>
         );
       }
+      case 'facturas':
+        return (
+          <InvoicesPanel variant="clinic" getIdToken={getIdToken} appointments={appointments} />
+        );
+      case 'red_extraviadas':
+        return (
+          <LostPetNetworkSection
+            role="vet"
+            userUid={userUid}
+            userName={userName}
+            clinicName={activeClinic?.name || ''}
+            canMarkInClinic={vetApprovalStatus === 'aprobado'}
+            demo={demo}
+          />
+        );
       case 'equipo_sedes':
       case 'reportes_auditoria':
         return (
@@ -1486,10 +1523,10 @@ export function VetWorkspaceSection({
             ) : null}
             <button type="button" className="pp-btn"
               aria-current={currentSection === 'mensajes' ? 'page' : undefined}
-              aria-label={unreadChatCount > 0 ? `Mensajes de tutores (${unreadChatCount} sin leer)` : 'Mensajes de tutores'}
+              aria-label={unreadChatCount > 0 ? `Mensajes (${unreadChatCount} sin leer)` : 'Mensajes'}
               onClick={() => navigateSection('mensajes')}>
               <MessageSquare size={16} aria-hidden="true" />
-              Mensajes de tutores
+              Mensajes
               {unreadChatCount > 0 ? <span className="chat-unread-count-badge tabular-nums" aria-hidden="true">{unreadChatCount}</span> : null}
             </button>
             <span className="zv-vet-role-pill" title="Rol institucional asignado por membresía">
@@ -1499,7 +1536,7 @@ export function VetWorkspaceSection({
           </div>
         </div>
 
-        {/* 5 Semantic Navigation Groups */}
+        {/* Menú principal: 4 grupos (Hoy, Atención, Servicios, Clínica) */}
         <nav className="zv-vet-group-tabs" aria-label="Grupos clínicos de Zoovio Vet">
           {ZOOVIO_VET_NAV_GROUPS.map((group) => {
             const isGroupActive = activeGroupId === group.id;
@@ -1518,7 +1555,7 @@ export function VetWorkspaceSection({
         </nav>
 
         <nav className="zv-vet-subtabs" aria-label={`Secciones de ${activeGroup.label}`}>
-          {activeGroup.items.map((item) => {
+          {activeGroup.items.filter((item) => isOfferedVetSection(item.id)).map((item) => {
             const isSubActive = currentSection === item.id;
             return (
               <button
@@ -1534,6 +1571,22 @@ export function VetWorkspaceSection({
             );
           })}
         </nav>
+
+        {secondaryTabs.length > 0 ? (
+          <nav className="zv-vet-subtabs zv-vet-secondary-tabs" aria-label="Secciones relacionadas">
+            {secondaryTabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={currentSection === item.id ? 'page' : undefined}
+                className={`zv-vet-subtab ${currentSection === item.id ? 'is-active' : ''}`}
+                onClick={() => navigateSection(item.id)}
+              >
+                {item.shortLabel}
+              </button>
+            ))}
+          </nav>
+        ) : null}
 
         {vetMessage ? (
           <p className={vetFeedback.confirmed ? "zv-save-notice zv-save-confirmed" : "zv-vet-feedback-banner"} role="status" aria-live="polite">

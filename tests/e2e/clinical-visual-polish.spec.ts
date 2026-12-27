@@ -9,7 +9,7 @@ test('clinic shows an unambiguous active patient and shared appointment status',
   const patient = page.getByRole('group', { name: 'Paciente activo', exact: true });
   await expect(patient).toBeVisible();
   await expect(patient.getByText('Paciente activo', { exact: true })).toBeVisible();
-  const clinicalHome = page.getByRole('region', { name: /Tu jornada clínica/ });
+  const clinicalHome = page.getByRole('region', { name: /Hoy en la clínica/ });
   await expect(clinicalHome.getByRole('button', { name: 'Nueva consulta' })).toBeVisible();
   const summary = page.getByRole('region', { name: 'Agenda de atención' });
   await expect(summary.getByText('Confirmada', { exact: true })).toBeVisible();

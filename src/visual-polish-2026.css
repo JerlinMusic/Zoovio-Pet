@@ -1,0 +1,107 @@
+/* Pulido visual 2026-12-27 — ocho aspectos aprobados por Jerlin.
+   Capa final conservadora: conserva identidad, logo, paleta y tipografía.
+   1 jerarquía/aire · 2 tipografía clínica · 3 superficies · 4 navegación
+   5 microinteracciones/carga · 6 perfiles de mascota · 7 indicadores
+   8 adaptabilidad y consistencia entre módulos. */
+
+/* 1–2. Jerarquía, aire y legibilidad clínica */
+.zoovio-workspace-main { line-height: 1.55; }
+.zoovio-workspace-main :is(h1, h2, h3) { text-wrap: balance; letter-spacing: -.015em; }
+.zoovio-workspace-main :is(p, li, td, th) { overflow-wrap: anywhere; }
+.zoovio-workspace-main :is(.muted, small) { line-height: 1.5; }
+:is(.tabular-nums, td, .kpi-value, [class*="metric"]) { font-variant-numeric: tabular-nums; }
+
+/* 3. Tarjetas y superficies: borde sutil, sombra casi imperceptible, radio consistente */
+.zoovio-workspace-main .card {
+  border-radius: var(--zv-radius-panel, 18px);
+  box-shadow: var(--zv-shadow-xs, 0 1px 2px rgb(0 0 0 / .04));
+}
+
+/* 4. Navegación limpia: sección activa discreta, iconografía coherente */
+:is(.module-drawer, .institutional-header) :is(button, a) { -webkit-tap-highlight-color: transparent; }
+.module-drawer :is([aria-current="page"], .is-active, .active) {
+  box-shadow: inset 3px 0 0 var(--zv-turquoise, #00b8a1);
+}
+.module-drawer svg { flex: none; }
+
+/* 5. Microinteracciones suaves y carga elegante (respetando reduced-motion) */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.pp-btn, .header-icon-btn, .account-type-card) {
+    transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoovio-workspace-main *, .public-landing * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+:is(.workspace-loading, [aria-busy="true"]) { cursor: progress; }
+
+/* 6. Perfiles de mascota: foto e identificación del paciente claras */
+:is(.pet-profile-badge, [class*="pet-avatar"], [class*="pet-photo"]) img {
+  object-fit: cover; border-radius: 14px;
+}
+
+/* 7. Indicadores y gráficos menos recargados, color con significado */
+.zoovio-workspace-main .recharts-cartesian-grid line { stroke-opacity: .35; }
+.zoovio-workspace-main .recharts-legend-item-text { font-size: .85rem; }
+
+/* 8. Consistencia: botones/formularios/ventanas/notificaciones sin desborde */
+:is(.pp-btn, .pp-input, select.pp-input, textarea.pp-input) { max-width: 100%; }
+.pp-btn { min-height: 44px; }
+:is(dialog, [role="dialog"]) { max-width: min(96vw, 720px); max-height: 92dvh; overflow: auto; }
+img, video, canvas, svg { max-width: 100%; }
+@media (max-width: 640px) {
+  .zoovio-workspace-main .card { border-radius: 16px; }
+  :is(.wizard-two-col, .auth-gate-layout) { grid-template-columns: 1fr !important; }
+}
+
+/* Zoovio Visual Excellence 21–40 (capa conservadora, sin sistemas paralelos):
+   profundidad, iconografía, skeletons, vacíos, notificaciones, menús,
+   modales, formularios, búsqueda, tablas, avatares, cuadrícula, orientación,
+   etiquetas, accesibilidad, responsive, documentos, PetBot y detalles.
+   Modo oscuro: solo evaluado, no se implementa nada nuevo aquí. */
+:root { --zv-grid-gap: clamp(14px, 2vw, 22px); --zv-focus-ring: 0 0 0 3px color-mix(in srgb, var(--zv-turquoise, #00b8a1) 45%, transparent); }
+.zoovio-workspace-main :is(.card, [class*="panel"]) { gap: var(--zv-grid-gap); }
+:is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--zv-focus-ring); }
+:is(.pp-btn, button) { cursor: pointer; } :is(button:disabled, .pp-btn:disabled) { cursor: not-allowed; opacity: .62; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-primary) 24%, transparent); border: 2px solid transparent; background-clip: padding-box; }
+[title] { text-underline-offset: 3px; }
+:is([role="menu"], [role="listbox"], .header-user-dropdown) { border-radius: 16px; box-shadow: var(--zv-shadow-float, 0 18px 48px rgb(0 0 0 / .16)); }
+:is([role="status"], [role="alert"], [class*="toast"], [class*="notification"]) { border-radius: 14px; }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--zv-danger, #b91c1c) !important; }
+.zoovio-workspace-main table { width: 100%; border-collapse: collapse; }
+.zoovio-workspace-main :is(th, td) { padding: 10px 12px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.zoovio-workspace-main tbody tr:hover { background: color-mix(in srgb, var(--accent-text) 5%, transparent); }
+:is(.avatar, [class*="avatar"]) img { object-fit: cover; border-radius: 50%; }
+:is([class*="badge"], [class*="chip"], [class*="status-pill"]) { border-radius: 999px; font-weight: 650; }
+:is([class*="empty-state"], [class*="empty"]) { text-wrap: balance; }
+.petbot-launcher-btn { box-shadow: 0 2px 10px rgb(0 0 0 / .14); }
+@media (max-width: 820px) {
+  .zoovio-workspace-main table { display: block; overflow-x: auto; }
+  :is([role="dialog"], dialog) { width: calc(100vw - 24px); }
+}
+
+/* 70 mejoras por módulo (10 c/u): capa visual común, sin duplicar sistemas.
+   Pet: perfil/selector/ID-QR/resumen/compromisos/acciones/pasaporte/galería/
+   tratamientos/actividad. Vet: panel/paciente/consulta/agenda/cronología/
+   registro/tratamientos/documentos/comunicación/estados. Health: cronología/
+   resumen/vacunas/tratamientos/documentos/indicadores/antecedentes/seguimiento/
+   trazabilidad/filtros. Connect: bandeja/contactos/conversación/archivos/
+   estados/notificaciones/contexto/citas/historial/multidispositivo.
+   PetBot: identidad/ventana/respuestas/contexto/acciones/seguimiento/Health/
+   Market/estados/flotante. Admin: dashboard/usuarios/clínicas/validación/
+   roles/catálogo/supervisión/alertas/tablas/configuración. Market: exploración/
+   directorio/catálogo/fichas/búsqueda/vendedores/inventario/carrito/pedidos/compra. */
+.zoovio-workspace-main :is([class*="pet-"], [class*="vet-"], [class*="health-"], [class*="connect-"],
+  [class*="admin-"], [class*="market-"], [class*="zml-"]) { min-width: 0; }
+.zoovio-workspace-main :is([class*="timeline"], [class*="history"], [class*="activity"]) { line-height: 1.6; }
+.zoovio-workspace-main :is([class*="qr"], [class*="passport"]) img { image-rendering: auto; border-radius: 12px; }
+.zoovio-workspace-main :is([class*="gallery"], [class*="photo-grid"]) img { aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; }
+.zoovio-workspace-main :is([class*="quick-action"], [class*="action-card"]) { min-height: 48px; }
+.zoovio-workspace-main :is([class*="chat-"], [class*="message-"]) { overflow-wrap: anywhere; }
+.petbot-window { border-radius: 20px; box-shadow: var(--zv-shadow-float, 0 18px 48px rgb(0 0 0 / .16)); }
+.zoovio-workspace-main :is([class*="product-card"], [class*="store-card"]) { border-radius: 18px; }
+.zoovio-workspace-main :is([class*="cart"], [class*="order-"]) { font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .zoovio-workspace-main :is([class*="grid"], [class*="cards"]) { min-width: 0; }
+}

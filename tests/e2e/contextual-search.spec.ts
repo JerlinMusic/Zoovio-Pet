@@ -16,7 +16,7 @@ test('the tutor can find and open the catalog and other sections using everyday 
   await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
   await open();
   await input.fill('croquetas');
-  await expect(dialog.getByRole('button', { name: /^(Alimentación y dieta|Alimentación y peso)/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Alimentación y peso/ })).toBeVisible();
   await input.fill('odontograma');
   await expect(dialog.getByText('No encontramos coincidencias.')).toBeVisible();
 });

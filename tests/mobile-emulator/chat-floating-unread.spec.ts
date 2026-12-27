@@ -46,7 +46,7 @@ test('el chat flotante conserva el borrador y avisa de mensajes nuevos cuando es
     seed.set(msgs[0], message('owner', 'Mensaje previo del tutor', origin));
     await seed.commit();
 
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();

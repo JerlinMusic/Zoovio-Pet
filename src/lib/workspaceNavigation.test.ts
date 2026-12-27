@@ -88,3 +88,79 @@ test('SELECT_EXPEDIENTE_VIEW bails out on duplicate selection and preserves acti
   });
   assert.equal(sameTimeline, state);
 });
+
+// Simplificación estructural aprobada por Jerlin (2026-12-26): menús
+// principales cortos sin eliminar destinos; lo secundario cuelga de su
+// sección hermana y sigue en la búsqueda.
+import {
+  secondarySiblingTabs,
+  ZOOVIO_PET_ALL_SECTIONS,
+  ZOOVIO_PET_NAV_GROUPS,
+  ZOOVIO_PET_SECONDARY_PARENT,
+  ZOOVIO_STORE_MARKET_SECTION,
+  ZOOVIO_STORE_NAV_GROUPS,
+  ZOOVIO_VET_ALL_SECTIONS,
+  ZOOVIO_VET_NAV_GROUPS,
+  ZOOVIO_VET_SECONDARY_PARENT,
+} from './workspaceNavigation';
+
+test('menús principales: clínica 4/14, propietario 4/9, tienda 4/9', () => {
+  const count = (groups: readonly { items: readonly unknown[] }[]) =>
+    groups.reduce((sum, group) => sum + group.items.length, 0);
+  assert.equal(ZOOVIO_VET_NAV_GROUPS.length, 4);
+  assert.equal(count(ZOOVIO_VET_NAV_GROUPS), 14);
+  assert.equal(ZOOVIO_PET_NAV_GROUPS.length, 4);
+  assert.equal(count(ZOOVIO_PET_NAV_GROUPS), 9);
+  assert.equal(ZOOVIO_STORE_NAV_GROUPS.length, 4);
+  assert.equal(count(ZOOVIO_STORE_NAV_GROUPS), 9);
+});
+
+test('ningún destino se elimina: todas las secciones siguen registradas', () => {
+  assert.equal(ZOOVIO_PET_ALL_SECTIONS.length, 12);
+  assert.equal(ZOOVIO_VET_ALL_SECTIONS.length, 20);
+  const petIds = new Set(ZOOVIO_PET_ALL_SECTIONS.map((s) => s.id));
+  for (const id of ['peso_bienestar', 'calendario', 'pasaporte'] as const) {
+    assert.ok(petIds.has(id), id);
+  }
+  const vetIds = new Set(ZOOVIO_VET_ALL_SECTIONS.map((s) => s.id));
+  for (const id of ['triaje', 'diagnosticos', 'vacunacion', 'imagenologia', 'odontograma', 'consentimientos'] as const) {
+    assert.ok(vetIds.has(id), id);
+  }
+  assert.ok(!ZOOVIO_STORE_NAV_GROUPS.some((g) => g.items.some((i) => i.id === 'market')));
+  assert.equal(ZOOVIO_STORE_MARKET_SECTION.id, 'market');
+});
+
+test('cada sección secundaria cuelga de una principal visible', () => {
+  const petPrimary = new Set(ZOOVIO_PET_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id)));
+  for (const parent of Object.values(ZOOVIO_PET_SECONDARY_PARENT)) {
+    assert.ok(parent && petPrimary.has(parent), String(parent));
+  }
+  const vetPrimary = new Set(ZOOVIO_VET_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id)));
+  for (const parent of Object.values(ZOOVIO_VET_SECONDARY_PARENT)) {
+    assert.ok(parent && vetPrimary.has(parent), String(parent));
+  }
+  assert.ok(!vetPrimary.has('triaje'));
+  assert.equal(ZOOVIO_VET_SECONDARY_PARENT.triaje, 'dashboard');
+});
+
+test('secondarySiblingTabs pone principal y secundarias en una fila', () => {
+  const tabs = secondarySiblingTabs('peso_bienestar', ZOOVIO_PET_SECONDARY_PARENT, ZOOVIO_PET_ALL_SECTIONS);
+  assert.deepEqual(tabs.map((t) => t.id), ['nutricion', 'peso_bienestar']);
+  const fromParent = secondarySiblingTabs('consultas', ZOOVIO_VET_SECONDARY_PARENT, ZOOVIO_VET_ALL_SECTIONS);
+  assert.deepEqual(fromParent.map((t) => t.id), ['consultas', 'diagnosticos', 'vacunacion']);
+  assert.deepEqual(
+    secondarySiblingTabs('mascotas', ZOOVIO_PET_SECONDARY_PARENT, ZOOVIO_PET_ALL_SECTIONS),
+    [],
+  );
+});
+
+test('etiquetas del menú sin jerga ni siglas internas', () => {
+  const labels = [
+    ...ZOOVIO_PET_NAV_GROUPS.flatMap((g) => [g.label, ...g.items.map((i) => i.label)]),
+    ...ZOOVIO_VET_NAV_GROUPS.flatMap((g) => [g.label, ...g.items.map((i) => i.label)]),
+    ...ZOOVIO_STORE_NAV_GROUPS.flatMap((g) => [g.label, ...g.items.map((i) => i.label)]),
+  ].join(' ');
+  for (const jargon of ['Dashboard', 'HCE', 'Kardex', 'KPI', 'RBAC', 'Bóveda', 'Coordinación', 'General']) {
+    assert.ok(!labels.includes(jargon), jargon);
+  }
+});

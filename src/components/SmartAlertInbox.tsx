@@ -4,7 +4,7 @@ import type { ContextAlert } from '../lib/contextAlerts';
 import { isContextUnread, prioritizeAlerts, type ReadReceipts, type SmartFilter } from '../lib/smartExperience';
 
 const filters: {id:SmartFilter;label:string}[] = [
- {id:'all',label:'Todas'}, {id:'unread',label:'Sin leer'}, {id:'mensaje',label:'Mensajes'}, {id:'cita',label:'Citas'}, {id:'alerta',label:'Salud y alertas'}
+ {id:'all',label:'Todas'}, {id:'unread',label:'Sin leer'}, {id:'mensaje',label:'Mensajes'}, {id:'cita',label:'Citas'}, {id:'alerta',label:'Salud y alertas'}, {id:'pedido',label:'Pedidos'}
 ];
 export const SmartAlertInbox = memo(function SmartAlertInbox({alerts,receipts,onMark,onOpen,profile,enabled,onEnabledChange}:{
  alerts:ContextAlert[];receipts:ReadReceipts;onMark:(alerts:ContextAlert[])=>void;onOpen?:(alert:ContextAlert)=>void;
@@ -16,7 +16,7 @@ export const SmartAlertInbox = memo(function SmartAlertInbox({alerts,receipts,on
  const markable=unread.filter(a=>a.category!=='mensaje');
  const unreadLabel=unread.length===0?'Sin avisos pendientes de leer':`${unread.length} ${unread.length===1?'aviso sin leer':'avisos sin leer'}`;
  return <section className="zse-inbox" aria-label="Notificaciones del perfil">
-  <div className="bar zse-inbox-header"><div><h3>Notificaciones de {profile==='vet'?'la clínica':'tus mascotas'}</h3><p className="muted">{profile==='vet'?'Mensajes, citas y novedades de atención clínica.':'Mensajes, citas y recordatorios de salud.'}</p></div>
+  <div className="bar zse-inbox-header"><div><h3>Notificaciones de {profile==='vet'?'la clínica':'tus mascotas'}</h3><p className="muted">{profile==='vet'?'Mensajes, citas y novedades de atención clínica.':'Mensajes, citas, pedidos y recordatorios de salud.'}</p></div>
    <label className="zse-toggle"><input type="checkbox" checked={enabled} onChange={e=>onEnabledChange?.(e.target.checked)}/> Notificaciones activas</label></div>
   {!enabled&&<p className="zse-notice" role="status">Avisos pausados. Puedes consultar la actividad cuando quieras.</p>}
   <p className="zse-inbox-count" role="status">{unreadLabel}</p>
@@ -27,7 +27,7 @@ export const SmartAlertInbox = memo(function SmartAlertInbox({alerts,receipts,on
     <span className="zse-feed-icon"><Icon size={18} aria-hidden="true"/></span>
     <div className="zse-feed-copy">
      <div className="zse-feed-meta">
-      <small>{a.category==='mensaje'?'Mensaje recibido':a.category==='cita'?'Cita próxima':profile==='vet'?'Aviso clínico':'Alerta de salud'}</small>
+      <small>{a.category==='mensaje'?'Mensaje recibido':a.category==='cita'?'Cita próxima':a.category==='pedido'?'Pedido':profile==='vet'?'Aviso clínico':'Alerta de salud'}</small>
       {a.priority==='alta'&&<span className="zse-status zse-status-priority">Prioritaria</span>}
       {fresh&&<span className="zse-status zse-status-new">Sin leer</span>}
      </div>

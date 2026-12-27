@@ -26,7 +26,7 @@ test('both chat panels animate in and out without interrupting drafts or focus',
       birthDate: '2023-01-01', weightKg: 10, microchip: '', neutered: false, photoUrl: '',
       emergencyContact: '', notes: '', createdAt: now, updatedAt: now });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();

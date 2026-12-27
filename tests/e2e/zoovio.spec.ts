@@ -34,7 +34,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     page,
   }) => {
     const { pageErrors, sameOriginServerErrors } = await attachErrorCollectors(page);
-    await page.goto('/');
+    await page.goto('/acceso');
 
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
     await expect(page.locator('#main-content')).toBeVisible();
@@ -61,7 +61,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
   test('2. Selector de perfil Propietario <-> Establecimiento Veterinario actualiza contexto y placeholders', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/acceso');
     const vetBtn = page.locator('#loginRoleVet');
     const ownerBtn = page.locator('#loginRoleOwner');
     const emailInput = page.locator('#gateEmailInput');
@@ -79,7 +79,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
   test('3. Toggle de tema claro/oscuro y validación accesible en formulario de ingreso', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/acceso');
     const themeToggle = page.locator('#authThemeToggle');
     const initialPressed = await themeToggle.getAttribute('aria-pressed');
     await themeToggle.click();
@@ -99,7 +99,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
   test('4. Modal de registro de Propietario valida seguridad de contraseña en vivo y bloquea envío incompleto', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateCreateAccountBtn').click();
 
     await expect(page.locator('#authRegModalTitle')).toBeVisible();
@@ -109,6 +109,8 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
     await expect(page.locator('#regOwnerEmail')).toHaveAttribute('aria-invalid', 'true');
 
     await page.locator('#regOwnerEmail').fill('carolina.mendez@zoovio.test');
+    await expect(page.locator('#regOwnerPwd')).toBeHidden();
+    await page.locator('#regOwnerContinueBtn').click();
     await page.locator('#regOwnerPwd').focus();
     await page.locator('#regOwnerPwd').fill('abc');
     await expect(page.locator('#regOwnerPwdRules')).toBeVisible();
@@ -125,22 +127,22 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
   test('5. Modal de onboarding Veterinario en 3 etapas valida campos corporativos antes de avanzar', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#loginRoleVet').click();
     await page.locator('#gateCreateAccountBtn').click();
 
     await expect(page.locator('#vetCommName')).toBeVisible();
+    await expect(page.locator('#vetNit')).toBeHidden();
+    await expect(page.locator('#vetAddress')).toBeHidden();
     const continueBtn = page.getByRole('button', { name: /Continuar a Etapa/i });
     const guardNote = page.locator('#vetStage1GuardNote');
     await expect(continueBtn).toBeDisabled();
     await expect(guardNote).toHaveClass(/is-blocked/);
 
     await page.locator('#vetCommName').fill('Clínica Veterinaria Andes');
-    await page.locator('#vetNit').fill('901234567-1');
     await page.locator('#vetEmail').fill('contacto@andesvet.test');
-    await page.locator('#vetPhone').fill('+573001112233');
-    await page.locator('#vetAddress').fill('Calle 90 # 14-20');
     await page.locator('#vetCity').fill('Bogotá');
+    await page.locator('#vetPhone').fill('+573001112233');
     await page.locator('#vetPwd').fill('VetAndes!2026');
     await page.locator('#vetPwdConfirm').fill('Diferente!2026');
     await page.locator('#vetPwdConfirm').blur();
@@ -157,7 +159,7 @@ test.describe('Zoovio PET E2E — Estabilización y Flujos Críticos', () => {
   test('6. Modal de recuperación de contraseña valida correo y permite cerrar con botón/Escape', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#gateEmailInput').fill('tutor.recuperar@zoovio.test');
     await page.locator('#gateForgotPwdBtn').click();
 

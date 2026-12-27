@@ -8,9 +8,12 @@ import {
   LogOut,
   Menu,
   Moon,
+  PawPrint,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Stethoscope,
+  Store,
   Sun,
   UserCheck,
 } from 'lucide-react';
@@ -50,6 +53,9 @@ interface InstitutionalHeaderProps {
   userSecondaryLabel: string;
   userRoleLabel: string;
   isAdminUser: boolean;
+  activePetName?: string;
+  activePetSpeciesLabel?: string;
+  onOpenActivePet?: () => void;
   onSignOut: () => void;
   signOutLabel?: string;
   onOpenHelpCenter?: () => void;
@@ -81,6 +87,9 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
   userSecondaryLabel,
   userRoleLabel,
   isAdminUser,
+  activePetName,
+  activePetSpeciesLabel,
+  onOpenActivePet,
   onSignOut,
   signOutLabel = 'Cerrar sesión',
   onOpenHelpCenter,
@@ -180,6 +189,61 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
 
   const alertBadgeCount = unreadAlertsCount > 0 ? unreadAlertsCount : activeConditionAlertsCount;
 
+  // Persistent context indicator: current role in plain language plus the
+  // active pet when there is one. Vet/store portals without a pet show only
+  // the role; the owner portal states explicitly that no pet is active.
+  const trimmedActivePetName = activePetName?.trim() || undefined;
+  const trimmedActivePetSpecies = activePetSpeciesLabel?.trim() || undefined;
+  const contextRoleLabel = isAdminUser
+    ? 'Administrador'
+    : portalMode === 'vet'
+      ? 'Clínica veterinaria'
+      : portalMode === 'store'
+        ? 'Tienda · Market'
+        : 'Propietario';
+  const contextPetLabel = trimmedActivePetName
+    ? trimmedActivePetSpecies
+      ? `${trimmedActivePetName} · ${trimmedActivePetSpecies}`
+      : trimmedActivePetName
+    : portalMode === 'owner'
+      ? 'Sin mascota activa'
+      : undefined;
+  const contextIndicatorTitle = contextPetLabel
+    ? `${contextRoleLabel} · ${contextPetLabel}`
+    : contextRoleLabel;
+  const ContextIcon = trimmedActivePetName || portalMode === 'owner'
+    ? PawPrint
+    : isAdminUser
+      ? ShieldCheck
+      : portalMode === 'vet'
+        ? Stethoscope
+        : Store;
+  const contextIndicatorContent = (
+    <>
+      <ContextIcon size={14} strokeWidth={2} aria-hidden="true" />
+      <span className="header-active-context-role" aria-hidden="true">
+        {contextRoleLabel}
+      </span>
+      {contextPetLabel ? (
+        <>
+          <span className="header-active-context-sep" aria-hidden="true">·</span>
+          <span
+            className={`header-active-context-pet${trimmedActivePetName ? '' : ' is-empty'}`}
+            aria-hidden="true"
+          >
+            {trimmedActivePetName || contextPetLabel}
+          </span>
+          {trimmedActivePetName && trimmedActivePetSpecies ? (
+            <span className="header-active-context-species" aria-hidden="true">
+              · {trimmedActivePetSpecies}
+            </span>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+  const contextIndicatorClassName = `header-active-context${trimmedActivePetName ? ' has-pet' : ''}`;
+
   return (
     <header className="zoovio-header institutional-header">
       <div className="institutional-header-inner">
@@ -211,6 +275,29 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
           </div>
         </div>
 
+        {/* Persistent role + active-pet context, next to the brand */}
+        {onOpenActivePet && trimmedActivePetName ? (
+          <button
+            type="button"
+            id="activeContextIndicator"
+            className={contextIndicatorClassName}
+            title={contextIndicatorTitle}
+            aria-label={`Abrir mascota activa: ${contextPetLabel}. Rol actual: ${contextRoleLabel}`}
+            onClick={onOpenActivePet}
+          >
+            {contextIndicatorContent}
+          </button>
+        ) : (
+          <span
+            id="activeContextIndicator"
+            className={contextIndicatorClassName}
+            role="status"
+            title={contextIndicatorTitle}
+            aria-label={`Rol actual: ${contextIndicatorTitle}`}
+          >
+            {contextIndicatorContent}
+          </span>
+        )}
 
         {/* Right: Contextual Search, Offline Status, Notification Center, User Menu */}
         <div className="header-actions institutional-header-right">

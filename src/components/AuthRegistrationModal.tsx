@@ -90,6 +90,9 @@ export function AuthRegistrationModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
 
+  // Owner/store progressive registration: step 1 basic data, step 2 security + pilot code
+  const [ownerStep, setOwnerStep] = useState<1 | 2>(1);
+
   // Owner Registration fields
   const [ownerFullName, setOwnerFullName] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
@@ -159,6 +162,7 @@ export function AuthRegistrationModal({
       setSmsModeOpen(false);
       setSmsConfirmation(null);
       setSmsCode('');
+      setOwnerStep(1);
       setTouchedFields({});
       setFocusedPwdField('');
       setShowOwnerPwd(false);
@@ -208,11 +212,11 @@ export function AuthRegistrationModal({
   const vetEmailValidation = validateEmailFormat(vetEmailValue);
   const vetPwdSecurity = evaluatePasswordSecurity(vetPassword);
   const vetPwdMatch = vetPasswordConfirm.length > 0 && vetPassword === vetPasswordConfirm;
+  // Stage 1 asks only for identity/access data; NIT and physical address
+  // are collected in stage 2, before the final submission.
   const vetStage1CanSubmit =
     vetCommercialName.trim().length >= 2 &&
-    vetNit.trim().length >= 5 &&
     vetEmailValidation.valid &&
-    vetAddress.trim().length >= 3 &&
     vetCity.trim().length >= 2 &&
     vetBusinessPhone.trim().length >= 5 &&
     (Boolean(currentUser) || (vetPwdSecurity.valid && vetPwdMatch));
@@ -223,6 +227,12 @@ export function AuthRegistrationModal({
 
   const vetContactEmailValidation = validateEmailFormat(vetContactEmail);
   const ownerNameValid = ownerFullName.trim().length >= 2;
+  const ownerStep1CanContinue = ownerNameValid && ownerEmailValidation.valid;
+  const ownerStep1BlockReason = !ownerNameValid
+    ? 'Ingresa tu nombre completo (mín. 2 caracteres).'
+    : !ownerEmailValidation.valid
+    ? ownerEmailValidation.error || 'Valida el formato del correo electrónico.'
+    : '';
   const showOwnerEmailFeedback =
     ownerEmail.trim().length > 0 || Boolean(touchedFields.ownerEmail);
   const showOwnerPwdConfirmFeedback =
@@ -235,6 +245,8 @@ export function AuthRegistrationModal({
     vetPasswordConfirm.length > 0 || Boolean(touchedFields.vetPwdConfirm);
 
   const vetStage2CanSubmit =
+    vetNit.trim().length >= 5 &&
+    vetAddress.trim().length >= 3 &&
     vetContactName.trim().length >= 2 &&
     vetContactEmailValidation.valid &&
     vetContactPhone.trim().length >= 5 &&
@@ -259,14 +271,12 @@ export function AuthRegistrationModal({
     : '';
 
   const vetStage1BlockReason =
-    vetCommercialName.trim().length < 2 || vetNit.trim().length < 5
-      ? 'Completa el nombre comercial y el NIT del establecimiento.'
+    vetCommercialName.trim().length < 2
+      ? 'Completa el nombre comercial del establecimiento.'
       : !vetEmailValidation.valid
       ? vetEmailValidation.error || 'Ingresa un correo empresarial con formato válido.'
-      : vetAddress.trim().length < 3 ||
-        vetCity.trim().length < 2 ||
-        vetBusinessPhone.trim().length < 5
-      ? 'Completa dirección, ciudad y teléfono comercial.'
+      : vetCity.trim().length < 2 || vetBusinessPhone.trim().length < 5
+      ? 'Completa ciudad y teléfono comercial.'
       : !currentUser && !vetPwdSecurity.valid
       ? vetPwdSecurity.firstError || 'La contraseña empresarial debe cumplir los 5 requisitos.'
       : !currentUser && !vetPwdMatch
@@ -357,6 +367,23 @@ export function AuthRegistrationModal({
         tx.update(privateRef, privatePayload);
       }
     });
+  };
+
+  const handleOwnerStep1Continue = (e: React.FormEvent) => {
+    e.preventDefault();
+    markTouched('ownerName');
+    markTouched('ownerEmail');
+    if (ownerFullName.trim().length < 2) {
+      setErrorMsg('Ingresa tu nombre completo.');
+      return;
+    }
+    const emailCheck = validateEmailFormat(ownerEmail.trim());
+    if (!emailCheck.valid) {
+      setErrorMsg(emailCheck.error || 'Ingresa un correo electrónico válido.');
+      return;
+    }
+    setErrorMsg('');
+    setOwnerStep(2);
   };
 
   const handleOwnerEmailRegister = async (e: React.FormEvent) => {
@@ -740,18 +767,14 @@ export function AuthRegistrationModal({
       setErrorMsg('Ingresa el nombre comercial o razón social del establecimiento.');
       return;
     }
-    if (vetNit.trim().length < 5) {
-      setErrorMsg('Ingresa un NIT válido del establecimiento.');
-      return;
-    }
     const emailToUse = (vetCorporateEmail || currentUser?.email || '').trim();
     const vetEmailCheck = validateEmailFormat(emailToUse);
     if (!vetEmailCheck.valid) {
       setErrorMsg(vetEmailCheck.error || 'Ingresa el correo electrónico empresarial válido.');
       return;
     }
-    if (vetAddress.trim().length < 3 || vetCity.trim().length < 2 || vetBusinessPhone.trim().length < 5) {
-      setErrorMsg('Completa dirección, ciudad y teléfono del establecimiento.');
+    if (vetCity.trim().length < 2 || vetBusinessPhone.trim().length < 5) {
+      setErrorMsg('Completa ciudad y teléfono del establecimiento.');
       return;
     }
 
@@ -811,6 +834,15 @@ export function AuthRegistrationModal({
     setErrorMsg('');
     setInfoMsg('');
 
+    if (vetNit.trim().length < 5) {
+      setErrorMsg('Ingresa un NIT válido del establecimiento.');
+      return;
+    }
+    if (vetAddress.trim().length < 3) {
+      setErrorMsg('Ingresa la dirección física del establecimiento.');
+      return;
+    }
+
     if (
       vetContactName.trim().length < 2 ||
       !vetContactEmailValidation.valid ||
@@ -847,6 +879,12 @@ export function AuthRegistrationModal({
     setErrorMsg('');
     setInfoMsg('');
 
+    if (vetNit.trim().length < 5 || vetAddress.trim().length < 3) {
+      setErrorMsg(
+        'Completa el NIT y la dirección física del establecimiento en la Etapa 2 antes de enviar.'
+      );
+      return;
+    }
     if (!vetAcceptPolicy) {
       setErrorMsg('Debes aceptar la política de tratamiento de datos personales antes de enviar.');
       return;
@@ -1185,11 +1223,40 @@ export function AuthRegistrationModal({
 
               {accountType === 'owner' || accountType === 'store' ? (
                 <div className="auth-owner-stack">
+                  <div
+                    className="vet-stage-indicator"
+                    style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+                    aria-label="Pasos de registro"
+                  >
+                    <span
+                      className={`vet-stage-step ${ownerStep === 1 ? 'active' : 'done'}`}
+                      aria-current={ownerStep === 1 ? 'step' : undefined}
+                    >
+                      1. Tus datos
+                    </span>
+                    <span
+                      className={`vet-stage-step ${ownerStep === 2 ? 'active' : ''}`}
+                      aria-current={ownerStep === 2 ? 'step' : undefined}
+                    >
+                      2. Seguridad y acceso
+                    </span>
+                  </div>
                   <form
-                    onSubmit={(e) => void handleOwnerEmailRegister(e)}
+                    onSubmit={(e) =>
+                      ownerStep === 1
+                        ? handleOwnerStep1Continue(e)
+                        : void handleOwnerEmailRegister(e)
+                    }
                     className="auth-form-grid"
                     noValidate
                   >
+                    {ownerStep === 1 ? (
+                      <>
+                        <p className="muted">
+                          {accountType === 'store'
+                            ? 'Registra tu comercio para publicar productos y servicios en Zoovio Market tras la aprobación, con pedidos y seguimiento en un solo lugar.'
+                            : 'Reúne el historial de salud de tu mascota, sus vacunas e identificación QR y coordina citas con clínicas aliadas desde un solo lugar.'}
+                        </p>
                     <label className="pp-label" htmlFor="regOwnerName">
                       Nombre completo *
                       <input
@@ -1281,6 +1348,39 @@ export function AuthRegistrationModal({
                       </label>
                     </div>
 
+                    <div className="auth-submit-row">
+                      <button
+                        id="regOwnerContinueBtn"
+                        type="submit"
+                        className="pp-btn"
+                        disabled={isBusy || !ownerStep1CanContinue}
+                        aria-describedby="ownerStep1GuardNote"
+                      >
+                        Continuar
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </button>
+                      <span
+                        id="ownerStep1GuardNote"
+                        className={`auth-submit-guard-note ${
+                          ownerStep1CanContinue ? 'is-ready' : 'is-blocked'
+                        }`}
+                      >
+                        {ownerStep1CanContinue ? (
+                          <>
+                            <CheckCircle2 size={14} aria-hidden="true" />
+                            Datos básicos verificados. Sigue para crear tu contraseña.
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={13} aria-hidden="true" />
+                            {ownerStep1BlockReason}
+                          </>
+                        )}
+                      </span>
+                    </div>
+                      </>
+                    ) : (
+                      <>
                     <div className="wizard-two-col">
                       <label className="pp-label" htmlFor="regOwnerPwd">
                         Contraseña *
@@ -1457,6 +1557,19 @@ export function AuthRegistrationModal({
 
                     <div className="auth-submit-row">
                       <button
+                        id="regOwnerBackBtn"
+                        type="button"
+                        className="pp-btn alt"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setErrorMsg('');
+                          setOwnerStep(1);
+                        }}
+                      >
+                        <ChevronLeft size={16} aria-hidden="true" />
+                        Atrás
+                      </button>
+                      <button
                         type="submit"
                         className="pp-btn"
                         disabled={isBusy || !ownerCanSubmit}
@@ -1490,11 +1603,27 @@ export function AuthRegistrationModal({
                         )}
                       </span>
                     </div>
+                      </>
+                    )}
                   </form>
 
+                  {ownerStep === 1 ? (
+                    <>
                   <div className="auth-divider">
                     <span>O regístrate mediante proveedor oficial (sin capturar tu contraseña externa)</span>
                   </div>
+
+                  {/* Same consent state as step 2: OAuth/SMS require it before proceeding. */}
+                  <label className="wizard-checkbox-row auth-policy-check">
+                    <input
+                      type="checkbox"
+                      checked={ownerAcceptPolicy}
+                      onChange={(e) => setOwnerAcceptPolicy(e.target.checked)}
+                    />
+                    <span>
+                      Acepto el tratamiento de datos personales conforme a la política de Zoovio Pet{' '}
+                    </span>
+                  </label>
 
                   <div className="auth-provider-grid">
                     {ENABLED_AUTH_PROVIDERS.google ? (
@@ -1579,18 +1708,29 @@ export function AuthRegistrationModal({
                       ) : null}
                     </div>
                   ) : null}
+                    </>
+                  ) : null}
                 </div>
               ) : (
                 /* VET ESTABLISHMENT STAGED ONBOARDING */
                 <div className="auth-vet-wizard">
                   <div className="vet-stage-indicator" aria-label="Etapas de incorporación veterinaria">
-                    <span className={`vet-stage-step ${vetStage === 1 ? 'active' : vetStage > 1 ? 'done' : ''}`}>
+                    <span
+                      className={`vet-stage-step ${vetStage === 1 ? 'active' : vetStage > 1 ? 'done' : ''}`}
+                      aria-current={vetStage === 1 ? 'step' : undefined}
+                    >
                       1. Establecimiento y acceso
                     </span>
-                    <span className={`vet-stage-step ${vetStage === 2 ? 'active' : vetStage > 2 ? 'done' : ''}`}>
+                    <span
+                      className={`vet-stage-step ${vetStage === 2 ? 'active' : vetStage > 2 ? 'done' : ''}`}
+                      aria-current={vetStage === 2 ? 'step' : undefined}
+                    >
                       2. Responsable y matrícula
                     </span>
-                    <span className={`vet-stage-step ${vetStage === 3 ? 'active' : ''}`}>
+                    <span
+                      className={`vet-stage-step ${vetStage === 3 ? 'active' : ''}`}
+                      aria-current={vetStage === 3 ? 'step' : undefined}
+                    >
                       3. Verificación y revisión
                     </span>
                   </div>
@@ -1602,33 +1742,23 @@ export function AuthRegistrationModal({
                         className="auth-form-grid"
                         noValidate
                       >
-                        <div className="wizard-two-col">
-                          <label className="pp-label" htmlFor="vetCommName">
-                            Nombre comercial o razón social *
-                            <input
-                              id="vetCommName"
-                              type="text"
-                              className="pp-input"
-                              required
-                              maxLength={120}
-                              value={vetCommercialName}
-                              onChange={(e) => setVetCommercialName(e.target.value)}
-                            />
-                          </label>
-                          <label className="pp-label" htmlFor="vetNit">
-                            NIT *
-                            <input
-                              id="vetNit"
-                              type="text"
-                              className="pp-input"
-                              required
-                              maxLength={40}
-                              placeholder="Ej. 901234567-8"
-                              value={vetNit}
-                              onChange={(e) => setVetNit(e.target.value)}
-                            />
-                          </label>
-                        </div>
+                        <p className="muted">
+                          Gestiona citas, historiales clínicos y la coordinación con tutores desde
+                          un solo espacio. Los datos legales y la dirección física los pediremos en
+                          la siguiente etapa.
+                        </p>
+                        <label className="pp-label" htmlFor="vetCommName">
+                          Nombre comercial o razón social *
+                          <input
+                            id="vetCommName"
+                            type="text"
+                            className="pp-input"
+                            required
+                            maxLength={120}
+                            value={vetCommercialName}
+                            onChange={(e) => setVetCommercialName(e.target.value)}
+                          />
+                        </label>
 
                         <div className="wizard-two-col">
                           <label className="pp-label" htmlFor="vetEmail">
@@ -1683,33 +1813,6 @@ export function AuthRegistrationModal({
                               </span>
                             ) : null}
                           </label>
-                          <label className="pp-label" htmlFor="vetPhone">
-                            Teléfono comercial *
-                            <input
-                              id="vetPhone"
-                              type="tel"
-                              className="pp-input"
-                              required
-                              maxLength={40}
-                              value={vetBusinessPhone}
-                              onChange={(e) => setVetBusinessPhone(e.target.value)}
-                            />
-                          </label>
-                        </div>
-
-                        <div className="wizard-two-col">
-                          <label className="pp-label" htmlFor="vetAddress">
-                            Dirección física *
-                            <input
-                              id="vetAddress"
-                              type="text"
-                              className="pp-input"
-                              required
-                              maxLength={160}
-                              value={vetAddress}
-                              onChange={(e) => setVetAddress(e.target.value)}
-                            />
-                          </label>
                           <label className="pp-label" htmlFor="vetCity">
                             Ciudad *
                             <input
@@ -1720,6 +1823,21 @@ export function AuthRegistrationModal({
                               maxLength={80}
                               value={vetCity}
                               onChange={(e) => setVetCity(e.target.value)}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="wizard-two-col">
+                          <label className="pp-label" htmlFor="vetPhone">
+                            Teléfono comercial *
+                            <input
+                              id="vetPhone"
+                              type="tel"
+                              className="pp-input"
+                              required
+                              maxLength={40}
+                              value={vetBusinessPhone}
+                              onChange={(e) => setVetBusinessPhone(e.target.value)}
                             />
                           </label>
                         </div>
@@ -2072,6 +2190,35 @@ export function AuthRegistrationModal({
                             maxLength={40}
                             value={vetContactPhone}
                             onChange={(e) => setVetContactPhone(e.target.value)}
+                          />
+                        </label>
+                      </div>
+
+                      <h3>Datos legales y ubicación del establecimiento</h3>
+                      <div className="wizard-two-col">
+                        <label className="pp-label" htmlFor="vetNit">
+                          NIT *
+                          <input
+                            id="vetNit"
+                            type="text"
+                            className="pp-input"
+                            required
+                            maxLength={40}
+                            placeholder="Ej. 901234567-8"
+                            value={vetNit}
+                            onChange={(e) => setVetNit(e.target.value)}
+                          />
+                        </label>
+                        <label className="pp-label" htmlFor="vetAddress">
+                          Dirección física *
+                          <input
+                            id="vetAddress"
+                            type="text"
+                            className="pp-input"
+                            required
+                            maxLength={160}
+                            value={vetAddress}
+                            onChange={(e) => setVetAddress(e.target.value)}
                           />
                         </label>
                       </div>

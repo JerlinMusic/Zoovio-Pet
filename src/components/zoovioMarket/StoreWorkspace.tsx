@@ -51,12 +51,15 @@ import {
   type MarketCarrierId,
 } from '../../market/types.ts';
 import {
+  ZOOVIO_STORE_MARKET_SECTION,
   ZOOVIO_STORE_NAV_GROUPS,
   type ZoovioStoreSectionId,
 } from '../../lib/workspaceNavigation';
 import { ZOOVIO_MODULES, type ZoovioModuleDefinition, type ZoovioModuleId } from '../../modules/registry';
 import type { PortalMode } from '../../types/zoovioPet';
 import { InstitutionalHeader } from '../shell/InstitutionalHeader';
+import { InvoicesPanel } from '../invoices/InvoicesPanel';
+import { LostPetNetworkSection } from '../zoovioPet/LostPetNetworkSection';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
 import { UniversalSearchModal, type ZoovioSearchResult } from '../shell/UniversalSearchModal';
 import { MarketLivePublicStore } from './MarketLivePublicStore';
@@ -107,7 +110,10 @@ const STORE_ONLY_MODULES: ZoovioModuleDefinition[] = ZOOVIO_MODULES.filter(
   (m) => m.id === 'zoovio_tiendas'
 );
 
-const ALL_STORE_ITEMS = ZOOVIO_STORE_NAV_GROUPS.flatMap((group) => group.items);
+// Menú principal de la tienda (7 opciones). Market no es opción de menú:
+// se abre con el botón «Ver mi tienda en Market» de Resumen.
+const STORE_NAV_ITEMS = ZOOVIO_STORE_NAV_GROUPS.flatMap((group) => group.items);
+const ALL_STORE_ITEMS = [...STORE_NAV_ITEMS, ZOOVIO_STORE_MARKET_SECTION];
 
 function readInitialTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined') return 'light';
@@ -948,7 +954,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
       <main className="zoovio-main zoovio-workspace-main zml-shell" id="main-content" tabIndex={-1}>
         {/* Mobile/tablet horizontal quick switcher (hidden on desktop where docked ModuleDrawer is shown) */}
         <nav className="zml-mobile-nav" aria-label="Secciones de tu tienda">
-          {ALL_STORE_ITEMS.map((item) => (
+          {STORE_NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -979,7 +985,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
               </button>
               <button type="button" className="pp-btn alt" onClick={() => selectSection('market')}>
                 <ShoppingBag size={16} aria-hidden="true" />
-                Ver en Market
+                Ver mi tienda en Market
               </button>
             </div>
           ) : null}
@@ -1576,8 +1582,25 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
           </div>
         ) : null}
 
+        {section === 'facturas' ? (
+          isApproved ? (
+            <InvoicesPanel variant="store" getIdToken={demo ? undefined : getIdToken} suborders={suborders} />
+          ) : (
+            <section className="zml-card"><p className="zml-muted">Tu tienda debe estar aprobada para emitir facturas.</p></section>
+          )
+        ) : null}
+
         {section === 'market' ? (
           <MarketLivePublicStore userUid={userUid} getIdToken={demo ? undefined : getIdToken} demoCommerce={demo} />
+        ) : null}
+
+        {section === 'red_extraviadas' ? (
+          <LostPetNetworkSection
+            role="store"
+            userUid={userUid}
+            userName={provider?.commercialName || userLabel}
+            demo={demo}
+          />
         ) : null}
       </main>
 

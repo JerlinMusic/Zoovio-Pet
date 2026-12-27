@@ -35,7 +35,7 @@ test('clinic mobile search keeps its field in place and opens the selected clini
     });
     await batch.commit();
 
-    await page.goto('/');
+    await page.goto('/acceso');
     await page.locator('#loginRoleVet').click();
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);

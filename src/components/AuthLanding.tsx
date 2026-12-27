@@ -51,6 +51,7 @@ interface AuthLandingProps {
   onStartStoreDemo?: () => void;
   onStartAdminMarketDemo?: () => void;
   onOpenHelpCenter?: () => void;
+  onBackToLanding?: () => void;
   signingIn: boolean;
   authError: string;
   theme: 'light' | 'dark';
@@ -82,6 +83,7 @@ export function AuthLanding({
   onStartStoreDemo,
   onStartAdminMarketDemo,
   onOpenHelpCenter,
+  onBackToLanding,
   signingIn,
   authError,
   theme,
@@ -326,6 +328,11 @@ export function AuthLanding({
           </span>
         </div>
 
+        {onBackToLanding ? (
+          <button type="button" id="backToLandingBtn" className="theme-toggle-btn" onClick={onBackToLanding}>
+            <span>← Conocer Zoovio</span>
+          </button>
+        ) : null}
         <button
           type="button"
           id="authThemeToggle"
@@ -390,10 +397,10 @@ export function AuthLanding({
               <div className="pilot-landing-demo-box" aria-label="Recorrido interactivo de demostración">
                 <div className="pilot-landing-demo-head">
                   <FlaskConical size={16} aria-hidden="true" />
-                  <strong>Explora Zoovio Pet en modo demostración</strong>
+                  <strong>Demostración del piloto</strong>
                 </div>
                 <p className="muted">
-                  El registro ya está abierto para propietarios, clínicas y tiendas reales. Si deseas probar la plataforma antes de registrarte, explora datos de ejemplo aislados.
+                  ¿Solo quieres mirar? Prueba con datos de ejemplo aislados, sin crear cuenta.
                 </p>
                 <div className="pilot-landing-demo-actions">
                   {onStartDemo ? (

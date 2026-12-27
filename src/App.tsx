@@ -102,6 +102,7 @@ function parsePassportCommaList(raw: string): string[] {
     .filter(Boolean)
     .slice(0, 20);
 }
+const AuthActionHandler = deferWorkspace<Record<string, never>>(async () => ({ default: (await import('./components/AuthActionHandler')).AuthActionHandler }));
 const PassportPublicView = deferWorkspace<React.ComponentProps<typeof import('./components/PassportPublicView')['PassportPublicView']>>(async () => ({ default: (await import('./components/PassportPublicView')).PassportPublicView }));
 const HealthSummaryModal = deferOpenModal<React.ComponentProps<typeof import('./components/HealthSummaryModal')['HealthSummaryModal']>>(async () => ({ default: (await import('./components/HealthSummaryModal')).HealthSummaryModal }));
 
@@ -113,6 +114,7 @@ const DirectChatSection = deferRecoverableOwnerFeature<React.ComponentProps<type
 import type { AuthModalView } from './components/AuthRegistrationModal';
 const AuthRegistrationModal = deferOpenModal<React.ComponentProps<typeof import('./components/AuthRegistrationModal')['AuthRegistrationModal']>>(async () => ({ default: (await import('./components/AuthRegistrationModal')).AuthRegistrationModal }));
 import { AuthLanding } from './components/AuthLanding';
+const PublicLanding = React.lazy(() => import('./components/PublicLanding').then(m=>({default:m.PublicLanding})));
 import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
 const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('./components/PrepareConsultModal')['PrepareConsultModal']>>(async () => ({ default: (await import('./components/PrepareConsultModal')).PrepareConsultModal }));
 import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
@@ -135,6 +137,7 @@ const DocumentPreviewModal = deferOpenModal<Omit<React.ComponentProps<typeof imp
 import { AppFooter } from './components/shell/AppFooter';
 import { InstitutionalHeader } from './components/shell/InstitutionalHeader';
 import { ModuleDrawer } from './components/shell/ModuleDrawer';
+import { SecondarySectionTabs } from './components/shell/SecondarySectionTabs';
 
 const PilotDemoWorkspace = deferWorkspace<React.ComponentProps<typeof import('./components/pilot/PilotDemoWorkspace')['PilotDemoWorkspace']>>(async () => ({ default: (await import('./components/pilot/PilotDemoWorkspace')).PilotDemoWorkspace }));
 const PilotGuidedTour = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/PilotGuidedTour')['PilotGuidedTour']>>(async () => ({ default: (await import('./components/pilot/PilotGuidedTour')).PilotGuidedTour }));
@@ -178,6 +181,9 @@ import { presentWorkspaceError } from './lib/excellenceExperience';
 import {
   createInitialWorkspaceNavState,
   mapOwnerTabToDefaultSection,
+  secondarySiblingTabs,
+  ZOOVIO_PET_ALL_SECTIONS,
+  ZOOVIO_PET_SECONDARY_PARENT,
   mapSectionToOwnerTab,
   workspaceNavigationReducer,
   type ExpedienteViewMode,
@@ -209,6 +215,7 @@ const CareCalendarNotificationsSection = deferWorkspace<React.ComponentProps<typ
 const LostPetEmergencySection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/LostPetEmergencySection')['LostPetEmergencySection']>>(async () => ({ default: (await import('./components/zoovioPet/LostPetEmergencySection')).LostPetEmergencySection }));
 const DocumentsInsurancePrivacySection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/DocumentsInsurancePrivacySection')['DocumentsInsurancePrivacySection']>>(async () => ({ default: (await import('./components/zoovioPet/DocumentsInsurancePrivacySection')).DocumentsInsurancePrivacySection }), 'documents');
 const LostPetPublicView = deferWorkspace<React.ComponentProps<typeof import('./components/LostPetPublicView')['LostPetPublicView']>>(async () => ({ default: (await import('./components/LostPetPublicView')).LostPetPublicView }));
+const LostPetNetworkSection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/LostPetNetworkSection')['LostPetNetworkSection']>>(async () => ({ default: (await import('./components/zoovioPet/LostPetNetworkSection')).LostPetNetworkSection }));
 import {
   buildSmartOwnerNotifications,
   createDefaultOwnerPrivacySettings,
@@ -226,6 +233,7 @@ import {
   type VetWeightReferencePoint,
   type WellnessLogPayload,
 } from './lib/zoovioPet';
+import { toLostNetworkCard } from './lib/lostPetNetwork';
 import {
   getBrowserPermissionStatus,
   registerMessagingServiceWorker,
@@ -781,6 +789,7 @@ function ZoovioPetApp() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
   const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(null);
+  const [publicEntry, setPublicEntry] = useState<'landing' | 'access'>(() => window.location.pathname === '/acceso' ? 'access' : 'landing');
   const [demoStoreOpen, setDemoStoreOpen] = useState(false);
   const [demoAdminMarketOpen, setDemoAdminMarketOpen] = useState(false);
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
@@ -2235,6 +2244,25 @@ function ZoovioPetApp() {
         .join(','),
     [cloudLostReports]
   );
+
+  // Red de extraviadas: sincroniza la tarjeta segura de las alertas propias
+  // activas (incluye alertas anteriores a la red) y retira las cerradas.
+  useEffect(() => {
+    if (!authReady || !user || !isEmailVerified) return;
+    for (const report of cloudLostReports) {
+      const card = toLostNetworkCard(report);
+      if (card) {
+        const { id: _cardId, ...cardPayload } = card;
+        void setDoc(doc(db, 'lostPetNetworkCards', report.id), {
+          ...cardPayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      } else {
+        void deleteDoc(doc(db, 'lostPetNetworkCards', report.id)).catch(() => {});
+      }
+    }
+  }, [authReady, user, isEmailVerified, cloudLostReports]);
 
   useEffect(() => {
     if (!authReady || !user || !isEmailVerified || !activeCloudLostReportIdsKey) {
@@ -13051,6 +13079,16 @@ function ZoovioPetApp() {
     );
   }
 
+  // Página propia de acción de cuenta: enlaces de correo con confirmación
+  // explícita (verificación, recuperación y cambio de correo).
+  if (window.location.pathname === '/auth/action') {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
+        <AuthActionHandler />
+      </React.Suspense>
+    );
+  }
+
   // Public Zoovio Market storefront: catalog discovery stays available without authentication.
   if (window.location.pathname === '/market' || window.location.pathname.startsWith('/market/')) {
     const canShopFromPublicMarket = Boolean(user && accessDecision.canAccessOwnerWorkspace);
@@ -13061,11 +13099,50 @@ function ZoovioPetApp() {
             userUid={canShopFromPublicMarket ? user?.uid : undefined}
             getIdToken={canShopFromPublicMarket ? getAuthIdToken : undefined}
             publicMode
-            onSignIn={() => window.location.assign('/')}
+            onSignIn={() => window.location.assign('/acceso')}
           />
           <AppFooter compact />
         </main>
       </React.Suspense>
+    );
+  }
+
+  // Landing pública sobria separada del acceso: propuesta de valor y Market
+  // explorable sin sesión. El acceso vive en /acceso.
+  if (accessDecision.screen === 'login' && publicEntry === 'landing') {
+    return (
+      <>
+        <a href="#main-content" className="skip-link">
+          Saltar al contenido principal
+        </a>
+        <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
+          <PublicLanding
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            onAccess={() => { window.history.pushState(null, '', '/acceso'); setPublicEntry('access'); }}
+            onCreateAccount={(profile) => openAuthModal('register', profile)}
+            onStartDemo={(role) => setDemoRole(role)}
+            onStartStoreDemo={() => setDemoStoreOpen(true)}
+            onOpenHelpCenter={() => setPilotHelpOpen(true)}
+          />
+        </React.Suspense>
+        <AuthRegistrationModal
+          open={authModalOpen}
+          initialView={authModalView}
+          initialAccountType={authModalAccountType}
+          initialRecoveryEmail={authModalRecoveryEmail}
+          currentUser={user}
+          onClose={() => setAuthModalOpen(false)}
+          onAuthFeedback={(msg) => setAuthMessage(msg)}
+          onEmailVerifiedRefresh={handleRefreshEmailVerification}
+          onVetApplicationSubmitted={() => setPortalMode('vet')}
+        />
+        <HelpCenterModal
+          open={pilotHelpOpen}
+          publishedLegalDocs={[]}
+          onClose={() => setPilotHelpOpen(false)}
+        />
+      </>
     );
   }
 
@@ -13100,6 +13177,7 @@ function ZoovioPetApp() {
           onStartDemo={(role) => setDemoRole(role)}
           onStartStoreDemo={() => setDemoStoreOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
+          onBackToLanding={() => { window.history.pushState(null, '', '/'); setPublicEntry('landing'); }}
           signingIn={signingIn}
           authError={authMessage}
           theme={theme}
@@ -13564,6 +13642,9 @@ function ZoovioPetApp() {
         userDisplayName={user?.displayName || 'Mi cuenta'}
         userSecondaryLabel={user?.email || user?.phoneNumber || ''}
         userRoleLabel={userRoleLabel}
+        activePetName={portalMode === 'owner' ? currentPetSummary?.name : undefined}
+        activePetSpeciesLabel={portalMode === 'owner' && currentPetSummary ? displaySpecies(currentPetSummary.species) : undefined}
+        onOpenActivePet={portalMode === 'owner' && currentPetSummary ? () => handleSelectZoovioPetSection('mascotas') : undefined}
         isAdminUser={isAdminUser}
         onOpenHelpCenter={() => setPilotHelpOpen(true)}
         onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
@@ -14213,6 +14294,21 @@ function ZoovioPetApp() {
                 </div>
               )}
 
+              <SecondarySectionTabs
+                tabs={secondarySiblingTabs(zoovioPetSection, ZOOVIO_PET_SECONDARY_PARENT, ZOOVIO_PET_ALL_SECTIONS)}
+                activeId={zoovioPetSection}
+                onSelect={(section) => handleSelectZoovioPetSection(section)}
+                extra={zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario' ? (
+                  <button
+                    type="button"
+                    className="zv-vet-subtab"
+                    onClick={() => handleDrawerNavigateOwnerView('catalogo')}
+                  >
+                    Catálogo de servicios
+                  </button>
+                ) : undefined}
+              />
+
               {navState.visitedTabs.includes('inicio') ? (
                 <div
                   className="workspace-tab-panel" data-workspace-content
@@ -14587,6 +14683,7 @@ function ZoovioPetApp() {
                   ) : null}
 
                   {zoovioPetSection === 'extraviada' ? (
+                    <>
                     <LostPetEmergencySection
                       activePetId={currentPetSummary.id}
                       activePetName={currentPetSummary.name}
@@ -14613,6 +14710,14 @@ function ZoovioPetApp() {
                       }}
                       onGoToReservations={() => handleSelectZoovioPetSection('reservas_chat')}
                     />
+                    {user ? (
+                      <LostPetNetworkSection
+                        role="owner"
+                        userUid={user.uid}
+                        userName={user.displayName || 'Propietario Zoovio'}
+                      />
+                    ) : null}
+                    </>
                   ) : null}
 
                   {zoovioPetSection === 'documentos_seguros' ? (
@@ -16584,6 +16689,8 @@ function ZoovioPetApp() {
             canLaunchTour={true}
             canLaunchSetup={true}
             canReportFeedback={true}
+            initialCategory={portalMode === 'vet' ? 'zoovio_vet' : 'zoovio_pet'}
+            contextLabel={portalMode === 'vet' ? 'Ayuda para tu clínica' : 'Ayuda para propietarios'}
             onStartTour={() => {
               setPilotTourStepIndex(0);
               setPilotTourOpen(true);

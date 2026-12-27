@@ -25,7 +25,8 @@ import { registerMarketAiRoutes, type MarketAiJsonGenerator } from './aiRoutes.t
 import { publicStoreIdsByProviderId, toBuyerCart, toBuyerOrder, toBuyerOrderBundle, toBuyerQuote } from './buyerDto.ts';
 import { registerMarketFase4Routes } from './fase4Routes.ts';
 import { notifyShipmentChange } from './logistics.ts';
-import { isMarketAdminAccount, MARKET_PERSISTENCE_UNAVAILABLE } from './firestoreStore.ts';
+import { isMarketAdminAccount, MARKET_PERSISTENCE_UNAVAILABLE, resolveClinicInvoiceContext, type ClinicInvoiceContext } from './firestoreStore.ts';
+import { annulInvoice, buildClinicInvoice, buildStoreInvoice, filterInvoicesByBogotaMonth, INVOICE_LEGAL_NOTICE, markInvoicePaid, summarizeInvoices, toInvoiceDto } from './invoices.ts';
 import { availableStock } from './pricing.ts';
 import { readWompiConfig, type WompiEventPayload } from './payments.ts';
 import { newMarketId, type MarketStore } from './store.ts';
@@ -63,6 +64,7 @@ export interface MarketApiRouterDeps {
   isAdminAccount?: (uid: string, email: string | undefined, emailVerified: boolean) => Promise<boolean>;
   checkRateLimit?: (bucketKey: string, maxRequests: number, windowMs: number) => boolean;
   generateMarketAiJson?: MarketAiJsonGenerator;
+  resolveClinicInvoiceContext?: (uid: string, appointmentId: string) => Promise<ClinicInvoiceContext | null>;
 }
 
 const MARKET_UNAVAILABLE_BODY = {
@@ -179,6 +181,7 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
   const requireSession = deps.requireSession ?? requireAdmittedFirebaseSession;
   const isAdminAccount = deps.isAdminAccount ?? isMarketAdminAccount;
   const checkRateLimit = deps.checkRateLimit ?? (() => true);
+  const clinicInvoiceContext = deps.resolveClinicInvoiceContext ?? resolveClinicInvoiceContext;
 
   async function requireUser(req: AuthedMarketRequest, res: express.Response): Promise<DecodedIdToken | null> {
     try {
@@ -1454,6 +1457,219 @@ export function createMarketApiRouter(deps: MarketApiRouterDeps): express.Router
       res.json({ suborder: next });
     } catch {
       res.status(503).json({ error: 'No se pudo actualizar el subpedido.' });
+    }
+  });
+
+
+  // --- Facturas digitales internas (comprobante de plataforma, no DIAN) ---
+  router.post('/provider/invoices', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    const suborderId = sanitizeMarketText((req.body || {}).suborderId, 128);
+    if (!isMarketId(suborderId)) {
+      res.status(400).json({ error: 'Subpedido inválido.' });
+      return;
+    }
+    try {
+      const existing = await deps.store.findInvoiceBySource(scoped.provider.ownerUid, 'market_suborder', suborderId);
+      if (existing) {
+        res.json({ invoice: toInvoiceDto(existing), replayed: true, legalNotice: INVOICE_LEGAL_NOTICE });
+        return;
+      }
+      const suborder = await deps.store.getOrder(suborderId);
+      if (!suborder) {
+        res.status(404).json({ error: 'Subpedido no encontrado' });
+        return;
+      }
+      const sequence = (await deps.store.countInvoicesByIssuer(scoped.provider.ownerUid)) + 1;
+      const built = buildStoreInvoice({
+        id: newMarketId('inv'),
+        sequence,
+        provider: scoped.provider,
+        suborder,
+        buyerName: sanitizeMarketText((req.body || {}).buyerName, 120),
+        nowIso: nowIso(),
+      });
+      if ('error' in built) {
+        res.status(409).json({ error: built.error });
+        return;
+      }
+      await deps.store.upsertInvoice(built);
+      await writeAudit(deps.store, {
+        actorUid: scoped.user.uid, actorRole: 'provider', action: 'invoice_issued',
+        targetType: 'invoices', targetId: built.id, details: built.number,
+      });
+      res.status(201).json({ invoice: toInvoiceDto(built), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'No se pudo emitir la factura.' });
+    }
+  });
+
+  router.get('/provider/invoices', async (req, res) => {
+    const scoped = await requireApprovedProvider(req, res);
+    if (!scoped) return;
+    try {
+      const month = sanitizeMarketText(req.query.month, 7);
+      const all = await deps.store.listInvoicesByIssuer(scoped.provider.ownerUid);
+      const invoices = filterInvoicesByBogotaMonth(all, month);
+      res.json({ invoices: invoices.map(toInvoiceDto), summary: summarizeInvoices(invoices), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'Las facturas de la tienda no están disponibles.' });
+    }
+  });
+
+  router.post('/clinic/invoices', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const appointmentId = sanitizeMarketText((req.body || {}).appointmentId, 128);
+    if (!isMarketId(appointmentId)) {
+      res.status(400).json({ error: 'Cita inválida.' });
+      return;
+    }
+    try {
+      const context = await clinicInvoiceContext(user.uid, appointmentId);
+      if (!context) {
+        res.status(403).json({ error: 'Solo una clínica aprobada puede emitir facturas.' });
+        return;
+      }
+      if (!context.appointment || !context.appointment.ownerId) {
+        res.status(404).json({ error: 'Cita no encontrada para esta clínica.' });
+        return;
+      }
+      if (context.appointment.status === 'cancelada') {
+        res.status(409).json({ error: 'No se factura una cita cancelada.' });
+        return;
+      }
+      const existing = await deps.store.findInvoiceBySource(user.uid, 'clinic_appointment', appointmentId);
+      if (existing) {
+        res.json({ invoice: toInvoiceDto(existing), replayed: true, legalNotice: INVOICE_LEGAL_NOTICE });
+        return;
+      }
+      const sequence = (await deps.store.countInvoicesByIssuer(user.uid)) + 1;
+      const built = buildClinicInvoice({
+        id: newMarketId('inv'),
+        sequence,
+        clinicUid: user.uid,
+        clinicName: context.appointment.clinicName || context.clinicName,
+        clinicTaxId: context.clinicTaxId,
+        buyerUid: context.appointment.ownerId,
+        buyerName: context.appointment.ownerName,
+        appointmentId,
+        petName: context.appointment.petName,
+        concepts: (req.body || {}).concepts,
+        nowIso: nowIso(),
+      });
+      if ('error' in built) {
+        res.status(400).json({ error: built.error });
+        return;
+      }
+      await deps.store.upsertInvoice(built);
+      await writeAudit(deps.store, {
+        actorUid: user.uid, actorRole: 'provider', action: 'invoice_issued',
+        targetType: 'invoices', targetId: built.id, details: built.number,
+      });
+      res.status(201).json({ invoice: toInvoiceDto(built), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'No se pudo emitir la factura.' });
+    }
+  });
+
+  router.get('/clinic/invoices', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    try {
+      const context = await clinicInvoiceContext(user.uid, '');
+      if (!context) {
+        res.status(403).json({ error: 'Solo una clínica aprobada puede ver sus facturas.' });
+        return;
+      }
+      const month = sanitizeMarketText(req.query.month, 7);
+      const all = (await deps.store.listInvoicesByIssuer(user.uid)).filter((item) => item.issuerType === 'clinica');
+      const invoices = filterInvoicesByBogotaMonth(all, month);
+      res.json({ invoices: invoices.map(toInvoiceDto), summary: summarizeInvoices(invoices), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'Las facturas de la clínica no están disponibles.' });
+    }
+  });
+
+  router.get('/invoices', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    try {
+      const month = sanitizeMarketText(req.query.month, 7);
+      const all = await deps.store.listInvoicesByBuyer(user.uid);
+      const invoices = filterInvoicesByBogotaMonth(all, month);
+      res.json({ invoices: invoices.map(toInvoiceDto), summary: summarizeInvoices(invoices), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'Tus facturas no están disponibles.' });
+    }
+  });
+
+  router.get('/invoices/:invoiceId', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const invoiceId = sanitizeMarketText(req.params.invoiceId, 128);
+    try {
+      const invoice = await deps.store.getInvoice(invoiceId);
+      if (!invoice || (invoice.buyerUid !== user.uid && invoice.issuerUid !== user.uid)) {
+        res.status(404).json({ error: 'Factura no encontrada' });
+        return;
+      }
+      res.json({ invoice: toInvoiceDto(invoice), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'La factura no está disponible.' });
+    }
+  });
+
+  router.post('/invoices/:invoiceId/annul', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const invoiceId = sanitizeMarketText(req.params.invoiceId, 128);
+    try {
+      const invoice = await deps.store.getInvoice(invoiceId);
+      if (!invoice || invoice.issuerUid !== user.uid) {
+        res.status(404).json({ error: 'Factura no encontrada' });
+        return;
+      }
+      const annulled = annulInvoice(invoice, sanitizeMarketText((req.body || {}).reason, 300), nowIso());
+      if ('error' in annulled) {
+        res.status(409).json({ error: annulled.error });
+        return;
+      }
+      await deps.store.upsertInvoice(annulled);
+      await writeAudit(deps.store, {
+        actorUid: user.uid, actorRole: 'provider', action: 'invoice_annulled',
+        targetType: 'invoices', targetId: invoice.id, details: annulled.annulReason,
+      });
+      res.json({ invoice: toInvoiceDto(annulled), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'No se pudo anular la factura.' });
+    }
+  });
+
+  router.post('/invoices/:invoiceId/mark-paid', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const invoiceId = sanitizeMarketText(req.params.invoiceId, 128);
+    try {
+      const invoice = await deps.store.getInvoice(invoiceId);
+      if (!invoice || invoice.issuerUid !== user.uid) {
+        res.status(404).json({ error: 'Factura no encontrada' });
+        return;
+      }
+      const paid = markInvoicePaid(invoice, nowIso());
+      if ('error' in paid) {
+        res.status(409).json({ error: paid.error });
+        return;
+      }
+      await deps.store.upsertInvoice(paid);
+      await writeAudit(deps.store, {
+        actorUid: user.uid, actorRole: 'provider', action: 'invoice_paid',
+        targetType: 'invoices', targetId: invoice.id, details: invoice.number,
+      });
+      res.json({ invoice: toInvoiceDto(paid), legalNotice: INVOICE_LEGAL_NOTICE });
+    } catch {
+      res.status(503).json({ error: 'No se pudo marcar la factura como pagada.' });
     }
   });
 
