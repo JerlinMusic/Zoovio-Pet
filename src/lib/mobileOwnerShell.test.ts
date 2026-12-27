@@ -10,12 +10,23 @@ import {
   resolveMobileOwnerDecision,
 } from './mobileOwnerShell.ts';
 
-test('web nunca se trata como shell nativo', () => {
+const resolvedOwner = {
+  nativeShell: true,
+  hasUser: true,
+  profileResolved: true,
+  isAdmin: false,
+  accountType: 'owner' as const,
+};
+
+test('web nunca se trata como shell nativo y no altera el portal web', () => {
   assert.equal(isNativeMobileShell(undefined), false);
   assert.equal(isNativeMobileShell({}), false);
   assert.equal(nativeMobilePlatform(undefined), 'web');
   assert.deepEqual(
-    resolveMobileOwnerDecision({ nativeShell: false, hasUser: true, accountType: 'vet' }),
+    resolveMobileOwnerDecision({
+      nativeShell: false, hasUser: true, profileResolved: true,
+      isAdmin: false, accountType: 'vet',
+    }),
     { screen: 'web-unchanged' },
   );
 });
@@ -25,35 +36,52 @@ test('app nativa sin sesión muestra acceso de propietario', () => {
   assert.equal(isNativeMobileShell(bridge), true);
   assert.equal(nativeMobilePlatform(bridge), 'android');
   assert.deepEqual(
-    resolveMobileOwnerDecision({ nativeShell: true, hasUser: false, accountType: null }),
+    resolveMobileOwnerDecision({
+      nativeShell: true, hasUser: false, profileResolved: false,
+      isAdmin: false, accountType: null,
+    }),
     { screen: 'owner-login' },
   );
 });
 
-test('propietario autenticado entra a su espacio móvil', () => {
+test('app espera a que el perfil y rol estén resueltos antes de abrir datos', () => {
   assert.deepEqual(
-    resolveMobileOwnerDecision({ nativeShell: true, hasUser: true, accountType: 'owner' }),
-    { screen: 'owner-workspace' },
+    resolveMobileOwnerDecision({
+      nativeShell: true, hasUser: true, profileResolved: false,
+      isAdmin: false, accountType: null,
+    }),
+    { screen: 'profile-loading' },
   );
 });
 
-test('administrador entra por propietario/móvil sin rechazo', () => {
+test('solo un propietario autenticado y con perfil resuelto entra al espacio móvil', () => {
+  assert.deepEqual(resolveMobileOwnerDecision(resolvedOwner), { screen: 'owner-workspace' });
+});
+
+test('administrador no puede entrar al espacio móvil de propietario', () => {
   assert.deepEqual(
-    resolveMobileOwnerDecision({ nativeShell: true, hasUser: true, accountType: 'admin' }),
-    { screen: 'owner-workspace' },
+    resolveMobileOwnerDecision({ ...resolvedOwner, isAdmin: true, accountType: 'owner' }),
+    { screen: 'desktop-only-notice', accountType: 'admin' },
   );
 });
 
-test('clínica y tienda no tienen panel en la app: aviso de escritorio', () => {
+test('clínica y tienda no tienen paneles en la app', () => {
   for (const accountType of ['vet', 'store'] as const) {
     assert.deepEqual(
-      resolveMobileOwnerDecision({ nativeShell: true, hasUser: true, accountType }),
+      resolveMobileOwnerDecision({ ...resolvedOwner, accountType }),
       { screen: 'desktop-only-notice', accountType },
     );
   }
 });
 
-test('navegación inferior: cinco destinos de propietario, sin clínica ni tienda', () => {
+test('perfil ausente o rol desconocido se deniega de forma segura', () => {
+  assert.deepEqual(
+    resolveMobileOwnerDecision({ ...resolvedOwner, accountType: null }),
+    { screen: 'desktop-only-notice', accountType: 'unknown' },
+  );
+});
+
+test('navegación inferior: cinco destinos de propietario, sin clínica, tienda ni admin', () => {
   assert.equal(MOBILE_OWNER_TABS.length, 5);
   assert.equal(isMobileOwnerTabId('mascotas'), true);
   assert.equal(isMobileOwnerTabId('clinica'), false);
