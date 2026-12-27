@@ -3,7 +3,7 @@ name: Firebase Security Rules & Zoovio Quality CI
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'develop']
+    branches: ['main', 'develop', 'feat/movil-propietarios-capacitor']
   pull_request:
     branches: ['main', 'develop']
     types: [opened, synchronize, reopened, ready_for_review]
