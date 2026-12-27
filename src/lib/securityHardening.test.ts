@@ -485,7 +485,9 @@ test('Vercel & Render deployment configs and Express server enforce CSSLP/CSSD h
   assert.match(firebaseClient, /export async function signInWithProviderSafe/);
   assert.match(firebaseClient, /signInWithRedirect\(auth, provider, browserPopupRedirectResolver\)/);
   assert.match(firebaseClient, /signInWithPopup\(auth, provider, browserPopupRedirectResolver\)/);
-  assert.match(firebaseClient, /!isEmbeddedFrame\(\)/);
+  assert.match(firebaseClient, /isNativeShell\(\) && !isEmbeddedFrame\(\)/);
+  assert.match(firebaseClient, /export function mapFirebaseAuthError/);
+  assert.match(firebaseClient, /\$\{message\} \(\$\{diagnostic\}\)/);
   assert.match(firebaseClient, /export function getSafeStandaloneAppUrl/);
   assert.match(appSource, /getRedirectResult\(auth\)/);
   assert.match(appSource, /signInWithProviderSafe\(googleProvider/);

@@ -174,7 +174,7 @@ export function isBootstrapAdminUser(user: User | null): boolean {
   return isBootstrapAdminSessionUser(user, BOOTSTRAP_ADMIN_EMAIL);
 }
 
-export function mapFirebaseAuthError(error: unknown): string {
+function firebaseAuthErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error !== null ? (error as { code?: string }).code || '' : '';
   switch (code) {
     case 'auth/email-already-in-use':
@@ -195,7 +195,7 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/operation-not-supported-in-this-environment':
       return isEmbeddedFrame()
         ? 'Esta vista previa integrada bloquea la ventana emergente de Google. Abre Zoovio Pet en una pestaña nueva para iniciar sesión con Google de forma segura, o continúa con correo o SMS aquí.'
-        : 'Tu navegador bloqueó la ventana emergente de Google. Permite las ventanas emergentes para este sitio o vuelve a intentarlo para continuar en esta misma pestaña.';
+        : 'Tu navegador bloqueó la ventana emergente de acceso. Permite las ventanas emergentes para este sitio y vuelve a intentarlo.';
     case 'auth/cancelled-popup-request':
       return 'Se canceló la solicitud anterior porque se abrió una nueva ventana.';
     case 'auth/account-exists-with-different-credential':
@@ -228,6 +228,15 @@ export function mapFirebaseAuthError(error: unknown): string {
         ? 'No se pudo completar la autenticación. Verifica la configuración o intenta nuevamente.'
         : 'Ocurrió un error inesperado de autenticación.';
   }
+}
+
+export function mapFirebaseAuthError(error: unknown): string {
+  const message = firebaseAuthErrorMessage(error);
+  const code = typeof error === 'object' && error !== null ? (error as { code?: string }).code || '' : '';
+  const detail = error instanceof Error ? error.message.trim() : '';
+  if (!code && !detail) return message;
+  const diagnostic = [code, detail].filter(Boolean).join(': ');
+  return `${message} (${diagnostic})`;
 }
 
 export function validatePasswordStrength(password: string): string | null {
@@ -314,6 +323,16 @@ function clearOAuthRedirectIntent(): void {
   }
 }
 
+export function isNativeShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  try {
+    return bridge?.isNativePlatform?.() === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function signInWithProviderSafe(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
   options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
@@ -328,7 +347,10 @@ export async function signInWithProviderSafe(
     const shouldFallbackToRedirect =
       code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
 
-    if (shouldFallbackToRedirect && !isEmbeddedFrame()) {
+    // En web/vista previa el redirect entre dominios (vercel.app ->
+    // firebaseapp.com) no recupera el resultado: solo popup y error visible.
+    // El fallback redirect se conserva únicamente en el shell nativo.
+    if (shouldFallbackToRedirect && isNativeShell() && !isEmbeddedFrame()) {
       saveOAuthRedirectIntent(options.providerName, options.role);
       await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return { credential: null, redirected: true };
