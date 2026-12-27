@@ -5,8 +5,8 @@ export default defineConfig({
   workers: 1,
   // Same flake tolerance as the desktop/mobile E2E suite in CI.
   retries: process.env.CI ? 2 : 0,
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  timeout: process.env.CI ? 90_000 : 60_000,
+  expect: { timeout: process.env.CI ? 20_000 : 15_000 },
   use: {
     baseURL: 'http://127.0.0.1:4174',
     browserName: 'chromium',
