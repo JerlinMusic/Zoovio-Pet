@@ -74,6 +74,36 @@ export type MobileOwnerDecision =
  * acceso de propietario; propietario autenticado, su espacio; cualquier
  * otro rol recibe aviso de usar la versión de escritorio (sin paneles).
  */
+export interface MobileOwnerDataAccessInput {
+  nativeShell: boolean;
+  hasUser: boolean;
+  emailVerified: boolean;
+  profileResolved: boolean;
+  isAdmin: boolean;
+  accountType: MobileAccountType;
+}
+
+/**
+ * Decide whether owner-scoped data listeners may be created.
+ * Desktop keeps its existing role router; native builds fail closed until
+ * Firebase Auth, email verification, profile and admin status are resolved.
+ */
+export function canInitializeOwnerData(input: MobileOwnerDataAccessInput): boolean {
+  if (!input.nativeShell) return true;
+  return Boolean(
+    input.hasUser &&
+    input.emailVerified &&
+    input.profileResolved &&
+    !input.isAdmin &&
+    input.accountType === 'owner'
+  );
+}
+
+/** The native owner app must never initialize clinic, seller or admin listeners. */
+export function canInitializeNonOwnerData(nativeShell: boolean): boolean {
+  return !nativeShell;
+}
+
 export function resolveMobileOwnerDecision(input: {
   nativeShell: boolean;
   hasUser: boolean;
