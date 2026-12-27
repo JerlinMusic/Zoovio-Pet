@@ -378,13 +378,18 @@ test('ZDS: clínica llega a historia y mensajes desde su menú, sin puertas Heal
   await expect(overview.getByRole('button',{name:'Zoovio Health',exact:true})).toHaveCount(0);
   await expect(overview.getByRole('button',{name:'Zoovio Connect',exact:true})).toHaveCount(0);
   await expect(overview.getByRole('button',{name:'Zoovio Vet',exact:true})).toHaveAttribute('aria-current','true');
+  await page.keyboard.press('Escape');
   await page.getByRole('navigation',{name:'Grupos clínicos de Zoovio Vet'})
     .getByRole('button',{name:'Atención',exact:true}).click();
   await page.getByRole('navigation',{name:'Secciones de Atención'})
     .getByRole('button',{name:'Historia',exact:true}).click();
   await expect(page.locator('#vetOverviewTitle')).toBeVisible();
   await page.getByRole('navigation',{name:'Grupos clínicos de Zoovio Vet'})
+    .getByRole('button',{name:'Clínica',exact:true}).scrollIntoViewIfNeeded();
+  await page.getByRole('navigation',{name:'Grupos clínicos de Zoovio Vet'})
     .getByRole('button',{name:'Clínica',exact:true}).click();
+  await page.getByRole('navigation', { name: 'Secciones de Clínica' })
+    .getByRole('button', { name: 'Mensajes', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Secciones de Clínica' })
     .getByRole('button', { name: 'Mensajes', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'Seguimientos activos post-atención' })).toBeVisible();
@@ -490,7 +495,7 @@ test('Workspace consulta: etapas y antecedentes sin perder el borrador', async (
 test('Workspace: directorio y agenda con filtros progresivos', async ({page}) => {
   await page.goto('/');
   await page.goto('/?demo=vet');
-  await page.getByRole('button',{name:'Pacientes',exact:true}).click();
+  await page.getByRole('button',{name:'Pacientes',exact:true}).first().click();
   const search = page.locator('#vetPatientsSearchInput');
   await search.fill('Luna');
   await expect(page.locator('.zws-patient-list .zws-results-count')).toContainText('1 de 2');
@@ -801,6 +806,7 @@ test('service catalogue: confirm edits, pause, reactivate and remove without dup
   await page.goto('/');
   await page.goto('/?demo=vet');
   await page.getByRole('navigation',{name:'Grupos clínicos de Zoovio Vet'}).getByRole('button',{name:'Clínica',exact:true}).click();
+  await page.getByRole('navigation',{name:'Secciones de Clínica'}).getByRole('button',{name:'Equipo y sedes',exact:true}).click();
   const catalog=page.locator('section[aria-labelledby="zvCatalogTitle"]');
   await expect(catalog).toBeVisible();
   const zone = page.getByRole('combobox',{name:'Zona horaria',exact:true});
@@ -944,6 +950,7 @@ test('mensajes de tutores: el propietario escribe y la clínica responde desde s
   await expect(tutor).toContainText('Tú: ' + reply);
   await assertNoHorizontalOverflow(page);
 
+  await page.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' }).getByRole('button', { name: 'Clínica', exact: true }).click();
   await page.getByRole('navigation', { name: 'Secciones de Clínica' }).getByRole('button', { name: 'Mensajes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Fichas pre-consulta y paquetes compartidos' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Seguimientos activos post-atención' })).toBeVisible();

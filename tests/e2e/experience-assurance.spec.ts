@@ -97,7 +97,7 @@ test('Performance Assurance: a slow decorative font never blocks access to the w
   try {
     await page.goto('/', {waitUntil:'domcontentloaded'});
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
-    await page.goto('/?demo=owner');
+    await page.goto('/?demo=owner', {waitUntil:'domcontentloaded'});
     await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   } finally { release(); }
 });

@@ -24,7 +24,7 @@ test('Demo: tutor solicita, clínica confirma y el tutor ve el registro de la co
   await expect(request).toContainText('Luna Demo');
   await request.getByRole('button', { name: 'Confirmar', exact: true }).click();
   await expect(request).toContainText(/Confirmada/i);
-  await request.getByRole('button', { name: 'Abrir consulta', exact: true }).click();
+  await request.getByRole('button', { name: 'Abrir consulta de Luna Demo', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Información de la cita de origen' })).toContainText(reason);
   const form = page.locator('.zws-consult-form');
   await form.getByLabel(/Título clínico de la consulta/).fill(record);

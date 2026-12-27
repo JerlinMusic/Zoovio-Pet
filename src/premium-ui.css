@@ -1710,12 +1710,12 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 @media(max-width:600px) {
   /* Bottom sheets for non-search overlays. */
   :is(.pp-modal-backdrop,.znative-alert-backdrop) {
-    align-items:flex-end; justify-content:center; padding:12px 0 0; overscroll-behavior:contain;
+    align-items:flex-end !important; justify-content:center; padding:12px 0 0 !important; overscroll-behavior:contain;
   }
   :is(.pp-modal-backdrop > .pp-modal-panel,.znative-alert-backdrop > .zsig-modal-surface) {
     width:100%; max-width:100%; max-height:calc(100vh - 12px); max-height:calc(100dvh - 12px);
     border-radius:var(--znative-sheet-radius) var(--znative-sheet-radius) 0 0;
-    border-bottom:0; padding-bottom:max(8px,env(safe-area-inset-bottom)); box-sizing:border-box;
+    border-bottom:0; padding-bottom:max(8px,env(safe-area-inset-bottom)); box-sizing:border-box; margin-top:auto;
   }
   .pp-modal-backdrop > .pp-modal-panel.pp-modal-wide { width:100%; }
   /* Keep the input anchored while the result list grows or the keyboard opens. */
@@ -3366,22 +3366,11 @@ dialog.pp-dialog .zv-save-error {
 /* Patrón de huellas/huesos más espaciado (menor densidad, mismo motivo). */
 .auth-gate-shell { background-size: 660px auto, auto, auto; }
 body:has(.institutional-header) { background-size: 660px auto; }
-/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado ni solapado. */
-.auth-gate-pillars li {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 14px;
-  padding: 14px 16px;
-  overflow: visible;
-}
+/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado. */
+.auth-gate-pillars li { padding: 14px 16px; overflow: visible; }
 .auth-gate-pillars li > svg {
-  box-sizing: content-box;
-  width: 18px;
-  height: 18px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--bg-hero);
-  color: var(--accent-text);
-  margin-top: 2px;
+  box-sizing: content-box; padding: 8px; border-radius: 10px;
+  background: var(--bg-hero); color: var(--accent-text);
 }
 /* Acceso directo al Centro de ayuda sin caja de demostración. */
 .auth-gate-help-row #openHelpFromLandingBtn {

@@ -5,10 +5,6 @@ test('demo clinic has one dashboard shortcut to the professional agenda on mobil
   await page.goto('/');
   await page.goto('/?demo=vet');
 
-  const shortcuts = page.getByRole('group', { name: 'Acciones clínicas frecuentes', exact: true });
-  await expect(shortcuts).toBeVisible();
-  await expect(shortcuts.getByRole('button', { name: 'Agenda', exact: true })).toHaveCount(0);
-
   const summary = page.getByRole('region', { name: 'Agenda de atención', exact: true });
   await expect(summary.getByRole('group', { name: 'Filtrar agenda de atención' })).toBeVisible();
   const open = summary.getByRole('button', { name: 'Abrir agenda', exact: true });

@@ -63,8 +63,8 @@ test('Health record counts and veterinary names stay inside their rows', async (
   const toggle=page.locator('#toggleModuleDrawerBtn');
   if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   const drawer=page.locator('#zoovioModuleDrawer');
-  await drawer.getByRole('searchbox').fill('Expediente e historial');
-  await drawer.getByRole('button',{name:'Expediente e historial',exact:true}).click();
+  await drawer.getByRole('searchbox').fill('Historial de salud');
+  await drawer.getByRole('button',{name:'Historial de salud',exact:true}).click();
   const count=page.locator('.zh-list-row .zh-tabular-count').first();
   await expect(count).toBeVisible();
   await count.evaluate(el=>{

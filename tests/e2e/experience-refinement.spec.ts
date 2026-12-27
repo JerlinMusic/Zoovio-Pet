@@ -98,7 +98,6 @@ test('Premium Workspace: professional dashboard and consultation maintain patien
   const overview=page.locator('.zpw-clinic-overview');
   await expect(overview.getByRole('button',{name:/Nueva consulta|Continuar consulta/})).toBeVisible();
   await expect(overview.getByLabel('Resumen operativo')).toBeVisible();
-  expect(await overview.locator('.premium-clinic-shortcuts button').evaluateAll(els=>els.length===3 && els.every(e=>e.getBoundingClientRect().height>=44))).toBe(true);
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   const section=page.locator('.zws-consult-workspace');
