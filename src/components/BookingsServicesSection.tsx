@@ -655,7 +655,7 @@ export function BookingsServicesSection({
     const trimmed = referenceAddressQuery.trim();
     if (!trimmed) return;
     if (!isCloudMode) {
-      setLocationNotice('La ubicación de referencia real está disponible en una sesión autenticada. Puedes explorar el listado de demostración.');
+      setLocationNotice('Inicia sesión para consultar la ubicación de referencia.');
       return;
     }
     if (geocodeQuotaExhaustedRef.current) {

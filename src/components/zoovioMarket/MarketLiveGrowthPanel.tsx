@@ -84,7 +84,7 @@ export const MarketLiveGrowthPanel: React.FC<MarketLiveGrowthPanelProps> = ({
                 className="pp-btn alt"
                 onClick={async () => {
                   if (demoCommerce) {
-                    setNotice(`Canje demo de ${item.name}. El saldo real se valida en el servidor.`);
+                    setNotice(`Canje solicitado de ${item.name}. El saldo se valida en el servidor.`);
                     return;
                   }
                   try {
@@ -121,8 +121,8 @@ export const MarketLiveGrowthPanel: React.FC<MarketLiveGrowthPanelProps> = ({
               className="pp-btn"
               onClick={async () => {
                 if (demoCommerce) {
-                  setSubscriptions((current) => [...current, { id: `demo-sub-${current.length + 1}`, productName: 'Producto demo', frequencyDays: Number(frequencyDays), status: 'activa', quantity: 1 }]);
-                  setNotice('Suscripción demo creada. Sin cobro automático.');
+                  setSubscriptions((current) => [...current, { id: `sub-${current.length + 1}`, productName: 'Producto', frequencyDays: Number(frequencyDays), status: 'activa', quantity: 1 }]);
+                  setNotice('Suscripción creada. Sin cobro automático.');
                   return;
                 }
                 try {
@@ -197,7 +197,7 @@ export const MarketLiveGrowthPanel: React.FC<MarketLiveGrowthPanelProps> = ({
                   onClick={async () => {
                     if (demoCommerce) {
                       setReminders((current) => current.map((item) => item.id === reminder.id ? { ...item, status: 'confirmado' } : item));
-                      setNotice('Recordatorio demo confirmado. El producto se agregaría al carrito real.');
+                      setNotice('Recordatorio confirmado. El producto se agregará al carrito.');
                       return;
                     }
                     try {

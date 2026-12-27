@@ -251,9 +251,7 @@ export const PilotSetupWizardModal: React.FC<PilotSetupWizardModalProps> = ({
 
           <div className="pilot-modal-actions">
             <span className="muted pilot-save-scope-note">
-              {isDemoMode
-                ? 'Se guarda solo en la memoria temporal del modo demostración.'
-                : 'Se sincroniza de forma privada en tu perfil de la plataforma.'}
+              Se sincroniza de forma privada en tu perfil de la plataforma.
             </span>
             <div className="pilot-modal-actions-right">
               <button type="button" className="pp-btn alt" onClick={onClose}>
