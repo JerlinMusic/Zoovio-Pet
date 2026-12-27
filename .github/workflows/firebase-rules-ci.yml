@@ -8,8 +8,8 @@ on:
     branches: ['main', 'develop']
     types: [opened, synchronize, reopened, ready_for_review]
 
-# Validate release candidates once per PR revision, not also on feature-branch push.
-# Superseded runs of the same ref cannot consume the remaining free compute.
+# Run draft PRs too: this repository is public and uses only standard ubuntu-latest runners,
+# which GitHub documents as free for public repositories. No paid/larger runners or artifacts.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -20,8 +20,6 @@ permissions:
 
 jobs:
   security-and-quality:
-    # Drafts are not release candidates; ready_for_review triggers the complete suite.
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
