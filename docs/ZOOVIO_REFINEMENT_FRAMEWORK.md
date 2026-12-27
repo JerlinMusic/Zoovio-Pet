@@ -52,3 +52,14 @@ GitHub con el SHA final, confirmando antes de sobrescribir archivos.
 Correo apagado sin dominio; reglas Firestore pendientes de publicación
 manual; workflow de despliegue de reglas pendiente de subida manual
 (la GitHub App no tiene permiso `workflows`).
+
+## Paridad de navegación de tiendas (verificado, ya existía)
+
+«Zoovio Market · Tienda» ya tiene paridad con «Zoovio Vet · Clínica» y
+«Zoovio Pet · Propietario» en `ModuleDrawer`: 4 grupos desplegables
+(Mi tienda, Catálogo, Pedidos, Ventas) y 9 opciones (Resumen, Mi
+tienda, Productos, Servicios, Pedidos, Facturas, Logística, Ventas,
+Extraviadas), definidos en `ZOOVIO_STORE_NAV_GROUPS`
+(`src/lib/workspaceNavigation.ts`, con prueba de conteo 4/9). No se
+añadió menú nuevo para no duplicar ni saturar; «Ver mi tienda en
+Market» sigue siendo botón en Resumen, no opción de menú.
