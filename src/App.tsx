@@ -13284,7 +13284,8 @@ function ZoovioPetApp() {
           Saltar al contenido principal
         </a>
         <AuthLanding
-          selectedProfile={selectedLoginProfileRef.current}
+          mobileOwnerOnly={mobileOwnerShellActive}
+          selectedProfile={mobileOwnerShellActive ? 'owner' : selectedLoginProfileRef.current}
           onSelectProfile={(profile) => {
             // Selection is an intent only, not a permission. No root update for normal toggles.
             selectedLoginProfileRef.current = profile;
@@ -13310,6 +13311,7 @@ function ZoovioPetApp() {
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         />
         <AuthRegistrationModal
+          mobileOwnerOnly={mobileOwnerShellActive}
           open={authModalOpen}
           initialView={authModalView}
           initialAccountType={authModalAccountType}
