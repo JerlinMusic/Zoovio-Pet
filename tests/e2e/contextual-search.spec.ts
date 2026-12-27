@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('the tutor can find and open the catalog and other sections using everyday terms', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const open = () => page.locator('#headerContextualSearchBtn').click();
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
   const input = dialog.getByRole('textbox');
@@ -16,14 +16,14 @@ test('the tutor can find and open the catalog and other sections using everyday 
   await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
   await open();
   await input.fill('croquetas');
-  await expect(dialog.getByRole('button', { name: /Alimentación y peso/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Alimentación y peso/ })).toBeVisible();
   await input.fill('odontograma');
   await expect(dialog.getByText('No encontramos coincidencias.')).toBeVisible();
 });
 
 test('the clinic catalog opens the clinic view, with clinical aliases and no tutor links', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const open = () => page.locator('#headerContextualSearchBtn').click();
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio Vet' });
   const input = dialog.getByRole('textbox');
@@ -37,5 +37,5 @@ test('the clinic catalog opens the clinic view, with clinical aliases and no tut
   await input.fill('rayos x');
   await expect(dialog.getByRole('button', { name: /^Imagenología diagnóstica/ })).toBeVisible();
   await input.fill('mascota perdida');
-  await expect(dialog.getByText('No encontramos coincidencias.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Red de mascotas extraviadas/ })).toBeVisible();
 });

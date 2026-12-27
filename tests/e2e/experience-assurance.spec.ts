@@ -81,8 +81,8 @@ test('Optimization: three consecutive warm reloads remain usable', async ({page}
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
     await page.reload();
   }
-  await expect(page.locator('#launchOwnerDemoBtn')).toBeVisible();
-  await page.locator('#launchOwnerDemoBtn').click();
+  await expect(page.locator('#gateEmailInput')).toBeVisible();
+  await page.goto('/?demo=owner');
   await expect(page.locator('#zpDashboardTitle')).toBeVisible();
 });
 
@@ -97,7 +97,7 @@ test('Performance Assurance: a slow decorative font never blocks access to the w
   try {
     await page.goto('/', {waitUntil:'domcontentloaded'});
     await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
-    await page.locator('#launchOwnerDemoBtn').click();
+    await page.goto('/?demo=owner');
     await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   } finally { release(); }
 });

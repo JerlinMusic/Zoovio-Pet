@@ -10,7 +10,7 @@ async function search(page: Page, query: string, result: RegExp) {
 
 test('demo owner sections no longer return to the overview and lost reports stay private', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await search(page, 'Mascotas, ID y cuidadores', /^Mascotas, ID y cuidadores/);
   await expect(page.locator('.zp-pets-grid')).toBeVisible();
   await search(page, 'Alimentación y peso', /^Alimentación y peso/);
@@ -40,7 +40,7 @@ test('demo notification settings and preparation stay in memory without calling 
     return route.abort();
   });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.locator('#openPushAlertsBtn').click();
   const alerts = page.getByRole('dialog', { name: 'Centro de notificaciones' });
   await expect(alerts.getByText(/No solicitan permisos/)).toBeVisible();

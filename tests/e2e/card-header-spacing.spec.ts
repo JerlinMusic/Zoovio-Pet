@@ -28,7 +28,7 @@ const reviewWidths = (page: Page) => (page.viewportSize()?.width ?? 1280) < 600 
 
 test('tutor card actions leave room above alerts, profiles, weight metrics and calendar controls', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const widths = reviewWidths(page);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });
@@ -49,7 +49,7 @@ test('tutor card actions leave room above alerts, profiles, weight metrics and c
 
 test('clinic agenda separates its header action from the agenda filters', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   for (const width of reviewWidths(page)) {
     await page.setViewportSize({ width, height: 844 });
     await expectHeaderSpacing(page, 'zvDashApptsTitle');

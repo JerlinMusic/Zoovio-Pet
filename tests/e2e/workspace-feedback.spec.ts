@@ -9,7 +9,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
     await page.goto('/');
-    await page.locator('#launchOwnerDemoBtn').click();
+    await page.goto('/?demo=owner');
     const shortcuts = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
     await shortcuts.getByRole('button', { name: /^Citas y chat con la clínica/ }).click();
     const catalog = page.locator('[aria-labelledby="serviceCatalogTitle"]');

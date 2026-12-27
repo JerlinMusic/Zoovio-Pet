@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('Excellence search handles accent, empty results and keyboard without leaving the workspace', async ({page})=>{
  await page.goto('/');
- await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/?demo=owner');
  await page.locator('#headerContextualSearchBtn').click();
  const dialog=page.getByRole('dialog',{name:'Buscar en Zoovio PET'});
  const input=dialog.getByRole('textbox',{name:'Buscar en Zoovio PET'});

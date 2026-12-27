@@ -55,9 +55,8 @@ test('Owner and clinic demo entry and service health are available',async({page,
  const response=await request.get('/api/health');
  expect(response.ok()).toBe(true);
  expect((await response.json()).ok).toBe(true);
- for(const id of ['#launchOwnerDemoBtn','#launchVetDemoBtn']){
-  await page.goto('/');
-  await page.locator(id).click();
+ for(const role of ['owner','vet']){
+  await page.goto('/?demo=' + role);
   await expect(page.locator('main.zoovio-main')).toBeVisible();
   await expect(page.locator('#demoExitBtn')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
@@ -67,7 +66,7 @@ test('Owner and clinic demo entry and service health are available',async({page,
 
 test('the health summary visually separates static allergies from actionable vaccination', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   const card = page.getByRole('region', { name: 'Ficha sanitaria inteligente' });
   const stationary = card.locator('.zds-health-fact--static');
   const vaccination = card.getByRole('button', { name: /Vacunación/ });

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('Alertas por perfil, preferencias predeterminadas y expediente desplegado',async({page})=>{
- await page.goto('/'); await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/'); await page.goto('/?demo=owner');
  await page.locator('#openPushAlertsBtn').click();
  const dialog=page.getByRole('dialog',{name:'Centro de notificaciones'});
  await expect(dialog.getByText('Notificaciones de tus mascotas')).toBeVisible();
@@ -22,7 +22,7 @@ test('Alertas por perfil, preferencias predeterminadas y expediente desplegado',
 });
 
 test('Smart Experience filters, read receipts and clear empty states',async({page})=>{
- await page.goto('/');await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/');await page.goto('/?demo=owner');
  await page.locator('#openPushAlertsBtn').click();
  const dialog=page.getByRole('dialog',{name:'Centro de notificaciones'});
  const filters=dialog.getByRole('group',{name:'Filtrar notificaciones'});
@@ -47,7 +47,7 @@ test('Smart Experience filters, read receipts and clear empty states',async({pag
 
 test('Las alertas de ambos perfiles se leen sin desbordar en claro y oscuro', async ({ page }) => {
  await page.goto('/');
- await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/?demo=owner');
  for (const mode of ['owner', 'vet'] as const) {
   if (mode === 'vet') {
    await page.locator('#demoSwitchVetBtn').click();

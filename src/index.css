@@ -5070,6 +5070,18 @@ dialog.pp-dialog::backdrop {
   z-index: 9999;
 }
 
+.auth-loading-screen .zoovio-brand-lockup {
+  justify-content: center;
+}
+
+.auth-loading-screen .zoovio-brand-logo {
+  height: 72px;
+}
+
+.auth-loading-screen .zoovio-brand {
+  font-size: 44px;
+}
+
 .auth-loading-pill {
   display: inline-flex;
   align-items: center;

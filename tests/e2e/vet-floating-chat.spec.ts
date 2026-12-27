@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('la clínica abre el chat flotante, conserva el borrador y responde al tutor', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const ownerLauncher = page.getByRole('button', { name: /^Abrir chat directo con veterinaria/ });
   await ownerLauncher.click();
   const ownerChat = page.getByRole('dialog', { name: 'Chat con veterinaria' });
@@ -73,7 +73,7 @@ test('la clínica abre el chat flotante, conserva el borrador y responde al tuto
 test('los flotantes de clínica y PetBot no se tapan y solo uno queda abierto', async ({ page }, project) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const clinicButton = page.getByRole('button', { name: /^Abrir chat directo con tutores/ });
   const petBotButton = page.getByRole('button', { name: 'Abrir PetBot' });
   await expect(clinicButton).toBeVisible();

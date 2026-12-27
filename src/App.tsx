@@ -138,6 +138,7 @@ import { InstitutionalHeader } from './components/shell/InstitutionalHeader';
 import { ModuleDrawer } from './components/shell/ModuleDrawer';
 import { SecondarySectionTabs } from './components/shell/SecondarySectionTabs';
 
+const PilotDemoWorkspace = deferWorkspace<React.ComponentProps<typeof import('./components/pilot/PilotDemoWorkspace')['PilotDemoWorkspace']>>(async () => ({ default: (await import('./components/pilot/PilotDemoWorkspace')).PilotDemoWorkspace }));
 const PilotGuidedTour = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/PilotGuidedTour')['PilotGuidedTour']>>(async () => ({ default: (await import('./components/pilot/PilotGuidedTour')).PilotGuidedTour }));
 const PilotSetupWizardModal = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/PilotSetupWizardModal')['PilotSetupWizardModal']>>(async () => ({ default: (await import('./components/pilot/PilotSetupWizardModal')).PilotSetupWizardModal }));
 const HelpCenterModal = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/HelpCenterModal')['HelpCenterModal']>>(async () => ({ default: (await import('./components/pilot/HelpCenterModal')).HelpCenterModal }));
@@ -791,6 +792,12 @@ function ZoovioPetApp() {
 
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
+  // Entrada demo solo por parámetro explícito no enlazado (?demo=owner|vet),
+  // datos aislados; la ventana de acceso no muestra demostración ni piloto.
+  const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(() => {
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    return demo === 'owner' || demo === 'vet' ? demo : null;
+  });
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
   const [pilotTourStepIndex, setPilotTourStepIndex] = useState(0);
   const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
@@ -13036,6 +13043,17 @@ function ZoovioPetApp() {
           <span>Verificando sesión y permisos de acceso…</span>
         </div>
       </div>
+    );
+  }
+
+  if (demoRole && !user) {
+    return (
+      <PilotDemoWorkspace
+        initialRole={demoRole}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onExitDemo={() => setDemoRole(null)}
+      />
     );
   }
 

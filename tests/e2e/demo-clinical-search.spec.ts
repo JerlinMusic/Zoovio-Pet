@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('demo owner search opens the clinical sections for the current pet', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   const pet = page.getByRole('heading', { name: 'Luna Demo', exact: true, level: 1 });
   await expect(pet).toBeVisible();
 
@@ -26,7 +26,7 @@ test('demo owner search opens the clinical sections for the current pet', async 
 test('the profile shortcut opens the passport of the selected demo pet', async ({ page }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   const profile = page.locator('#activePetProfileSection');
   const openPassport = profile.locator('.bar > .controls').getByRole('button', { name: 'Identificación QR', exact: true });
   await expect(openPassport).toHaveCount(1);

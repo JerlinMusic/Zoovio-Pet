@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+  await page.goto('/?demo=vet');
 });
 
 test('clinic shows an unambiguous active patient and shared appointment status', async ({ page }) => {

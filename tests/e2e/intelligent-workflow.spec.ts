@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Intelligent Workflow: patient continuity and isolation between clinical forms', async ({page}) => {
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const context = page.locator('.zds-clinical-context');
   const patient = context.getByLabel('Cambiar paciente');
   const tools = context.getByRole('navigation',{name:'Herramientas del paciente'});

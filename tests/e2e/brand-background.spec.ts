@@ -30,7 +30,7 @@ test('login, owner and clinic share the paw-and-bone motif in both themes', asyn
   const dark = await motif(background);
   expect(dark).toEqual({ tile: '0 0 420 340', dogs: 2, cats: 1, bones: [['#80dfd0', .125], ['#c4a6ed', .105]] });
 
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(page.getByRole('heading',{ name: 'Hola, aquí está tu resumen', exact: true })).toBeVisible();
   expect(await motif(page.locator('body'))).toEqual(dark);
   await page.locator('#themeToggleBtn').click();
