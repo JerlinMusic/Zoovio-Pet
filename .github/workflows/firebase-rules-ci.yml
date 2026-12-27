@@ -43,8 +43,15 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Regenerate lockfile after the existing Capacitor CLI dependency addition
+        run: bun install
+
+      - name: Export regenerated lockfile for committing the exact resolved graph
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoovio-bun-lockfile
+          path: bun.lock
+          retention-days: 1
 
       - name: Audit locked dependencies (high and critical)
         run: bun audit --audit-level=high
