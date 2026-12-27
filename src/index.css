@@ -13665,9 +13665,9 @@ dialog.pp-dialog::backdrop {
 }
 .auth-gate-pillars li {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
+  gap: 14px;
 }
 .auth-gate-pillars li > svg {
   display: block;
@@ -13692,8 +13692,8 @@ dialog.pp-dialog::backdrop {
 }
 @media (max-width: 640px) {
   .auth-gate-pillars li {
-    grid-template-columns: 18px minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
     padding: 12px 14px;
   }
   .auth-gate-pillars li strong {
