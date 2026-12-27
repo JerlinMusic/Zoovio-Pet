@@ -13103,6 +13103,50 @@ function ZoovioPetApp() {
   const contextualUnreadCount = useMemo(()=>combinedAlertFeed.reduce((sum,a)=>sum+(isContextUnread(a,contextReceipts)?(a.category==='mensaje' ? a.count || 0 : 1):0),0),[combinedAlertFeed,contextReceipts]);
 
   // Scoped QR Passport public verification link (strictly >= 16-char non-revoked expiring token)
+  // Página propia de acción de cuenta: enlaces de correo con confirmación
+  // explícita (verificación, recuperación y cambio de correo).
+  if (window.location.pathname === '/auth/action') {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
+        <AuthActionHandler />
+      </React.Suspense>
+    );
+  }
+
+
+  // En Capacitor, resolver el perfil y autorizar estrictamente owner ANTES
+  // de montar Market o cualquier espacio autenticado. Admin, vet, store y
+  // perfiles desconocidos no deben heredar la experiencia del propietario.
+  const mobileOwnerDecision = resolveMobileOwnerDecision({
+    nativeShell: mobileOwnerShellActive,
+    hasUser: Boolean(user),
+    profileResolved: Boolean(profileResolved && isEmailVerified),
+    isAdmin: isAdminUser || isBootstrapAdmin,
+    accountType: mobileRoleCheckFailed ? null : (cloudUserProfile?.accountType ?? null),
+  });
+
+  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'profile-loading') {
+    return <WorkspaceLoading label="Verificando tu perfil de propietario…" />;
+  }
+
+  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'desktop-only-notice') {
+    const accountLabel =
+      mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' :
+      mobileOwnerDecision.accountType === 'store' ? 'tienda' :
+      mobileOwnerDecision.accountType === 'admin' ? 'administración' : '';
+    return (
+      <main className="zoovio-mobile-desktop-notice" id="main-content">
+        <h1>Zoovio Pet móvil es exclusivamente para propietarios</h1>
+        <p>
+          {accountLabel
+            ? `Tu cuenta corresponde a ${accountLabel}. Para proteger la separación de funciones y datos, utiliza la versión de escritorio de Zoovio Pet.`
+            : 'No pudimos confirmar que esta cuenta tenga un perfil de propietario. Por seguridad, no hemos abierto información ni funciones de la aplicación.'}
+        </p>
+        <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
+      </main>
+    );
+  }
+
   if ((!mobileOwnerShellActive || mobileOwnerDecision.screen === 'owner-workspace') && publicPassportTokenId) {
     return (
       <>
@@ -16885,48 +16929,4 @@ export default function App() {
       </MotionConfig>
     </ErrorBoundary>
   );
-}  // Página propia de acción de cuenta: enlaces de correo con confirmación
-  // explícita (verificación, recuperación y cambio de correo).
-  if (window.location.pathname === '/auth/action') {
-    return (
-      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
-        <AuthActionHandler />
-      </React.Suspense>
-    );
-  }
-
-
-  // En Capacitor, resolver el perfil y autorizar estrictamente owner ANTES
-  // de montar Market o cualquier espacio autenticado. Admin, vet, store y
-  // perfiles desconocidos no deben heredar la experiencia del propietario.
-  const mobileOwnerDecision = resolveMobileOwnerDecision({
-    nativeShell: mobileOwnerShellActive,
-    hasUser: Boolean(user),
-    profileResolved: Boolean(profileResolved && isEmailVerified),
-    isAdmin: isAdminUser || isBootstrapAdmin,
-    accountType: mobileRoleCheckFailed ? null : (cloudUserProfile?.accountType ?? null),
-  });
-
-  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'profile-loading') {
-    return <WorkspaceLoading label="Verificando tu perfil de propietario…" />;
-  }
-
-  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'desktop-only-notice') {
-    const accountLabel =
-      mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' :
-      mobileOwnerDecision.accountType === 'store' ? 'tienda' :
-      mobileOwnerDecision.accountType === 'admin' ? 'administración' : '';
-    return (
-      <main className="zoovio-mobile-desktop-notice" id="main-content">
-        <h1>Zoovio Pet móvil es exclusivamente para propietarios</h1>
-        <p>
-          {accountLabel
-            ? `Tu cuenta corresponde a ${accountLabel}. Para proteger la separación de funciones y datos, utiliza la versión de escritorio de Zoovio Pet.`
-            : 'No pudimos confirmar que esta cuenta tenga un perfil de propietario. Por seguridad, no hemos abierto información ni funciones de la aplicación.'}
-        </p>
-        <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
-      </main>
-    );
-  }
-
-
+}
