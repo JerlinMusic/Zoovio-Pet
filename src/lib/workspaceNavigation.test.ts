@@ -164,3 +164,17 @@ test('etiquetas del menú sin jerga ni siglas internas', () => {
     assert.ok(!labels.includes(jargon), jargon);
   }
 });
+
+test('paridad tienda: Zoovio Market · Tienda con catálogo, productos, servicios, pedidos y facturas', () => {
+  assert.deepEqual(
+    ZOOVIO_STORE_NAV_GROUPS.map((g) => g.label),
+    ['Mi tienda', 'Catálogo', 'Pedidos', 'Ventas'],
+  );
+  const ids = ZOOVIO_STORE_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+  for (const id of ['resumen', 'tienda', 'catalogo', 'servicios', 'pedidos', 'facturas', 'logistica', 'ventas'] as const) {
+    assert.ok(ids.includes(id), id);
+  }
+  // Paridad estructural con Vet y Pet: 4 grupos desplegables por rol.
+  assert.equal(ZOOVIO_STORE_NAV_GROUPS.length, ZOOVIO_VET_NAV_GROUPS.length);
+  assert.equal(ZOOVIO_STORE_NAV_GROUPS.length, ZOOVIO_PET_NAV_GROUPS.length);
+});
