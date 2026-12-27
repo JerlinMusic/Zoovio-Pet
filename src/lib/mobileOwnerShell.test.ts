@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  canInitializeNonOwnerData,
+  canInitializeOwnerData,
   isMobileOwnerPreview,
   isMobileOwnerShell,
   isMobileOwnerTabId,
@@ -95,4 +97,44 @@ test('vista previa web solo con ?vista=movil explícito', () => {
   assert.equal(isMobileOwnerPreview(''), false);
   assert.equal(isMobileOwnerShell(undefined, '?vista=movil'), true);
   assert.equal(isMobileOwnerShell(undefined, ''), false);
+});
+
+const ownerListenerContext = {
+  nativeShell: true,
+  hasUser: true,
+  emailVerified: true,
+  profileResolved: true,
+  isAdmin: false,
+  accountType: 'owner' as const,
+};
+
+test('solo propietario verificado con perfil resuelto inicializa listeners de propietario en móvil', () => {
+  assert.equal(canInitializeOwnerData(ownerListenerContext), true);
+});
+
+test('móvil no inicializa datos para administrador, clínica, tienda o rol desconocido', () => {
+  assert.equal(canInitializeOwnerData({ ...ownerListenerContext, isAdmin: true }), false);
+  for (const accountType of ['vet', 'store', null] as const) {
+    assert.equal(canInitializeOwnerData({ ...ownerListenerContext, accountType }), false);
+  }
+});
+
+test('móvil no inicializa datos sin sesión, correo verificado o perfil resuelto', () => {
+  assert.equal(canInitializeOwnerData({ ...ownerListenerContext, hasUser: false }), false);
+  assert.equal(canInitializeOwnerData({ ...ownerListenerContext, emailVerified: false }), false);
+  assert.equal(canInitializeOwnerData({ ...ownerListenerContext, profileResolved: false }), false);
+});
+
+test('móvil nunca inicializa listeners de clínica/veterinario/administración/tienda, ni para owner', () => {
+  assert.equal(canInitializeNonOwnerData(true), false);
+});
+
+test('la política no altera inicialización web para ningún rol; el router web conserva sus permisos', () => {
+  for (const accountType of ['owner', 'vet', 'store', 'admin', null] as const) {
+    assert.equal(
+      canInitializeOwnerData({ ...ownerListenerContext, nativeShell: false, accountType, isAdmin: accountType === 'admin' }),
+      true,
+    );
+  }
+  assert.equal(canInitializeNonOwnerData(false), true);
 });
