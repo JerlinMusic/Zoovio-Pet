@@ -364,7 +364,7 @@ import {
   resolveAttendingClinicForPet,
   selectRecentConsultAntecedents,
 } from './lib/consultPrep';
-import { resolveAccessDecision, resolveInitialPortalMode } from './lib/accessControl';
+import { resolveAccessDecision, resolveInitialPortalMode, resolveProfileResolved } from './lib/accessControl';
 import {
   CANONICAL_VERIFICATION_META,
   DEFAULT_SHARED_CATEGORIES,
@@ -1577,16 +1577,15 @@ function ZoovioPetApp() {
         const privateRef = doc(db, 'users', firebaseUser.uid, 'private', 'info');
         // Auth bootstrap and explicit registration may run concurrently. Read both documents
         // transactionally so defaults never replace a profile or private info created meanwhile.
-        await runTransaction(db, async (tx) => {
+        const admittedForPrivateInfo = await runTransaction(db, async (tx) => {
           const snap = await tx.get(userRef);
-          const privateSnap = await tx.get(privateRef);
           // Firebase Auth may create an identity through OAuth or SMS, but only
           // an admitted account can create the actual workspace profile.
           // Bootstrap administrator (verified email, rules isAdminFast) is
           // admitted by definition: provision own owner profile if missing,
           // otherwise admin Google sign-in dead-ends at admission/loading.
           if (!snap.exists()) {
-            if (!isBootstrapAdminUser(firebaseUser)) return;
+            if (!isBootstrapAdminUser(firebaseUser)) return false;
             tx.set(userRef, {
               uid: firebaseUser.uid,
               displayName: safeName,
@@ -1601,15 +1600,23 @@ function ZoovioPetApp() {
               updatedAt: serverTimestamp(),
             });
           }
-          if (!privateSnap.exists()) {
-            tx.set(privateRef, {
-              uid: firebaseUser.uid,
-              email: (firebaseUser.email || '').slice(0, 160),
-              phone: (firebaseUser.phoneNumber || '').slice(0, 40),
-              updatedAt: serverTimestamp(),
-            });
-          }
+          return true;
         });
+        // Private info is best-effort and separate: its denial must not roll
+        // back profile provisioning or block an admitted sign-in.
+        if (admittedForPrivateInfo) try {
+          await setDoc(privateRef, {
+            uid: firebaseUser.uid,
+            email: (firebaseUser.email || '').slice(0, 160),
+            phone: (firebaseUser.phoneNumber || '').slice(0, 40),
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+        } catch (err) {
+          if (isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) && !isNetworkOfflineError(err)) {
+            const code = (err as { code?: string })?.code || 'firestore/error';
+            setAuthMessage(`Sesión verificada; no se pudo guardar tu información privada (${code}).`);
+          }
+        }
         if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid)) return;
         pendingSmsDisplayNameRef.current = '';
 
@@ -3701,12 +3708,22 @@ function ZoovioPetApp() {
     isVetApproved: canActivateVetClinic,
     scope: 'documents',
   });
+  const isBootstrapAdmin = isBootstrapAdminUser(user);
   const profileResolved = Boolean(
     user &&
       isCurrentAccount(user.uid, auth.currentUser?.uid) &&
       hydratedUidRef.current === user.uid &&
-      (!isEmailVerified ||
-        ((userDocLoaded && !cloudUserProfile) || (userDocLoaded && vetRegDocLoaded && clinicsLoaded && membershipsLoaded && adminChecked)))
+      resolveProfileResolved({
+        hasUser: Boolean(user),
+        isEmailVerified,
+        userDocLoaded,
+        hasCloudUserProfile: Boolean(cloudUserProfile),
+        vetRegDocLoaded,
+        clinicsLoaded,
+        membershipsLoaded,
+        adminChecked,
+        isBootstrapAdmin,
+      })
   );
 
   // Determine authenticated user's initial workspace once Firestore profile & permissions resolve
@@ -3746,7 +3763,7 @@ function ZoovioPetApp() {
         authReady,
         hasUser: Boolean(user),
         isEmailVerified,
-        profileResolved: profileResolved && Boolean(cloudUserProfile),
+        profileResolved: profileResolved && (Boolean(cloudUserProfile) || isBootstrapAdmin),
         portalMode,
         userAccountType: cloudUserProfile?.accountType || null,
         vetApprovalStatus: effectiveVetApprovalStatus,
@@ -3754,13 +3771,15 @@ function ZoovioPetApp() {
         hasClinicsOwned: effectiveVetClinics.length > 0,
         hasActiveClinicMembership: hasApprovedActiveStaffMembership,
         isClinicActive: isClinicCurrentlyActive,
-        isAdminUser,
+        isAdminUser: isAdminUser || isBootstrapAdmin,
       }),
     [
       authReady,
       user,
       isEmailVerified,
       profileResolved,
+      cloudUserProfile,
+      isBootstrapAdmin,
       portalMode,
       cloudUserProfile?.accountType,
       effectiveVetApprovalStatus,
@@ -13035,7 +13054,7 @@ function ZoovioPetApp() {
   }
 
   // Loading gate while Firebase Auth or Firestore profile permissions resolve
-  if (user && isEmailVerified && userDocLoaded && !cloudUserProfile) {
+  if (user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user)) {
     return <PilotAdmissionGate key={user.uid} user={user} initialRole={selectedLoginProfileRef.current} onSignOut={() => void handleSignOut()} />;
   }
 
@@ -13058,6 +13077,7 @@ function ZoovioPetApp() {
           <Loader2 size={20} className="petbot-spin" aria-hidden="true" />
           <span>Verificando sesión y permisos de acceso…</span>
         </div>
+        {authMessage ? <p role="alert">{authMessage}</p> : null}
       </div>
     );
   }
