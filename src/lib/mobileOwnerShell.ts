@@ -65,8 +65,9 @@ export function nativeMobilePlatform(
 export type MobileOwnerDecision =
   | { screen: 'web-unchanged' }
   | { screen: 'owner-login' }
+  | { screen: 'profile-loading' }
   | { screen: 'owner-workspace' }
-  | { screen: 'desktop-only-notice'; accountType: Exclude<MobileAccountType, 'owner' | null> };
+  | { screen: 'desktop-only-notice'; accountType: 'vet' | 'store' | 'admin' | 'unknown' };
 
 /**
  * En web no cambia nada. En la app nativa: sin sesión, ventana única de
@@ -76,14 +77,18 @@ export type MobileOwnerDecision =
 export function resolveMobileOwnerDecision(input: {
   nativeShell: boolean;
   hasUser: boolean;
+  profileResolved: boolean;
+  isAdmin: boolean;
   accountType: MobileAccountType;
 }): MobileOwnerDecision {
   if (!input.nativeShell) return { screen: 'web-unchanged' };
   if (!input.hasUser) return { screen: 'owner-login' };
-  if (input.accountType === 'owner' || input.accountType === 'admin' || input.accountType === null) {
-    return { screen: 'owner-workspace' };
+  if (!input.profileResolved) return { screen: 'profile-loading' };
+  if (input.isAdmin) return { screen: 'desktop-only-notice', accountType: 'admin' };
+  if (input.accountType !== 'owner') {
+    return { screen: 'desktop-only-notice', accountType: input.accountType ?? 'unknown' };
   }
-  return { screen: 'desktop-only-notice', accountType: input.accountType };
+  return { screen: 'owner-workspace' };
 }
 
 /** Navegación inferior limpia: cinco destinos, sin saturación. */
