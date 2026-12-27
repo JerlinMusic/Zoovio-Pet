@@ -37,8 +37,15 @@ test('propietario autenticado entra a su espacio móvil', () => {
   );
 });
 
-test('clínica, tienda y admin no tienen panel en la app: aviso de escritorio', () => {
-  for (const accountType of ['vet', 'store', 'admin'] as const) {
+test('administrador entra por propietario/móvil sin rechazo', () => {
+  assert.deepEqual(
+    resolveMobileOwnerDecision({ nativeShell: true, hasUser: true, accountType: 'admin' }),
+    { screen: 'owner-workspace' },
+  );
+});
+
+test('clínica y tienda no tienen panel en la app: aviso de escritorio', () => {
+  for (const accountType of ['vet', 'store'] as const) {
     assert.deepEqual(
       resolveMobileOwnerDecision({ nativeShell: true, hasUser: true, accountType }),
       { screen: 'desktop-only-notice', accountType },

@@ -1582,7 +1582,25 @@ function ZoovioPetApp() {
           const privateSnap = await tx.get(privateRef);
           // Firebase Auth may create an identity through OAuth or SMS, but only
           // an admitted account can create the actual workspace profile.
-          if (!snap.exists()) return;
+          // Bootstrap administrator (verified email, rules isAdminFast) is
+          // admitted by definition: provision own owner profile if missing,
+          // otherwise admin Google sign-in dead-ends at admission/loading.
+          if (!snap.exists()) {
+            if (!isBootstrapAdminUser(firebaseUser)) return;
+            tx.set(userRef, {
+              uid: firebaseUser.uid,
+              displayName: safeName,
+              photoURL: safePhoto,
+              preferredPortal: 'owner',
+              accountType: 'owner',
+              vetApprovalStatus: 'none',
+              privacyPolicyAccepted: true,
+              privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+              authProvider: (firebaseUser.providerData[0]?.providerId || 'password').slice(0, 40),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
           if (!privateSnap.exists()) {
             tx.set(privateRef, {
               uid: firebaseUser.uid,
@@ -1608,7 +1626,8 @@ function ZoovioPetApp() {
         }
       } catch (err) {
         if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) || isNetworkOfflineError(err)) return;
-        handleFirestoreError(err, OperationType.WRITE, `users/${firebaseUser.uid}`);
+        const code = (err as { code?: string })?.code || 'firestore/error';
+        setAuthMessage(`Sesión verificada, pero no se pudo cargar tu perfil (${code}). Intenta de nuevo o avisa al administrador.`);
       }
     });
 
@@ -1641,8 +1660,9 @@ function ZoovioPetApp() {
         }
         setUserDocLoaded(true);
       },
-      () => {
+      (err) => {
         if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        setAuthMessage(`No se pudo leer tu perfil (${(err as { code?: string })?.code || 'firestore/error'}). Tu sesión sigue activa; intenta recargar.`);
         setUserDocLoaded(true);
       }
     );
@@ -3686,7 +3706,7 @@ function ZoovioPetApp() {
       isCurrentAccount(user.uid, auth.currentUser?.uid) &&
       hydratedUidRef.current === user.uid &&
       (!isEmailVerified ||
-        (userDocLoaded && vetRegDocLoaded && clinicsLoaded && membershipsLoaded && adminChecked))
+        ((userDocLoaded && !cloudUserProfile) || (userDocLoaded && vetRegDocLoaded && clinicsLoaded && membershipsLoaded && adminChecked)))
   );
 
   // Determine authenticated user's initial workspace once Firestore profile & permissions resolve
@@ -13075,7 +13095,7 @@ function ZoovioPetApp() {
   const mobileOwnerDecision = resolveMobileOwnerDecision({
     nativeShell: isMobileOwnerShell(Capacitor, typeof window !== 'undefined' ? window.location.search : ''),
     hasUser: Boolean(user),
-    accountType: cloudUserProfile?.accountType ?? null,
+    accountType: isAdminUser ? 'owner' : (cloudUserProfile?.accountType ?? null),
   });
   if (mobileOwnerDecision.screen === 'desktop-only-notice') {
     return (

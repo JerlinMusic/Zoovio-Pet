@@ -80,7 +80,7 @@ export function resolveMobileOwnerDecision(input: {
 }): MobileOwnerDecision {
   if (!input.nativeShell) return { screen: 'web-unchanged' };
   if (!input.hasUser) return { screen: 'owner-login' };
-  if (input.accountType === 'owner' || input.accountType === null) {
+  if (input.accountType === 'owner' || input.accountType === 'admin' || input.accountType === null) {
     return { screen: 'owner-workspace' };
   }
   return { screen: 'desktop-only-notice', accountType: input.accountType };
