@@ -178,3 +178,13 @@ test('Capacitor usa Auth en memoria y Firestore sin caché persistente del naveg
   assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
   assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
 });
+
+test('el shell móvil no hidrata datos de invitado desde localStorage', () => {
+  assert.match(appSource, /function loadLocalPets\(\): LocalPet\[\] \{\s*if \(MOBILE_OWNER_SHELL_ENABLED\) return \[\];/);
+  assert.match(appSource, /function loadStoredJsonArray<T>\(key: string\): T\[\] \{\s*if \(MOBILE_OWNER_SHELL_ENABLED\) return \[\];/);
+  assert.match(appSource, /MOBILE_OWNER_SHELL_ENABLED \? \[\] : loadLocalAppointments\(\)/);
+});
+
+test('si Auth nativo no puede garantizar memoria, no cae a persistencia web insegura', () => {
+  assert.match(firebaseSource, /if \(Capacitor\.isNativePlatform\(\)\) \{[\s\S]*?throw err;/);
+});
