@@ -762,6 +762,8 @@ function ZoovioPetApp() {
   const [signingIn, setSigningIn] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
   const selectedLoginProfileRef = useRef<AccountType>('owner');
+  const explicitSignOutRef = useRef(false);
+  const lastAuthUidRef = useRef<string | null>(null);
   const pendingSmsDisplayNameRef = useRef<string>('');
   const routedUidRef = useRef<string | null>(null);
   const [verificationCheckVersion, setVerificationCheckVersion] = useState(0);
@@ -1372,9 +1374,8 @@ function ZoovioPetApp() {
     if (redirectCheckedRef.current) return;
     redirectCheckedRef.current = true;
     const intent = consumeOAuthRedirectIntent();
-    if (intent) {
-      selectedLoginProfileRef.current = intent.role;
-    }
+    if (!intent) return;
+    selectedLoginProfileRef.current = intent.role;
     getRedirectResult(auth)
       .then((result) => {
         if (!result?.user) return;
@@ -1400,7 +1401,15 @@ function ZoovioPetApp() {
   useEffect(() => {
     auth.languageCode = 'es';
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser ? !isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) : Boolean(auth.currentUser)) return;
+      // El payload del listener es la fuente autoritativa: auth.currentUser
+      // puede ir rezagado tras el popup entre dominios y descartar aquí el
+      // evento dejaba la app en login sin error (sesión creada pero nunca
+      // aplicada). Las operaciones async siguen validando cuenta vigente.
+      if (!firebaseUser && lastAuthUidRef.current && !explicitSignOutRef.current) {
+        setAuthMessage('Tu sesión se cerró inesperadamente (auth/session-lost). Vuelve a iniciar sesión; si se repite, permite cookies/almacenamiento para este sitio.');
+      }
+      if (firebaseUser) explicitSignOutRef.current = false;
+      lastAuthUidRef.current = firebaseUser?.uid ?? null;
       setUser(firebaseUser);
       setAuthReady(true);
 
@@ -3648,6 +3657,7 @@ function ZoovioPetApp() {
         return;
       }
       latestSnapshotRef.current = null;
+      explicitSignOutRef.current = true;
       await signOut(auth);
       if (signingOutUid) clearCloudSnapshot(signingOutUid);
       setPortalMode('owner');

@@ -1,11 +1,14 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
+  browserLocalPersistence,
   browserPopupRedirectResolver,
+  browserSessionPersistence,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
   FacebookAuthProvider,
   getAuth,
+  initializeAuth,
   getRedirectResult,
   GoogleAuthProvider,
   OAuthProvider,
@@ -105,7 +108,22 @@ if (typeof window !== 'undefined' && !useLocalEmulators && appCheckSiteKey) {
   });
 }
 export const db: Firestore = createFirestoreInstance();
-export const auth = getAuth(app);
+// Persistencia explícita local/sesión: el IndexedDB por defecto puede quedar
+// particionado o bloqueado entre el dominio de la app (vercel.app) y el
+// authDomain (firebaseapp.com), y la sesión recién creada se pierde en
+// silencio tras el popup de Google. localStorage es del origen de la app.
+function createAuthInstance() {
+  if (typeof window === 'undefined') return getAuth(app);
+  try {
+    return initializeAuth(app, {
+      persistence: [browserLocalPersistence, browserSessionPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+export const auth = createAuthInstance();
 if (useLocalEmulators) {
   auth.settings.appVerificationDisabledForTesting = true;
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -217,6 +235,8 @@ function firebaseAuthErrorMessage(error: unknown): string {
       return 'Este número o método de acceso ya está vinculado a otra cuenta.';
     case 'auth/user-disabled':
       return 'Esta cuenta se encuentra deshabilitada.';
+    case 'auth/session-not-persisted':
+      return 'Google confirmó tu cuenta, pero el navegador no mantuvo la sesión activa. Permite cookies/almacenamiento para este sitio y vuelve a intentarlo.';
     case 'auth/captcha-check-failed':
       return 'No se pudo validar el reCAPTCHA de seguridad. Recarga e intenta de nuevo.';
     case 'auth/network-request-failed':
@@ -341,6 +361,15 @@ export async function signInWithProviderSafe(
     // Always invoke popup synchronously inside the user gesture to avoid popup blockers.
     const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     clearOAuthRedirectIntent();
+    // No dar por buena una sesión que Auth no mantiene: si el usuario del
+    // popup no queda como currentUser o el token no valida, error visible
+    // con código en vez de volver al login en silencio.
+    if (!credential.user || auth.currentUser?.uid !== credential.user.uid) {
+      const err = new Error('La sesión no quedó activa tras el acceso con el proveedor.') as Error & { code: string };
+      err.code = 'auth/session-not-persisted';
+      throw err;
+    }
+    await credential.user.getIdToken(true);
     return { credential, redirected: false };
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';
