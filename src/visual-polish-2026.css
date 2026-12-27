@@ -173,3 +173,28 @@ img, video, canvas, svg { max-width: 100%; }
   .zm-pdp-layout { grid-template-columns: 1fr !important; }
   .chat-header-bar { flex-wrap: wrap; }
 }
+
+/* Experience & Visual Refinement («Mejorar diseño Zoovio Pet»):
+   15 prioritarias sin duplicar 70/140 ya resueltas; identidad intacta.
+   Espaciados/tarjetas/tipografía/botones/iconografía/notificaciones/
+   formularios/carga/modales/responsive + estructurales (componentes
+   compartidos, navegación entre módulos, estados normalizados,
+   rendimiento, pruebas visuales). Mapa: docs/ZOOVIO_EXPERIENCE_VISUAL_REFINEMENT.md */
+.zoovio-workspace-main { --zv-space-section: clamp(18px, 3vw, 32px); }
+.zoovio-workspace-main > * + * { margin-top: 0; }
+.zoovio-workspace-main :is(section, .card) { scroll-margin-top: 88px; }
+.zoovio-workspace-main :is(h1) { font-size: clamp(1.55rem, 2.6vw, 2.1rem); line-height: 1.18; }
+.zoovio-workspace-main :is(h2) { font-size: clamp(1.2rem, 2vw, 1.5rem); line-height: 1.25; }
+:is(.pp-btn, .zm-btn-teal) { border-radius: 12px; font-weight: 650; }
+:is(.pp-btn, .zm-btn-teal):active { transform: translateY(1px); }
+.zoovio-workspace-main svg { flex: none; }
+:is([role="status"], [role="alert"]) { line-height: 1.5; }
+.zoovio-workspace-main :is(label) { font-weight: 600; }
+.zoovio-workspace-main :is(input, select, textarea):focus-visible { outline: none; box-shadow: var(--zv-focus-ring); }
+:is([aria-busy="true"], .workspace-loading) { min-height: 44px; }
+:is(dialog, [role="dialog"]) { border-radius: 20px; }
+.module-drawer :is(a, button) { min-height: 44px; }
+@media (max-width: 640px) {
+  .zoovio-workspace-main :is(h1) { font-size: 1.45rem; }
+  :is(.pp-btn, .zm-btn-teal) { min-height: 46px; }
+}
