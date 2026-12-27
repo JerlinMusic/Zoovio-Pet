@@ -120,6 +120,11 @@ function createAuthInstance() {
     authInitMode = isNativeShell ? 'initializeAuth-native-memory' : 'initializeAuth-local-session';
     return instance;
   } catch (err) {
+    if (Capacitor.isNativePlatform()) {
+      // Never fall back to browser-persistent Auth inside the native WebView.
+      authInitMode = `native-auth-init-failed:${(err as { code?: string })?.code || 'error'}`;
+      throw err;
+    }
     authInitMode = `getAuth-fallback:${(err as { code?: string })?.code || 'error'}`;
     return getAuth(app);
   }
