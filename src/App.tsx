@@ -795,7 +795,9 @@ function ZoovioPetApp() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
   const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(null);
-  const [publicEntry, setPublicEntry] = useState<'landing' | 'access'>(() => window.location.pathname === '/acceso' ? 'access' : 'landing');
+  // La ventana de acceso anterior es la entrada principal (/ y /acceso);
+  // la landing pública queda en /conocer para no perder Market explorable.
+  const [publicEntry, setPublicEntry] = useState<'landing' | 'access'>(() => window.location.pathname === '/conocer' ? 'landing' : 'access');
   const [demoStoreOpen, setDemoStoreOpen] = useState(false);
   const [demoAdminMarketOpen, setDemoAdminMarketOpen] = useState(false);
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
@@ -13113,8 +13115,8 @@ function ZoovioPetApp() {
     );
   }
 
-  // Landing pública sobria separada del acceso: propuesta de valor y Market
-  // explorable sin sesión. El acceso vive en /acceso.
+  // Landing pública en /conocer: propuesta de valor y Market explorable sin
+  // sesión. La entrada principal vuelve a ser la ventana de acceso anterior.
   if (accessDecision.screen === 'login' && publicEntry === 'landing') {
     return (
       <>
@@ -13183,7 +13185,6 @@ function ZoovioPetApp() {
           onStartDemo={(role) => setDemoRole(role)}
           onStartStoreDemo={() => setDemoStoreOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
-          onBackToLanding={() => { window.history.pushState(null, '', '/'); setPublicEntry('landing'); }}
           signingIn={signingIn}
           authError={authMessage}
           theme={theme}

@@ -51,7 +51,6 @@ interface AuthLandingProps {
   onStartStoreDemo?: () => void;
   onStartAdminMarketDemo?: () => void;
   onOpenHelpCenter?: () => void;
-  onBackToLanding?: () => void;
   signingIn: boolean;
   authError: string;
   theme: 'light' | 'dark';
@@ -83,7 +82,6 @@ export function AuthLanding({
   onStartStoreDemo,
   onStartAdminMarketDemo,
   onOpenHelpCenter,
-  onBackToLanding,
   signingIn,
   authError,
   theme,
@@ -328,11 +326,6 @@ export function AuthLanding({
           </span>
         </div>
 
-        {onBackToLanding ? (
-          <button type="button" id="backToLandingBtn" className="theme-toggle-btn" onClick={onBackToLanding}>
-            <span>← Conocer Zoovio</span>
-          </button>
-        ) : null}
         <button
           type="button"
           id="authThemeToggle"
