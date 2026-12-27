@@ -4,7 +4,7 @@ test('Visual Intelligence: contextual menu, multiword search and repeatable cata
   let geocodingRequests = 0;
   await page.route('**/api/maps/geocode-clinics', route => { geocodingRequests++; return route.abort(); });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   const drawer = page.locator('#zoovioModuleDrawer');
   const openDrawer = async () => {
@@ -32,7 +32,7 @@ test('Visual Intelligence: contextual menu, multiword search and repeatable cata
 test('Visual Intelligence: disclosure controls identify and exclude collapsed tools from keyboard navigation', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await expect(page.getByRole('region',{name:'Seguimiento operativo'})).toBeVisible();
   const drawer=page.locator('#zoovioModuleDrawer');
   if (await page.locator('#toggleModuleDrawerBtn').getAttribute('aria-expanded') === 'false') await page.locator('#toggleModuleDrawerBtn').click();

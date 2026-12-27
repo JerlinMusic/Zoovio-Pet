@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test';
 test('Unified Journey: owner appointment reason follows the selected appointment into consultation',async({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const day=page.getByRole('region',{name:'Tu día con tu mascota'});
   await expect(day.getByRole('button',{name:/Ver cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
   await page.locator('#demoSwitchVetBtn').click();

@@ -77,7 +77,7 @@ async function assertNoOverflow(page: Page) {
 
 async function openOwner(page: Page) {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(page.getByRole('heading', { name: 'Luna Demo', level: 1 })).toBeVisible();
 }
 

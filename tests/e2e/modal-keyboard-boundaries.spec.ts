@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 for (const profile of ['Owner', 'Vet']) {
   test(`${profile} demo alert dialog owns the keyboard until it closes`, async ({ page }) => {
     await page.goto('/');
-    await page.locator(`#launch${profile}DemoBtn`).click();
+    await page.goto('/?demo=' + profile.toLowerCase());
     const trigger = page.locator('#openPushAlertsBtn');
     await trigger.click();
     const alerts = page.getByRole('dialog', { name: 'Centro de notificaciones' });

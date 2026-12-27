@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('the tutor can find and open the catalog and other sections using everyday terms', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const open = () => page.locator('#headerContextualSearchBtn').click();
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });
   const input = dialog.getByRole('textbox');
@@ -23,7 +23,7 @@ test('the tutor can find and open the catalog and other sections using everyday 
 
 test('the clinic catalog opens the clinic view, with clinical aliases and no tutor links', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const open = () => page.locator('#headerContextualSearchBtn').click();
   const dialog = page.getByRole('dialog', { name: 'Buscar en Zoovio Vet' });
   const input = dialog.getByRole('textbox');

@@ -23,7 +23,7 @@ test('Quality: owner calendar in one action, lab timing evidence', async ({ page
   });
   await page.goto('/');
   await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const today = page.getByRole('region', { name: 'Tu día con tu mascota' });
   await expect(today).toBeVisible();
   const actionMs = await measureAction(page, () => today.getByRole('button', { name: 'Ver calendario' }).click(),
@@ -42,7 +42,7 @@ test('Quality: owner calendar in one action, lab timing evidence', async ({ page
 
 test('Quality: clinical consultation remains reachable without extra navigation', async ({ page }, info) => {
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   const actionMs = await measureAction(page, () => page.getByRole('button', { name: 'Modo consulta', exact: true }).click(),
     () => expect(page.getByLabel(/Título clínico de la consulta/)).toBeVisible());
@@ -71,7 +71,7 @@ test('Quality: help dialog traps keyboard focus and returns to trigger', async (
 test('Quality: reduced motion does not block owner or clinic navigation', async ({page}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.getByRole('region',{name:'Tu día con tu mascota'}).getByRole('button',{name:'Ver calendario'}).click();
   await expect(page.locator('#zpCalendarTitle')).toBeVisible();
   await expect.poll(() => page.locator('#main-content').evaluate(el => el.getAnimations().length)).toBe(0);

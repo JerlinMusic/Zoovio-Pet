@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 test('Signature surfaces, bento hierarchy and responsive controls',async({page})=>{
- await page.goto('/');await page.locator('#launchOwnerDemoBtn').click();
+ await page.goto('/');await page.goto('/?demo=owner');
  const glance=page.getByRole('region', { name: 'Salud de un vistazo' });
  await expect(glance).toBeVisible();
  await expect(glance.locator('.zp-ref-glance-row')).toHaveCount(5);
@@ -19,7 +19,7 @@ test('Signature surfaces, bento hierarchy and responsive controls',async({page})
 });
 
 test('Signature clinical focus preserves form and patient across stages',async({page})=>{
- await page.goto('/');await page.locator('#launchVetDemoBtn').click();
+ await page.goto('/');await page.goto('/?demo=vet');
  await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
  await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
  const form=page.locator('.zsig-consult-focus');

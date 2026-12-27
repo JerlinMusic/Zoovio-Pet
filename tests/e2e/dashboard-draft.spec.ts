@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('owner applies shortcut selections and editable card order only on confirmation', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const customize = page.getByRole('button', { name: 'Personalizar accesos rápidos' });
   const editor = page.getByRole('region', { name: 'Organiza tu espacio' });
   const apply = editor.getByRole('button', { name: 'Aplicar', exact: true });
@@ -62,7 +62,7 @@ test('owner applies shortcut selections and editable card order only on confirma
   await expect(customize).toBeFocused();
 
   await page.reload();
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(tiles).toHaveCount(9);
   await expect(tile).toHaveCount(0);
 });
@@ -74,7 +74,7 @@ test('legacy settings cannot hide quick links after reload', async ({ page }) =>
     }));
   });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
   await expect(quick).toBeVisible();
   await expect(quick.locator('.zp-quick-tile')).toHaveCount(7);
@@ -83,7 +83,7 @@ test('legacy settings cannot hide quick links after reload', async ({ page }) =>
 
 test('owner shortcuts sit directly below the health summary without crowding its header', async ({page}) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const summary = page.locator('.zp-dashboard-overview');
   const actions = page.getByRole('group', { name: 'Acciones de salud' });
   const prepare = actions.getByRole('button', { name: 'Preparar consulta', exact: true });
@@ -109,7 +109,7 @@ test('owner shortcuts sit directly below the health summary without crowding its
 
 test('one shortcut grid keeps six defaults and saves an intentionally empty selection', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
   const tiles = quick.locator('.zp-quick-tile');
   await expect(quick).toHaveCount(1);
@@ -130,7 +130,7 @@ test('one shortcut grid keeps six defaults and saves an intentionally empty sele
   await expect(tiles).toHaveCount(0);
   await expect(quick).toContainText('Todas las secciones siguen en el menú.');
   await page.reload();
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(tiles).toHaveCount(0);
   await page.getByRole('button', { name: 'Buscar en Zoovio PET', exact: true }).click();
   const search = page.getByRole('dialog', { name: 'Buscar en Zoovio PET' });

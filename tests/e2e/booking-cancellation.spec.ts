@@ -4,7 +4,7 @@ test('owner sees the Bogotá deadline and cannot confirm online cancellation aft
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Propietario', exact: true }).click();
+  await page.goto('/?demo=owner');
   await page.getByRole('button', { name: /Ver cita de hoy/ }).first().click();
   const appointment = page.locator('article[id^="booking-appointment-"]').filter({ hasText: 'Luna Demo' }).first();
   const status = appointment.locator('.zt-status-badge');
@@ -32,7 +32,7 @@ test('a pending request is distinguishable and can be cancelled within the shown
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.getByRole('region', { name: 'Accesos rápidos', exact: true })
     .getByRole('button', { name: /^Citas y chat con la clínica/ }).click();
   const catalog = page.locator('[aria-labelledby="serviceCatalogTitle"]');

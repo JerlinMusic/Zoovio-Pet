@@ -158,7 +158,7 @@ export const ENABLED_AUTH_PROVIDERS = {
   google: true,
   facebook: false,
   microsoft: true,
-  phoneSms: false, // Phone Auth exige Blaze; en Spark no mostrar un acceso que no puede completarse (PR #16/#18).
+  phoneSms: true, // Reactivado por Jerlin (2026-12-27): flujo Firebase Phone Auth completo; el envío SMS requiere plan Blaze en Firebase.
 } as const;
 
 export const PUBLIC_REGISTRATION_STAGING = {
@@ -211,6 +211,8 @@ export function mapFirebaseAuthError(error: unknown): string {
       return 'El código SMS ingresado es incorrecto. Verifica los 6 dígitos.';
     case 'auth/code-expired':
       return 'El código SMS expiró. Solicita uno nuevo.';
+    case 'auth/billing-not-enabled':
+      return 'El ingreso por celular aún no está habilitado en el plan de Firebase del proyecto. Usa correo, Google o Microsoft mientras se activa.';
     case 'auth/quota-exceeded':
       return 'Se alcanzó temporalmente el límite de envíos SMS de Firebase. Intenta nuevamente más tarde.';
     case 'auth/credential-already-in-use':

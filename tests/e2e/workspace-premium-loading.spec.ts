@@ -10,7 +10,7 @@ test('a lazy clinic section reserves its content area while the navigation stays
   });
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+    await page.goto('/?demo=vet');
     await page.getByRole('button', { name: 'Abrir agenda', exact: true }).click();
     const loading = page.getByRole('status').filter({ hasText: 'Cargando agenda clínica…' });
     await expect(loading).toBeVisible();
@@ -47,7 +47,7 @@ for (const section of [
     });
     try {
       await page.goto('/');
-      await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+      await page.goto('/?demo=vet');
       const context = page.getByRole('region', { name: 'Contexto del paciente' });
       await context.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
       await context.getByRole('navigation', { name: 'Herramientas del paciente' })

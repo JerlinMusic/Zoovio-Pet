@@ -28,7 +28,7 @@ test('phone drawer slides in and out, fades the backdrop and restores focus', as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const toggle = page.locator('#toggleModuleDrawerBtn');
   const shell = page.locator('.module-drawer-backdrop');
   const drawer = page.locator('#zoovioModuleDrawer');
@@ -67,7 +67,7 @@ test('reduced-motion drawer closes immediately and never animates', async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const toggle = page.locator('#toggleModuleDrawerBtn');
   const drawer = page.locator('#zoovioModuleDrawer');
   await toggle.click();
@@ -83,7 +83,7 @@ test('desktop drawer animates without continuously resizing the workspace', asyn
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const dock = page.locator('.module-drawer-docked');
   const drawer = dock.locator('#zoovioModuleDrawer');
   const main = page.locator('.module-drawer-docked + .zoovio-main');
