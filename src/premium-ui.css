@@ -572,7 +572,7 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
 }
 .auth-gate-subtitle { max-width: 54ch; line-height: 1.7; font-size: 1rem; }
 .auth-gate-brand-mark { font-size: .75rem; letter-spacing: .075em; font-weight: 650; gap: 8px; }
-.auth-gate-pillars { margin-top: 8px; gap: 0; border-top: 1px solid var(--border-card); }
+.auth-gate-pillars { margin-top: 8px; gap: 0; border-top: 0; }
 .auth-gate-pillars li {
   background: transparent;
   border: 0;
