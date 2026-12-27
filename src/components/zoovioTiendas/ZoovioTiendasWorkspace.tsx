@@ -101,6 +101,8 @@ export interface ZoovioTiendasWorkspaceProps {
   getIdToken?: () => Promise<string | undefined | null>;
   onOpenShoppingAi?: () => void;
   onShoppingContextChange?: (context: PetBotShoppingContextPayload) => void;
+  canAccessStoreWorkspace?: boolean;
+  onOpenStoreWorkspace?: (section?: 'resumen' | 'tienda' | 'catalogo' | 'inventario' | 'servicios' | 'pedidos' | 'logistica' | 'ventas' | 'market' | 'verificacion') => void;
   onStatusMessage?: (msg: string) => void;
 }
 
@@ -126,6 +128,8 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
   getIdToken,
   onOpenShoppingAi,
   onShoppingContextChange,
+  canAccessStoreWorkspace = false,
+  onOpenStoreWorkspace,
   onStatusMessage,
 }) => {
   const [market, setMarket] = useState<MarketStateSnapshot>(() => readMarketState());
@@ -863,6 +867,16 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
                 Recomendados para {activePetName}
               </button>
             ) : null}
+            {canAccessStoreWorkspace && onOpenStoreWorkspace ? (
+              <button
+                type="button"
+                onClick={() => onOpenStoreWorkspace('resumen')}
+                className="pp-btn alt min-h-[42px] whitespace-nowrap"
+              >
+                <Store size={15} aria-hidden="true" />
+                Gestionar mi tienda
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -1097,9 +1111,31 @@ export const ZoovioTiendasWorkspace: React.FC<ZoovioTiendasWorkspaceProps> = ({
       ) : null}
 
       {activeTab === 'mi_comercio' ? (
-        <React.Suspense fallback={<p className="muted">Cargando panel de proveedor…</p>}>
-          <MarketLiveProviderPanel getIdToken={getIdToken} onStatusMessage={onStatusMessage} />
-        </React.Suspense>
+        <div className="space-y-4">
+          {canAccessStoreWorkspace && onOpenStoreWorkspace ? (
+            <section className="zml-panel zml-call-card">
+              <div className="zml-section-head">
+                <div>
+                  <h2>Panel completo de gestión por tienda</h2>
+                  <p className="zml-muted">
+                    Abre tu espacio dedicado con navegación organizada por grupos: General, Catálogo, Operación, Crecimiento y Gestión comercial.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="pp-btn"
+                  onClick={() => onOpenStoreWorkspace('resumen')}
+                >
+                  <Store size={16} aria-hidden="true" />
+                  Abrir panel de tienda
+                </button>
+              </div>
+            </section>
+          ) : null}
+          <React.Suspense fallback={<p className="muted">Cargando panel de proveedor…</p>}>
+            <MarketLiveProviderPanel getIdToken={getIdToken} onStatusMessage={onStatusMessage} />
+          </React.Suspense>
+        </div>
       ) : null}
 
       {/* TAB 1: SMART CATALOG */}

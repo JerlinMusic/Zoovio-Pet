@@ -236,11 +236,13 @@ export type PetBotStoreNavigationTarget =
   | 'resumen'
   | 'tienda'
   | 'catalogo'
+  | 'inventario'
   | 'servicios'
   | 'pedidos'
   | 'logistica'
   | 'ventas'
-  | 'market';
+  | 'market'
+  | 'verificacion';
 
 export type PetBotNavigationTarget = 'pasaporte' | 'timeline' | 'reservas' | 'tratamientos' | 'chat' | 'market';
 

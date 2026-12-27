@@ -31,7 +31,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .zoovio-workspace-main *, .public-landing * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .zoovio-workspace-main * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 :is(.workspace-loading, [aria-busy="true"]) { cursor: progress; }
 
@@ -67,7 +67,7 @@ img, video, canvas, svg { max-width: 100%; }
 ::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-primary) 24%, transparent); border: 2px solid transparent; background-clip: padding-box; }
 [title] { text-underline-offset: 3px; }
 :is([role="menu"], [role="listbox"], .header-user-dropdown) { border-radius: 16px; box-shadow: var(--zv-shadow-float, 0 18px 48px rgb(0 0 0 / .16)); }
-:is([role="status"], [role="alert"], [class*="toast"], [class*="notification"]) { border-radius: 14px; }
+:is([role="status"], [role="alert"], [class*="toast"], [class*="notification"]):not(.auth-loading-screen, .zsignature-startup) { border-radius: 14px; }
 :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--zv-danger, #b91c1c) !important; }
 .zoovio-workspace-main table { width: 100%; border-collapse: collapse; }
 .zoovio-workspace-main :is(th, td) { padding: 10px 12px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); }
@@ -191,7 +191,7 @@ img, video, canvas, svg { max-width: 100%; }
 :is([role="status"], [role="alert"]) { line-height: 1.5; }
 .zoovio-workspace-main :is(label) { font-weight: 600; }
 .zoovio-workspace-main :is(input, select, textarea):focus-visible { outline: none; box-shadow: var(--zv-focus-ring); }
-:is([aria-busy="true"], .workspace-loading) { min-height: 44px; }
+:where([aria-busy="true"], .workspace-loading) { min-height: 44px; }
 :is(dialog, [role="dialog"]) { border-radius: 20px; }
 .module-drawer :is(a, button) { min-height: 44px; }
 @media (max-width: 640px) {

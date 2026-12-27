@@ -585,21 +585,18 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
 .auth-gate-pillars li > div { min-width: 0; }
 .auth-gate-pillars li strong { font-weight: 650; }
 .auth-gate-pillars li span { line-height: 1.55; }
-.auth-gate-intro .pilot-landing-demo-box {
+.auth-gate-help-row {
   margin-top: 4px;
-  padding: 18px;
-  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
-  border-radius: 20px;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.auth-gate-intro .pilot-landing-demo-head { justify-content: flex-start; flex-wrap: nowrap; }
-.auth-gate-intro .pilot-landing-demo-head > svg { flex-shrink: 0; color: var(--accent-text); }
-.auth-gate-intro .pilot-landing-demo-head strong { font-weight: 650; }
-.auth-gate-intro .pilot-landing-demo-box p { margin: 0; line-height: 1.6; }
-.auth-gate-intro .pilot-landing-demo-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.auth-gate-intro .pilot-landing-demo-actions .pp-btn { min-height: 44px; white-space: normal; }
-.auth-gate-intro #launchStoreDemoBtn { grid-column: 1/-1; }
-.auth-gate-intro #openHelpFromLandingBtn { grid-column: 1/-1; background: transparent; border: 1px solid var(--border-card); }
+.auth-gate-intro #openHelpFromLandingBtn {
+  min-height: 44px;
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  border: 1px solid var(--border-card);
+  box-shadow: none;
+}
 .auth-gate-card {
   padding: clamp(20px,2.6vw,34px);
   border: 1px solid var(--border-card);
@@ -3375,16 +3372,11 @@ body:has(.institutional-header) { background-size: 660px auto; }
   box-sizing: content-box; padding: 8px; border-radius: 10px;
   background: var(--bg-hero); color: var(--accent-text);
 }
-/* Demos como sección secundaria del piloto, no compiten con el acceso. */
-.auth-gate-intro .pilot-landing-demo-box {
-  padding: 14px 16px; background: transparent;
-  border: 1px dashed var(--border-card); box-shadow: none;
-}
-.auth-gate-intro .pilot-landing-demo-head strong { font-size: .9rem; }
-.auth-gate-intro .pilot-landing-demo-box p { font-size: .86rem; }
-.auth-gate-intro .pilot-landing-demo-actions .pp-btn {
-  min-height: 44px; font-size: .86rem; font-weight: 600;
-  background: transparent; border: 1px solid var(--border-card); box-shadow: none;
+/* Acceso directo al Centro de ayuda sin caja de demostración. */
+.auth-gate-help-row #openHelpFromLandingBtn {
+  min-height: 44px;
+  font-size: .88rem;
+  font-weight: 600;
 }
 /* Login más compacto: proveedores y crear cuenta sin bajar del pliegue. */
 .auth-gate-main { padding-block: clamp(20px,3vw,40px) 36px; }

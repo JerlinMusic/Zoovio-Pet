@@ -5051,6 +5051,10 @@ dialog.pp-dialog::backdrop {
 }
 
 .auth-loading-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -5058,8 +5062,12 @@ dialog.pp-dialog::backdrop {
   justify-content: center;
   gap: 20px;
   padding: 24px;
+  box-sizing: border-box;
+  border-radius: 0;
+  text-align: center;
   background: var(--bg-header);
   color: var(--text-header);
+  z-index: 9999;
 }
 
 .auth-loading-pill {

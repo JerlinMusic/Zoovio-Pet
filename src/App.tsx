@@ -115,7 +115,6 @@ const DirectChatSection = deferRecoverableOwnerFeature<React.ComponentProps<type
 import type { AuthModalView } from './components/AuthRegistrationModal';
 const AuthRegistrationModal = deferOpenModal<React.ComponentProps<typeof import('./components/AuthRegistrationModal')['AuthRegistrationModal']>>(async () => ({ default: (await import('./components/AuthRegistrationModal')).AuthRegistrationModal }));
 import { AuthLanding } from './components/AuthLanding';
-const PublicLanding = React.lazy(() => import('./components/PublicLanding').then(m=>({default:m.PublicLanding})));
 import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
 const PrepareConsultModal = deferOpenModal<React.ComponentProps<typeof import('./components/PrepareConsultModal')['PrepareConsultModal']>>(async () => ({ default: (await import('./components/PrepareConsultModal')).PrepareConsultModal }));
 import type { ConsultPrepSendIntent } from './lib/consultPrepSendIntent';
@@ -123,7 +122,6 @@ const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView'
 const ZoovioTiendasWorkspace = React.lazy(() => import('./components/zoovioTiendas/ZoovioTiendasWorkspace').then(m=>({default:m.ZoovioTiendasWorkspace})));
 const StoreWorkspace = React.lazy(() => import('./components/zoovioMarket/StoreWorkspace').then(m=>({default:m.StoreWorkspace})));
 const MarketLivePublicStore = React.lazy(() => import('./components/zoovioMarket/MarketLivePublicStore').then(m=>({default:m.MarketLivePublicStore})));
-const AdminMarketPanel = React.lazy(() => import('./components/zoovioMarket/AdminMarketPanel').then(m=>({default:m.AdminMarketPanel})));
 import type { PetBotShoppingContextPayload } from './lib/zoovioMarketAi';
 const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
 const ZoovioIntelligenceEnginePanel = React.lazy(() => import('./components/zoovioVet/ZoovioIntelligenceEnginePanel').then(m=>({default:m.ZoovioIntelligenceEnginePanel})));
@@ -140,7 +138,6 @@ import { InstitutionalHeader } from './components/shell/InstitutionalHeader';
 import { ModuleDrawer } from './components/shell/ModuleDrawer';
 import { SecondarySectionTabs } from './components/shell/SecondarySectionTabs';
 
-const PilotDemoWorkspace = deferWorkspace<React.ComponentProps<typeof import('./components/pilot/PilotDemoWorkspace')['PilotDemoWorkspace']>>(async () => ({ default: (await import('./components/pilot/PilotDemoWorkspace')).PilotDemoWorkspace }));
 const PilotGuidedTour = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/PilotGuidedTour')['PilotGuidedTour']>>(async () => ({ default: (await import('./components/pilot/PilotGuidedTour')).PilotGuidedTour }));
 const PilotSetupWizardModal = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/PilotSetupWizardModal')['PilotSetupWizardModal']>>(async () => ({ default: (await import('./components/pilot/PilotSetupWizardModal')).PilotSetupWizardModal }));
 const HelpCenterModal = deferOpenModal<React.ComponentProps<typeof import('./components/pilot/HelpCenterModal')['HelpCenterModal']>>(async () => ({ default: (await import('./components/pilot/HelpCenterModal')).HelpCenterModal }));
@@ -794,10 +791,6 @@ function ZoovioPetApp() {
 
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [portalMode, setPortalMode] = useState<PortalMode>('owner');
-  const [demoRole, setDemoRole] = useState<'owner' | 'vet' | null>(null);
-  const [publicEntry, setPublicEntry] = useState<'landing' | 'access'>(() => window.location.pathname === '/acceso' ? 'access' : 'landing');
-  const [demoStoreOpen, setDemoStoreOpen] = useState(false);
-  const [demoAdminMarketOpen, setDemoAdminMarketOpen] = useState(false);
   const [pilotTourOpen, setPilotTourOpen] = useState(false);
   const [pilotTourStepIndex, setPilotTourStepIndex] = useState(0);
   const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
@@ -1504,7 +1497,6 @@ function ZoovioPetApp() {
         visitDialogRef.current?.close();
         if (!firebaseUser) return;
       }
-      setDemoRole(null);
 
       // Hydrate cached outbox & offline snapshot immediately for zero-stall offline access
       if (hydratedUidRef.current !== firebaseUser.uid) {
@@ -3760,7 +3752,7 @@ function ZoovioPetApp() {
 
   useEffect(() => {
     if (!user || !authReady || !isEmailVerified || !profileResolved || !isOnline || !allowsBackgroundWork()) return;
-    if (publicPassportTokenId || publicLostReportId || demoRole) return;
+    if (publicPassportTokenId || publicLostReportId) return;
     const warm = () => {
       if (!allowsBackgroundWork() || auth.currentUser?.uid !== user.uid) return;
       if (accessDecision.screen === 'vet_workspace' && accessDecision.canAccessVetWorkspace) VetWorkspaceSection.preload();
@@ -3768,7 +3760,7 @@ function ZoovioPetApp() {
     };
     const timer = window.setTimeout(warm, 1800);
     return () => window.clearTimeout(timer);
-  }, [user, authReady, isEmailVerified, profileResolved, isOnline, accessDecision.screen, accessDecision.canAccessVetWorkspace, accessDecision.canAccessOwnerWorkspace, publicPassportTokenId, publicLostReportId, demoRole]);
+  }, [user, authReady, isEmailVerified, profileResolved, isOnline, accessDecision.screen, accessDecision.canAccessVetWorkspace, accessDecision.canAccessOwnerWorkspace, publicPassportTokenId, publicLostReportId]);
 
   const trackedAnalyticsModuleId = useMemo(
     () =>
@@ -3785,8 +3777,8 @@ function ZoovioPetApp() {
   );
 
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !isOnline || demoRole) return;
-    if (!canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, Boolean(demoRole))) return;
+    if (!authReady || !user || !isEmailVerified || !isOnline) return;
+    if (!canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, false)) return;
     if (accessDecision.screen !== 'owner_workspace' && accessDecision.screen !== 'vet_workspace') return;
     if (publicPassportTokenId || publicLostReportId) return;
 
@@ -3828,7 +3820,6 @@ function ZoovioPetApp() {
     user,
     isEmailVerified,
     isOnline,
-    demoRole,
     analyticsConsentUid,
     accessDecision.screen,
     publicPassportTokenId,
@@ -13048,43 +13039,6 @@ function ZoovioPetApp() {
     );
   }
 
-  // Isolated interactive Pilot Demo mode (zero Firestore/Auth side-effects)
-  if (demoStoreOpen && !user) {
-    return (
-      <React.Suspense fallback={<WorkspaceLoading label="Cargando módulo de tienda…" />}>
-        <StoreWorkspace
-          userUid="demo-store"
-          userLabel="Tienda Demo"
-          getIdToken={async () => null}
-          onSignOut={() => setDemoStoreOpen(false)}
-          demo
-        />
-      </React.Suspense>
-    );
-  }
-
-  if (demoAdminMarketOpen && !user) {
-    return (
-      <main className="zoovio-main zml-shell" id="main-content">
-        <button type="button" className="pp-btn alt" onClick={() => setDemoAdminMarketOpen(false)}>Salir de demo Admin Market</button>
-        <React.Suspense fallback={<WorkspaceLoading label="Cargando administración de Zoovio Market…" />}>
-          <AdminMarketPanel getIdToken={async () => null} demo />
-        </React.Suspense>
-      </main>
-    );
-  }
-
-  if (demoRole && !user) {
-    return (
-      <PilotDemoWorkspace
-        initialRole={demoRole}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        onExitDemo={() => setDemoRole(null)}
-      />
-    );
-  }
-
   // Página propia de acción de cuenta: enlaces de correo con confirmación
   // explícita (verificación, recuperación y cambio de correo).
   if (window.location.pathname === '/auth/action') {
@@ -13113,46 +13067,7 @@ function ZoovioPetApp() {
     );
   }
 
-  // Landing pública sobria separada del acceso: propuesta de valor y Market
-  // explorable sin sesión. El acceso vive en /acceso.
-  if (accessDecision.screen === 'login' && publicEntry === 'landing') {
-    return (
-      <>
-        <a href="#main-content" className="skip-link">
-          Saltar al contenido principal
-        </a>
-        <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
-          <PublicLanding
-            theme={theme}
-            onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            onAccess={() => { window.history.pushState(null, '', '/acceso'); setPublicEntry('access'); }}
-            onCreateAccount={(profile) => openAuthModal('register', profile)}
-            onStartDemo={(role) => setDemoRole(role)}
-            onStartStoreDemo={() => setDemoStoreOpen(true)}
-            onOpenHelpCenter={() => setPilotHelpOpen(true)}
-          />
-        </React.Suspense>
-        <AuthRegistrationModal
-          open={authModalOpen}
-          initialView={authModalView}
-          initialAccountType={authModalAccountType}
-          initialRecoveryEmail={authModalRecoveryEmail}
-          currentUser={user}
-          onClose={() => setAuthModalOpen(false)}
-          onAuthFeedback={(msg) => setAuthMessage(msg)}
-          onEmailVerifiedRefresh={handleRefreshEmailVerification}
-          onVetApplicationSubmitted={() => setPortalMode('vet')}
-        />
-        <HelpCenterModal
-          open={pilotHelpOpen}
-          publishedLegalDocs={[]}
-          onClose={() => setPilotHelpOpen(false)}
-        />
-      </>
-    );
-  }
-
-  // Exclusive initial access screen when unauthenticated (zero internal workspace DOM)
+  // Exclusive initial welcome & access screen when unauthenticated (zero internal workspace DOM)
   if (accessDecision.screen === 'login') {
     return (
       <>
@@ -13180,10 +13095,7 @@ function ZoovioPetApp() {
           onOpenPasswordRecovery={(typedEmail) =>
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
-          onStartDemo={(role) => setDemoRole(role)}
-          onStartStoreDemo={() => setDemoStoreOpen(true)}
           onOpenHelpCenter={() => setPilotHelpOpen(true)}
-          onBackToLanding={() => { window.history.pushState(null, '', '/'); setPublicEntry('landing'); }}
           signingIn={signingIn}
           authError={authMessage}
           theme={theme}
@@ -13905,6 +13817,13 @@ function ZoovioPetApp() {
                       getIdToken={getAuthIdToken}
                       onOpenShoppingAi={() => setPetBotTriggerNonce((n) => n + 1)}
                       onShoppingContextChange={setMarketShoppingContext}
+                      canAccessStoreWorkspace={accessDecision.canAccessStoreWorkspace}
+                      onOpenStoreWorkspace={() => {
+                        if (!accessDecision.canAccessStoreWorkspace) return;
+                        setAdminConsoleOpen(false);
+                        setTiendasOpen(true);
+                        setPortalMode('store');
+                      }}
                       onStatusMessage={(msg) => setStatusMessage(msg)}
                     />
                   </React.Suspense>
@@ -16628,7 +16547,7 @@ function ZoovioPetApp() {
                 },
                 { merge: true }
               ).catch(() => {});
-              if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, Boolean(demoRole))) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
+              if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, false)) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
                 uid: user.uid,
                 roleContext: roleCtx,
                 moduleId: activeModuleId,
@@ -16673,7 +16592,7 @@ function ZoovioPetApp() {
                 },
                 { merge: true }
               );
-              if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, Boolean(demoRole))) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
+              if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, false)) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
                 uid: user.uid,
                 roleContext: nextState.roleContext,
                 moduleId: activeModuleId,
@@ -16733,7 +16652,7 @@ function ZoovioPetApp() {
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });
-              if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, Boolean(demoRole))) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
+              if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, false)) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
                 uid: user.uid,
                 roleContext: adminConsoleOpen && isAdminUser ? 'admin' : portalMode === 'vet' ? 'vet' : 'owner',
                 moduleId: draft.moduleId,

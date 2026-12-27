@@ -946,3 +946,81 @@
   }
 }
 
+.module-drawer-store-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.45rem;
+  padding: 0.28rem 0.65rem;
+  max-width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--zv-teal-border, rgba(0, 110, 101, 0.25));
+  background: var(--zv-teal-soft, rgba(0, 110, 101, 0.08));
+  color: var(--zv-teal, #006e65);
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.module-drawer-store-context span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zml-store-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--zv-line-soft, var(--border-card));
+  background: var(--zv-surface-soft, var(--bg-subtle));
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.zml-stock-inline {
+  width: 96px;
+  min-height: 36px;
+  padding: 0.35rem 0.55rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.zml-upload-btn {
+  cursor: pointer;
+}
+
+.zml-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.zml-checklist-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--zv-radius-sub, 12px);
+  border: 1px solid var(--zv-line-soft, var(--border-card));
+  background: var(--zv-surface-soft, var(--bg-subtle));
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.zml-checklist-item.is-done {
+  color: var(--text-primary);
+  background: var(--zv-ok-soft, rgba(4, 120, 87, 0.06));
+  border-color: var(--zv-ok-border, rgba(4, 120, 87, 0.2));
+}
+
+.zml-checklist-item svg {
+  flex: none;
+  color: var(--zv-teal, #006e65);
+}
+
+

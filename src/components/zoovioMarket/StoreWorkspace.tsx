@@ -1615,7 +1615,15 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
         onSaveOcrRecord={async () => undefined}
         onSaveReminder={async () => undefined}
         onNavigateOwnerTab={() => undefined}
-        onNavigateStoreSection={(target: PetBotStoreNavigationTarget) => selectSection(target)}
+        onNavigateStoreSection={(target: PetBotStoreNavigationTarget) =>
+          selectSection(
+            target === 'inventario'
+              ? 'catalogo'
+              : target === 'verificacion'
+                ? 'tienda'
+                : target
+          )
+        }
         onCreateStoreProductDraft={handlePetBotCreateDraft}
         storeCategories={categories.length > 0 ? categories.map((c) => ({ id: c.id, name: c.name })) : undefined}
         demoStoreLocalReply={handleDemoStoreLocalReply}
