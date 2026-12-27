@@ -160,7 +160,7 @@ test.describe('Zoovio PET — Piloto Controlado: Demo Aislada, Onboarding, Ayuda
       .locator('#feedbackDescriptionInput')
       .fill('El recorrido guiado y el resumen de expediente funcionan con claridad en la demo.');
     await page.getByRole('button', { name: 'Enviar reporte' }).click();
-    await expect(page.locator('#pilotFeedbackModal')).toContainText(/sesión de demostración/i);
+    await expect(page.locator('#pilotFeedbackModal')).toContainText(/Reporte enviado correctamente/i);
     await expect(page.locator('#pilotFeedbackModal')).toContainText(/Prueba UX en módulo Zoovio Health/i);
     await page.getByRole('button', { name: 'Cerrar canal de retroalimentación' }).click();
 
