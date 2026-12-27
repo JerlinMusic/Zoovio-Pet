@@ -3366,11 +3366,22 @@ dialog.pp-dialog .zv-save-error {
 /* Patrón de huellas/huesos más espaciado (menor densidad, mismo motivo). */
 .auth-gate-shell { background-size: 660px auto, auto, auto; }
 body:has(.institutional-header) { background-size: 660px auto; }
-/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado. */
-.auth-gate-pillars li { padding: 14px 16px; overflow: visible; }
+/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado ni solapado. */
+.auth-gate-pillars li {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  overflow: visible;
+}
 .auth-gate-pillars li > svg {
-  box-sizing: content-box; padding: 8px; border-radius: 10px;
-  background: var(--bg-hero); color: var(--accent-text);
+  box-sizing: content-box;
+  width: 18px;
+  height: 18px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  margin-top: 2px;
 }
 /* Acceso directo al Centro de ayuda sin caja de demostración. */
 .auth-gate-help-row #openHelpFromLandingBtn {

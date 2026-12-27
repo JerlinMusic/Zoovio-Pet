@@ -4,25 +4,19 @@ import {
   Bell,
   ChevronDown,
   CloudOff,
-  Focus,
   LogOut,
   Menu,
   Moon,
   PawPrint,
   Search,
   ShieldCheck,
-  SlidersHorizontal,
   Stethoscope,
   Store,
   Sun,
   UserCheck,
 } from 'lucide-react';
 import {
-  applyVisualPreferencesToDocument,
   formatContextualGreeting,
-  readVisualPreferences,
-  writeVisualPreferences,
-  type ZoovioVisualPreferences,
 } from '../../lib/visualPreferences';
 import type { ZoovioModuleDefinition, ZoovioModuleId } from '../../modules/registry';
 import type { PortalMode } from '../../types/zoovioPet';
@@ -98,29 +92,9 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
   onStartGuidedTour,
 }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [visualPrefs, setVisualPrefs] = useState<ZoovioVisualPreferences>(() => readVisualPreferences());
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    applyVisualPreferencesToDocument(visualPrefs);
-    writeVisualPreferences(visualPrefs);
-  }, [visualPrefs]);
-
-  const toggleDensity = () => {
-    setVisualPrefs((prev) => ({
-      ...prev,
-      density: prev.density === 'compact' ? 'comfortable' : 'compact',
-    }));
-  };
-
-  const toggleFocusMode = () => {
-    setVisualPrefs((prev) => ({
-      ...prev,
-      focusMode: !prev.focusMode,
-    }));
-  };
 
   useEffect(() => {
     if (!onOpenContextualSearch) return;
@@ -527,40 +501,6 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
                       <span>Reportar error o feedback</span>
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    id="headerToggleDensityBtn"
-                    aria-checked={visualPrefs.density === 'compact'}
-                    className={`pp-btn alt header-user-dropdown-item${visualPrefs.density === 'compact' ? ' is-pref-active' : ''}`}
-                    onClick={toggleDensity}
-                  >
-                    <SlidersHorizontal size={15} aria-hidden="true" />
-                    <span>Vista compacta: {visualPrefs.density === 'compact' ? 'Activa' : 'Cómoda'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    id="headerToggleFocusBtn"
-                    aria-checked={visualPrefs.focusMode}
-                    className={`pp-btn alt header-user-dropdown-item${visualPrefs.focusMode ? ' is-pref-active' : ''}`}
-                    onClick={toggleFocusMode}
-                  >
-                    <Focus size={15} aria-hidden="true" />
-                    <span>Modo concentración: {visualPrefs.focusMode ? 'Activo' : 'Desactivado'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pp-btn alt header-user-dropdown-item"
-                    onClick={() => {
-                      onToggleTheme();
-                      setUserMenuOpen(false);
-                    }}
-                  >
-                    {theme === 'dark' ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
-                    <span>{theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}</span>
-                  </button>
                   <button
                     type="button"
                     role="menuitem"
