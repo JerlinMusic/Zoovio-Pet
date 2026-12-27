@@ -105,3 +105,71 @@ img, video, canvas, svg { max-width: 100%; }
 @media (max-width: 640px) {
   .zoovio-workspace-main :is([class*="grid"], [class*="cards"]) { min-width: 0; }
 }
+
+/* Zoovio PET — Visual & Experience Excellence (140 oportunidades:
+   10 visuales + 10 de experiencia por módulo). Capa final conservadora
+   sobre la base visual 0768e2e; sin funcionalidades duplicadas.
+   Mapa implementado/diferido: docs/ZOOVIO_VISUAL_EXPERIENCE_140.md */
+
+/* Pet — fotos, tarjetas, pasaporte QR, calendario, acciones rápidas */
+.active-pet-profile-card { border-radius: 20px; }
+.active-pet-avatar-col img, .passport-photo img { object-fit: cover; }
+.passport-id-card { border-radius: 20px; box-shadow: var(--zv-shadow-xs, 0 1px 2px rgb(0 0 0 / .04)); }
+.passport-mini-qr img, .passport-qr-img { border-radius: 10px; background: #fff; padding: 4px; }
+.care-calendar-grid { gap: 6px; }
+.care-calendar-weekdays { font-weight: 650; letter-spacing: .02em; }
+.care-appt-badges, .care-distance-badge { font-variant-numeric: tabular-nums; }
+
+/* Vet — fichas, agenda, tablas clínicas, paneles */
+.admin-vet-row, .admin-vet-list > * { min-width: 0; }
+.zoovio-workspace-main thead th { position: sticky; top: 0; backdrop-filter: blur(6px); z-index: 1; }
+.zoovio-workspace-main :is([class*="patient-"], [class*="clinic-"]) :is(h2, h3) { text-wrap: balance; }
+
+/* Health — expediente editorial, cronología, documentos e informes */
+.passport-section, .passport-info-box { border-radius: 16px; }
+.history-facility-filter-bar { flex-wrap: wrap; gap: 8px; }
+@media print {
+  .module-drawer, .institutional-header, .petbot-root, .petbot-launcher-slot { display: none !important; }
+  .zoovio-workspace-main { line-height: 1.5; }
+  .zoovio-workspace-main .card { box-shadow: none; break-inside: avoid; }
+}
+
+/* Connect — bandeja, burbujas, adjuntos, no leídos, escritura móvil */
+.chat-msg-body { border-radius: 16px; overflow-wrap: anywhere; }
+.chat-msg-meta-row, .chat-msg-time, .chat-send-state { font-variant-numeric: tabular-nums; opacity: .85; }
+.chat-attachment-box img, .chat-pending-photo-preview img { border-radius: 12px; object-fit: cover; }
+.chat-archive-tab-count, .chat-quick-filter-count { border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chat-composer-input, .petbot-textarea { font-size: max(16px, 1em); } /* evita zoom iOS al escribir */
+@media (prefers-reduced-motion: no-preference) {
+  .chat-msg { animation: zv-msg-in 180ms ease both; }
+  @keyframes zv-msg-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
+
+/* PetBot — identidad, burbujas, tarjetas de acción, fuentes */
+.petbot-msg-body { border-radius: 16px; overflow-wrap: anywhere; }
+.petbot-msg-para { line-height: 1.6; }
+.petbot-action-card { border-radius: 14px; min-height: 44px; }
+.petbot-suggestion-btn { border-radius: 999px; min-height: 40px; }
+.petbot-source-link { text-underline-offset: 3px; overflow-wrap: anywhere; }
+.petbot-header-avatar img, .chat-bot-avatar img { object-fit: cover; border-radius: 50%; }
+
+/* Admin — indicadores, tablas, fichas, estados */
+.zm-kpi-card { border-radius: 16px; }
+.zm-kpi-value, .zm-num, .zm-price { font-variant-numeric: tabular-nums; }
+.zm-table-wrap { overflow-x: auto; }
+.admin-vet-info { overflow-wrap: anywhere; }
+
+/* Market — portada, catálogo, fichas, carrito/pedidos, móvil */
+.zm-hero { border-radius: 22px; overflow: hidden; }
+.zm-card { border-radius: 18px; overflow: hidden; }
+.zm-card-media img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 4 / 3; }
+.zm-card-title { text-wrap: balance; }
+.zm-card-media-tag, .zm-stock-hint { border-radius: 999px; font-weight: 650; }
+.zm-pdp-media img { border-radius: 18px; object-fit: cover; }
+.zm-compare-dock { border-radius: 16px; box-shadow: var(--zv-shadow-float, 0 18px 48px rgb(0 0 0 / .16)); }
+.zm-search-input, .zm-select { font-size: max(16px, 1em); }
+@media (max-width: 640px) {
+  .zm-grid { gap: 12px; }
+  .zm-pdp-layout { grid-template-columns: 1fr !important; }
+  .chat-header-bar { flex-wrap: wrap; }
+}
