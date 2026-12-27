@@ -6,7 +6,7 @@ test('Experience Consolidation: preparation, follow-up and consultation retain p
   // In Bogotá it is still the previous calendar day after midnight UTC.
   await page.clock.setFixedTime(new Date('2026-12-05T02:00:00Z'));
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const day=page.getByRole('region',{name:'Tu día con tu mascota'});
   await expect(day.getByRole('button',{name:/Ver cita de hoy.*Control dermatológico preventivo/})).toBeVisible();
   await page.locator('.zp-dashboard').getByRole('button',{name:'Preparar consulta',exact:true}).click();

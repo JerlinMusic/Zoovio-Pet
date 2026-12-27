@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 
 test('RC3: cancellation does not fabricate an observed result; reset preserves completed observations',async({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const study=page.getByRole('region',{name:'Evaluación de usabilidad'});
   await study.getByRole('button',{name:'Evaluar tareas'}).click();
   await study.getByRole('button',{name:'Iniciar medición'}).click();
@@ -17,7 +17,7 @@ test('RC3: cancellation does not fabricate an observed result; reset preserves c
 
 test('RC3: synthetic consultation drafts never persist across exit/reentry',async({page})=>{
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   const title=page.getByLabel(/Título clínico de la consulta/);
@@ -25,7 +25,7 @@ test('RC3: synthetic consultation drafts never persist across exit/reentry',asyn
   await expect(page.locator('.zv-autosave-indicator')).toContainText('No publicado');
   expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.includes('zoovio_vet_consult_draft_v1_demo_vet_sintetico')))).toEqual([]);
   await page.locator('#demoExitBtn').click();
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   await expect(title).toHaveValue('');

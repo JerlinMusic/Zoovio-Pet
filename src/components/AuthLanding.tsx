@@ -24,6 +24,7 @@ import {
   isPopupBlockedMessage,
   isVerifiedAuthUser,
   mapFirebaseAuthError,
+  facebookProvider,
   microsoftProvider,
   RecaptchaVerifier,
   sendEmailVerification,
@@ -110,7 +111,7 @@ export function AuthLanding({
   const [smsCode, setSmsCode] = useState('');
   const [smsConfirmation, setSmsConfirmation] = useState<ConfirmationResult | null>(null);
   const [smsAction, setSmsAction] = useState<'' | 'send' | 'verify'>('');
-  const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft'>('');
+  const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft' | 'facebook'>('');
 
   const clearGateRecaptcha = () => {
     if (gateRecaptchaRef.current) {
@@ -143,11 +144,13 @@ export function AuthLanding({
   const emailPending = pendingMethod === 'email' || (signingIn && !pendingMethod);
   const googlePending = pendingMethod === 'google';
   const microsoftPending = pendingMethod === 'microsoft';
+  const facebookPending = pendingMethod === 'facebook';
   const phonePending = Boolean(smsAction);
   const isBusy = signingIn || Boolean(pendingMethod) || phonePending;
   const hasExternalProviders =
     ENABLED_AUTH_PROVIDERS.google ||
     ENABLED_AUTH_PROVIDERS.microsoft ||
+    ENABLED_AUTH_PROVIDERS.facebook ||
     ENABLED_AUTH_PROVIDERS.phoneSms;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -293,6 +296,41 @@ export function AuthLanding({
       } else {
         onPhoneAuthFeedback?.(
           `Sesión iniciada con Microsoft como ${cred.user.displayName || cred.user.email || 'usuario Zoovio Pet'}.`
+        );
+      }
+    } catch (err) {
+      setLocalError(mapFirebaseAuthError(err));
+    } finally {
+      attempt.end();
+      setPendingMethod('');
+    }
+  };
+
+  const handleFacebookSignIn = async () => {
+    if (isBusy) return;
+    setLocalError('');
+    setLocalInfo('');
+    if (!attempt.begin()) return;
+    onPhoneProfilePrepare?.(selectedProfile, '');
+    setPendingMethod('facebook');
+    try {
+      const outcome = await signInWithProviderSafe(facebookProvider, {
+        providerName: 'facebook',
+        role: selectedProfile,
+      });
+      if (outcome.redirected || !outcome.credential) {
+        setLocalInfo('Redirigiendo de forma segura a Facebook para iniciar sesión…');
+        return;
+      }
+      const cred = outcome.credential;
+      if (!isVerifiedAuthUser(cred.user) && cred.user.email) {
+        await sendEmailVerification(cred.user).catch(() => {});
+        onPhoneAuthFeedback?.(
+          `Sesión iniciada con Facebook. Verifica tu correo electrónico (${cred.user.email}) para habilitar tu historial clínico.`
+        );
+      } else {
+        onPhoneAuthFeedback?.(
+          `Sesión iniciada con Facebook como ${cred.user.displayName || cred.user.email || 'usuario Zoovio Pet'}.`
         );
       }
     } catch (err) {
@@ -695,6 +733,42 @@ export function AuthLanding({
                             <path fill="#ffb900" d="M12.5 12.5H22V22h-9.5z" />
                           </svg>
                           <span>Continuar con Microsoft</span>
+                        </>
+                      )}
+                    </button>
+                  ) : null}
+
+                  {ENABLED_AUTH_PROVIDERS.facebook ? (
+                    <button
+                      type="button"
+                      id="gateFacebookSignInBtn"
+                      className={`pp-btn alt auth-login-btn auth-gate-provider-btn ${
+                        facebookPending ? 'is-loading' : ''
+                      }`}
+                      aria-busy={facebookPending}
+                      disabled={isBusy}
+                      onClick={() => void handleFacebookSignIn()}
+                    >
+                      {facebookPending ? (
+                        <>
+                          <AuthButtonSpinner size={16} />
+                          <span>Conectando con Facebook…</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg
+                            className="auth-provider-icon"
+                            viewBox="0 0 24 24"
+                            width="18"
+                            height="18"
+                            aria-hidden="true"
+                          >
+                            <path
+                              fill="#1877F2"
+                              d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047v-2.66c0-3.025 1.792-4.697 4.533-4.697 1.313 0 2.686.234 2.686.234v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.262h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"
+                            />
+                          </svg>
+                          <span>Continuar con Facebook</span>
                         </>
                       )}
                     </button>

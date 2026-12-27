@@ -156,7 +156,7 @@ export const PRIVACY_POLICY_VERSION = 'pendiente_publicacion_v0';
 export const ENABLED_AUTH_PROVIDERS = {
   emailPassword: true,
   google: true,
-  facebook: false,
+  facebook: true, // Habilitado en Firebase Console según Jerlin (2026-12-27).
   microsoft: true,
   phoneSms: false, // Phone Auth exige Blaze; en Spark no mostrar un acceso que no puede completarse (PR #16/#18).
 } as const;

@@ -27,7 +27,7 @@ test('owner sees a real multi-page PDF before and after saving it privately', as
     await route.continue();
   });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(page.getByRole('heading', { name: 'Luna Demo', level: 1 })).toBeVisible();
   const drawer = page.locator('#zoovioModuleDrawer');
   if ((page.viewportSize()?.width || 0) < 1100) await page.locator('#toggleModuleDrawerBtn').click();
@@ -106,7 +106,7 @@ test('owner sees a real multi-page PDF before and after saving it privately', as
 
 test('clinic previews the uploaded laboratory file and reopens it from a saved order', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+  await page.goto('/?demo=vet');
   const context = page.locator('.zds-clinical-context');
   const patient = context.getByLabel('Cambiar paciente');
   await patient.selectOption('demo_pet_luna');
@@ -132,7 +132,7 @@ test('clinic previews the uploaded laboratory file and reopens it from a saved o
 
 test('clinic can read an issued certificate without exporting it first', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Demo Veterinaria', exact: true }).click();
+  await page.goto('/?demo=vet');
   await page.locator('.zds-clinical-context').getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   const drawer = page.locator('#zoovioModuleDrawer');
   const toggleDrawer = page.locator('#toggleModuleDrawerBtn');

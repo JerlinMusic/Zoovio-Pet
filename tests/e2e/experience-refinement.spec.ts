@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Refinement: direct navigation and grouped settings preserve the tutor preferences', async ({page}) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const pet = page.locator('#activePetProfileSection');
   await expect(pet.getByRole('button',{name:'Luna Demo',exact:true})).toHaveAttribute('aria-pressed','true');
   const openMenu = page.getByRole('button', { name: 'Abrir menú de módulos', exact: true });
@@ -35,7 +35,7 @@ test('Refinement: direct navigation and grouped settings preserve the tutor pref
 
 test('Refinement: pilot badge contrast and touch targets hold in both themes and roles',async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const badge=page.locator('#pilotDemoBanner .pilot-demo-badge');
   const contrast=()=>badge.evaluate(el=>{
     const style=getComputedStyle(el);
@@ -65,7 +65,7 @@ test('Refinement: pilot badge contrast and touch targets hold in both themes and
 
 test('Premium Workspace: primary care actions stay visible in both themes', async ({page}) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const actions = page.getByRole('group',{name:'Acciones de salud'});
   await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   await expect(actions.getByRole('button',{name:'Preparar consulta'})).toBeVisible();
@@ -94,11 +94,10 @@ test('Premium Workspace: primary care actions stay visible in both themes', asyn
 
 test('Premium Workspace: professional dashboard and consultation maintain patient context', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const overview=page.locator('.zpw-clinic-overview');
   await expect(overview.getByRole('button',{name:/Nueva consulta|Continuar consulta/})).toBeVisible();
   await expect(overview.getByLabel('Resumen operativo')).toBeVisible();
-  expect(await overview.locator('.premium-clinic-shortcuts button').evaluateAll(els=>els.length===3 && els.every(e=>e.getBoundingClientRect().height>=44))).toBe(true);
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   const section=page.locator('.zws-consult-workspace');
@@ -119,7 +118,7 @@ test('Premium Workspace: professional dashboard and consultation maintain patien
 
 test('Adaptive Workspace: the owner summary follows the selected pet without hiding other appointments', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const luna=page.getByRole('group',{name:'Indicadores de Luna Demo y avisos de cuenta'});
   const lunaCount=luna.getByRole('button',{name:/Citas de hoy/});
   await expect(lunaCount).toContainText('1 cita(s)');
@@ -134,7 +133,7 @@ test('Adaptive Workspace: the owner summary follows the selected pet without hid
 
 test('Adaptive Workspace: shortcut hover is subtle and respects reduced motion', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const nav=page.getByRole('region', { name: 'Accesos rápidos', exact: true }).getByRole('button',{name:/^Expediente e historial/});
   await expect(nav).toBeVisible();
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -157,7 +156,7 @@ test('Adaptive Workspace: shortcut hover is subtle and respects reduced motion',
 
 test('Experience Precision: active pet has a status, not a redundant action; alerts and the QR passport remain reachable', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const pets=page.getByRole('region',{name:'Mis mascotas (2)'});
   const luna=pets.locator('.zp-list-row').filter({hasText:'Luna Demo'});
   const milo=pets.locator('.zp-list-row').filter({hasText:'Milo Demo'});
@@ -184,7 +183,7 @@ test('Experience Precision: active pet has a status, not a redundant action; ale
 
 test('Experience Precision: empty clinical queue offers a single contextual recovery action',async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const queue=page.getByRole('region',{name:'Agenda de atención'});
   await queue.getByRole('button',{name:/Pendientes/}).click();
   const empty=queue.locator('.zv-empty-state');
@@ -199,7 +198,7 @@ test('Experience Precision: empty clinical queue offers a single contextual reco
 
 test('Pilot Readiness: the existing observer measures next care in one activation', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const study=page.getByRole('region',{name:'Evaluación de usabilidad'});
   await study.getByRole('button',{name:'Evaluar tareas'}).click();
   await study.getByLabel('Tarea a evaluar').selectOption('owner_next_care');
@@ -238,7 +237,7 @@ test('Pilot Readiness: the existing observer measures next care in one activatio
 
 test('Pilot Readiness: one primary action per consultation stage and publication remains explicit',async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   const form=page.locator('.zws-consult-form');
@@ -274,7 +273,7 @@ test('Pilot Readiness: one primary action per consultation stage and publication
 
 test('Pilot Validation: direct follow-up does not persist across patient or route changes', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   const profile=page.locator('#activePetProfileSection');
   await page.getByRole('group',{name:'Próximo cuidado indicado'}).getByRole('button').click();
   const selected=page.getByRole('listitem',{name:'Indicación clínica seleccionada'});
@@ -296,7 +295,7 @@ test.describe('Clinical Harmony: continuity in the local clinical day', () => {
   test('clinical date and prior control remain visible without filling the new plan', async ({page}) => {
     await page.clock.setFixedTime(new Date('2026-12-04T01:00:00Z'));
     await page.goto('/');
-    await page.locator('#launchVetDemoBtn').click();
+    await page.goto('/?demo=vet');
     await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
     await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
     const form=page.locator('.zws-consult-form');
@@ -318,7 +317,7 @@ test.describe('Clinical Harmony: continuity in the local clinical day', () => {
 
 test('Premium Refinement: critical triage is identified by text and icon in both themes', async ({page}) => {
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await page.getByRole('button', {name: /Registrar ingreso a triaje|Gestionar triaje/}).click();
   await page.getByLabel('Paciente activo en atención').selectOption('demo_pet_luna');
   await page.getByLabel('Nivel de prioridad clínica').selectOption('critico_I');

@@ -12,7 +12,7 @@ test('PetBot de clínica: revisa dos pacientes y abre una carga sin llamar a Gem
     return route.abort();
   });
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await page.getByRole('button', { name: 'Abrir PetBot', exact: true }).click();
   const petBot = page.getByRole('dialog', { name: 'PetBot IA', exact: true });
   const tools = petBot.getByRole('region', { name: 'Herramientas de clínica' });

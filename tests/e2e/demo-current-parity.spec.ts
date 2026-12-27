@@ -10,12 +10,12 @@ async function search(page: Page, query: string, result: RegExp) {
 
 test('demo owner sections no longer return to the overview and lost reports stay private', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
-  await search(page, 'Mascotas, ID y cuidadores', /^Mascotas, ID y cuidadores/);
+  await page.goto('/?demo=owner');
+  await search(page, 'Mis mascotas', /^Mis mascotas/);
   await expect(page.locator('.zp-pets-grid')).toBeVisible();
   await search(page, 'Alimentación y peso', /^Alimentación y peso/);
   await expect(page.locator('#zpNutritionTitle')).toBeVisible();
-  await search(page, 'Peso y diario', /^Peso y diario/);
+  await search(page, 'Peso y diario de bienestar', /^Peso y diario de bienestar/);
   await expect(page.locator('#zpWellnessDiaryTitle')).toBeVisible();
   await search(page, 'Extraviada y emergencias', /^Extraviada y emergencias/);
   await page.getByLabel(/Barrio o zona aproximada/).fill('Parque ficticio');
@@ -40,7 +40,7 @@ test('demo notification settings and preparation stay in memory without calling 
     return route.abort();
   });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.locator('#openPushAlertsBtn').click();
   const alerts = page.getByRole('dialog', { name: 'Centro de notificaciones' });
   await expect(alerts.getByText(/No solicitan permisos/)).toBeVisible();
@@ -68,7 +68,7 @@ test('demo notification settings and preparation stay in memory without calling 
   await expect(page.locator('.chat-msg').getByText('Preparación de consulta (demo): Ensayo ficticio de preparación', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Grabar nota de voz' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Marcar como leído/ })).toHaveCount(0);
-  await search(page, 'Agenda profesional', /^Agenda profesional/);
+  await search(page, 'Agenda', /^Agenda\b/);
   await expect(page.getByRole('heading', { name: 'Agenda profesional', exact: true }).first()).toBeVisible();
   expect(outgoing).toEqual([]);
 });

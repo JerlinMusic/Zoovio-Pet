@@ -36,12 +36,11 @@ test('mobile profile performance on isolated demo', async ({ browser, baseURL, b
 
       const started = performance.now();
       await page.goto('/', { waitUntil: 'commit' });
-      const ownerDemo = page.locator('#launchOwnerDemoBtn');
-      await expect(ownerDemo).toBeVisible({ timeout: 25_000 });
+      await expect(page.locator('#gateEmailInput')).toBeVisible({ timeout: 25_000 });
       initialMs.push(Math.round(performance.now() - started));
 
       const demoStarted = performance.now();
-      await ownerDemo.click();
+      await page.goto('/?demo=owner');
       const profile = page.locator('#activePetProfileSection');
       await expect(profile).toContainText('Luna Demo', { timeout: 15_000 });
       demoReadyMs.push(Math.round(performance.now() - demoStarted));

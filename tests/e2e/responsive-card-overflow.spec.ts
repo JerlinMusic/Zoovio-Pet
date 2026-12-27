@@ -58,13 +58,13 @@ test('Clinical legend fits a narrow panel without hiding its category label', as
 
 test('Health record counts and veterinary names stay inside their rows', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   const toggle=page.locator('#toggleModuleDrawerBtn');
   if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   const drawer=page.locator('#zoovioModuleDrawer');
-  await drawer.getByRole('searchbox').fill('Expediente e historial');
-  await drawer.getByRole('button',{name:'Expediente e historial',exact:true}).click();
+  await drawer.getByRole('searchbox').fill('Historial de salud');
+  await drawer.getByRole('button',{name:'Historial de salud',exact:true}).click();
   const count=page.locator('.zh-list-row .zh-tabular-count').first();
   await expect(count).toBeVisible();
   await count.evaluate(el=>{

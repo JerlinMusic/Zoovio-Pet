@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Zero Friction: reuse appointment motivation without overwriting the owner draft', async ({page}) => {
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.locator('.zp-dashboard').getByRole('button',{name:'Preparar consulta',exact:true}).click();
   const modal = page.getByRole('dialog',{name:/Preparar consulta/});
   const reason = modal.locator('#prepReasonInput');

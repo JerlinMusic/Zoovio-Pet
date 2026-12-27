@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Proactive Care: operational panel is visible without disrupting existing journeys', async ({page})=>{
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   const panel=page.getByRole('region',{name:'Seguimiento operativo'});
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('Acciones basadas en registros autorizados');

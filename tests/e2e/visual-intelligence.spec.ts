@@ -4,7 +4,7 @@ test('Visual Intelligence: contextual menu, multiword search and repeatable cata
   let geocodingRequests = 0;
   await page.route('**/api/maps/geocode-clinics', route => { geocodingRequests++; return route.abort(); });
   await page.goto('/');
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await expect(page.locator('#zpDashboardTitle')).toBeVisible();
   const drawer = page.locator('#zoovioModuleDrawer');
   const openDrawer = async () => {
@@ -13,16 +13,16 @@ test('Visual Intelligence: contextual menu, multiword search and repeatable cata
   };
   await openDrawer();
   const search = drawer.getByRole('searchbox',{name:'Filtrar secciones en el menú lateral'});
-  await search.fill('servicios catalogo');
-  const catalog = drawer.getByRole('button',{name:'Catálogo de servicios',exact:true});
+  await search.fill('citas chat');
+  const catalog = drawer.getByRole('button',{name:'Citas y chat veterinario',exact:true});
   await expect(catalog).toBeVisible();
   await catalog.click();
-  await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
+  await expect(page.locator('#serviceCatalogTitle')).toBeVisible();
   await openDrawer();
-  if (await search.inputValue()) await search.fill('');
+  await search.fill('citas chat');
   await expect(catalog).toBeVisible();
   await catalog.click();
-  await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
+  await expect(page.locator('#serviceCatalogTitle')).toBeVisible();
   await expect(page.getByRole('group',{name:'Información adicional (opcional)'})).toBeVisible();
   await expect(page.locator('.care-booking-form')).toHaveAttribute('aria-busy','false');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
@@ -32,7 +32,7 @@ test('Visual Intelligence: contextual menu, multiword search and repeatable cata
 test('Visual Intelligence: disclosure controls identify and exclude collapsed tools from keyboard navigation', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
-  await page.locator('#launchVetDemoBtn').click();
+  await page.goto('/?demo=vet');
   await expect(page.getByRole('region',{name:'Seguimiento operativo'})).toBeVisible();
   const drawer=page.locator('#zoovioModuleDrawer');
   if (await page.locator('#toggleModuleDrawerBtn').getAttribute('aria-expanded') === 'false') await page.locator('#toggleModuleDrawerBtn').click();

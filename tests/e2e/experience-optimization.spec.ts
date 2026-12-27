@@ -6,7 +6,7 @@ test('Optimization: PDF code downloads only when an export is requested', async 
   await page.goto('/');
   await expect(page.locator('#authGateWelcomeTitle')).toBeVisible();
   expect(requests).toBe(0);
-  await page.locator('#launchOwnerDemoBtn').click();
+  await page.goto('/?demo=owner');
   await page.getByRole('button', {name:'Identificación QR', exact:true}).click();
   const btn = page.locator('#downloadPassportPdfBtn');
   await expect(btn).toBeVisible();
