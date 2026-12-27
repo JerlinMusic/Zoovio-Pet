@@ -1,3 +1,4 @@
+import { readNavigationContext, saveNavigationContext } from './lib/experienceContinuity';
 import { resolveLabOrderWrite } from './lib/labOrderWrite';
 import { createLatestOperationGate } from './lib/latestOperationGate';
 import { canTrackPilotUsage, type AnalyticsConsent } from './lib/controlledPilotRc3';
@@ -781,7 +782,12 @@ function ZoovioPetApp() {
   // Cloud Firestore state (active when authenticated with Google)
   const [cloudPets, setCloudPets] = useState<Pet[]>([]);
   const [cloudPetsLoaded, setCloudPetsLoaded] = useState(false);
-  const [activeCloudPetId, setActiveCloudPetId] = useState<string>('');
+  // Continuidad: restaura la mascota activa tras recargar; se revalida contra
+  // las mascotas autorizadas cargadas (si ya no existe, cae a la primera).
+  const [activeCloudPetId, setActiveCloudPetId] = useState<string>(() => readNavigationContext()?.petId || '');
+  useEffect(() => {
+    if (activeCloudPetId) saveNavigationContext({ petId: activeCloudPetId });
+  }, [activeCloudPetId]);
   const [cloudDataByPet, setCloudDataByPet] = useState<
     Record<string, { docs: PetDocument[]; records: MedicalRecord[] }>
   >({});

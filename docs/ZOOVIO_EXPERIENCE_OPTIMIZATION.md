@@ -10,3 +10,34 @@ Generación de PDF bajo demanda en historial, pasaporte y resumen sanitario. Ver
 Preparación de consulta con bloqueo síncrono del envío y del cierre durante una escritura, notas conservadas en memoria, destino preseleccionado por cita y una identidad estable de solicitud por cuenta, mascota, destino y preparación. Reintentar el mismo envío no crea otra ficha; confirmar por lectura del servidor cuando la escritura es incierta. Diferenciar la confirmación de la ficha de la entrega auxiliar por chat. No hay cola de fichas compartidas ni envío automático tras reconexión. No se amplían los permisos ni se modifica Firestore Rules. Pruebas unitarias y emulador móvil con corte de red, recuperación, doble clic y reapertura.
 
 Se requiere la suite integral de seguridad, build, E2E y emulador antes de fusión; la disponibilidad de la infraestructura externa no se garantiza con cambios de aplicación.
+
+## Experience Optimization & Product Maturity (15 prioridades y top 7)
+
+Etapa aprobada por Jerlin («Aplica todo») sobre los cinco módulos: Pet, Market,
+PetBot IA, Vet y Admin. Auditoría previa: gran parte ya existía y no se duplicó.
+
+- Continuidad de procesos, prevención de pérdida y recuperación de
+  interrumpidos: ya existían (outbox offline con diario, protección
+  `beforeunload`, `formSubmitResilience`, borradores separados de registros
+  clínicos). Ahora el límite de errores permite «Reintentar sin recargar».
+- Persistencia de contexto: implementado `src/lib/experienceContinuity.ts`
+  (solo ids de navegación, caduca a 7 días, revalidado contra datos
+  autorizados; nunca datos clínicos/personales/comerciales) y restauración de
+  la mascota activa tras recargar en `App.tsx`. Ya existían favoritos y
+  recientes (`workspaceMemory`).
+- Estados inteligentes y errores recuperables: etiquetas de proceso en
+  lenguaje claro y `describeRecoverableError` (sin conexión, permiso, cuota,
+  genérico) con reintentabilidad y espera exponencial.
+- Tablas grandes: `tableWindow` acota filas renderizadas con paginación
+  segura. Virtualización completa diferida hasta medir listados reales.
+- PetBot contextual, búsqueda transversal (Ctrl/Cmd+K), coherencia
+  propietario-clínica, descubrimiento comercial, accesibilidad, rendimiento
+  percibido (skeletons, diálogos diferidos, control de bundle) y E2E
+  escritorio/móvil: ya existían. Diferidos con razón: ejecutar gestiones
+  completas dentro del chat de PetBot (exige acciones verificables por
+  operación), relevancia predictiva sin datos reales de uso, y auditoría con
+  lector de pantalla / E2E en dispositivo real como evidencia de piloto.
+- Top 7: contexto persistente, continuidad entre módulos, PetBot que
+  acompaña, recuperación de interrumpidos, experiencia comercial continua,
+  productividad clínica y validación automatizada quedan cubiertos por lo
+  anterior, con las mismas salvedades diferidas.
