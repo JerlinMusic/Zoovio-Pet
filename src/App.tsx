@@ -178,6 +178,7 @@ import { validateClinicalWritePermission } from './lib/clinicalPermissions';
 import { clinicSlotMatches, releaseRetiredClinicSlot, type ClinicSlotIdentity } from './lib/clinicSlotLifecycle';
 import { isFutureBookingSlot } from './lib/bookingClock';
 import { createCriticalWriteGate, isCurrentAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
+import { isAuthDiagnosticEnabled, readAuthDiagnostic, writeAuthDiagnostic, type AuthDiagnosticState } from './lib/authDiagnostic';
 import { presentWorkspaceError } from './lib/excellenceExperience';
 import {
   createInitialWorkspaceNavState,
@@ -390,6 +391,7 @@ import type {
 } from './lib/petbot';
 import {
   auth,
+  AUTH_INIT_MODE,
   consumeOAuthRedirectIntent,
   db,
   getRedirectResult,
@@ -761,6 +763,10 @@ function ZoovioPetApp() {
   const [criticalWrites] = useState(createCriticalWriteGate);
   const [signingIn, setSigningIn] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
+  const [authDiagnostic, setAuthDiagnostic] = useState<AuthDiagnosticState>(() => readAuthDiagnostic());
+  const updateAuthDiagnostic = useCallback((patch: Partial<AuthDiagnosticState>) => {
+    setAuthDiagnostic((prev) => writeAuthDiagnostic({ ...prev, init: AUTH_INIT_MODE, ...patch }));
+  }, []);
   const selectedLoginProfileRef = useRef<AccountType>('owner');
   const explicitSignOutRef = useRef(false);
   const lastAuthUidRef = useRef<string | null>(null);
@@ -1407,6 +1413,16 @@ function ZoovioPetApp() {
       // aplicada). Las operaciones async siguen validando cuenta vigente.
       if (!firebaseUser && lastAuthUidRef.current && !explicitSignOutRef.current) {
         setAuthMessage('Tu sesión se cerró inesperadamente (auth/session-lost). Vuelve a iniciar sesión; si se repite, permite cookies/almacenamiento para este sitio.');
+        updateAuthDiagnostic({ lastEvent: 'auth-null-after-user', hasUser: false, currentUser: Boolean(auth.currentUser), errorCode: 'auth/session-lost' });
+      } else {
+        updateAuthDiagnostic({
+          lastEvent: firebaseUser ? 'auth-user' : 'auth-null',
+          hasUser: Boolean(firebaseUser),
+          currentUser: Boolean(auth.currentUser),
+          emailVerified: firebaseUser?.emailVerified === true,
+          bootstrapAdmin: isBootstrapAdminUser(firebaseUser),
+          errorCode: firebaseUser ? '' : undefined,
+        });
       }
       if (firebaseUser) explicitSignOutRef.current = false;
       lastAuthUidRef.current = firebaseUser?.uid ?? null;
@@ -1641,10 +1657,16 @@ function ZoovioPetApp() {
             .catch(() => {});
         }
       } catch (err) {
-        if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) || isNetworkOfflineError(err)) return;
         const code = (err as { code?: string })?.code || 'firestore/error';
+        updateAuthDiagnostic({ lastEvent: 'profile-bootstrap-error', errorCode: code });
+        if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) || isNetworkOfflineError(err)) return;
         setAuthMessage(`Sesión verificada, pero no se pudo cargar tu perfil (${code}). Intenta de nuevo o avisa al administrador.`);
       }
+    }, (err) => {
+      const code = (err as { code?: string })?.code || 'auth/listener-error';
+      updateAuthDiagnostic({ lastEvent: 'auth-listener-error', errorCode: code });
+      setAuthMessage(`No se pudo verificar tu sesión (${code}). Recarga e intenta de nuevo.`);
+      setAuthReady(true);
     });
 
     return () => unsubscribe();
@@ -1675,10 +1697,13 @@ function ZoovioPetApp() {
           setCloudUserProfile(null);
         }
         setUserDocLoaded(true);
+        updateAuthDiagnostic({ lastEvent: 'profile-snapshot', userDocLoaded: true, hasProfile: snap.exists(), currentUser: Boolean(auth.currentUser) });
       },
       (err) => {
         if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
-        setAuthMessage(`No se pudo leer tu perfil (${(err as { code?: string })?.code || 'firestore/error'}). Tu sesión sigue activa; intenta recargar.`);
+        const code = (err as { code?: string })?.code || 'firestore/error';
+        updateAuthDiagnostic({ lastEvent: 'profile-snapshot-error', userDocLoaded: true, errorCode: code });
+        setAuthMessage(`No se pudo leer tu perfil (${code}). Tu sesión sigue activa; intenta recargar.`);
         setUserDocLoaded(true);
       }
     );
@@ -3594,16 +3619,19 @@ function ZoovioPetApp() {
     selectedLoginProfileRef.current = profile;
     setSigningIn(true);
     setAuthMessage('');
+    updateAuthDiagnostic({ lastEvent: 'google-popup-start', errorCode: '' });
     try {
       const outcome = await signInWithProviderSafe(googleProvider, {
         providerName: 'google',
         role: profile,
       });
+      updateAuthDiagnostic({ lastEvent: outcome.redirected ? 'google-redirect' : 'google-popup-success', hasUser: Boolean(outcome.credential?.user), currentUser: Boolean(auth.currentUser), emailVerified: outcome.credential?.user.emailVerified === true, bootstrapAdmin: isBootstrapAdminUser(outcome.credential?.user ?? null) });
       if (outcome.redirected) {
         setAuthMessage('Redirigiendo de forma segura a Google para iniciar sesión…');
         return;
       }
     } catch (err) {
+      updateAuthDiagnostic({ lastEvent: 'google-popup-error', currentUser: Boolean(auth.currentUser), errorCode: (err as { code?: string })?.code || 'auth/error' });
       setAuthMessage(mapFirebaseAuthError(err));
     } finally {
       setSigningIn(false);
@@ -3721,7 +3749,6 @@ function ZoovioPetApp() {
   const isBootstrapAdmin = isBootstrapAdminUser(user);
   const profileResolved = Boolean(
     user &&
-      isCurrentAccount(user.uid, auth.currentUser?.uid) &&
       hydratedUidRef.current === user.uid &&
       resolveProfileResolved({
         hasUser: Boolean(user),
@@ -3801,6 +3828,15 @@ function ZoovioPetApp() {
       isAdminUser,
     ]
   );
+
+  const authDiagnosticPanel = isAuthDiagnosticEnabled(typeof window !== 'undefined' ? window.location.search : '') ? (
+    <aside aria-label="Diagnóstico temporal de acceso" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 9999, background: '#10231a', color: '#eafff2', padding: 12, borderRadius: 12, fontSize: 12, lineHeight: 1.5 }}>
+      <strong>Diagnóstico acceso</strong>
+      <div>init={AUTH_INIT_MODE} evento={authDiagnostic.lastEvent} pantalla={accessDecision.screen}</div>
+      <div>authReady={String(authReady)} user={String(Boolean(user))} currentUser={String(Boolean(auth.currentUser))} emailVerified={String(isEmailVerified)} bootstrap={String(isBootstrapAdmin)}</div>
+      <div>userDocLoaded={String(userDocLoaded)} perfil={String(Boolean(cloudUserProfile))} profileResolved={String(profileResolved)} error={authDiagnostic.errorCode || 'ninguno'}</div>
+    </aside>
+  ) : null;
 
   useEffect(() => {
     if (!user || !authReady || !isEmailVerified || !profileResolved || !isOnline || !allowsBackgroundWork()) return;
@@ -13088,6 +13124,7 @@ function ZoovioPetApp() {
           <span>Verificando sesión y permisos de acceso…</span>
         </div>
         {authMessage ? <p role="alert">{authMessage}</p> : null}
+        {authDiagnosticPanel}
       </div>
     );
   }
@@ -13149,7 +13186,6 @@ function ZoovioPetApp() {
           onSelectProfile={(profile) => {
             // Selection is an intent only, not a permission. No root update for normal toggles.
             selectedLoginProfileRef.current = profile;
-            if (authMessage) setAuthMessage('');
           }}
           onEmailSignIn={handleGateEmailSignIn}
           onGoogleSignIn={handleGateGoogleSignIn}
@@ -13187,6 +13223,7 @@ function ZoovioPetApp() {
           publishedLegalDocs={[]}
           onClose={() => setPilotHelpOpen(false)}
         />
+        {authDiagnosticPanel}
       </>
     );
   }

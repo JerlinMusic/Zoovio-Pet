@@ -100,6 +100,26 @@ function createFirestoreInstance(): Firestore {
 }
 
 export const app = initializeApp(firebaseConfig);
+// Auth primero: Firestore/AppCheck pueden inicializar el componente Auth con
+// la persistencia por defecto; si eso ocurre, initializeAuth() lanza
+// auth/already-initialized y la persistencia local/sesión nunca se aplica.
+let authInitMode = 'getAuth';
+function createAuthInstance() {
+  if (typeof window === 'undefined') return getAuth(app);
+  try {
+    const instance = initializeAuth(app, {
+      persistence: [browserLocalPersistence, browserSessionPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+    authInitMode = 'initializeAuth-local-session';
+    return instance;
+  } catch (err) {
+    authInitMode = `getAuth-fallback:${(err as { code?: string })?.code || 'error'}`;
+    return getAuth(app);
+  }
+}
+export const auth = createAuthInstance();
+export const AUTH_INIT_MODE = authInitMode;
 const appCheckSiteKey = import.meta.env?.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
 if (typeof window !== 'undefined' && !useLocalEmulators && appCheckSiteKey) {
   initializeAppCheck(app, {
@@ -108,22 +128,6 @@ if (typeof window !== 'undefined' && !useLocalEmulators && appCheckSiteKey) {
   });
 }
 export const db: Firestore = createFirestoreInstance();
-// Persistencia explícita local/sesión: el IndexedDB por defecto puede quedar
-// particionado o bloqueado entre el dominio de la app (vercel.app) y el
-// authDomain (firebaseapp.com), y la sesión recién creada se pierde en
-// silencio tras el popup de Google. localStorage es del origen de la app.
-function createAuthInstance() {
-  if (typeof window === 'undefined') return getAuth(app);
-  try {
-    return initializeAuth(app, {
-      persistence: [browserLocalPersistence, browserSessionPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
-    });
-  } catch {
-    return getAuth(app);
-  }
-}
-export const auth = createAuthInstance();
 if (useLocalEmulators) {
   auth.settings.appVerificationDisabledForTesting = true;
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -364,7 +368,18 @@ export async function signInWithProviderSafe(
     // No dar por buena una sesión que Auth no mantiene: si el usuario del
     // popup no queda como currentUser o el token no valida, error visible
     // con código en vez de volver al login en silencio.
-    if (!credential.user || auth.currentUser?.uid !== credential.user.uid) {
+    if (!credential.user) {
+      const err = new Error('La sesión no quedó activa tras el acceso con el proveedor.') as Error & { code: string };
+      err.code = 'auth/session-not-persisted';
+      throw err;
+    }
+    // auth.currentUser puede ir rezagado unos instantes tras el popup entre
+    // dominios; esperar a que Auth lo aplique antes de declarar la sesión
+    // perdida. El listener onAuthStateChanged sigue siendo la fuente de UI.
+    for (let attempt = 0; attempt < 20 && auth.currentUser?.uid !== credential.user.uid; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (auth.currentUser?.uid !== credential.user.uid) {
       const err = new Error('La sesión no quedó activa tras el acceso con el proveedor.') as Error & { code: string };
       err.code = 'auth/session-not-persisted';
       throw err;
