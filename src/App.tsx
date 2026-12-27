@@ -1861,7 +1861,7 @@ function ZoovioPetApp() {
     );
 
     return () => unsubPets();
-  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid]);
+  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid, mobileOwnerDataAccessAllowed]);
 
   // Real accounts start with their own records only. Demo data stays in the demo workspace.
   // The empty-owner state offers explicit registration rather than importing unscoped local examples.
@@ -1950,7 +1950,7 @@ function ZoovioPetApp() {
       active = false;
       unsubscribers.forEach((unsub) => unsub());
     };
-  }, [user, isEmailVerified, cloudPetIdsKey, cloudPetsLoaded]);
+  }, [user, isEmailVerified, cloudPetIdsKey, cloudPetsLoaded, mobileOwnerDataAccessAllowed]);
 
   const documents = useMemo(
     () => (activeCloudPet ? cloudDataByPet[activeCloudPet.id]?.docs || [] : []),
@@ -2354,7 +2354,7 @@ function ZoovioPetApp() {
       analyticsConsentRef.current = null;
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid]);
+  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid, mobileOwnerDataAccessAllowed]);
 
   const activeCloudLostReportIdsKey = useMemo(
     () =>
@@ -2383,7 +2383,7 @@ function ZoovioPetApp() {
         void deleteDoc(doc(db, 'lostPetNetworkCards', report.id)).catch(() => {});
       }
     }
-  }, [authReady, user, isEmailVerified, cloudLostReports]);
+  }, [authReady, user, isEmailVerified, cloudLostReports, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
     if (!authReady || !user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !activeCloudLostReportIdsKey) {
@@ -2406,7 +2406,7 @@ function ZoovioPetApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isEmailVerified, activeCloudLostReportIdsKey]);
+  }, [authReady, user, isEmailVerified, activeCloudLostReportIdsKey, mobileOwnerDataAccessAllowed]);
 
   // Multi-account institutional memberships & email invitations for the signed-in user
   useEffect(() => {
@@ -2453,7 +2453,7 @@ function ZoovioPetApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid]);
+  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid, mobileOwnerDataAccessAllowed]);
 
   const activeUserStaffMembership = useMemo(
     () => userClinicMemberships.find((m) => m.status === 'activo') || null,
@@ -2858,7 +2858,7 @@ function ZoovioPetApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [user, isEmailVerified, cloudMedPlanIdsKey]);
+  }, [user, isEmailVerified, cloudMedPlanIdsKey, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
     if (!hasVetAccessListeners || !user || !vetMedPlanIdsKey) {
@@ -3111,7 +3111,7 @@ function ZoovioPetApp() {
       active = false;
       unsubs.forEach((u) => u());
     };
-  }, [user, isEmailVerified, addendumRecordTargetsKey, cloudPetIdsKey]);
+  }, [user, isEmailVerified, addendumRecordTargetsKey, cloudPetIdsKey, mobileOwnerDataAccessAllowed]);
 
   const outboxThreads = useMemo(() => getPendingThreadsFromOutbox(syncOutbox), [syncOutbox]);
   const activeOwnerThreadIdForSync = useMemo(() => {
@@ -3187,7 +3187,7 @@ function ZoovioPetApp() {
       unsubMsgs();
       unsubAtts();
     };
-  }, [user, isEmailVerified, activeOwnerThreadIdForSync]);
+  }, [user, isEmailVerified, activeOwnerThreadIdForSync, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
     if (!hasVetAccessListeners || !user || !activeVetThreadIdForSync) {
@@ -13167,7 +13167,7 @@ function ZoovioPetApp() {
   }
 
   // Loading gate while Firebase Auth or Firestore profile permissions resolve
-  if (user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user)) {
+  if (!mobileOwnerShellActive && user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user)) {
     return <PilotAdmissionGate key={user.uid} user={user} initialRole={selectedLoginProfileRef.current} onSignOut={() => void handleSignOut()} />;
   }
 
