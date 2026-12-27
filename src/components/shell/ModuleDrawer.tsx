@@ -663,7 +663,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
 
           {(onStartGuidedTour || onOpenFeedbackModal) ? (
             <div className="module-drawer-group">
-              <p className="module-drawer-group-title">Piloto y Soporte</p>
+              <p className="module-drawer-group-title">Ayuda y soporte</p>
               {onStartGuidedTour ? (
                 <button
                   type="button"

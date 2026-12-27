@@ -1674,7 +1674,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
                   </span>
                   <h2>Asistente informativo y digitalización OCR</h2>
                   <p className="muted">
-                    En sesiones verificadas del piloto, PetBot IA ofrece resúmenes informativos, orientación no diagnóstica y revisión OCR. En el modo demostración permanece desconectado de llamadas LLM para evitar consumos.
+                    En sesiones verificadas de la plataforma, PetBot IA ofrece resúmenes informativos, orientación no diagnóstica y revisión OCR. En el modo demostración permanece desconectado de llamadas LLM para evitar consumos.
                   </p>
                 </div>
                 <button

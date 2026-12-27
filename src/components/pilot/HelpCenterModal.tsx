@@ -83,7 +83,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
           <div className="pilot-modal-head-copy">
             <span className="active-pet-kicker">
               <BookOpen size={13} aria-hidden="true" />
-              <span>{contextLabel ?? 'Centro de ayuda y preguntas frecuentes'} · Piloto Zoovio Pet</span>
+              <span>{contextLabel ?? 'Centro de ayuda y preguntas frecuentes'} · Zoovio Pet</span>
             </span>
             <h2 id="pilotHelpCenterTitle">Guía operativa, FAQ y documentos legales</h2>
           </div>
@@ -256,7 +256,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         )}
 
         <div className="pilot-modal-actions">
-          <span className="muted">Zoovio Pet · Soporte de fase piloto</span>
+          <span className="muted">Zoovio Pet · Soporte</span>
           <button type="button" className="pp-btn" onClick={onClose}>
             Cerrar
           </button>

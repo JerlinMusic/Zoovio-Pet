@@ -17,7 +17,7 @@ interface AdminConsoleViewProps {
 
 const ADMIN_TABS = [
   { key: 'clinics', id: 'adminTabClinicsBtn', label: 'Clínicas y aprobaciones', Icon: ShieldCheck },
-  { key: 'participants', id: 'adminTabParticipantsBtn', label: 'Participantes piloto', Icon: Users },
+  { key: 'participants', id: 'adminTabParticipantsBtn', label: 'Participantes', Icon: Users },
   { key: 'metrics', id: 'adminTabMetricsBtn', label: 'Métricas y feedback', Icon: BarChart3 },
   { key: 'legal', id: 'adminTabLegalBtn', label: 'Textos legales y consentimientos', Icon: FileCheck2 },
   { key: 'market', id: 'adminTabMarketBtn', label: 'Zoovio Market', Icon: ShoppingBag },
@@ -60,7 +60,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
             <span className="active-pet-kicker zoovio-admin-kicker">Módulo Zoovio Admin · Acceso restringido</span>
             <h1 id="zoovioAdminTitle" className="zoovio-admin-heading">
               <ShieldCheck size={22} aria-hidden="true" />
-              <span>Gobierno, validación clínica y gestión del piloto</span>
+              <span>Gobierno, validación clínica y gestión de la plataforma</span>
             </h1>
             <p className="muted zoovio-admin-description">
               Sesión administrativa verificada (<bdi className="zoovio-admin-email">{adminEmail}</bdi>).

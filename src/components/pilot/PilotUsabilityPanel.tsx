@@ -54,9 +54,9 @@ export function PilotUsabilityPanel({role,resetEpoch}:{role:StudyRole;resetEpoch
   };
   const download=()=>{
     const url=URL.createObjectURL(new Blob([buildStudyCsv(results)],{type:'text/csv;charset=utf-8'}));
-    const a=document.createElement('a');a.href=url;a.download='zoovio-piloto-usabilidad.csv';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const a=document.createElement('a');a.href=url;a.download='zoovio-usabilidad.csv';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
-  return <section ref={panel} className={`card zds-study${open ? "" : " zrf-study-compact"}`} aria-label="Evaluación de usabilidad del piloto">
+  return <section ref={panel} className={`card zds-study${open ? "" : " zrf-study-compact"}`} aria-label="Evaluación de usabilidad de la plataforma">
     <div className="bar"><div><h3>Excelencia operativa</h3><p className="muted">Evaluación voluntaria RC3 · solo datos ficticios</p></div><button type="button" className="pp-btn alt" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Ocultar evaluación':'Evaluar tareas'}</button></div>
     {open&&<div className="zds-study-body">
       <p>Usa únicamente los datos ficticios. El observador elige la tarea, mide la ejecución y marca el resultado real; no se recopilan nombres, textos ni registros clínicos. Exporta antes de salir: los resultados se conservan solo en esta sesión.</p>

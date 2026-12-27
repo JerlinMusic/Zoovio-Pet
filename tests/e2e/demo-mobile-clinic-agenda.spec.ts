@@ -50,7 +50,7 @@ test('agenda lists registered sites and only the treating staff assigned to the 
   await page.getByText('Filtros de agenda', { exact: true }).click();
   const site = page.getByRole('combobox', { name: 'Sede', exact: true });
   const professional = page.getByRole('combobox', { name: 'Profesional', exact: true });
-  await expect(site.locator('option')).toHaveText(['Todas las sedes', 'Sede Principal Demo (Ciudad Piloto)', 'Sede Norte Demo (Ciudad Piloto)']);
+  await expect(site.locator('option')).toHaveText(['Todas las sedes', 'Sede Principal Demo (Ciudad de ejemplo)', 'Sede Norte Demo (Ciudad de ejemplo)']);
   await expect(professional.locator('option')).toHaveText([
     'Todos los profesionales', 'Dr. Mateo Demo (Consulta general)', 'Dra. Sofía Demo (Dermatología)',
   ]);

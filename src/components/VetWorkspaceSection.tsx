@@ -856,11 +856,11 @@ export function VetWorkspaceSection({
     try {
       await seedPilotWorkspace(userUid, userName || 'Clínica Veterinaria');
       onRefreshSeedFeedback(
-        'Entorno piloto veterinario cargado con servicios, citas, fichas y pacientes.'
+        'Entorno veterinario de ejemplo cargado con servicios, citas, fichas y pacientes.'
       );
       setVetMessage('Datos piloto veterinarios cargados en tu cuenta.');
     } catch {
-      setVetMessage('No se pudieron cargar los datos piloto.');
+      setVetMessage('No se pudieron cargar los datos de ejemplo.');
     } finally {
       setSeeding(false);
     }
@@ -1518,7 +1518,7 @@ export function VetWorkspaceSection({
                 onClick={() => void handleSeedPilot()}
               >
                 <Sparkles size={15} aria-hidden="true" />
-                {seeding ? 'Cargando piloto...' : 'Cargar clínica piloto'}
+                {seeding ? 'Cargando ejemplo...' : 'Cargar clínica de ejemplo'}
               </button>
             ) : null}
             <button type="button" className="pp-btn"

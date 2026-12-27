@@ -60,7 +60,7 @@ interface AdminPilotConsoleProps {
 
 const PARTICIPANT_STATUS_LABELS: Record<PilotParticipantStatus, string> = {
   invitado: 'Invitado (código activo)',
-  activo: 'Activo en piloto',
+  activo: 'Activo',
   pausado: 'Pausado',
   revocado: 'Revocado',
 };
@@ -89,7 +89,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
   const [newName, setNewName] = useState('');
   const [newClinicName, setNewClinicName] = useState('');
   const [newRole, setNewRole] = useState<PilotParticipantRole>('owner');
-  const [newCohortTag, setNewCohortTag] = useState('piloto-cohorte-1');
+  const [newCohortTag, setNewCohortTag] = useState('cohorte-1');
   const [newNotes, setNewNotes] = useState('');
   const [cohortSearch, setCohortSearch] = useState('');
   const [cohortStatusFilter, setCohortStatusFilter] = useState<'all' | PilotParticipantStatus>('all');
@@ -134,7 +134,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               .sort((a, b) => (b.updatedAtIso || '').localeCompare(a.updatedAtIso || ''))
           );
         },
-        () => { if (current()) setServerReadNotice('Algunos datos del piloto no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
+        () => { if (current()) setServerReadNotice('Algunos datos de la plataforma no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
       )
     );
 
@@ -150,7 +150,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''))
           );
         },
-        () => { if (current()) setServerReadNotice('Algunos datos del piloto no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
+        () => { if (current()) setServerReadNotice('Algunos datos de la plataforma no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
       )
     );
 
@@ -166,7 +166,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''))
           );
         },
-        () => { if (current()) setServerReadNotice('Algunos datos del piloto no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
+        () => { if (current()) setServerReadNotice('Algunos datos de la plataforma no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
       )
     );
 
@@ -182,7 +182,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               .sort((a, b) => (b.updatedAtIso || '').localeCompare(a.updatedAtIso || ''))
           );
         },
-        () => { if (current()) setServerReadNotice('Algunos datos del piloto no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
+        () => { if (current()) setServerReadNotice('Algunos datos de la plataforma no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
       )
     );
 
@@ -199,7 +199,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
             }))
           );
         },
-        () => { if (current()) setServerReadNotice('Algunos datos del piloto no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
+        () => { if (current()) setServerReadNotice('Algunos datos de la plataforma no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
       )
     );
 
@@ -213,7 +213,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
             snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<VetRegistration, 'id'>) }))
           );
         },
-        () => { if (current()) setServerReadNotice('Algunos datos del piloto no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
+        () => { if (current()) setServerReadNotice('Algunos datos de la plataforma no pudieron verificarse con el servidor. Revisa la conexión antes de gestionar accesos.'); }
       )
     );
 
@@ -282,7 +282,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
       return;
     }
     if (participants.some((p) => p.email.toLowerCase() === cleanEmail && p.status !== 'revocado')) {
-      setCohortFeedback('Ya existe un participante registrado con ese correo en el piloto.');
+      setCohortFeedback('Ya existe un participante registrado con ese correo en la plataforma.');
       return;
     }
 
@@ -299,7 +299,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
         participantType: newRole,
         status: 'invitado',
         inviteCode,
-        cohortTag: (newCohortTag.trim() || 'piloto-cohorte-1').slice(0, 40),
+        cohortTag: (newCohortTag.trim() || 'cohorte-1').slice(0, 40),
         notes: newNotes.trim().slice(0, 300),
         invitedByUid: adminUid,
         onboardingCompleted: false,
@@ -536,7 +536,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
         <section className="card" aria-labelledby="pilotCohortCreateTitle">
           <div className="bar">
             <div>
-              <h2 id="pilotCohortCreateTitle">Invitar y gestionar participantes piloto</h2>
+              <h2 id="pilotCohortCreateTitle">Invitar y gestionar participantes</h2>
               <p className="muted">
                 Control de cohorte para propietarios y veterinarias independientes sin habilitar registro abierto público.
               </p>
@@ -549,7 +549,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
 
           <form onSubmit={(e) => void handleAddParticipant(e)} className="pilot-admin-cohort-form">
             <label className="pp-label">
-              Perfil en el piloto
+              Perfil en la plataforma
               <select
                 id="pilotNewParticipantRole"
                 className="pp-select"
@@ -636,7 +636,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                 disabled={cohortBusy}
               >
                 <UserPlus size={15} aria-hidden="true" />
-                <span>{cohortBusy ? 'Registrando…' : 'Generar invitación piloto'}</span>
+                <span>{cohortBusy ? 'Registrando…' : 'Generar invitación'}</span>
               </button>
             </div>
           </form>
@@ -650,7 +650,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
 
         <section className="card" aria-labelledby="pilotCohortListTitle">
           <div className="bar">
-            <h2 id="pilotCohortListTitle">Cohorte del piloto</h2>
+            <h2 id="pilotCohortListTitle">Cohorte de la plataforma</h2>
             <div className="pilot-cohort-filters">
               <div className="pilot-search-input-wrap">
                 <Search size={14} aria-hidden="true" />
@@ -753,7 +753,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
             <div>
               <h2 id="pilotMetricsTitle">Indicadores reales de activación, utilización y retención</h2>
               <p className="muted">
-                Métricas calculadas directamente sobre las colecciones reales del piloto en Firestore (sin cifras simuladas).
+                Métricas calculadas directamente sobre las colecciones reales de la plataforma en Firestore (sin cifras simuladas).
               </p>
             </div>
             <span className="pilot-count-tag tabular-nums">
@@ -832,7 +832,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
           {serverReadNotice && <p role="status" className="muted">{serverReadNotice}</p>}
           <div className="bar">
             <div>
-              <h2 id="pilotFeedbackQueueTitle">Bandeja de retroalimentación y reportes del piloto</h2>
+              <h2 id="pilotFeedbackQueueTitle">Bandeja de retroalimentación y reportes de la plataforma</h2>
               <p className="muted">Priorización y cierre de incidencias reportadas por tutores y veterinarias.</p>
             </div>
             <span className="pilot-count-tag tabular-nums">
@@ -842,7 +842,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
           </div>
 
           {feedbackItems.length === 0 ? (
-            <p className="muted">Aún no se han recibido reportes o sugerencias en este piloto.</p>
+            <p className="muted">Aún no se han recibido reportes o sugerencias todavía.</p>
           ) : (
             <div className="pilot-admin-list">
               {feedbackItems.map((item) => (
@@ -965,7 +965,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                 className="pp-input"
                 maxLength={24}
                 required
-                placeholder="Ej. 1.1-piloto"
+                placeholder="Ej. 1.1"
                 value={legalVersion}
                 onChange={(e) => setLegalVersion(e.target.value)}
               />
@@ -979,7 +979,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                 className="pp-input"
                 maxLength={120}
                 required
-                placeholder="Ej. Consentimiento Informado Piloto v1.1"
+                placeholder="Ej. Consentimiento Informado v1.1"
                 value={legalTitle}
                 onChange={(e) => setLegalTitle(e.target.value)}
               />
@@ -994,7 +994,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               className="pp-input"
               maxLength={300}
               required
-              placeholder="Qué cambia en esta versión y alcance en el piloto."
+              placeholder="Qué cambia en esta versión y alcance en la plataforma."
               value={legalSummary}
               onChange={(e) => setLegalSummary(e.target.value)}
             />
@@ -1098,7 +1098,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                         type="text"
                         className="pp-input"
                         maxLength={500}
-                        placeholder="Ej. Verificado alcance del piloto, minimización de datos y revocación."
+                        placeholder="Ej. Verificado alcance de la plataforma, minimización de datos y revocación."
                         value={reviewNotesByDoc[d.id] ?? d.reviewNotes ?? ''}
                         onChange={(e) =>
                           setReviewNotesByDoc((prev) => ({

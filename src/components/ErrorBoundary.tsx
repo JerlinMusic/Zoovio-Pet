@@ -45,14 +45,23 @@ export class ErrorBoundary extends React.Component<
               <p className="text-sm zex-recovery-copy leading-relaxed">{this.state.message}</p>
               <p className="text-sm zex-recovery-copy">Si estabas registrando información clínica, verifica primero si se guardó antes de repetir la operación.</p>
             </div>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="pp-btn inline-flex items-center justify-center gap-2 min-h-[44px]"
-            >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              Recargar aplicación
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, message: '', isQuotaError: false })}
+                className="pp-btn inline-flex items-center justify-center gap-2 min-h-[44px]"
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                Reintentar sin recargar
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="pp-btn inline-flex items-center justify-center gap-2 min-h-[44px]"
+              >
+                Recargar aplicación
+              </button>
+            </div>
           </div>
         </div>
       );
