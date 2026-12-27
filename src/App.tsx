@@ -13139,8 +13139,47 @@ function ZoovioPetApp() {
     );
   }
 
+  // En Capacitor, resolver el perfil y autorizar estrictamente owner ANTES
+  // de montar Market o cualquier espacio autenticado. Admin, vet, store y
+  // perfiles desconocidos no deben heredar la experiencia del propietario.
+  const mobileOwnerShellActive = isMobileOwnerShell(
+    Capacitor,
+    typeof window !== 'undefined' ? window.location.search : '',
+  );
+  const mobileOwnerDecision = resolveMobileOwnerDecision({
+    nativeShell: mobileOwnerShellActive,
+    hasUser: Boolean(user),
+    profileResolved: Boolean(profileResolved && (cloudUserProfile || isBootstrapAdmin) && isEmailVerified),
+    isAdmin: isAdminUser || isBootstrapAdmin,
+    accountType: cloudUserProfile?.accountType ?? null,
+  });
+
+  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'profile-loading') {
+    return <WorkspaceLoading label="Verificando tu perfil de propietario…" />;
+  }
+
+  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'desktop-only-notice') {
+    const accountLabel =
+      mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' :
+      mobileOwnerDecision.accountType === 'store' ? 'tienda' :
+      mobileOwnerDecision.accountType === 'admin' ? 'administración' : '';
+    return (
+      <main className="zoovio-mobile-desktop-notice" id="main-content">
+        <h1>Zoovio Pet móvil es exclusivamente para propietarios</h1>
+        <p>
+          {accountLabel
+            ? `Tu cuenta corresponde a ${accountLabel}. Para proteger la separación de funciones y datos, utiliza la versión de escritorio de Zoovio Pet.`
+            : 'No pudimos confirmar que esta cuenta tenga un perfil de propietario. Por seguridad, no hemos abierto información ni funciones de la aplicación.'}
+        </p>
+        <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
+      </main>
+    );
+  }
+
+  // El catálogo público también queda detrás del acceso de propietario dentro
+  // de la app; la navegación web pública conserva su comportamiento actual.
   // Public Zoovio Market storefront: catalog discovery stays available without authentication.
-  if (window.location.pathname === '/market' || window.location.pathname.startsWith('/market/')) {
+  if ((!mobileOwnerShellActive || mobileOwnerDecision.screen === 'owner-workspace') && (window.location.pathname === '/market' || window.location.pathname.startsWith('/market/'))) {
     const canShopFromPublicMarket = Boolean(user && accessDecision.canAccessOwnerWorkspace);
     return (
       <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Market…" />}>
@@ -13157,22 +13196,6 @@ function ZoovioPetApp() {
     );
   }
 
-
-  // App móvil solo propietarios: clínica/tienda/admin usan escritorio.
-  const mobileOwnerDecision = resolveMobileOwnerDecision({
-    nativeShell: isMobileOwnerShell(Capacitor, typeof window !== 'undefined' ? window.location.search : ''),
-    hasUser: Boolean(user),
-    accountType: isAdminUser ? 'owner' : (cloudUserProfile?.accountType ?? null),
-  });
-  if (mobileOwnerDecision.screen === 'desktop-only-notice') {
-    return (
-      <main className="zoovio-mobile-desktop-notice" id="main-content">
-        <h1>Zoovio Pet móvil es para propietarios</h1>
-        <p>Tu cuenta es de {mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' : mobileOwnerDecision.accountType === 'store' ? 'tienda' : 'administración'}. Ese trabajo se hace en la versión de escritorio de Zoovio Pet.</p>
-        <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
-      </main>
-    );
-  }
 
   // Exclusive initial welcome & access screen when unauthenticated (zero internal workspace DOM)
   if (accessDecision.screen === 'login') {
@@ -16810,7 +16833,7 @@ function ZoovioPetApp() {
         </>
       ) : null}
 
-      {isMobileOwnerShell(Capacitor, typeof window !== 'undefined' ? window.location.search : '') && accessDecision.canAccessOwnerWorkspace ? (
+      {mobileOwnerShellActive && mobileOwnerDecision.screen === 'owner-workspace' && accessDecision.canAccessOwnerWorkspace ? (
         <MobileOwnerTabBar
           activeTab={tiendasOpen ? 'market' : petBotModuleOpen ? 'petbot' : zoovioPetSection === 'mascotas' ? 'mascotas' : (zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario') ? 'citas' : 'inicio'}
           onSelect={(tab: MobileOwnerTabId) => {
