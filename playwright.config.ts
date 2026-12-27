@@ -11,7 +11,9 @@ const launchOptions = fs.existsSync(PREINSTALLED_HEADLESS_SHELL)
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
-  workers: 1,
+  // CI: 404 casos (202 x escritorio/móvil) en serie superaban el timeout de 35m del job;
+  // paralelizar por archivo sin reducir alcance ni aserciones.
+  workers: process.env.CI ? 4 : 1,
   retries: process.env.CI ? 2 : 0,
   timeout: process.env.CI ? 90_000 : 45_000,
   expect: {
