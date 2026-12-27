@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  Boxes,
   CheckCircle2,
   Clock3,
   Package,
@@ -31,7 +32,6 @@ import {
   updateMyMarketProvider,
   updateProviderProduct,
   updateProviderService,
-  updateProviderSuborder,
 } from '../../market/marketApi.ts';
 import type { MarketOrderRecord, MarketShipmentRecord } from '../../market/types.ts';
 import {
@@ -63,6 +63,8 @@ import { LostPetNetworkSection } from '../zoovioPet/LostPetNetworkSection';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
 import { UniversalSearchModal, type ZoovioSearchResult } from '../shell/UniversalSearchModal';
 import { MarketLivePublicStore } from './MarketLivePublicStore';
+import { StoreInventoryPanel } from './StoreInventoryPanel';
+import { StoreOrdersHistoryPanel } from './StoreOrdersHistoryPanel';
 import { PetBotWidget } from '../PetBotWidget';
 import type {
   PetBotContextPayload,
@@ -173,10 +175,10 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
     localDeliveryEnabled: true,
     localDeliveryCop: '5000',
   });
-  const [trackingDraft, setTrackingDraft] = useState<Record<string, { carrier: string; trackingCode: string }>>({});
   const [analytics, setAnalytics] = useState<Record<string, unknown> | null>(null);
   const [suborders, setSuborders] = useState<MarketOrderRecord[]>([]);
   const [shipments, setShipments] = useState<MarketShipmentRecord[]>([]);
+  const [lastSyncedIso, setLastSyncedIso] = useState('');
   const [salesStats, setSalesStats] = useState({
     ordersCount: 0,
     paidCount: 0,
@@ -424,9 +426,11 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
         });
       }
       if (nextAnalytics) setAnalytics(nextAnalytics);
+      setLastSyncedIso(new Date().toISOString());
     } else {
       setProducts([]);
       setServices([]);
+      setLastSyncedIso(new Date().toISOString());
     }
   };
 
@@ -1057,8 +1061,8 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
                 <span>
                   Tienes <strong>{lowStockCount}</strong> {lowStockCount === 1 ? 'producto' : 'productos'} con existencias bajas.
                 </span>
-                <button type="button" className="zml-inline-link" onClick={() => selectSection('catalogo')}>
-                  Revisar inventario
+                <button type="button" className="zml-inline-link" onClick={() => selectSection('inventario')}>
+                  Controlar inventario
                 </button>
               </div>
             ) : null}
@@ -1081,8 +1085,15 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
                 <button type="button" className="zml-quick-tile" onClick={() => selectSection('catalogo')}>
                   <span className="zml-quick-icon" aria-hidden="true"><Package size={18} /></span>
                   <span className="zml-quick-copy">
-                    <strong>Productos e inventario</strong>
-                    <small>Publica, pausa o ajusta existencias</small>
+                    <strong>Productos</strong>
+                    <small>Publica o edita fichas del catálogo</small>
+                  </span>
+                </button>
+                <button type="button" className="zml-quick-tile" onClick={() => selectSection('inventario')}>
+                  <span className="zml-quick-icon" aria-hidden="true"><Boxes size={18} /></span>
+                  <span className="zml-quick-copy">
+                    <strong>Inventario y stock</strong>
+                    <small>{lowStockCount > 0 ? `${lowStockCount} alertas de reposición` : 'Existencias en tiempo real'}</small>
                   </span>
                 </button>
                 <button type="button" className="zml-quick-tile" onClick={() => selectSection('servicios')}>
@@ -1095,7 +1106,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
                 <button type="button" className="zml-quick-tile" onClick={() => selectSection('pedidos')}>
                   <span className="zml-quick-icon" aria-hidden="true"><ShoppingBag size={18} /></span>
                   <span className="zml-quick-copy">
-                    <strong>Pedidos y despachos</strong>
+                    <strong>Pedidos e historial</strong>
                     <small>{pendingShipmentsCount} pendientes de entrega</small>
                   </span>
                 </button>
@@ -1277,6 +1288,46 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
           </div>
         ) : null}
 
+        {section === 'inventario' ? (
+          !isApproved ? (
+            <section className="zml-panel zml-empty">
+              <p>Tu tienda debe estar aprobada para controlar el inventario en tiempo real.</p>
+              <button type="button" className="pp-btn alt" onClick={() => selectSection('tienda')}>
+                Revisar perfil de tienda
+              </button>
+            </section>
+          ) : (
+            <StoreInventoryPanel
+              providerId={provider?.id || userUid}
+              products={products}
+              categories={categories}
+              getIdToken={getIdToken}
+              onProductUpdated={(updated) => {
+                setProducts((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+                setLastSyncedIso(new Date().toISOString());
+              }}
+              onRefresh={reload}
+              onGoToCatalog={() => selectSection('catalogo')}
+              onEditProduct={(product) => {
+                setEditingProductId(product.id);
+                setProductForm({
+                  name: product.name,
+                  description: product.description,
+                  categoryId: product.categoryId,
+                  subcategory: product.subcategory,
+                  brand: product.brand,
+                  priceCop: String(product.priceCop),
+                  stock: String(product.stock),
+                  species: product.species,
+                  publicationIntent: product.publicationStatus === 'borrador' ? 'borrador' : 'publicar',
+                });
+                selectSection('catalogo');
+              }}
+              lastSyncedIso={lastSyncedIso}
+            />
+          )
+        ) : null}
+
         {section === 'servicios' ? (
           <div className="zml-section-stack">
             {!isApproved ? (
@@ -1370,84 +1421,16 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
         ) : null}
 
         {section === 'pedidos' ? (
-          <section className="zml-panel">
-            <div className="zml-section-head">
-              <div>
-                <h2>Pedidos y envíos de tu tienda</h2>
-                <p className="zml-muted">Solo ves subpedidos y envíos de tu comercio. Los pedidos de otros proveedores permanecen aislados.</p>
-              </div>
-            </div>
-            {suborders.length === 0 ? (
-              <p className="zml-muted zml-empty">Aún no hay subpedidos para esta tienda.</p>
-            ) : (
-              <div className="zml-table-wrap">
-                <table className="zml-table">
-                  <thead><tr><th>Subpedido</th><th>Estado</th><th>Total</th><th>Envío</th><th>Gestión</th></tr></thead>
-                  <tbody>
-                    {suborders.map((suborder) => {
-                      const shipment = shipments.find((item) => item.suborderId === suborder.id);
-                      return (
-                        <tr key={suborder.id}>
-                          <td><strong>{suborder.id}</strong><br /><span className="zml-muted">{suborder.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</span></td>
-                          <td><span className="zml-status-pill">{suborder.status}</span></td>
-                          <td className="zml-num">{formatMarketCop(suborder.totalCop)}</td>
-                          <td>{shipment?.status || 'pendiente'}{shipment?.carrier ? ` · ${shipment.carrier}` : ''}{shipment?.trackingCode ? ` · ${shipment.trackingCode}` : ''}</td>
-                          <td>
-                            <div className="zml-order-controls">
-                              <select
-                                className="zml-select"
-                                aria-label={`Transportadora ${suborder.id}`}
-                                value={trackingDraft[suborder.id]?.carrier || shippingForm.defaultCarrier}
-                                onChange={(event) => setTrackingDraft((current) => ({ ...current, [suborder.id]: { carrier: event.target.value, trackingCode: current[suborder.id]?.trackingCode || '' } }))}
-                              >
-                                {MARKET_CARRIERS.map((carrier) => (
-                                  <option key={carrier} value={carrier}>{MARKET_CARRIER_LABELS[carrier]}</option>
-                                ))}
-                              </select>
-                              <input
-                                className="zml-input"
-                                aria-label={`Guía ${suborder.id}`}
-                                placeholder="Número de guía"
-                                value={trackingDraft[suborder.id]?.trackingCode || ''}
-                                onChange={(event) => setTrackingDraft((current) => ({ ...current, [suborder.id]: { carrier: current[suborder.id]?.carrier || shippingForm.defaultCarrier, trackingCode: event.target.value } }))}
-                              />
-                              <div className="zml-actions">
-                                {(['preparando', 'enviado', 'entregado'] as const).map((status) => (
-                                  <button
-                                    key={status}
-                                    type="button"
-                                    className="pp-btn alt"
-                                    onClick={async () => {
-                                      const draft = trackingDraft[suborder.id] || { carrier: shippingForm.defaultCarrier, trackingCode: `ZV${Date.now().toString().slice(-6)}` };
-                                      if (demo) {
-                                        setSuborders((current) => current.map((item) => (item.id === suborder.id ? { ...item, status } : item)));
-                                        setShipments((current) => current.map((item) => (item.suborderId === suborder.id ? { ...item, status: status === 'preparando' ? 'preparando' : status, carrier: draft.carrier, trackingCode: draft.trackingCode } : item)));
-                                        setNotice(`Estado actualizado a "${status}".`);
-                                        return;
-                                      }
-                                      try {
-                                        await updateProviderSuborder(getIdToken, suborder.id, { status, carrier: draft.carrier, trackingCode: draft.trackingCode });
-                                        setNotice(`Pedido actualizado a "${status}".`);
-                                        await reload();
-                                      } catch (err) {
-                                        setError(err instanceof Error ? err.message : 'No se pudo actualizar el subpedido.');
-                                      }
-                                    }}
-                                  >
-                                    {status}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          <StoreOrdersHistoryPanel
+            suborders={suborders}
+            shipments={shipments}
+            salesStats={salesStats}
+            defaultCarrier={shippingForm.defaultCarrier}
+            getIdToken={getIdToken}
+            onRefresh={reload}
+            onOpenInvoices={() => selectSection('facturas')}
+            lastSyncedIso={lastSyncedIso}
+          />
         ) : null}
 
         {section === 'logistica' ? (
@@ -1616,13 +1599,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
         onSaveReminder={async () => undefined}
         onNavigateOwnerTab={() => undefined}
         onNavigateStoreSection={(target: PetBotStoreNavigationTarget) =>
-          selectSection(
-            target === 'inventario'
-              ? 'catalogo'
-              : target === 'verificacion'
-                ? 'tienda'
-                : target
-          )
+          selectSection(target === 'verificacion' ? 'tienda' : target)
         }
         onCreateStoreProductDraft={handlePetBotCreateDraft}
         storeCategories={categories.length > 0 ? categories.map((c) => ({ id: c.id, name: c.name })) : undefined}

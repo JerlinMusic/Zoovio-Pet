@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, MapPin, PackageCheck, Receipt, Search, ShoppingBag, Truck } from 'lucide-react';
 import { formatMarketCop } from '../../market/catalog.ts';
 import {
   applyMarketCoupon,
@@ -13,6 +14,27 @@ import {
 } from '../../market/marketApi.ts';
 import type { MarketCartQuote, MarketProductRecord } from '../../market/types.ts';
 import { buildOrderTimeline, orderStatusLabel, shipmentStatusLabel } from '../../lib/orderTracking.ts';
+
+type OwnerOrderFilter =
+  | 'all'
+  | 'pendiente_pago'
+  | 'pagado'
+  | 'en_preparacion'
+  | 'parcialmente_enviado'
+  | 'completado'
+  | 'cancelado';
+
+function formatOrderDate(iso: string): string {
+  if (!iso) return 'Fecha no disponible';
+  try {
+    return new Intl.DateTimeFormat('es-CO', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
 
 interface MarketLiveCartPanelProps {
   getIdToken?: () => Promise<string | undefined | null>;
@@ -53,7 +75,48 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
   const [internalDemoItems, setInternalDemoItems] = useState<DemoCartItem[]>([]);
   const demoItems = controlledDemoItems ?? internalDemoItems;
   const [demoOrder, setDemoOrder] = useState<MarketCartQuote | null>(null);
+  const [orderQuery, setOrderQuery] = useState('');
+  const [orderFilter, setOrderFilter] = useState<OwnerOrderFilter>('all');
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const idempotencyKey = useMemo(() => `chk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, [view]);
+
+  const ownerOrderCounts = useMemo(() => {
+    const map: Record<OwnerOrderFilter, number> = {
+      all: orders.length,
+      pendiente_pago: 0,
+      pagado: 0,
+      en_preparacion: 0,
+      parcialmente_enviado: 0,
+      completado: 0,
+      cancelado: 0,
+    };
+    for (const bundle of orders) {
+      const st = String(bundle.order.status) as OwnerOrderFilter;
+      if (st in map) map[st] += 1;
+    }
+    return map;
+  }, [orders]);
+
+  const filteredOwnerOrders = useMemo(() => {
+    const q = orderQuery.trim().toLocaleLowerCase('es');
+    return [...orders]
+      .filter((bundle) => {
+        if (orderFilter !== 'all' && String(bundle.order.status) !== orderFilter) return false;
+        if (!q) return true;
+        const haystack = [
+          bundle.order.id,
+          bundle.order.shippingCity,
+          bundle.order.shippingAddress,
+          bundle.order.couponCode,
+          ...bundle.suborders.flatMap((s) => s.items.map((item) => `${item.name} ${item.brand}`)),
+          ...bundle.shipments.map((s) => `${s.carrier || ''} ${s.trackingCode || ''}`),
+        ]
+          .join(' ')
+          .toLocaleLowerCase('es');
+        return haystack.includes(q);
+      })
+      .sort((a, b) => (b.order.createdAtIso || '').localeCompare(a.order.createdAtIso || ''));
+  }, [orders, orderFilter, orderQuery]);
 
   const reload = async () => {
     if (demoCommerce) {
@@ -273,82 +336,302 @@ export const MarketLiveCartPanel: React.FC<MarketLiveCartPanelProps> = ({
       ) : null}
 
       {view === 'pedidos' ? (
-        <>
-          <h3>Historial y seguimiento</h3>
+        <div className="zml-section-stack">
+          <div className="zml-section-head">
+            <div>
+              <h3>Historial detallado de compras</h3>
+              <p className="zml-muted">Consulta cada pedido, los productos incluidos, el desglose de pago y el estado de tu envío.</p>
+            </div>
+          </div>
           {demoCommerce ? (
             demoOrder ? (
-              <article className="zml-provider-block">
-                <strong>Pedido pendiente de pago</strong>
-                <p>Total {formatMarketCop(demoOrder.totalCop)} · Pago: pendiente de configuración comercial</p>
-                {demoOrder.providers.map((provider) => (
-                  <p key={provider.providerId} className="zml-muted">
-                    Subpedido {provider.commercialName}: {provider.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')} · mercancía {formatMarketCop(provider.subtotalCop)} · descuento {formatMarketCop(provider.discountCop)} · envío {formatMarketCop(provider.shippingCop)} · total {formatMarketCop(provider.totalCop)}
-                  </p>
-                ))}
+              <article className="zml-order-card is-expanded">
+                <div className="zml-order-card-head">
+                  <div className="zml-order-card-main">
+                    <strong>Pedido pendiente de pago</strong>
+                    <p className="zml-muted">Pago: pendiente de configuración comercial</p>
+                  </div>
+                  <div className="zml-order-card-right">
+                    <strong className="zml-price zml-num">{formatMarketCop(demoOrder.totalCop)}</strong>
+                  </div>
+                </div>
+                <div className="zml-order-detail">
+                  {demoOrder.providers.map((provider) => (
+                    <p key={provider.providerId} className="zml-muted">
+                      Subpedido {provider.commercialName}: {provider.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')} · mercancía {formatMarketCop(provider.subtotalCop)} · descuento {formatMarketCop(provider.discountCop)} · envío {formatMarketCop(provider.shippingCop)} · total {formatMarketCop(provider.totalCop)}
+                    </p>
+                  ))}
+                </div>
               </article>
             ) : (
-              <p className="zml-muted">Aún no tienes pedidos registrados.</p>
+              <div className="zml-empty">
+                <ShoppingBag size={22} aria-hidden="true" />
+                <p>Aún no tienes pedidos registrados.</p>
+              </div>
             )
           ) : orders.length === 0 ? (
-            <p className="zml-muted">Aún no tienes pedidos oficiales.</p>
+            <div className="zml-empty">
+              <ShoppingBag size={22} aria-hidden="true" />
+              <p>Aún no tienes compras ni pedidos oficiales registrados.</p>
+            </div>
           ) : (
-            orders.map((bundle) => (
-              <article key={bundle.order.id} className="zml-provider-block">
-                <strong>Pedido {orderStatusLabel(String(bundle.order.status)).toLowerCase()}</strong>
-                <p>Estado: {orderStatusLabel(String(bundle.order.status))} · Total {formatMarketCop(bundle.order.totalCop)}</p>
-                <ol aria-label="Seguimiento de tu pedido">
-                  {buildOrderTimeline(String(bundle.order.status), bundle.shipments.map((s) => String(s.status))).map((step) => (
-                    <li key={step.id} data-state={step.state}>{step.state === 'done' ? '✓ ' : step.state === 'alert' ? '⚠ ' : ''}{step.label}</li>
-                  ))}
-                </ol>
-                {bundle.suborders.map((suborder, index) => (
-                  <p key={suborder.id} className="zml-muted">
-                    Tienda {index + 1}: {orderStatusLabel(String(suborder.status))} · {formatMarketCop(suborder.totalCop)}
-                  </p>
+            <>
+              <div className="zml-toolbar">
+                <div className="zml-search-wrap">
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="search"
+                    className="zml-input"
+                    aria-label="Buscar en mis compras"
+                    placeholder="Buscar por producto, pedido, ciudad o número de guía…"
+                    value={orderQuery}
+                    onChange={(event) => setOrderQuery(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="zml-chip-row" role="group" aria-label="Filtrar mis pedidos por estado">
+                {([
+                  ['all', `Todos (${ownerOrderCounts.all})`],
+                  ['pendiente_pago', `Pendiente pago (${ownerOrderCounts.pendiente_pago})`],
+                  ['pagado', `Pagado (${ownerOrderCounts.pagado})`],
+                  ['en_preparacion', `Preparación (${ownerOrderCounts.en_preparacion})`],
+                  ['parcialmente_enviado', `En envío (${ownerOrderCounts.parcialmente_enviado})`],
+                  ['completado', `Completado (${ownerOrderCounts.completado})`],
+                  ['cancelado', `Cancelado (${ownerOrderCounts.cancelado})`],
+                ] as Array<[OwnerOrderFilter, string]>).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={orderFilter === id}
+                    className={`zml-filter-chip${orderFilter === id ? ' is-active' : ''}`}
+                    onClick={() => setOrderFilter(id)}
+                  >
+                    {label}
+                  </button>
                 ))}
-                {bundle.shipments.map((shipment, index) => (
-                  <p key={shipment.id} className="zml-muted">
-                    Envío {index + 1}: {shipmentStatusLabel(String(shipment.status))} {shipment.trackingCode ? `· Guía ${shipment.trackingCode}` : ''}
-                  </p>
-                ))}
-                {bundle.order.status === 'pendiente_pago' ? (
+              </div>
+
+              {filteredOwnerOrders.length === 0 ? (
+                <div className="zml-empty">
+                  <p>No encontramos pedidos con ese filtro o búsqueda.</p>
                   <button
                     type="button"
                     className="pp-btn alt"
-                    onClick={async () => {
-                      try {
-                        await cancelBuyerMarketOrder(getIdToken, bundle.order.id);
-                        await reload();
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : 'No se pudo cancelar.');
-                      }
+                    onClick={() => {
+                      setOrderQuery('');
+                      setOrderFilter('all');
                     }}
                   >
-                    Cancelar y liberar inventario
+                    Limpiar filtros
                   </button>
-                ) : null}
-                {['pagado', 'en_preparacion', 'parcialmente_enviado', 'completado'].includes(String(bundle.order.status)) ? (
-                  <button
-                    type="button"
-                    className="pp-btn alt"
-                    onClick={async () => {
-                      const reason = window.prompt('Motivo de la devolución');
-                      if (!reason) return;
-                      try {
-                        await requestBuyerMarketReturn(getIdToken, bundle.order.id, reason);
-                        setNotice('Solicitud de devolución registrada para revisión administrativa.');
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : 'No se pudo solicitar la devolución.');
-                      }
-                    }}
-                  >
-                    Solicitar devolución
-                  </button>
-                ) : null}
-              </article>
-            ))
+                </div>
+              ) : (
+                <div className="zml-order-history-list">
+                  {filteredOwnerOrders.map((bundle) => {
+                    const isOpen = expandedOrderId === bundle.order.id;
+                    const allItems = bundle.suborders.flatMap((s) => s.items);
+                    const totalUnits = allItems.reduce((sum, item) => sum + item.quantity, 0);
+                    return (
+                      <article key={bundle.order.id} className={`zml-order-card${isOpen ? ' is-expanded' : ''}`}>
+                        <div className="zml-order-card-head">
+                          <div className="zml-order-card-main">
+                            <div className="zml-order-id-row">
+                              <strong className="zml-num">Pedido #{bundle.order.id}</strong>
+                              <span className={`zml-status-pill is-order-${bundle.order.status}`}>
+                                {orderStatusLabel(String(bundle.order.status))}
+                              </span>
+                            </div>
+                            <p className="zml-muted zml-order-summary-line">
+                              {formatOrderDate(bundle.order.createdAtIso)}
+                              {totalUnits > 0 ? ` · ${totalUnits} ${totalUnits === 1 ? 'unidad' : 'unidades'}` : ''}
+                              {bundle.suborders.length > 0
+                                ? ` · ${bundle.suborders.length} ${bundle.suborders.length === 1 ? 'tienda' : 'tiendas'}`
+                                : ''}
+                              {bundle.order.shippingCity ? ` · ${bundle.order.shippingCity}` : ''}
+                            </p>
+                            {allItems.length > 0 ? (
+                              <p className="zml-order-items-preview">
+                                {allItems.map((item) => `${item.quantity} × ${item.name}`).join(', ')}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div className="zml-order-card-right">
+                            <strong className="zml-price zml-num">{formatMarketCop(bundle.order.totalCop)}</strong>
+                            <button
+                              type="button"
+                              className="pp-btn alt zml-btn-xs"
+                              aria-expanded={isOpen}
+                              onClick={() => setExpandedOrderId(isOpen ? null : bundle.order.id)}
+                            >
+                              {isOpen ? (
+                                <>
+                                  <ChevronUp size={15} aria-hidden="true" />
+                                  Ocultar detalle
+                                </>
+                              ) : (
+                                <>
+                                  <ChevronDown size={15} aria-hidden="true" />
+                                  Ver detalle
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {isOpen ? (
+                          <div className="zml-order-detail">
+                            <div className="zml-order-detail-grid">
+                              <div className="zml-detail-block">
+                                <h4>
+                                  <PackageCheck size={15} aria-hidden="true" /> Productos por tienda
+                                </h4>
+                                {bundle.suborders.map((suborder, index) => (
+                                  <div key={suborder.id} className="zml-suborder-block">
+                                    <p className="zml-muted">
+                                      <strong>Tienda {index + 1}</strong> · {orderStatusLabel(String(suborder.status))} · {formatMarketCop(suborder.totalCop)}
+                                    </p>
+                                    {suborder.items.length > 0 ? (
+                                      <div className="zml-table-wrap">
+                                        <table className="zml-table zml-table-compact">
+                                          <thead>
+                                            <tr>
+                                              <th>Producto</th>
+                                              <th>Cant.</th>
+                                              <th>Unit.</th>
+                                              <th>Subtotal</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>
+                                            {suborder.items.map((item) => (
+                                              <tr key={`${suborder.id}-${item.productId}`}>
+                                                <td>
+                                                  <strong>{item.name}</strong>
+                                                  {item.brand ? (
+                                                    <>
+                                                      <br />
+                                                      <span className="zml-muted">{item.brand}</span>
+                                                    </>
+                                                  ) : null}
+                                                </td>
+                                                <td className="zml-num">{item.quantity}</td>
+                                                <td className="zml-num">{formatMarketCop(item.unitPriceCop)}</td>
+                                                <td className="zml-num">
+                                                  <strong>{formatMarketCop(item.lineTotalCop)}</strong>
+                                                </td>
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="zml-detail-block">
+                                <h4>
+                                  <Receipt size={15} aria-hidden="true" /> Resumen de pago
+                                </h4>
+                                <dl className="zml-breakdown-list">
+                                  <div>
+                                    <dt>Subtotal mercancía</dt>
+                                    <dd className="zml-num">{formatMarketCop(bundle.order.merchandiseSubtotalCop)}</dd>
+                                  </div>
+                                  {bundle.order.discountCop > 0 ? (
+                                    <div>
+                                      <dt>Descuento {bundle.order.couponCode ? `(${bundle.order.couponCode})` : ''}</dt>
+                                      <dd className="zml-num">−{formatMarketCop(bundle.order.discountCop)}</dd>
+                                    </div>
+                                  ) : null}
+                                  <div>
+                                    <dt>Envío</dt>
+                                    <dd className="zml-num">{formatMarketCop(bundle.order.shippingCop)}</dd>
+                                  </div>
+                                  <div className="is-total">
+                                    <dt>Total</dt>
+                                    <dd className="zml-num">{formatMarketCop(bundle.order.totalCop)}</dd>
+                                  </div>
+                                </dl>
+
+                                {(bundle.order.shippingCity || bundle.order.shippingAddress) ? (
+                                  <div className="zml-owner-shipping-box">
+                                    <p>
+                                      <MapPin size={14} aria-hidden="true" className="inline-icon" />{' '}
+                                      <strong>Entrega:</strong>{' '}
+                                      {[bundle.order.shippingAddress, bundle.order.shippingCity].filter(Boolean).join(', ')}
+                                    </p>
+                                  </div>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <div className="zml-detail-block">
+                              <h4>
+                                <Truck size={15} aria-hidden="true" /> Seguimiento del pedido
+                              </h4>
+                              <ol className="zml-order-timeline" aria-label="Seguimiento de tu pedido">
+                                {buildOrderTimeline(String(bundle.order.status), bundle.shipments.map((s) => String(s.status))).map((step) => (
+                                  <li key={step.id} data-state={step.state}>
+                                    {step.state === 'done' ? '✓ ' : step.state === 'alert' ? '⚠ ' : ''}{step.label}
+                                  </li>
+                                ))}
+                              </ol>
+                              {bundle.shipments.map((shipment, index) => (
+                                <p key={shipment.id} className="zml-muted">
+                                  Envío {index + 1}: <strong>{shipmentStatusLabel(String(shipment.status))}</strong>
+                                  {shipment.carrier ? ` · ${shipment.carrier}` : ''}
+                                  {shipment.trackingCode ? ` · Guía ${shipment.trackingCode}` : ''}
+                                </p>
+                              ))}
+                              <div className="zml-actions">
+                                {bundle.order.status === 'pendiente_pago' ? (
+                                  <button
+                                    type="button"
+                                    className="pp-btn alt"
+                                    onClick={async () => {
+                                      try {
+                                        await cancelBuyerMarketOrder(getIdToken, bundle.order.id);
+                                        await reload();
+                                      } catch (err) {
+                                        setError(err instanceof Error ? err.message : 'No se pudo cancelar.');
+                                      }
+                                    }}
+                                  >
+                                    Cancelar y liberar inventario
+                                  </button>
+                                ) : null}
+                                {['pagado', 'en_preparacion', 'parcialmente_enviado', 'completado'].includes(String(bundle.order.status)) ? (
+                                  <button
+                                    type="button"
+                                    className="pp-btn alt"
+                                    onClick={async () => {
+                                      const reason = window.prompt('Motivo de la devolución');
+                                      if (!reason) return;
+                                      try {
+                                        await requestBuyerMarketReturn(getIdToken, bundle.order.id, reason);
+                                        setNotice('Solicitud de devolución registrada para revisión administrativa.');
+                                      } catch (err) {
+                                        setError(err instanceof Error ? err.message : 'No se pudo solicitar la devolución.');
+                                      }
+                                    }}
+                                  >
+                                    Solicitar devolución
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
-        </>
+        </div>
       ) : null}
     </section>
   );
