@@ -5,6 +5,9 @@ import { canTrackPilotUsage, type AnalyticsConsent } from './lib/controlledPilot
 import { canDisplaySharedGrant, nextGrantExpiryDelay, grantReadableTypes, validGrantInput, safeLookupId, allowsBackgroundWork } from './lib/signatureExperience';
 import { findCurrentHistoryEntry } from './lib/experienceMastery';
 import { AvatarInitial } from './components/AvatarInitial';
+import { Capacitor } from '@capacitor/core';
+import { isNativeMobileShell, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
+import { MobileOwnerTabBar } from './components/MobileOwnerTabBar';
 import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
 import { queueWorkspaceReveal } from './lib/workspaceViewport';
@@ -13067,6 +13070,23 @@ function ZoovioPetApp() {
     );
   }
 
+
+  // App móvil solo propietarios: clínica/tienda/admin usan escritorio.
+  const mobileOwnerDecision = resolveMobileOwnerDecision({
+    nativeShell: isNativeMobileShell(Capacitor),
+    hasUser: Boolean(user),
+    accountType: cloudUserProfile?.accountType ?? null,
+  });
+  if (mobileOwnerDecision.screen === 'desktop-only-notice') {
+    return (
+      <main className="zoovio-mobile-desktop-notice" id="main-content">
+        <h1>Zoovio Pet móvil es para propietarios</h1>
+        <p>Tu cuenta es de {mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' : mobileOwnerDecision.accountType === 'store' ? 'tienda' : 'administración'}. Ese trabajo se hace en la versión de escritorio de Zoovio Pet.</p>
+        <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
+      </main>
+    );
+  }
+
   // Exclusive initial welcome & access screen when unauthenticated (zero internal workspace DOM)
   if (accessDecision.screen === 'login') {
     return (
@@ -16701,6 +16721,17 @@ function ZoovioPetApp() {
             onDismissLater={() => setLegalPromptDismissed(true)}
           />
         </>
+      ) : null}
+
+      {isNativeMobileShell(Capacitor) && accessDecision.canAccessOwnerWorkspace ? (
+        <MobileOwnerTabBar
+          activeTab={tiendasOpen ? 'market' : petBotModuleOpen ? 'petbot' : zoovioPetSection === 'mascotas' ? 'mascotas' : (zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario') ? 'citas' : 'inicio'}
+          onSelect={(tab: MobileOwnerTabId) => {
+            if (tab === 'petbot') { setPetBotTriggerNonce((prev) => prev + 1); return; }
+            if (tab === 'market') { setAdminConsoleOpen(false); setPortalMode('owner'); setTiendasOpen(true); return; }
+            handleSelectZoovioPetSection(tab === 'mascotas' ? 'mascotas' : tab === 'citas' ? 'reservas_chat' : 'resumen');
+          }}
+        />
       ) : null}
     </>
   );

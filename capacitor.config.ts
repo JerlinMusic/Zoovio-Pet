@@ -1,8 +1,9 @@
 // Zoovio Pet — app móvil SOLO para propietarios (Android/iOS).
 // Clínicas y tiendas siguen en la versión de escritorio; esta configuración
 // no habilita paneles de clínica, tienda ni administración.
-// Sin import de tipos para no romper `tsc` antes de instalar @capacitor/cli.
-const config = {
+import type { CapacitorConfig } from '@capacitor/cli';
+
+const config: CapacitorConfig = {
   appId: 'co.zoovio.pet',
   appName: 'Zoovio Pet',
   webDir: 'dist',

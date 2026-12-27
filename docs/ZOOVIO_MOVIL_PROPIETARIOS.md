@@ -25,20 +25,27 @@ Android primero; iOS preparado en código.
   (Inicio, Mascotas, Citas, Market, PetBot), safe-area, reduced-motion.
   Solo se activa con `data-zoovio-shell="native-owner"`.
 
-## Pendiente para completar la etapa 1
+## Etapa 1 completada (2026-12-27)
 
-1. Instalar dependencias Capacitor (`@capacitor/core`, `@capacitor/cli`,
-   `@capacitor/android`, `@capacitor/ios`, splash/status-bar) y scripts
-   `mobile:sync`, `mobile:android`, `mobile:ios` en `package.json`.
-2. Generar proyectos nativos `android/` e `ios/` con la CLI de Capacitor
-   y fijar iconos/splash desde `public/icon-512.png` (identidad actual).
-3. Cablear en el arranque: marcar `data-zoovio-shell`, importar
-   `mobile-owner.css`, montar la barra inferior y aplicar
-   `resolveMobileOwnerDecision` sobre la ventana única de acceso.
-4. Validaciones locales: TypeScript, unitarias, build.
+- Dependencias Capacitor instaladas (`@capacitor/core`, `android`, `ios`,
+  `splash-screen`, `status-bar`; `@capacitor/cli` en dev) y scripts
+  `mobile:sync`, `mobile:android`, `mobile:ios`.
+- Proyectos nativos `android/` e `ios/` generados con la CLI; iconos y
+  splash verde de identidad desde `public/icon-512.png`, regenerables con
+  `python3 scripts/generate-mobile-assets.py` (los PNG y el
+  `gradle-wrapper.jar` no viajan por el conector de GitHub, solo texto;
+  el wrapper se regenera con `gradle wrapper` o Android Studio).
+- Arranque cableado: `src/main.tsx` marca `data-zoovio-shell="native-owner"`
+  solo en shell nativo e importa `mobile-owner.css`; en web no cambia nada.
+- `src/App.tsx` aplica `resolveMobileOwnerDecision`: sin sesión, ventana
+  única de acceso; propietario, su espacio con barra inferior
+  (`MobileOwnerTabBar`: Inicio, Mascotas, Citas, Market, PetBot sobre la
+  navegación existente); clínica/tienda, aviso de usar escritorio.
+- Validaciones locales: TypeScript correcto, unitarias 466/466, build
+  correcto y `cap sync` correcto.
 
 ## Fuera de esta etapa (sin autorización de costos)
 
 - Push real (FCM/APNs), cuentas de Google Play (25 USD una vez) y Apple
   Developer (99 USD/año), publicación en tiendas, prueba en dispositivo
-  real. Nada de eso se afirma sin evidencia.
+  real y compilación nativa firmada. Nada de eso se afirma sin evidencia.
