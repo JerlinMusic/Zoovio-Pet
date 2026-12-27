@@ -52,3 +52,4 @@ export default defineConfig({
     env: { DISABLE_HMR: 'true' },
   },
 });
+
