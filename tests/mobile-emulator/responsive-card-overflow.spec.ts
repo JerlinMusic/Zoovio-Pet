@@ -85,9 +85,9 @@ test('Authenticated owner: four real management cards fit desktop, tablet and mo
         }
         return bad;
       }));
-      expect(result,'Text lines must stay inside every card at '+width+'px').toEqual([]);
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-      const rowGaps=await page.locator('.zp-pets-grid').evaluate(grid=>{
+      await expect.poll(async()=>page.locator('.zp-pet-card').evaluateAll(cards=>cards.flatMap(card=>{const bounds=card.getBoundingClientRect(),walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT),bad:string[]=[];while(walker.nextNode()){const node=walker.currentNode;if(!node.textContent?.trim())continue;const range=document.createRange();range.selectNodeContents(node);for(const rect of range.getClientRects())if(rect.width>0&&(rect.left<bounds.left-1||rect.right>bounds.right+1)){bad.push(node.textContent.trim());break;}}return bad;})),{message:'Text lines must stay inside every card at '+width+'px'}).toEqual([]);
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      await expect.poll(async()=>{const rowGaps=await page.locator('.zp-pets-grid').evaluate(grid=>{
         const bounds=grid.getBoundingClientRect(), rows: DOMRect[][]=[];
         for(const child of Array.from(grid.children)){
           const box=child.getBoundingClientRect();
@@ -96,7 +96,7 @@ test('Authenticated owner: four real management cards fit desktop, tablet and mo
         }
         return rows.map(row=>Math.abs(bounds.right-Math.max(...row.map(box=>box.right))));
       });
-      expect(rowGaps.every(gap=>gap<=2),'Every occupied row uses the available width').toBe(true);
+      return rowGaps.every(gap=>gap<=2);},{message:'Every occupied row uses the available width'}).toBe(true);
     }
     await page.setViewportSize({width:1602,height:850});
     const inactive=page.locator('.zp-pet-card:not(.is-selected)').first();

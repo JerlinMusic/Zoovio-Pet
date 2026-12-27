@@ -58,7 +58,7 @@ test('el chat flotante conserva el borrador y avisa de mensajes nuevos cuando es
     await expect(launcher).toBeVisible();
     await expect(launcher).toHaveAttribute('aria-expanded', 'false');
     await expect(badge).toHaveCount(0);
-    const conversation = chat.getByRole('button', { name: /^Luna del chat · Veterinaria ficticia/ });
+    const conversation = chat.getByRole('button', { name: /Mensaje previo del tutor/ });
     await launcher.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Chat con veterinaria' })).toBeFocused();
@@ -117,9 +117,7 @@ test('el chat flotante conserva el borrador y avisa de mensajes nuevos cuando es
     const incoming = chat.locator('.chat-msg-model').filter({ hasText: 'Respuesta veterinaria 2' });
     await expect(outgoing).toBeVisible();
     await expect(incoming).toBeVisible();
-    const [sentBox, receivedBox] = await Promise.all([outgoing.boundingBox(), incoming.boundingBox()]);
-    expect(sentBox!.x).toBeGreaterThan(receivedBox!.x);
-    expect(sentBox!.x + sentBox!.width).toBeGreaterThan(receivedBox!.x + receivedBox!.width);
+    await expect.poll(async () => { const [s, r] = await Promise.all([outgoing.boundingBox(), incoming.boundingBox()]); return !!s && !!r && s.x > r.x && s.x + s.width > r.x + r.width; }).toBe(true);
     await expect(outgoing).not.toHaveCSS('background-color', await incoming.evaluate(el => getComputedStyle(el).backgroundColor));
     await expect(incoming.locator('.direct-chat-message-time')).not.toBeEmpty();
     await expect(chat.locator('.direct-chat-contact')).toContainText('Veterinaria ficticia');

@@ -46,13 +46,25 @@ function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-async function ensurePublicStoreId(ref: FirebaseFirestore.DocumentReference, currentValue: unknown): Promise<string> {
+function isOpaquePublicStoreId(value: string, internalId: string, ownerUid: string): boolean {
+  // A legacy value equal to the internal id/owner UID, or too short to be
+  // unguessable, must be replaced instead of preserved by the migration.
+  return value.length >= 24 && value !== internalId && value !== ownerUid;
+}
+
+async function ensurePublicStoreId(
+  ref: FirebaseFirestore.DocumentReference,
+  currentValue: unknown,
+  internalId: string,
+  ownerUid: string
+): Promise<string> {
   const existing = asString(currentValue);
-  if (existing) return existing;
+  if (isOpaquePublicStoreId(existing, internalId, ownerUid)) return existing;
   return getAdminFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    const current = asString((snap.data() || {}).publicStoreId);
-    if (current) return current;
+    const data = (snap.data() || {}) as Record<string, unknown>;
+    const current = asString(data.publicStoreId);
+    if (isOpaquePublicStoreId(current, internalId, asString(data.ownerUid) || ownerUid)) return current;
     const publicStoreId = `store_${randomUUID().replace(/-/g, '')}`;
     tx.set(ref, { publicStoreId }, { merge: true });
     return publicStoreId;
@@ -486,7 +498,7 @@ export function createFirestoreMarketStore(): MarketStore {
       const snap = await db().collection(MARKET_COLLECTIONS.providers).limit(300).get();
       return Promise.all(snap.docs.map(async (doc) => {
         const data = (doc.data() || {}) as Record<string, unknown>;
-        const publicStoreId = await ensurePublicStoreId(doc.ref, data.publicStoreId);
+        const publicStoreId = await ensurePublicStoreId(doc.ref, data.publicStoreId, doc.id, asString(data.ownerUid));
         return mapProvider(doc.id, { ...data, publicStoreId });
       }));
     },
@@ -495,7 +507,7 @@ export function createFirestoreMarketStore(): MarketStore {
       const snap = await ref.get();
       if (!snap.exists) return null;
       const data = (snap.data() || {}) as Record<string, unknown>;
-      const publicStoreId = await ensurePublicStoreId(ref, data.publicStoreId);
+      const publicStoreId = await ensurePublicStoreId(ref, data.publicStoreId, snap.id, asString(data.ownerUid));
       return mapProvider(snap.id, { ...data, publicStoreId });
     },
     async upsertProvider(provider) {

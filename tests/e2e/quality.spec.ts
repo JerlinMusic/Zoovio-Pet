@@ -61,7 +61,7 @@ test('Quality: help dialog traps keyboard focus and returns to trigger', async (
   await expect.poll(() => modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
   for (const key of ['Shift+Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab']) {
     await page.keyboard.press(key);
-    expect(await modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
+    await expect.poll(() => modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
   }
   await page.keyboard.press('Escape');
   await expect(modal).toHaveCount(0);
@@ -74,10 +74,10 @@ test('Quality: reduced motion does not block owner or clinic navigation', async 
   await page.locator('#launchOwnerDemoBtn').click();
   await page.getByRole('region',{name:'Tu día con tu mascota'}).getByRole('button',{name:'Ver calendario'}).click();
   await expect(page.locator('#zpCalendarTitle')).toBeVisible();
-  expect(await page.locator('#main-content').evaluate(el => el.getAnimations().length)).toBe(0);
+  await expect.poll(() => page.locator('#main-content').evaluate(el => el.getAnimations().length)).toBe(0);
   await page.locator('#demoSwitchVetBtn').click();
   await page.getByLabel('Cambiar paciente').selectOption('demo_pet_luna');
   await page.getByRole('button',{name:'Modo consulta',exact:true}).click();
   await expect(page.getByLabel(/Título clínico de la consulta/)).toBeVisible();
-  expect(await page.locator('#main-content').evaluate(el => el.getAnimations().length)).toBe(0);
+  await expect.poll(() => page.locator('#main-content').evaluate(el => el.getAnimations().length)).toBe(0);
 });

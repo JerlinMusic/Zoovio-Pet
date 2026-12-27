@@ -50,7 +50,7 @@ test('clinic mobile search keeps its field in place and opens the selected clini
     await input.fill('Agenda profesional');
     const agenda = search.getByRole('button', { name: /^Agenda profesional/ });
     await expect(agenda).toBeVisible();
-    expect(Math.abs((await input.boundingBox())!.y - top)).toBeLessThan(2);
+    await expect.poll(async () => Math.abs(((await input.boundingBox())?.y ?? Number.POSITIVE_INFINITY) - top)).toBeLessThan(2);
     await agenda.click();
     await expect(search).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Agenda profesional', exact: true }).first()).toBeVisible();

@@ -1,11 +1,17 @@
 import React, { useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { collection, doc, getDocFromServer, getDocsFromServer, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
-import { auth, db, isVerifiedAuthUser, PRIVACY_POLICY_VERSION } from '../../lib/firebase';
-import { clearPendingPilotCode } from '../../lib/pilotAdmission';
+import { auth, db, PRIVACY_POLICY_VERSION } from '../../lib/firebase';
+import { clearPendingPilotCode, normalizeAdmissionCode, readPendingPilotCode, validAdmissionCode } from '../../lib/pilotAdmission';
 import type { AccountType } from '../../types/zoovioPet';
 
 interface Props { user: User; initialRole: AccountType; onSignOut: () => void; }
+
+// Store participants are invited as owners (ZV-TUT) per firestore.rules
+// validPilotProof, so code format is validated against the owner prefix.
+function codeRoleFor(role: AccountType): AccountType {
+  return role === 'vet' ? 'vet' : 'owner';
+}
 
 function readPendingSignupRole(email: string, fallback: AccountType): AccountType {
   try {
@@ -32,29 +38,25 @@ function clearPendingSignupRole() {
 export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
   const email = (user.email || '').trim().toLowerCase();
   const [role, setRole] = useState<AccountType>(() => readPendingSignupRole(email, initialRole));
+  const [code, setCode] = useState(() => readPendingPilotCode(email, codeRoleFor(readPendingSignupRole(email, initialRole))));
   const [displayName, setDisplayName] = useState(user.displayName || '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const inFlight = useRef(false);
-  const verifiedIdentity = isVerifiedAuthUser(user);
+  const verifiedEmail = Boolean(email && user.emailVerified);
 
-  async function activateAccount(institutional: boolean) {
-    if (inFlight.current || !verifiedIdentity || !consent || auth.currentUser?.uid !== user.uid) return;
+  async function admit(institutional: boolean) {
+    if (inFlight.current || !verifiedEmail || !consent || auth.currentUser?.uid !== user.uid) return;
+    if (!institutional && !validAdmissionCode(code, codeRoleFor(role))) return;
     inFlight.current = true;
     setBusy(true);
     setNotice('');
     try {
       const token = await user.getIdTokenResult(true);
-      const isPhoneVerified =
-        token.claims.firebase?.sign_in_provider === 'phone' &&
-        typeof token.claims.phone_number === 'string' &&
-        token.claims.phone_number.length >= 8;
-      if (token.claims.email_verified !== true && !isPhoneVerified) {
-        throw new Error('IDENTITY_NOT_VERIFIED');
+      if (token.claims.email_verified !== true || auth.currentUser?.uid !== user.uid) {
+        throw new Error('ADMISSION_DENIED');
       }
-      if (auth.currentUser?.uid !== user.uid) throw new Error('SESSION_CHANGED');
-
       const userRef = doc(db, 'users', user.uid);
       const current = await getDocFromServer(userRef);
       if (current.exists()) {
@@ -63,20 +65,34 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
         window.location.reload();
         return;
       }
-
       const batch = writeBatch(db);
       let targetRole: AccountType = institutional ? 'vet' : role;
       let clinicInviteId: string | undefined;
-
-      if (institutional && email) {
+      if (institutional) {
         targetRole = 'vet';
         const invites = await getDocsFromServer(query(collection(db, 'clinicInvites'), where('invitedEmail', '==', email)));
         const invite = invites.docs.find(
           (v) => v.data().status === 'pendiente' || (v.data().status === 'aceptada' && v.data().acceptedByUid === user.uid)
         );
         if (invite) clinicInviteId = invite.id;
+        // Existing pre-provisioned approved clinics and bootstrap administrators
+        // are validated by the rules even without an institutional invitation.
+      } else {
+        const enrollment = await getDocFromServer(doc(db, 'pilotEnrollment', email));
+        const participantId = enrollment.data()?.participantId;
+        if (typeof participantId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(participantId)) {
+          throw new Error('ADMISSION_DENIED');
+        }
+        // Atomic admission proof: rules require pilotAdmissions, the
+        // participant UID binding and the profile in the same batch.
+        batch.set(doc(db, 'pilotAdmissions', user.uid), {
+          participantId, code: normalizeAdmissionCode(code), role, createdAt: serverTimestamp(),
+        });
+        batch.update(doc(db, 'pilotParticipants', participantId), {
+          uid: user.uid, updatedAt: serverTimestamp(), updatedAtIso: new Date().toISOString(),
+        });
       }
-
+      if (auth.currentUser?.uid !== user.uid) throw new Error('ADMISSION_DENIED');
       const cleanName = (displayName.trim() || user.displayName || 'Usuario Zoovio Pet').slice(0, 80);
       batch.set(userRef, {
         uid: user.uid,
@@ -101,10 +117,12 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
       await batch.commit();
       clearPendingPilotCode();
       clearPendingSignupRole();
-      setNotice('Cuenta activada. Preparando tu espacio…');
+      setCode('');
+      setNotice('Admisión confirmada. Preparando tu espacio…');
+      // Restart previously denied listeners only after the atomic server commit.
       if (auth.currentUser?.uid === user.uid) window.location.reload();
     } catch {
-      setNotice('No se pudo activar tu cuenta en este momento. Verifica tu conexión e inténtalo nuevamente.');
+      setNotice('No se pudo confirmar la admisión. Comprueba tu invitación, correo y perfil o solicita una invitación vigente al administrador.');
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -121,15 +139,14 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
             <span className="zoovio-brand-pass">Pet</span>
           </span>
         </div>
-        <h1 id="pilotAdmissionTitle">Activa tu perfil en Zoovio Pet</h1>
-        <p>El registro está abierto para propietarios, clínicas veterinarias y tiendas aliadas. Confirma tu perfil para ingresar a tu espacio.</p>
-        {!verifiedIdentity ? (
-          <p role="alert">Verifica primero tu correo electrónico o número celular para activar tu cuenta.</p>
+        <h1 id="pilotAdmissionTitle">Acceso por invitación al piloto</h1>
+        <p>El registro público permanece cerrado. Para acceder a un espacio real necesitas una invitación vigente vinculada a tu correo verificado.</p>
+        {!verifiedEmail ? (
+          <p role="alert">Las cuentas nuevas requieren un correo electrónico verificado. El teléfono por sí solo no permite ingresar al piloto.</p>
         ) : (
-          <form className="auth-form-grid" onSubmit={(e) => { e.preventDefault(); void activateAccount(false); }}>
+          <form className="auth-form-grid" onSubmit={(e) => { e.preventDefault(); void admit(false); }}>
             <p>
-              Cuenta verificada:{' '}
-              <strong>{email || user.phoneNumber || user.uid}</strong>
+              Correo verificado: <strong>{email}</strong>
             </p>
             <label className="pp-label" htmlFor="onboardingDisplayName">
               Nombre o razón social *
@@ -138,35 +155,51 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
                 type="text"
                 className="pp-input"
                 maxLength={80}
-                required
                 disabled={busy}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Ej. Laura Pérez o Clínica Bosque Verde"
               />
             </label>
-            <label className="pp-label" htmlFor="onboardingAccountRole">
-              Tipo de perfil
+            <label className="pp-label">
+              Perfil de invitación
               <select
-                id="onboardingAccountRole"
                 className="pp-input"
                 value={role}
                 disabled={busy}
-                onChange={(e) => setRole(e.target.value as AccountType)}
+                onChange={(e) => {
+                  const next = e.target.value as AccountType;
+                  setRole(next);
+                  setCode(readPendingPilotCode(email, codeRoleFor(next)));
+                }}
               >
                 <option value="owner">Propietario de mascota</option>
                 <option value="vet">Clínica veterinaria (requiere aprobación administrativa)</option>
                 <option value="store">Tienda · Socio Market</option>
               </select>
             </label>
+            <label className="pp-label">
+              Código de invitación *
+              <input
+                id="pilotAdmissionCode"
+                type="text"
+                className="pp-input"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                autoComplete="off"
+                maxLength={24}
+                required
+                disabled={busy}
+              />
+            </label>
             <label>
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={busy} />{' '}
               Confirmo la aceptación del aviso de tratamiento de datos personales.
             </label>
-            <button type="submit" className="pp-btn" disabled={busy || !consent || displayName.trim().length < 2}>
-              {busy ? 'Activando cuenta…' : 'Activar mi cuenta'}
+            <button type="submit" className="pp-btn" disabled={busy || !consent || !validAdmissionCode(code, codeRoleFor(role))}>
+              {busy ? 'Comprobando…' : 'Validar invitación'}
             </button>
-            <button type="button" className="pp-btn alt" disabled={busy || !consent || !email} onClick={() => void activateAccount(true)}>
+            <button type="button" className="pp-btn alt" disabled={busy || !consent} onClick={() => void admit(true)}>
               Tengo una invitación institucional de clínica
             </button>
           </form>

@@ -1782,6 +1782,11 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if false;
       allow create: if isVerifiedIdentity()
+        && (isAdminFast()
+          || (incoming().get('accountType', '') == 'vet' && isApprovedVetApplicant())
+          || (incoming().get('clinicInviteId', '') != '' && validInstitutionalAdmission(incoming()))
+          || (existsAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid))
+            && validPilotAdmissionAfter(incoming().get('accountType', ''))))
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && isOwner(userId)
@@ -1983,6 +1988,7 @@ service cloud.firestore {
         && (exOwn() || hasActiveHealthGrant(petId));
       allow list: if isVerifiedUser() && exOwn();
       allow create: if isVerifiedUser()
+        && (isAdmin() || isPilotOwner())
         && isValidId(petId)
         && isValidPet(incoming())
         && inOwn()
@@ -3448,6 +3454,17 @@ service cloud.firestore {
     // ====================
     // Pilot Program Governance, Feedback, Telemetry & Review-Gated Legal Versions
     // ====================
+    function isPilotOwner() {
+      let email = request.auth.token.get('email', '').lower();
+      let enrollment = get(/databases/$(database)/documents/pilotEnrollment/$(email)).data;
+      let participant = get(/databases/$(database)/documents/pilotParticipants/$(enrollment.participantId)).data;
+      return request.auth.token.get('email_verified', false) == true
+        && participant.email == email
+        && participant.participantType == 'owner'
+        && participant.status in ['invitado', 'activo']
+        && participant.get('uid', '') == request.auth.uid;
+    }
+
     function validInstitutionalAdmission(profile) {
       let id = profile.get('clinicInviteId', '');
       let inv = get(/databases/$(database)/documents/clinicInvites/$(id)).data;
@@ -3661,8 +3678,12 @@ service cloud.firestore {
     function isAdminOrProvider() {
       return isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid);
     }
+    // Raw catalog documents contain internal fields (providerId = owner UID,
+    // reviewedByUid, reviewNotes, internal media paths). Public exploration
+    // goes through the backend DTO API (publicStoreId); direct Firestore
+    // reads are limited to the owning provider and admins.
     function isMarketCatalogReadable() {
-      return existing().publicationStatus == 'publicado' || isAdminOrProvider();
+      return isAdminOrProvider();
     }
     function isMarketBuyerOrProvider() {
       return isAdmin() || (isVerifiedUser() && (existing().buyerUid == request.auth.uid || existing().providerId == request.auth.uid));
@@ -3672,8 +3693,8 @@ service cloud.firestore {
     }
 
     match /market_categories/{categoryId} {
-      allow get: if isValidId(categoryId) && isAdminOrMarketActive();
-      allow list: if isAdminOrMarketActive();
+      allow get: if isValidId(categoryId) && isVerifiedUser() && isAdminOrMarketActive();
+      allow list: if isVerifiedUser() && isAdminOrMarketActive();
       allow create, update, delete: if false;
     }
     match /market_providers/{providerId} {
@@ -3718,14 +3739,17 @@ service cloud.firestore {
     match /market_reviews/{reviewId} {
       allow read, write: if false;
     }
+    // Promotions carry the internal providerId and coupon terms: no direct
+    // client reads beyond the owning provider/admin. Buyers apply coupons
+    // through the backend API.
     match /market_promotions/{promotionId} {
-      allow get: if isValidId(promotionId) && isAdminOrMarketActive();
-      allow list: if isAdminOrMarketActive();
+      allow get: if isValidId(promotionId) && isAdminOrProvider();
+      allow list: if isAdminOrProvider();
       allow create, update, delete: if false;
     }
     match /market_brands/{brandId} {
-      allow get: if isValidId(brandId) && isAdminOrMarketActive();
-      allow list: if isAdminOrMarketActive();
+      allow get: if isValidId(brandId) && isVerifiedUser() && isAdminOrMarketActive();
+      allow list: if isVerifiedUser() && isAdminOrMarketActive();
       allow create, update, delete: if false;
     }
     match /market_returns/{returnId} {

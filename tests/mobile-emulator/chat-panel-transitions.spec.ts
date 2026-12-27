@@ -89,7 +89,8 @@ test('both chat panels animate in and out without interrupting drafts or focus',
     await expect(botPanel).toHaveCSS('transition-property', 'none');
     await expect(input).toHaveValue('Pregunta de prueba que no se envía');
     await input.press('Escape');
-    await expect(botPanel).toHaveCount(0);
+    await expect(botPanel).toBeHidden();
+    await expect(botPanel).toHaveAttribute('data-chat-panel-phase', 'hidden');
     await expect(restore).toBeFocused();
   } finally {
     await Promise.allSettled([profile.delete(), pet.delete(), auth.deleteUser(uid)]);
