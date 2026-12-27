@@ -570,7 +570,13 @@ const DEFAULT_SEED_PETS: LocalPet[] = [
   },
 ];
 
+const MOBILE_OWNER_SHELL_ENABLED = isMobileOwnerShell(
+  Capacitor,
+  typeof window !== 'undefined' ? window.location.search : '',
+);
+
 function loadLocalPets(): LocalPet[] {
+  if (MOBILE_OWNER_SHELL_ENABLED) return [];
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_SEED_PETS);
@@ -603,6 +609,7 @@ const ZOOVIO_PRIVACY_SETTINGS_KEY = 'zoovio-privacy-settings-v1';
 const ZOOVIO_VET_OPS_KEY = 'zoovio_vet_ops_v1';
 
 function loadStoredJsonArray<T>(key: string): T[] {
+  if (MOBILE_OWNER_SHELL_ENABLED) return [];
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return [];
@@ -1048,13 +1055,13 @@ function ZoovioPetApp() {
 
   // Passports, QR tokens & audit logs (synced with localStorage in guest mode or Firestore when signed in)
   const [localPassports, setLocalPassports] = useState<Record<string, PetPassport>>(() =>
-    loadLocalPassports()
+    MOBILE_OWNER_SHELL_ENABLED ? {} : loadLocalPassports()
   );
   const [localQrTokens, setLocalQrTokens] = useState<QrAccessToken[]>(() =>
-    loadLocalQrTokens()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalQrTokens()
   );
   const [localAuditLogs, setLocalAuditLogs] = useState<PassportAuditLog[]>(() =>
-    loadLocalAuditLogs()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalAuditLogs()
   );
   const [cloudPassports, setCloudPassports] = useState<Record<string, PetPassport>>({});
   const [cloudQrTokens, setCloudQrTokens] = useState<QrAccessToken[]>([]);
@@ -1085,22 +1092,22 @@ function ZoovioPetApp() {
   const [chatReadVersion, setChatReadVersion] = useState(0);
 
   // Guest localStorage state for C, D, E
-  const [localClinics] = useState<Clinic[]>(() => loadLocalClinics());
-  const [localServices, setLocalServices] = useState<ClinicService[]>(() => loadLocalServices());
+  const [localClinics] = useState<Clinic[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalClinics());
+  const [localServices, setLocalServices] = useState<ClinicService[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalServices());
   const [localAppointments, setLocalAppointments] = useState<Appointment[]>(() =>
-    loadLocalAppointments()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalAppointments()
   );
-  const [localPackets, setLocalPackets] = useState<SharedPacket[]>(() => loadLocalPackets());
-  const [localMedPlans, setLocalMedPlans] = useState<MedicationPlan[]>(() => loadLocalMedPlans());
+  const [localPackets, setLocalPackets] = useState<SharedPacket[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalPackets());
+  const [localMedPlans, setLocalMedPlans] = useState<MedicationPlan[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalMedPlans());
   const [localDoseLogs, setLocalDoseLogs] = useState<MedicationDoseLog[]>(() =>
-    loadLocalDoseLogs()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalDoseLogs()
   );
-  const [localChatThreads, setLocalChatThreads] = useState<ChatThread[]>(() => loadLocalThreads());
+  const [localChatThreads, setLocalChatThreads] = useState<ChatThread[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalThreads());
   const [localChatMessages, setLocalChatMessages] = useState<LocalChatMessage[]>(() =>
-    loadLocalMessages()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalMessages()
   );
   const [localChatAttachments, setLocalChatAttachments] = useState<ChatAttachment[]>(() =>
-    loadLocalChatAttachments()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalChatAttachments()
   );
 
   // Zoovio Health longitudinal core, grants, addenda & owner adherence state
@@ -1249,6 +1256,7 @@ function ZoovioPetApp() {
     Record<string, LostPetSighting[]>
   >({});
   const [localPrivacySettings, setLocalPrivacySettings] = useState<OwnerPrivacySettings>(() => {
+    if (MOBILE_OWNER_SHELL_ENABLED) return createDefaultOwnerPrivacySettings('guest');
     try {
       const raw = localStorage.getItem(ZOOVIO_PRIVACY_SETTINGS_KEY);
       if (raw) {
@@ -1369,10 +1377,7 @@ function ZoovioPetApp() {
   }, [user, verificationCheckVersion]);
 
   // Resolve the platform before any role-scoped effect can create a listener.
-  const mobileOwnerShellActive = isMobileOwnerShell(
-    Capacitor,
-    typeof window !== 'undefined' ? window.location.search : '',
-  );
+  const mobileOwnerShellActive = MOBILE_OWNER_SHELL_ENABLED;
   const mobileOwnerDataAccessAllowed = canInitializeOwnerData({
     nativeShell: mobileOwnerShellActive,
     hasUser: Boolean(user && authReady),
