@@ -146,3 +146,70 @@ Build de prueba: Android Studio puede generar APK local sin publicar. iOS Simula
 - No comprar cuentas, certificados, suscripciones, servicios ni herramientas.
 - No generar/enviar builds firmados a tiendas, enviar a revisión ni publicar.
 - Preparar política de privacidad, fichas, capturas, clasificación por edades, declaraciones de datos, permisos, soporte y versionado cuando el producto esté validado.
+
+
+---
+
+## 9. Bloque 2 — aislamiento de listeners y seguridad de sesión (27-12-2026)
+
+### Cambios implementados en la rama
+
+- `src/lib/mobileOwnerShell.ts`
+  - Añade `canInitializeOwnerData`: en nativo exige usuario autenticado, correo verificado, perfil y verificación de privilegio resueltos, ausencia de rol admin y `accountType === 'owner'`.
+  - Añade `canInitializeNonOwnerData`: el shell nativo nunca habilita listeners no propietarios. La web conserva la política previa.
+- `src/App.tsx`
+  - Resuelve plataforma y política de acceso antes de crear los listeners de mascotas y demás datos del propietario.
+  - En nativo omite la suscripción a `vetRegistrations`; utiliza únicamente el perfil del propio usuario y una consulta puntual a `admins/{uid}` para descartar privilegios administrativos cuando el perfil podría ser owner. Si falla la comprobación, deniega acceso.
+  - Los listeners de mascotas, documentos, historial, pasaportes, citas, tratamientos, chat, archivos, colaboradores, mascotas extraviadas y datos propios solo arrancan tras autorización owner.
+  - Omite membresías/invitaciones de clínicas, roster, clínica vinculada, registros veterinarios, servicios de vendedor, operaciones de clínica, citas/medicación/chat veterinarios y datos compartidos por grants. `hasVetAccessListeners` queda deshabilitado en nativo.
+  - No consulta clínicas propias por `ownerId` desde el móvil; conserva únicamente el directorio público de clínicas/servicios requerido por el propietario para descubrir y reservar.
+  - La compuerta precede a enlaces públicos de pasaporte, mascotas extraviadas y Market; la ruta de acción de cuenta se conserva antes de la compuerta para permitir verificación/recuperación.
+  - No precarga el portal veterinario en móvil.
+  - Evita hidratar datos de invitado/rol desde localStorage en el shell móvil.
+  - Deshabilita temporalmente el outbox offline y la caché mixta del navegador en nativo hasta contar con almacenamiento seguro y una caché segregada por propietario.
+- `src/lib/firebase.ts`
+  - En Capacitor usa `inMemoryPersistence` para Firebase Auth y `memoryLocalCache()` para Firestore; no guarda credenciales ni datos clínicos en persistencia web no cifrada.
+  - No inicializa reCAPTCHA web como sustituto de App Check nativo.
+  - Si no puede inicializar Auth en memoria en nativo, falla de forma cerrada y no recurre a `getAuth()` con persistencia web.
+- `src/lib/mobileOwnerShell.test.ts`
+  - Añade pruebas de política por rol, ausencia de sesión, correo no verificado, perfil no resuelto, rol desconocido y preservación del comportamiento web.
+  - Añade verificaciones estáticas de que el gate está cableado antes de listeners, que los listeners veterinarios están aislados, que los deep links no saltan el gate y que el almacenamiento nativo es en memoria.
+
+### Lectura de los listeners y servicios
+
+El único bootstrap previo a conocer el rol es la autenticación y la lectura del documento de perfil del propio UID. Para descartar un administrador que declare `accountType=owner`, se consulta puntualmente `admins/{uid}`; no se inicia un listener ni se cargan datos administrativos. El error de esa consulta bloquea el acceso.
+
+El directorio público `clinics where isActive == true` y `clinicServices where isActive == true` permanece disponible después de validar al propietario, porque es información de descubrimiento necesaria para citas. No se inicializan clínicas propias, membresías, roster ni paneles clínicos.
+
+### Auth nativo, persistencia y App Check — decisión documentada
+
+No se instaló ningún plugin adicional en este bloque.
+
+- **`@capacitor-firebase/authentication` 9.x**: la documentación declara soporte activo para Capacitor 9 y uso de Firebase nativo. El proyecto del plugin es Apache-2.0. El plugin es de terceros y advierte que SDK nativos asociados pueden inicializarse y recopilar datos. Su sesión nativa no debe asumirse como sesión automática del Firebase JS SDK que ya utiliza Zoovio. Para mantener la misma fuente de verdad se requiere un puente de identidad seguro (validación del ID token nativo y emisión controlada de custom token en backend, o una integración de datos nativa completa). No se instala hasta diseñar y probar ese puente.
+- **`@capacitor-firebase/app-check` 9.x**: la documentación declara soporte activo para Capacitor 9; usa Play Integrity en Android y App Attest en iOS, y es Apache-2.0. Exige registrar las aplicaciones nativas Firebase, configurar App Attest/Swift Package Manager en iOS, inicializar App Check antes de otras llamadas Firebase y verificar tokens en backend. No se instala ni se activa enforcement sin la configuración nativa autorizada y pruebas aisladas.
+- **Almacenamiento seguro**: el candidato `@aparajita/capacitor-secure-storage` declara MIT, pero la documentación/changelog consultados siguen describiendo Capacitor 8; la compatibilidad efectiva con Capacitor 9 no quedó acreditada. No se instala. `Preferences`/localStorage no se consideran almacenamiento seguro.
+- **Estado provisional seguro**: la sesión nativa es solo en memoria; al cerrar el proceso puede requerirse volver a iniciar sesión. Firestore usa caché en memoria. Offline persistente queda pendiente.
+- **Bloqueo de release**: App Check nativo todavía no está inicializado y los flujos sociales nativos no están certificados. No publicar la app hasta resolver ambos y verificar el token de App Check también en Express. No se debilitó ninguna regla Firebase ni se activó/desactivó enforcement de producción.
+
+Referencias técnicas:
+- https://github.com/capawesome-team/capacitor-firebase
+- https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/authentication
+- https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/app-check
+- https://github.com/aparajita/capacitor-secure-storage
+
+### CI y lockfile
+
+- Se modificó `.github/workflows/firebase-rules-ci.yml` para ejecutar también PR en borrador. El repositorio es público y utiliza únicamente runners estándar `ubuntu-latest`; no se habilitaron runners grandes, servicios externos ni publicación.
+- La primera ejecución real `52191099071` llegó a instalación y falló antes de TypeScript: `bun install --frozen-lockfile` detectó que `package.json` ya incluía `@capacitor/cli`, pero `bun.lock` no estaba actualizado. Los demás pasos fueron omitidos por dependencia.
+- Se dejó temporalmente `bun install` y un artefacto `zoovio-bun-lockfile` con retención de un día para regenerar y recuperar el lockfile exacto. Tras incorporarlo al PR se debe restaurar `bun install --frozen-lockfile` y exigir una ejecución completa exitosa.
+- No se ha podido ejecutar un checkout local en este entorno. No se declaran ejecutados localmente lint, typecheck, tests, build, `cap sync`, Gradle ni Xcode.
+- No se modificaron Firestore Rules, Storage Rules, datos reales, Firebase Console ni producción.
+
+### Pendientes de aceptación del bloque
+
+1. Recuperar y commitear el `bun.lock` regenerado; restaurar instalación frozen.
+2. Repetir el workflow completo y corregir cualquier error real de TypeScript/tests/build.
+3. Confirmar que los tests nuevos pasan en Node/Bun.
+4. Verificar que los listeners de propietario funcionan en emuladores con datos sintéticos y que perfiles no propietarios no disparan consultas.
+5. Implementar el puente Auth nativo y App Check nativo antes de release.
+6. Probar Android Gradle y Xcode en entornos compatibles; no se han probado aquí.
