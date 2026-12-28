@@ -21,7 +21,7 @@ permissions:
 jobs:
   security-and-quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -71,6 +71,20 @@ jobs:
       - name: Synchronize Capacitor Android and iOS projects
         run: npx cap sync
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android API 37 and build tools
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Set up Gradle 9.8.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+
+      - name: Compile Android debug APK
+        run: gradle -p android assembleDebug
+
       - name: Install Firebase CLI
         run: npm install -g firebase-tools@15.38.0
 
@@ -92,6 +106,6 @@ jobs:
         if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.draft)
         run: echo "Legacy full E2E suite (418 tests) is deferred on draft feature pushes; targeted owner mobile emulator tests remain enabled."
 
-      - name: Run mobile owner flow with isolated Firebase emulators
+      - name: Run owner-only authentication and role-isolation suites with Firebase emulators
         run: |
-          firebase emulators:exec --config firebase.mobile-test.json --project demo-zoovio-mobile --only auth,firestore,storage "npx playwright test --config playwright.mobile-emulator.config.ts"
+          firebase emulators:exec --config firebase.mobile-test.json --project demo-zoovio-mobile --only auth,firestore,storage "npm run test:mobile-owner"

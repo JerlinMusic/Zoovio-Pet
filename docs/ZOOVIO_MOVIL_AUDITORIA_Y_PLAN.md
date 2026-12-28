@@ -258,3 +258,15 @@ Referencias técnicas:
 - La compilación Android con Gradle aún no está certificada porque falta `android/gradle/wrapper/gradle-wrapper.jar` en el árbol; `cap sync` no equivale a compilar APK. Xcode/iOS no puede compilarse en el runner Linux. No se han probado dispositivos físicos.
 - El workflow evita E2E legacy que puede llamar servicios externos en pushes de esta rama; ejecuta el flujo móvil aislado contra emuladores. No se habilitaron runners de pago ni se fusionó el PR.
 - PR #39 sigue abierto y en borrador. No merge a main, producción, cambios de datos reales ni publicación en tiendas.
+
+## Login y admisión móvil del propietario
+
+- Se conserva Firebase JS Auth como única autenticación. Correo/contraseña, verificación, recuperación y cierre de sesión reutilizan los flujos existentes.
+- En móvil, el registro y la admisión de invitación fuerzan el rol `owner`; no se muestran selectores de clínica/tienda ni el flujo institucional de clínica. Google/Microsoft siguen deshabilitados solo en el shell móvil hasta una integración nativa validada.
+- Una identidad verificada sin perfil solo puede llegar al paso de admisión de invitación propietario después de resolver el perfil y comprobar que no tiene grant administrativo. El perfil se crea con el batch atómico existente solo tras validar invitación; no hay workspace antes.
+- El bootstrap móvil solo escribe `users/{uid}/private/info` y llama a `/api/sql/sync-user` después de consultar el perfil propio desde servidor, confirmar `accountType === owner` y descartar `admins/{uid}`. Los demás roles y perfiles ausentes/desconocidos no realizan esas escrituras ni sincronización. El bootstrap web mantiene su comportamiento previo.
+- Suite separada `npm run test:mobile-owner`: login correcto/incorrecto, recuperación, logout, revocación de refresh token, registro y admisión owner, perfil ausente y suite de aislamiento de listeners. Todas las pruebas usan Auth/Firestore/Storage Emulator con proyecto sintético; no acceden a Firebase de producción.
+- La suite responsive general se mantiene separada; sus pruebas de clínica/veterinario en viewport móvil verifican el portal web y no se contabilizan como paridad de la app nativa.
+- Persistencia nativa: Firebase JS Auth permanece en `inMemoryPersistence`. El login funciona durante la ejecución de la app, pero la sesión no sobrevive al cierre/reinicio. No se copia refresh token a Preferences/localStorage. Se documenta como pendiente bloqueante hasta una solución Keychain/Android Keystore con integración soportada y pruebas nativas.
+- App Check nativo requiere registrar las apps Android/iOS y configurar Play Integrity/App Attest en Firebase Console y verificar el token en backend. No hay configuración nativa ni enforcement configurado; no se activa a medias ni se relajan reglas.
+- CI usa Node 24, sincroniza Capacitor y compila APK debug en runner Ubuntu estándar gratuito del repositorio público. iOS se sincroniza desde Linux; la compilación requiere macOS/Xcode. No se publica ni se envía a revisión.

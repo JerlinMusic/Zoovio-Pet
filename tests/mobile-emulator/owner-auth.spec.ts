@@ -1,0 +1,202 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { deleteApp, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+
+const projectId = 'demo-zoovio-mobile';
+const databaseId = 'ai-studio-d9fde5aa-286d-4c98-a54a-01c4bbbef94d';
+const password = 'ZoovioMobile!2026';
+
+async function isolate(context: BrowserContext) {
+  if (
+    process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099' ||
+    process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080' ||
+    process.env.FIREBASE_STORAGE_EMULATOR_HOST !== '127.0.0.1:9199'
+  ) throw new Error('Mobile owner auth tests require the isolated Firebase emulators.');
+  await context.route('**/*', route =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
+  );
+}
+
+function adminApp(label: string) {
+  return initializeApp({ projectId }, 'mobile-owner-auth-' + label);
+}
+
+async function seedOwner(label: string) {
+  const suffix = randomUUID().slice(0, 8);
+  const email = label + '-' + suffix + '@example.test';
+  const app = adminApp(suffix);
+  const adminAuth = getAuth(app);
+  const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: 'Propietario de prueba' });
+  const db = getFirestore(app, databaseId);
+  await db.collection('users').doc(user.uid).set({
+    uid: user.uid, accountType: 'owner', preferredPortal: 'owner', displayName: 'Propietario de prueba',
+    vetApprovalStatus: 'none', privacyPolicyAccepted: true, privacyPolicyVersion: 'test', authProvider: 'password',
+  });
+  const participantId = 'mobile-' + suffix;
+  await db.collection('pilotParticipants').doc(participantId).set({
+    email, participantType: 'owner', status: 'activo', uid: user.uid,
+  });
+  await db.collection('pilotEnrollment').doc(email).set({ participantId });
+  await db.collection('pets').doc('pet-' + suffix).set({
+    ownerId: user.uid, name: 'Luna de prueba', species: 'Perro', breed: 'Mestizo',
+    birthDate: '2023-01-01', sex: 'Hembra', weightKg: 12, microchip: '', neutered: false,
+    photoUrl: '', emergencyContact: '', notes: '', createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+  });
+  return { app, auth: adminAuth, db, user, email };
+}
+
+async function openLogin(page: Page) {
+  await page.goto('/acceso?vista=movil');
+  await expect(page.locator('#gateEmailInput')).toBeVisible();
+  await expect(page.locator('#loginRoleVet')).toHaveCount(0);
+  await expect(page.locator('#loginRoleStore')).toHaveCount(0);
+  await expect(page.locator('#gateGoogleSignInBtn')).toHaveCount(0);
+  await expect(page.locator('#gateMicrosoftSignInBtn')).toHaveCount(0);
+}
+
+async function signIn(page: Page, email: string, secret = password) {
+  await page.locator('#gateEmailInput').fill(email);
+  await page.locator('#gatePasswordInput').fill(secret);
+  await page.locator('#gateSubmitLoginBtn').click();
+}
+
+const ownerNav = () => ({ name: 'Navegación principal de Zoovio Pet' });
+
+test('correo y contraseña abren el espacio de propietario', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('login-owner');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Accesos rápidos' })).toBeVisible();
+    await expect(page.locator('#gateEmailInput')).toHaveCount(0);
+  } finally { await deleteApp(fixture.app); }
+});
+
+test('credenciales incorrectas muestran un error y no abren el workspace', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('login-invalid');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email, 'ContraseñaIncorrecta!2026');
+    await expect(page.getByRole('alert')).toContainText(/correo o contraseña incorrectos/i);
+    await expect(page.locator('#gateEmailInput')).toBeVisible();
+    await expect(page.locator('.zoovio-mobile-tabbar')).toHaveCount(0);
+  } finally { await deleteApp(fixture.app); }
+});
+
+test('recuperación envía y aplica el código de restablecimiento del emulador', async ({ context, page, request }) => {
+  await isolate(context);
+  const fixture = await seedOwner('login-recovery');
+  try {
+    await openLogin(page);
+    await page.locator('#gateForgotPwdBtn').click();
+    await page.locator('#recoveryEmailInput').fill(fixture.email);
+    await page.getByRole('button', { name: 'Enviar enlace de recuperación' }).click();
+    await expect(page.getByText(/enviamos un correo con instrucciones/i)).toBeVisible();
+    let oobCode = '';
+    await expect.poll(async () => {
+      const response = await request.get('http://127.0.0.1:9099/emulator/v1/projects/' + projectId + '/oobCodes');
+      const body = await response.json();
+      oobCode = body.oobCodes.find((item: { email: string; requestType: string }) =>
+        item.email === fixture.email && item.requestType === 'PASSWORD_RESET')?.oobCode || '';
+      return Boolean(oobCode);
+    }).toBe(true);
+    const reset = await request.post(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=local-emulator-key',
+      { data: { oobCode, newPassword: 'ZoovioNueva!2027' } },
+    );
+    expect(reset.ok()).toBe(true);
+    await page.reload();
+    await signIn(page, fixture.email, 'ZoovioNueva!2027');
+    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+  } finally { await deleteApp(fixture.app); }
+});
+
+test('cerrar sesión elimina la sesión Firebase y vuelve al login', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('login-logout');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await page.getByRole('button', { name: /Propietario de prueba/ }).click();
+    await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
+    await expect(page.locator('#gateEmailInput')).toBeVisible();
+    await expect(page.locator('.zoovio-mobile-tabbar')).toHaveCount(0);
+  } finally { await deleteApp(fixture.app); }
+});
+
+test('revocar refresh token expira la sesión y la app vuelve a login', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('login-expired');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await fixture.auth.revokeRefreshTokens(fixture.user.uid);
+    await page.evaluate(async () => {
+      const { auth } = await import('/src/lib/firebase.ts');
+      try { await auth.currentUser?.getIdToken(true); } catch { /* revoked token is expected */ }
+    });
+    await expect(page.locator('#gateEmailInput')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.zoovio-mobile-tabbar')).toHaveCount(0);
+  } finally { await deleteApp(fixture.app); }
+});
+
+test('registro móvil solo admite propietario y completa verificación e invitación', async ({ context, page, request }) => {
+  await isolate(context);
+  const suffix = randomUUID().slice(0, 8);
+  const email = 'registro-owner-' + suffix + '@example.test';
+  const code = 'ZV-TUT-ABCDEFGHJKLMNPQR';
+  const app = adminApp(suffix);
+  try {
+    const db = getFirestore(app, databaseId);
+    const participantId = 'registro-owner-' + suffix;
+    await db.collection('pilotParticipants').doc(participantId).set({
+      email, participantType: 'owner', status: 'invitado', inviteCode: code,
+    });
+    await db.collection('pilotEnrollment').doc(email).set({ participantId });
+    await openLogin(page);
+    await page.locator('#gateCreateAccountBtn').click();
+    await expect(page.locator('#regOwnerName')).toBeVisible();
+    await page.locator('#regOwnerName').fill('Propietario de prueba');
+    await page.locator('#regOwnerEmail').fill(email);
+    await page.locator('#regOwnerContinueBtn').click();
+    await page.locator('#regOwnerPwd').fill(password);
+    await page.locator('#regOwnerPwdConfirm').fill(password);
+    await page.getByRole('checkbox', { name: /Acepto el tratamiento/ }).check();
+    await page.locator('#regPilotInviteCode').fill(code);
+    await page.getByRole('button', { name: 'Registrarme con correo' }).click();
+    await expect(page.locator('#verifyEmailTitle')).toBeVisible();
+    const account = await getAuth(app).getUserByEmail(email);
+    expect(account.emailVerified).toBe(false);
+    expect((await db.collection('users').doc(account.uid).get()).exists).toBe(false);
+
+    let oobCode = '';
+    await expect.poll(async () => {
+      const response = await request.get('http://127.0.0.1:9099/emulator/v1/projects/' + projectId + '/oobCodes');
+      const body = await response.json();
+      oobCode = body.oobCodes.find((item: { email: string; requestType: string }) =>
+        item.email === email && item.requestType === 'VERIFY_EMAIL')?.oobCode || '';
+      return Boolean(oobCode);
+    }).toBe(true);
+    const verify = await request.post(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local-emulator-key',
+      { data: { oobCode } },
+    );
+    expect(verify.ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator('#pilotAdmissionTitle')).toBeVisible();
+    await expect(page.getByLabel('Perfil de invitación')).toHaveCount(0);
+    await page.locator('#pilotAdmissionCode').fill(code);
+    await page.getByRole('checkbox', { name: /Confirmo la aceptación/ }).check();
+    await page.getByRole('button', { name: 'Validar invitación' }).click();
+    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    const profile = await db.collection('users').doc(account.uid).get();
+    expect(profile.get('accountType')).toBe('owner');
+  } finally { await deleteApp(app); }
+});

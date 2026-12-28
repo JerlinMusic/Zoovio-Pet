@@ -244,3 +244,21 @@ test('Vercel previews never proxy APIs to Render production and use isolated Fir
   assert.match(firebaseSource, /VITE_ZOOVIO_PREVIEW_SAFE/);
   assert.match(firebaseSource, /emulatorProject = 'demo-zoovio-mobile'/);
 });
+
+test('mobile owner auth bootstrap gates private writes, SQL sync and admission before profile authorization', () => {
+  const privateRefIndex = appSource.indexOf("const privateRef = doc(db, 'users', firebaseUser.uid, 'private', 'info')");
+  const gateIndex = appSource.indexOf('if (mobileOwnerShellActive) {', privateRefIndex);
+  const writeIndex = appSource.indexOf('await setDoc(privateRef', privateRefIndex);
+  const syncIndex = appSource.indexOf("fetch('/api/sql/sync-user'", privateRefIndex);
+  assert.ok(privateRefIndex >= 0 && gateIndex > privateRefIndex && writeIndex > gateIndex && syncIndex > writeIndex);
+  assert.match(appSource, /profileSnap\.data\(\)\?\.accountType === 'owner'/);
+  assert.match(appSource, /getDocFromServer\(doc\(db, 'admins', firebaseUser\.uid\)\)/);
+  assert.match(appSource, /if \(!admittedForPrivateInfo\) return;/);
+  assert.match(appSource, /mobileOwnerAdmissionPending/);
+  assert.match(appSource, /!mobileOwnerAdmissionPending && mobileOwnerDecision\.screen === 'profile-loading'/);
+  assert.match(authModalSource, /const registerRole: AccountType = mobileOwnerOnly \? 'owner' : accountType === 'store' \? 'store' : 'owner';/);
+  const admissionSource = readFileSync(new URL('../components/pilot/PilotAdmissionGate.tsx', import.meta.url), 'utf8');
+  assert.match(admissionSource, /mobileOwnerOnly \? 'owner' : readPendingSignupRole/);
+  assert.match(admissionSource, /if \(mobileOwnerOnly && institutional\) return;/);
+  assert.match(admissionSource, /const admissionRole: AccountType = mobileOwnerOnly \? 'owner' : role;/);
+});

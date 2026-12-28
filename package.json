@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "mobile:sync": "npm run build && npx cap sync",
     "mobile:android": "npx cap open android",
-    "mobile:ios": "npx cap open ios"
+    "mobile:ios": "npx cap open ios",
+    "test:mobile-owner": "playwright test --config playwright.mobile-owner-auth.config.ts"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

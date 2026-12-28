@@ -105,10 +105,19 @@ test('el shell móvil rechaza roles ajenos antes de abrir sus colecciones o list
         await isolate(context);
         const page = await context.newPage();
         const traffic = captureFirestoreTraffic(page);
+        const syncRequests: string[] = [];
+        page.on('request', request => {
+          if (request.url().includes('/api/sql/sync-user')) syncRequests.push(request.url());
+        });
         await signIn(page, email);
-        await expect(page.getByRole('heading', {
-          name: 'Zoovio Pet móvil es exclusivamente para propietarios',
-        })).toBeVisible({ timeout: 20_000 });
+        if (role.profile) {
+          await expect(page.getByRole('heading', {
+            name: 'Zoovio Pet móvil es exclusivamente para propietarios',
+          })).toBeVisible({ timeout: 20_000 });
+        } else {
+          await expect(page.getByRole('heading', { name: 'Acceso por invitación' })).toBeVisible({ timeout: 20_000 });
+          await expect(page.getByLabel('Perfil de invitación')).toHaveCount(0);
+        }
         await page.waitForTimeout(350);
 
         const requests = traffic.join('\n');
@@ -117,6 +126,9 @@ test('el shell móvil rechaza roles ajenos antes de abrir sus colecciones o list
         }
         await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
         await expect(page.getByRole('navigation', { name: /navegación/i })).toHaveCount(0);
+        expect(syncRequests).toHaveLength(0);
+        const privateInfo = await db.collection('users').doc(uid).collection('private').doc('info').get();
+        expect(privateInfo.exists).toBe(false);
       } finally {
         await context.close();
       }

@@ -13151,7 +13151,7 @@ function ZoovioPetApp() {
     !cloudUserProfile && !mobileRoleCheckFailed
   );
 
-  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'profile-loading') {
+  if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'profile-loading') {
     return <WorkspaceLoading label="Verificando tu perfil de propietario…" />;
   }
 
