@@ -2854,48 +2854,16 @@ service cloud.firestore {
         && exOwn();
       allow list: if isVerifiedUser() && exOwn();
 
-      // Preserve the main emergency and recipient token formats.
-      allow create: if qrCanCreateEmergency(tokenId, request.resource.data);
-      allow create: if isVerifiedUser()
-        && isValidId(tokenId)
-        && tokenId.size() >= 16
-        && isValidQrAccessToken(incoming())
-        && incoming().tokenId == tokenId
-        && inOwn()
-        && incoming().revoked == false
-        && incoming().expiresAt > request.time
-        && okCTs()
-        && incPetExists()
-        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
-
-      // New mobile/public QR schema: exactly 20 allowlisted fields, no extra clinical data.
+      // Single bounded creation path: the 20-field public/emergency schema.
+      // Public/recipient display is served through the sanitized backend DTO only.
       allow create: if qrCanCreatePublicToken(tokenId, incoming());
 
-      // Revocation is the only mutation permitted after token issuance.
+      // Owners may revoke, but never widen or edit an issued token.
       allow update: if isVerifiedUser()
         && isValidId(tokenId) && tokenId.size() >= 16
         && resource.data.tokenId == tokenId
         && resource.data.ownerId == request.auth.uid
         && resource.data.accessLevel == 'publico_limitado'
-        && resource.data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
-        && request.resource.data.revoked == true
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt']);
-      allow update: if isVerifiedUser()
-        && isValidId(tokenId)
-        && isValidQrAccessToken(incoming())
-        && exOwn()
-        && incoming().tokenId == existing().tokenId
-        && incoming().petId == existing().petId
-        && keepOwn()
-        && okUTs()
-        && incoming().revoked == true
-        && diffOnly(['revoked', 'updatedAt']);
-      allow update: if isVerifiedUser()
-        && isValidId(tokenId)
-        && tokenId.size() >= 16
-        && resource.data.tokenId == tokenId
-        && resource.data.ownerId == request.auth.uid
         && request.resource.data.revoked == true
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt']);
@@ -3926,7 +3894,7 @@ service cloud.firestore {
     function isAdminOrMarketActive() { return existing().active == true || isAdmin(); }
     function isAdminOrBuyer() { return isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid); }
     function isAdminOrProvider() { return isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid); }
-    function isMarketCatalogReadable() { return isAdminOrProvider() || (isVerifiedUser() && existing().publicationStatus == 'publicado'); }
+    function isMarketCatalogReadable() { return isAdminOrProvider(); }
     function mOnly(k) { return incoming().keys().hasOnly(k) && incoming().keys().size() == k.size(); }
     function mInt(v, m) { return v is int && v >= 0 && v <= m; }
 
@@ -4007,7 +3975,7 @@ service cloud.firestore {
     }
     match /market_reviews/{reviewId} { allow read, write: if false; }
     match /market_promotions/{promotionId} {
-      allow read: if isAdminOrProvider() || (isVerifiedUser() && existing().active == true);
+      allow read: if isAdminOrProvider();
       allow create, update: if isAdmin() && incoming().active is bool;
       allow delete: if false;
     }
@@ -4050,7 +4018,7 @@ service cloud.firestore {
     match /market_reward_ledger/{entryId} { allow read: if isAdminOrBuyer(); allow write: if isAdmin(); }
     match /market_notifications/{notificationId} { allow read: if isAdminOrBuyer(); allow write: if isAdmin(); }
     match /market_shipping_configs/{providerId} {
-      allow get: if isVerifiedUser();
+      allow get: if isAdminOrProvider();
       allow list: if isAdminOrProvider();
       allow create, update: if incoming().providerId == providerId && mInt(incoming().shippingCop, 1000000) && (isAdmin() || isMarketOwner(providerId));
       allow delete: if false;
