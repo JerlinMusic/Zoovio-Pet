@@ -97,19 +97,15 @@ test('firestore.rules enforces chat attachment safety, clinic approval revocatio
     /match \/chatThreads\/\{threadId\}[\s\S]*isAuthorizedForClinicOwner\(existing\(\)\.clinicOwnerId\)/
   );
 
-  // Revoked or expired QR access tokens cannot be read publicly
+  // QR token documents include internal owner/pet identifiers: direct reads are owner-only.
+  // Public and recipient access must pass through the server projection endpoint.
   assert.match(
     firestoreRules,
-    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*existing\(\)\.revoked == false[\s\S]*existing\(\)\.expiresAt > request\.time/
+    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*allow get: if isVerifiedUser\(\)[\s\S]*exOwn\(\)/
   );
-  // Unauthenticated public get is limited to emergency publico_limitado tokens
-  assert.match(
+  assert.doesNotMatch(
     firestoreRules,
-    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*existing\(\)\.accessLevel == 'publico_limitado'/
-  );
-  assert.match(
-    firestoreRules,
-    /match \/qrAccessTokens\/\{tokenId\}[\s\S]*isVerifiedUser\(\)[\s\S]*existing\(\)\.accessLevel in \['publico_limitado', 'cuidador', 'veterinario'\]/
+    /allow get: if isValidId\(tokenId\)[\s\S]*existing\(\)\.accessLevel == 'publico_limitado'/
   );
 
   const publicView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/PassportPublicView.tsx'), 'utf8');
