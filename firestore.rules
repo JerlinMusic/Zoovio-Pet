@@ -2701,87 +2701,62 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(petId) && exOwn();
     }
 
-    function qrValidAllergies(arr) {
-      let padded = arr.concat(['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
-      return arr is list && arr.size() <= 20
-        && padded[0] is string && padded[0].size() <= 200
-        && padded[1] is string && padded[1].size() <= 200
-        && padded[2] is string && padded[2].size() <= 200
-        && padded[3] is string && padded[3].size() <= 200
-        && padded[4] is string && padded[4].size() <= 200
-        && padded[5] is string && padded[5].size() <= 200
-        && padded[6] is string && padded[6].size() <= 200
-        && padded[7] is string && padded[7].size() <= 200
-        && padded[8] is string && padded[8].size() <= 200
-        && padded[9] is string && padded[9].size() <= 200
-        && padded[10] is string && padded[10].size() <= 200
-        && padded[11] is string && padded[11].size() <= 200
-        && padded[12] is string && padded[12].size() <= 200
-        && padded[13] is string && padded[13].size() <= 200
-        && padded[14] is string && padded[14].size() <= 200
-        && padded[15] is string && padded[15].size() <= 200
-        && padded[16] is string && padded[16].size() <= 200
-        && padded[17] is string && padded[17].size() <= 200
-        && padded[18] is string && padded[18].size() <= 200
-        && padded[19] is string && padded[19].size() <= 200;
-    }
-
-    function qrHasCurrentOwner(data) {
-      return get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == data.ownerId;
-    }
-
-    // Shape of the minimal emergency payload used by the existing UI.
-    function qrIsMinimumEmergency(data) {
-      // Exactly 29 required keys. Every key is accessed by this validator or
-      // qrCanCreateEmergency; the fixed key count rejects both missing and
-      // additional fields without the quadratic hasOnly() cost of 31 names.
-      // scanCount and lastScannedAtIso are deliberately not part of new tokens.
-      return data.keys().size() == 29
+    // Public emergency QR creation uses a compact, owner-only validator.
+    // The payload has 29 required keys; every field is accessed below, so the
+    // fixed cardinality rejects unknown keys without expensive hasOnly() checks.
+    function qrCanCreateEmergency(tokenId, data) {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && tokenId is string
+        && tokenId.size() >= 16 && tokenId.size() <= 128
+        && tokenId.matches('^[A-Za-z0-9_-]+$')
+        && data.keys().size() == 29
+        && data.tokenId == tokenId
+        && data.petId is string
+        && data.petId.size() >= 1 && data.petId.size() <= 128
+        && data.petId.matches('^[A-Za-z0-9_-]+$')
+        && data.ownerId == request.auth.uid
+        && data.passportCode is string
+        && data.passportCode.size() >= 4 && data.passportCode.size() <= 40
         && data.accessLevel == 'publico_limitado'
-        && data.createdByName == 'Tutor Zoovio Pet'
         && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
+        && data.revoked == false
+        && data.expiresAtIso is string
+        && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
+        && data.expiresAt is timestamp && data.expiresAt > request.time
+        && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 60
+        && data.petSpecies is string && data.petSpecies.size() >= 1 && data.petSpecies.size() <= 30
         && data.petBreed == '' && data.petSex == '' && data.petBirthDate == ''
         && data.petWeightLabel == '' && data.microchip == ''
-        && data.chronicSummary == [] && data.medicationsSummary == []
-        && data.vaccinesSummary == [] && data.recentClinicalSummary == []
-        && 'publicVisibility' in data && data.publicVisibility is map
-        && (data.publicVisibility.get('showPhoto', false) || data.petPhotoUrl == '')
-        && (data.publicVisibility.get('showPhysicalTraits', false) || data.physicalTraits == '')
-        && (data.publicVisibility.get('showHabitualClinic', false) || data.habitualClinic == '')
-        && (data.publicVisibility.get('showAllergies', false) || data.allergiesSummary.size() == 0)
-        && (data.publicVisibility.get('showEmergencyContact', false)
-          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario');
-    }
-
-    function qrIsValidNewEmergency(data) {
-      return qrIsMinimumEmergency(data)
-        && isValidId(data.petId)
-        && isBoundedString(data.passportCode, 4, 40)
-        && isBoundedString(data.expiresAtIso, 10, 40)
-        && isBoundedString(data.petName, 1, 60)
-        && isBoundedString(data.petSpecies, 1, 30)
-        && isStrMax(data.petPhotoUrl, 250000)
-        && isStrMax(data.physicalTraits, 240)
-        && isStrMax(data.habitualClinic, 140)
-        && isStrMax(data.emergencyContactLine, 140)
-        && qrValidAllergies(data.allergiesSummary)
-        && isValidQrPublicVisibility(data.publicVisibility)
-        && !('scanCount' in data) && !('lastScannedAtIso' in data);
-    }
-
-    function qrCanCreateEmergency(tokenId, data) {
-      return isVerifiedUser()
-        && isValidId(tokenId)
-        && tokenId.size() >= 16
-        && data.tokenId == tokenId
-        && data.ownerId == request.auth.uid
-        && data.revoked == false
-        && data.expiresAt is timestamp
-        && data.expiresAt > request.time
+        && data.petPhotoUrl is string && data.petPhotoUrl.size() <= 250000
+        && data.physicalTraits is string && data.physicalTraits.size() <= 240
+        && data.habitualClinic is string && data.habitualClinic.size() <= 140
+        && data.emergencyContactLine is string && data.emergencyContactLine.size() <= 140
+        && isValidStringList(data.allergiesSummary, 20)
+        && data.chronicSummary == []
+        && data.medicationsSummary == []
+        && data.vaccinesSummary == []
+        && data.recentClinicalSummary == []
+        && data.publicVisibility is map
+        && data.publicVisibility.keys().size() == 6
+        && data.publicVisibility.showPhoto is bool
+        && data.publicVisibility.showPhysicalTraits is bool
+        && data.publicVisibility.showEmergencyContact is bool
+        && data.publicVisibility.showAllergies is bool
+        && data.publicVisibility.showHabitualClinic is bool
+        && data.publicVisibility.showLostBanner is bool
+        && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
+        && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
+        && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
+        && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
+        && (data.publicVisibility.showEmergencyContact
+          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
+        && data.createdByName == 'Tutor Zoovio Pet'
         && data.createdAt == request.time
         && data.updatedAt == request.time
-        && qrIsValidNewEmergency(data)
-        && qrHasCurrentOwner(data);
+        && exists(/databases/$(database)/documents/pets/$(data.petId))
+        && get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == request.auth.uid;
     }
 
     match /qrAccessTokens/{tokenId} {
