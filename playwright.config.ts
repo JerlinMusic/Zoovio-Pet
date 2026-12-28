@@ -46,6 +46,6 @@ export default defineConfig({
     url: 'http://127.0.0.1:3000/api/health',
     reuseExistingServer: !process.env.CI,
     timeout: process.env.CI ? 180_000 : 60_000,
-    env: { DISABLE_HMR: 'true' },
+    env: { VITE_ZOOVIO_EMULATORS: '1', DISABLE_HMR: 'true' },
   },
 });
