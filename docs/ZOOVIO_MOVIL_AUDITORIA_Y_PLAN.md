@@ -446,3 +446,15 @@ La suite E2E general heredada continúa omitida por configuración durante itera
 - La prueba de perfil ahora verifica explícitamente que el correo de acceso y el teléfono asociado se muestran como solo lectura, y que el propietario solo puede editar el nombre visible desde este formulario. El teléfono requiere el flujo de verificación de identidad; no se habilitó una edición insegura sin OTP.
 - Validación posterior: [workflow 52239017309](https://github.com/JerlinMusic/Zoovio-Pet/actions/runs/52239017309), commit `18a4d01d0b6bb901a40afb9379ede90b724dccb7`: TypeScript, reglas, 494 unitarias/RBAC, build, sync Capacitor, APK, 36/36 emuladores y **13/13** pruebas móviles aprobadas.
 - El panel del propietario mantiene navegación móvil, accesos rápidos e indicadores; el test de perfil confirma que el nombre visible se sincroniza con Firebase Auth y Firestore. No se habilita cambio de correo/teléfono desde el formulario: el cambio de teléfono requiere un flujo de reautenticación/OTP que se desarrollará por separado.
+
+
+## 15. Paridad perfil y panel del propietario (28-12-2026)
+
+- Se mantiene el componente único `OwnerProfileModal` y la fuente de verdad Firebase Auth + `users/{uid}`; no se crea perfil paralelo ni colección nueva.
+- El resumen de cuenta muestra nombre visible, avatar disponible, tipo de cuenta, estado de verificación del correo y fecha de creación cuando está disponible. Correo y teléfono siguen siendo de solo lectura: sus cambios requieren el flujo de verificación de identidad existente.
+- Se ajusta el modal para pantallas móviles estrechas, áreas seguras y acciones táctiles accesibles.
+- El guardado valida sesión y `accountType === 'owner'`, actualiza Auth y Firestore y revierte el nombre de Auth si Firestore rechaza la escritura. Se corrigió además la normalización de espacios repetidos: el patrón anterior estaba doblemente escapado y conservaba espacios interiores múltiples.
+- Prueba ampliada: resumen de cuenta visible, correo/teléfono de solo lectura y normalización de nombre con espacios múltiples. La primera ejecución sobre `66488737fa30256e6bf15f4005198ab43a02ea6e` pasó 12 de 13 pruebas; el fallo fue precisamente la normalización defectuosa. La corrección está en commits `2631e2930ab4d8513b18c84abc143539a5378cdf` y `7c81cec60f1769ea1dfbf108e3ee6a1fe00c8f79`; la nueva ejecución debe certificarla.
+- En la misma ejecución fallida pasaron creación y edición de mascotas, historial clínico de solo lectura, QR limitado y revocación, login, recuperación, logout, registro de propietario y aislamiento de roles. No se certifica aún el bloque completo hasta repetir el test del perfil en la cabeza actual.
+- El panel principal continúa usando la navegación y resumen existentes (inicio, mascotas, citas, Market y PetBot); no se introduce un dashboard duplicado. Siguiente dominio clínico: pasaporte QR, historial, vacunas y documentos, manteniendo permisos de lectura para propietarios y escritura clínica bajo profesionales autorizados.
+- Sin producción, datos reales, previews de Vercel, costos, merge ni publicación.
