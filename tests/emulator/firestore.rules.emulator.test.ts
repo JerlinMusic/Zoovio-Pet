@@ -2214,10 +2214,9 @@ test('a verified tutor can issue and revoke a minimal emergency QR', async () =>
       tokenId, petId: pet, ownerId: uid, passportCode: 'ZV-FICTICIO',
       accessLevel: 'publico_limitado', recipientLabel: 'Acceso rápido de emergencia', revoked: false,
       expiresAtIso: expiry.toISOString(), expiresAt: Timestamp.fromDate(expiry),
-      petName: 'Mascota ficticia', petSpecies: 'Perro', petBreed: '', petSex: '', petBirthDate: '',
-      petWeightLabel: '', petPhotoUrl: '', physicalTraits: '', microchip: '', habitualClinic: '',
+      petName: 'Mascota ficticia', petSpecies: 'Perro', petPhotoUrl: '', physicalTraits: '', habitualClinic: '',
       emergencyContactLine: 'Contacto protegido por configuración de privacidad del propietario',
-      allergiesSummary, chronicSummary: [], medicationsSummary: [], vaccinesSummary: [], recentClinicalSummary: [],
+      allergiesSummary,
       publicVisibility: { showAllergies: count > 0, showPhoto: false, showPhysicalTraits: false,
         showEmergencyContact: false, showHabitualClinic: false, showLostBanner: false },
       createdByName: 'Tutor Zoovio Pet', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -2230,7 +2229,10 @@ test('a verified tutor can issue and revoke a minimal emergency QR', async () =>
     await assertSucceeds(batch.commit());
     const publicData = (await assertSucceeds(getDoc(publicToken))).data();
     assert.deepEqual(publicData?.allergiesSummary, allergiesSummary);
-    assert.deepEqual(publicData?.medicationsSummary, []);
+    assert.equal('microchip' in (publicData || {}), false);
+    assert.equal('petWeightLabel' in (publicData || {}), false);
+    assert.equal('medicationsSummary' in (publicData || {}), false);
+    assert.equal('recentClinicalSummary' in (publicData || {}), false);
     assert.equal((await assertSucceeds(getDoc(audit))).exists(), true);
     await assertSucceeds(updateDoc(token, { revoked: true, updatedAt: serverTimestamp() }));
     await assertFails(getDoc(publicToken));
@@ -2264,7 +2266,15 @@ test('unauthenticated QR get is limited to publico_limitado; caregiver and vet t
 
   const publicId = 'qr-scope-public-token-01';
   await assertSucceeds(setDoc(doc(owner, 'qrAccessTokens', publicId), {
-    ...base, tokenId: publicId, accessLevel: 'publico_limitado', recipientLabel: 'Acceso rápido de emergencia',
+    tokenId: publicId, petId: pet, ownerId: uid, passportCode: 'ZV-FICTICIO',
+    accessLevel: 'publico_limitado', recipientLabel: 'Acceso rápido de emergencia', revoked: false,
+    expiresAtIso: expiry.toISOString(), expiresAt: Timestamp.fromDate(expiry),
+    petName: 'Mascota ficticia', petSpecies: 'Perro', petPhotoUrl: '', physicalTraits: '', habitualClinic: '',
+    emergencyContactLine: 'Contacto protegido por configuración de privacidad del propietario',
+    allergiesSummary: [],
+    publicVisibility: { showAllergies: false, showPhoto: false, showPhysicalTraits: false,
+      showEmergencyContact: false, showHabitualClinic: false, showLostBanner: false },
+    createdByName: 'Tutor Zoovio Pet', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   }));
   await assertSucceeds(getDoc(doc(visitor, 'qrAccessTokens', publicId)));
 
