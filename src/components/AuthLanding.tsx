@@ -113,7 +113,7 @@ export function AuthLanding({
   const [smsCode, setSmsCode] = useState('');
   const [smsConfirmation, setSmsConfirmation] = useState<ConfirmationResult | null>(null);
   const [smsAction, setSmsAction] = useState<'' | 'send' | 'verify'>('');
-  const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft'>('');
+  const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft' | 'facebook'>('');
 
   const clearGateRecaptcha = () => {
     if (gateRecaptchaRef.current) {
