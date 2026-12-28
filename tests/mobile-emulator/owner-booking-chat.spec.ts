@@ -222,8 +222,14 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await messageInput.fill(offlineMessage);
     const sendButton = directChat.getByRole('button', { name: 'Enviar', exact: true });
     await sendButton.click();
-    await expect(messageInput).toHaveValue('');
+    // Native mobile does not persist chat content to plain localStorage while secure storage is pending.
+    // The safe behavior is to reject the send and keep the draft, never claim it was queued.
+    await expect(messageInput).toHaveValue(offlineMessage);
+    await expect(directChat.getByRole('alert')).toContainText('Tu borrador se conserva');
+    await expect.poll(async () => (await chatThread.ref.collection('messages').where('text', '==', offlineMessage).get()).size, { timeout: 5000 }).toBe(0);
     await context.setOffline(false);
+    await sendButton.click();
+    await expect(messageInput).toHaveValue('');
     await expect.poll(async () => (await chatThread.ref.collection('messages').where('text', '==', offlineMessage).get()).size, { timeout: 25000 }).toBe(1);
     await messageInput.fill('Borrador sin enviar');
 
