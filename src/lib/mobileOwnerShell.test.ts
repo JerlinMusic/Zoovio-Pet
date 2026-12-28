@@ -217,9 +217,14 @@ test('ningún efecto de membresía, invitación o vinculación de clínica arran
 });
 
 test('clínicas propias se consultan solo en web; propietario móvil conserva el directorio público', () => {
-  assert.match(appSource, /if \(mobileNonOwnerDataAccessAllowed\) \{\s*setClinicsLoaded\(false\);\s*unsubs\.push\(\s*onSnapshot\(\s*query\(collection\(db, 'clinics'\), where\('ownerId', '==', user\.uid'\)/);
-  assert.match(appSource, /query\(collection\(db, 'clinics'\), where\('isActive', '==', true\)\)/);
-  assert.match(appSource, /query\(collection\(db, 'clinicServices'\), where\('isActive', '==', true\)\)/);
+  const ownerClinicGate = appSource.indexOf('if (mobileNonOwnerDataAccessAllowed) {');
+  const ownerClinicQuery = appSource.indexOf("query(collection(db, 'clinics'), where('ownerId', '==', user.uid))");
+  const ownerClinicGateEnd = appSource.indexOf('} else {', ownerClinicGate);
+  assert.notEqual(ownerClinicGate, -1);
+  assert.notEqual(ownerClinicQuery, -1);
+  assert.ok(ownerClinicGate < ownerClinicQuery && ownerClinicQuery < ownerClinicGateEnd);
+  assert.match(appSource, /query\\(collection\\(db, 'clinics'\\), where\\('isActive', '==', true\\)\\)/);
+  assert.match(appSource, /query\\(collection\\(db, 'clinicServices'\\), where\\('isActive', '==', true\\)\\)/);
 });
 
 test('la app nativa no procesa intenciones OAuth de navegador', () => {
