@@ -149,6 +149,40 @@ test('el propietario registra una mascota desde el flujo móvil y respeta el blo
   }
 });
 
+test('el propietario actualiza la ficha base de su mascota sin alterar peso ni historial clínico', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('mobile-pet-update');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    const mobileNav = await expectMobileOwnerWorkspace(page);
+    await mobileNav.getByRole('button', { name: 'Mascotas' }).click();
+    await expect(page.getByRole('heading', { name: /Gestión integral de mascotas \(1\)/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Editar ficha base' }).click();
+    const dialog = page.locator('#progressivePetDialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Básico' }).click();
+    await dialog.getByPlaceholder('Ej. Luna').fill('Luna actualizada');
+    await dialog.getByRole('tab', { name: 'Identificación' }).click();
+    await expect(dialog.getByLabel(/Peso actual \(kg\)/)).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Guardar y continuar después' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect.poll(async () => {
+      const pet = await fixture.db.collection('pets').doc(fixture.petId).get();
+      return pet.get('name');
+    }).toBe('Luna actualizada');
+    const pet = await fixture.db.collection('pets').doc(fixture.petId).get();
+    expect(pet.get('weightKg')).toBe(12);
+    const records = await fixture.db.collection('pets').doc(fixture.petId).collection('records').get();
+    expect(records.size).toBe(1);
+    await expect(page.getByText('Luna actualizada', { exact: true })).toBeVisible();
+  } finally {
+    await deleteApp(fixture.app);
+  }
+});
+
 test('el propietario actualiza su nombre visible y lo sincroniza con Auth y Firestore', async ({ context, page }) => {
   await isolate(context);
   const fixture = await seedOwner('owner-profile');
@@ -184,9 +218,11 @@ test('el historial clínico del propietario muestra registros y mantiene edició
     await page.getByRole('navigation', { name: 'Secciones de Zoovio Health' }).getByRole('button', { name: 'Historial de salud' }).click();
     await expect(page.getByRole('heading', { name: /Línea cronológica clínica de Luna de prueba/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Consulta preventiva de prueba' })).toBeVisible();
-    const timeline = page.locator('#expedientePanelTimeline');
-    await expect(timeline.getByText(/Solo visualización · Eventos administrados por clínica/)).toBeVisible();
-    await expect(timeline.getByRole('button', { name: 'Registrar evento clínico' })).toHaveCount(0);
+    // PetTimelinePanel is embedded in the Zoovio Health workspace, not the
+    // legacy expedientePanelTimeline tabpanel. Assert against the rendered
+    // timeline itself so the test follows the actual owner navigation path.
+    await expect(page.getByText('Solo visualización · Eventos administrados por clínica', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Registrar evento clínico' })).toHaveCount(0);
   } finally {
     await deleteApp(fixture.app);
   }
@@ -203,8 +239,11 @@ test('el propietario genera y revoca un QR público limitado sin exponer datos c
     await expect(page.getByRole('heading', { name: /Pasaporte digital inteligente de Luna de prueba/ })).toBeVisible();
     await page.getByRole('tab', { name: /Compartir y QR/ }).click();
     await page.getByRole('button', { name: 'Generar enlace y código QR' }).click();
-    const qrFeedback = await page.locator('.quick-summary-status').innerText({ timeout: 10_000 }).catch(() => 'No se mostró confirmación del QR.');
-    if (!qrFeedback.includes('Enlace QR seguro generado')) throw new Error(`La generación del QR no se completó: ${qrFeedback}`);
+    // Other hidden dialogs also use .quick-summary-status. Scope to the
+    // passport card so we observe this form's own async feedback, not a hidden
+    // quick-summary dialog with an empty status paragraph.
+    await expect(page.locator('.passport-section .quick-summary-status'))
+      .toContainText('Enlace QR seguro generado', { timeout: 15_000 });
 
     await expect.poll(async () => {
       const snapshot = await fixture.db.collection('qrAccessTokens').where('petId', '==', fixture.petId).get();
