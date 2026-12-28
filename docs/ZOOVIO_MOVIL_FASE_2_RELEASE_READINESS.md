@@ -40,7 +40,7 @@ Alcance: aplicación Capacitor Android/iOS exclusiva para propietarios.
 
 - Ejecutar login, registro, verificación, recuperación, cierre de sesión, expiración y revocación en Android/iOS reales.
 - Probar reanudación tras matar el proceso y reiniciar el dispositivo.
-- Verificar que la persistencia IndexedDB funciona en WebView. Esta solución no debe describirse como Keychain/Keystore; el almacenamiento nativo de credenciales queda pendiente de una integración compatible y auditada.
+- La persistencia nativa ya cuenta con adaptador Keychain/Keystore y pruebas unitarias del contrato de almacenamiento. Falta certificar restauración real tras cierre forzado/reinicio en dispositivos Android e iOS y comprobar compatibilidad al actualizar Firebase Auth; hasta entonces se considera implementada en código, no certificada en dispositivo.
 - Verificar la configuración App Check real en Firebase y backend. La inicialización cliente por sí sola no protege los endpoints Express.
 - Revisar cada listener/endpoint para asegurar que una sesión no propietaria no consulta datos antes de ser rechazada.
 
