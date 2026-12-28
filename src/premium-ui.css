@@ -572,7 +572,7 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
 }
 .auth-gate-subtitle { max-width: 54ch; line-height: 1.7; font-size: 1rem; }
 .auth-gate-brand-mark { font-size: .75rem; letter-spacing: .075em; font-weight: 650; gap: 8px; }
-.auth-gate-pillars { margin-top: 8px; gap: 0; border-top: 1px solid var(--border-card); }
+.auth-gate-pillars { margin-top: 8px; gap: 0; border-top: 0; }
 .auth-gate-pillars li {
   background: transparent;
   border: 0;
@@ -1693,8 +1693,28 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 /* Zoovio Native Experience: native-like touch, adaptive sheets and stable navigation.
    No gesture interception, viewport zoom restrictions or new service dependencies. */
 :root { --znative-target:44px; --znative-sheet-radius:24px; --znative-press-duration:110ms; }
-.znative-alert-backdrop { z-index:1510; overscroll-behavior:contain; }
-.znative-alert-backdrop .zsig-modal-surface { max-height:min(90vh,90dvh); }
+.znative-alert-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1510;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overscroll-behavior: contain;
+}
+.znative-alert-backdrop .zsig-modal-surface {
+  width: min(672px, 100%);
+  max-height: min(90vh, 90dvh);
+  margin: 0 auto;
+  overflow: hidden;
+  transform-origin: center center;
+}
 .znative-alert-backdrop .overflow-y-auto,.zds-search-dialog,.pp-modal-body,
 .module-drawer-body,.petbot-thread,.direct-chat-messages { overscroll-behavior-y:contain; }
 .zoovio-main :is([id],.zds-interaction-stage) { scroll-margin-block-start:88px; }
@@ -1710,12 +1730,12 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 @media(max-width:600px) {
   /* Bottom sheets for non-search overlays. */
   :is(.pp-modal-backdrop,.znative-alert-backdrop) {
-    align-items:flex-end; justify-content:center; padding:12px 0 0; overscroll-behavior:contain;
+    align-items:flex-end !important; justify-content:center; padding:12px 0 0 !important; overscroll-behavior:contain;
   }
   :is(.pp-modal-backdrop > .pp-modal-panel,.znative-alert-backdrop > .zsig-modal-surface) {
     width:100%; max-width:100%; max-height:calc(100vh - 12px); max-height:calc(100dvh - 12px);
     border-radius:var(--znative-sheet-radius) var(--znative-sheet-radius) 0 0;
-    border-bottom:0; padding-bottom:max(8px,env(safe-area-inset-bottom)); box-sizing:border-box;
+    border-bottom:0; padding-bottom:max(8px,env(safe-area-inset-bottom)); box-sizing:border-box; margin-top:auto;
   }
   .pp-modal-backdrop > .pp-modal-panel.pp-modal-wide { width:100%; }
   /* Keep the input anchored while the result list grows or the keyboard opens. */
@@ -3366,22 +3386,11 @@ dialog.pp-dialog .zv-save-error {
 /* Patrón de huellas/huesos más espaciado (menor densidad, mismo motivo). */
 .auth-gate-shell { background-size: 660px auto, auto, auto; }
 body:has(.institutional-header) { background-size: 660px auto; }
-/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado ni solapado. */
-.auth-gate-pillars li {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 14px;
-  padding: 14px 16px;
-  overflow: visible;
-}
+/* Pilares de acceso: icono dentro de la tarjeta, nunca recortado. */
+.auth-gate-pillars li { padding: 14px 16px; overflow: visible; }
 .auth-gate-pillars li > svg {
-  box-sizing: content-box;
-  width: 18px;
-  height: 18px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--bg-hero);
-  color: var(--accent-text);
-  margin-top: 2px;
+  box-sizing: content-box; padding: 8px; border-radius: 10px;
+  background: var(--bg-hero); color: var(--accent-text);
 }
 /* Acceso directo al Centro de ayuda sin caja de demostración. */
 .auth-gate-help-row #openHelpFromLandingBtn {
@@ -3408,3 +3417,166 @@ body:has(.institutional-header) { background-size: 660px auto; }
 /* Registro: contraseñas alineadas arriba; el medidor no desplaza la confirmación. */
 .wizard-two-col { align-items: start; }
 .wizard-two-col > .pp-label { align-content: start; }
+
+/* Contraste en tema oscuro: solo en .dark "Bienvenido a Zoovio Pet" y "Zoovio" van en blanco. */
+html.dark .auth-gate-header .zoovio-brand-pet,
+html.dark .institutional-header .zoovio-brand-pet,
+html.dark .module-drawer-head .zoovio-brand-pet,
+html.dark .zoovio-brand-pet,
+html.dark .auth-gate-intro .auth-gate-title {
+  color: #ffffff;
+}
+
+/* Centro de ayuda: cuadrícula limpia de tarjetas con iconos por tema y módulo actual */
+.zhelp-topics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 10px 14px;
+}
+
+@media (max-width: 640px) {
+  .zhelp-topics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.zhelp-topic-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.zhelp-topic-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.zhelp-topic-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  margin-bottom: 2px;
+  flex-shrink: 0;
+}
+
+.zhelp-tone-teal .zhelp-topic-icon { background: rgba(13, 148, 136, 0.12); color: #0f766e; }
+.zhelp-tone-amber .zhelp-topic-icon { background: rgba(217, 119, 6, 0.12); color: #b45309; }
+.zhelp-tone-emerald .zhelp-topic-icon { background: rgba(5, 150, 105, 0.12); color: #047857; }
+.zhelp-tone-purple .zhelp-topic-icon { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
+.zhelp-tone-cyan .zhelp-topic-icon { background: rgba(8, 145, 178, 0.12); color: #0e7490; }
+.zhelp-tone-violet .zhelp-topic-icon { background: rgba(139, 92, 246, 0.12); color: #7c3aed; }
+.zhelp-tone-blue .zhelp-topic-icon { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.zhelp-tone-slate .zhelp-topic-icon { background: rgba(71, 85, 105, 0.12); color: #334155; }
+
+html.dark .zhelp-tone-teal .zhelp-topic-icon { background: rgba(45, 212, 191, 0.16); color: #5eead4; }
+html.dark .zhelp-tone-amber .zhelp-topic-icon { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
+html.dark .zhelp-tone-emerald .zhelp-topic-icon { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
+html.dark .zhelp-tone-purple .zhelp-topic-icon { background: rgba(196, 181, 253, 0.16); color: #ddd6fe; }
+html.dark .zhelp-tone-cyan .zhelp-topic-icon { background: rgba(34, 211, 238, 0.16); color: #67e8f9; }
+html.dark .zhelp-tone-violet .zhelp-topic-icon { background: rgba(196, 181, 253, 0.16); color: #c4b5fd; }
+html.dark .zhelp-tone-blue .zhelp-topic-icon { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
+html.dark .zhelp-tone-slate .zhelp-topic-icon { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; }
+
+.zhelp-topic-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.zhelp-topic-desc {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.zhelp-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-block: 8px 12px;
+}
+
+.zhelp-active-topic-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.zhelp-answer-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-block: 4px 14px;
+}
+
+.zhelp-answer-list--grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 640px) {
+  .zhelp-answer-list--grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.zhelp-answer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.zhelp-answer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.zhelp-answer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.zhelp-answer-kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.zhelp-answer-body {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-secondary, var(--text-muted));
+}
+
+html.dark .zhelp-topic-card,
+html.dark .zhelp-answer-card {
+  border-color: var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+html.dark .zhelp-answer-body {
+  color: var(--text-primary);
+}
