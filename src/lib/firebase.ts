@@ -411,7 +411,7 @@ export async function signInWithProviderSafe(
 ): Promise<{ credential: UserCredential | null; redirected: boolean }> {
   if (isNativeShell()) {
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
-    let nativeCredential: { accessToken?: string | null; idToken?: string | null } | undefined;
+    let nativeCredential: { accessToken?: string | null; idToken?: string | null } | null | undefined;
     let clearNativeSession = false;
     try {
       if (options.providerName === 'google') {
