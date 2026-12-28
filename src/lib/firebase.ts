@@ -21,6 +21,7 @@ import {
   signInWithPhoneNumber,
   signInWithPopup,
   signInWithRedirect,
+  signOut,
   updateProfile,
   type ConfirmationResult,
   type User,
@@ -201,6 +202,33 @@ export const PUBLIC_REGISTRATION_STAGING = {
   publicLaunchEnabled: true,
   pendingItems: [] as readonly string[],
 } as const;
+
+const INVALIDATED_SESSION_CODES = new Set([
+  'auth/user-token-expired',
+  'auth/invalid-user-token',
+  'auth/user-disabled',
+  'auth/user-not-found',
+]);
+
+/**
+ * Refreshes the current Firebase session. A revoked/invalid refresh token
+ * must close the local session; transient network failures must not.
+ */
+export async function getCurrentAuthIdToken(forceRefresh = false): Promise<string | undefined> {
+  const activeUser = auth.currentUser;
+  if (!activeUser) return undefined;
+  try {
+    return await activeUser.getIdToken(forceRefresh);
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null
+      ? (error as { code?: string }).code || ''
+      : '';
+    if (INVALIDATED_SESSION_CODES.has(code) && auth.currentUser?.uid === activeUser.uid) {
+      await signOut(auth).catch(() => {});
+    }
+    return undefined;
+  }
+}
 
 export function isVerifiedAuthUser(user: User | null): boolean {
   return isVerifiedSessionUser(user);
