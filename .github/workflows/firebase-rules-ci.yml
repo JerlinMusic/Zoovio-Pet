@@ -73,13 +73,12 @@ jobs:
       - name: Synchronize Capacitor Android and iOS projects
         run: npx cap sync
 
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@v3
-        with:
-          packages: ''
-
-      - name: Install Android API 37 and build tools
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Install stable Android API 37 and build tools
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=0 --install "platforms;android-37" "build-tools;37.0.0"
 
       - name: Set up Gradle 9.8.2
         uses: gradle/actions/setup-gradle@v4
