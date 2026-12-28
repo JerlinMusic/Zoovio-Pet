@@ -158,6 +158,9 @@ export function initializeFirebaseAppCheck(): Promise<void> {
         const provider = new CustomProvider({
           getToken: async () => {
             const result = await FirebaseAppCheck.getToken({ forceRefresh: false });
+            if (typeof result.expireTimeMillis !== 'number' || !Number.isFinite(result.expireTimeMillis)) {
+              throw new Error('Native App Check did not return a valid token expiration.');
+            }
             return { token: result.token, expireTimeMillis: result.expireTimeMillis };
           },
         });
