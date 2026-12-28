@@ -1,8 +1,19 @@
-import React, { useId, useRef, useState } from 'react';
-import { BarChart3, FileCheck2, Lock, ShieldCheck, ShoppingBag, Users } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { BarChart3, FileCheck2, Lock, ShieldCheck, ShoppingBag, UserCheck, UserCog, Users } from 'lucide-react';
 import { AdminVetApprovalPanel } from './AdminVetApprovalPanel';
+import { AdminStoreApprovalPanel } from './AdminStoreApprovalPanel';
+import { AdminOwnerApprovalPanel } from './AdminOwnerApprovalPanel';
+import { AdminTeamPanel } from './AdminTeamPanel';
 import { AdminPilotConsole } from './pilot/AdminPilotConsole';
 import { AdminAiCoreSummaryCard } from './AdminAiCoreSummaryCard';
+import {
+  ADMIN_ROLE_LABELS,
+  FULL_ADMIN_PERMISSIONS,
+  hasAdminPermission,
+  type AdminPermissionKey,
+  type AdminPermissions,
+  type AdminTeamRole,
+} from '../lib/adminTeam';
 import './admin-console-polish.css';
 
 const AdminMarketPanel = React.lazy(() =>
@@ -12,32 +23,59 @@ const AdminMarketPanel = React.lazy(() =>
 interface AdminConsoleViewProps {
   adminUid: string;
   adminEmail: string;
+  adminRole?: AdminTeamRole;
+  adminPermissions?: AdminPermissions;
   getIdToken?: () => Promise<string | undefined | null>;
 }
 
-const ADMIN_TABS = [
-  { key: 'clinics', id: 'adminTabClinicsBtn', label: 'Clínicas y aprobaciones', Icon: ShieldCheck },
-  { key: 'participants', id: 'adminTabParticipantsBtn', label: 'Participantes', Icon: Users },
-  { key: 'metrics', id: 'adminTabMetricsBtn', label: 'Métricas y feedback', Icon: BarChart3 },
-  { key: 'legal', id: 'adminTabLegalBtn', label: 'Textos legales y consentimientos', Icon: FileCheck2 },
-  { key: 'market', id: 'adminTabMarketBtn', label: 'Zoovio Market', Icon: ShoppingBag },
-] as const;
+const ADMIN_TABS: ReadonlyArray<{
+  key: 'clinics' | 'owners' | 'participants' | 'metrics' | 'legal' | 'market' | 'team';
+  id: string;
+  label: string;
+  permission: AdminPermissionKey;
+  Icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+}> = [
+  { key: 'clinics', id: 'adminTabClinicsBtn', label: 'Clínicas y tiendas', permission: 'approvals', Icon: ShieldCheck },
+  { key: 'owners', id: 'adminTabOwnersBtn', label: 'Propietarios', permission: 'approvals', Icon: UserCheck },
+  { key: 'participants', id: 'adminTabParticipantsBtn', label: 'Participantes', permission: 'participants', Icon: Users },
+  { key: 'metrics', id: 'adminTabMetricsBtn', label: 'Métricas y feedback', permission: 'metrics', Icon: BarChart3 },
+  { key: 'legal', id: 'adminTabLegalBtn', label: 'Textos legales y consentimientos', permission: 'legal', Icon: FileCheck2 },
+  { key: 'market', id: 'adminTabMarketBtn', label: 'Zoovio Market', permission: 'market', Icon: ShoppingBag },
+  { key: 'team', id: 'adminTabTeamBtn', label: 'Equipo Zoovio Pet y permisos', permission: 'team', Icon: UserCog },
+];
 
 type AdminTab = (typeof ADMIN_TABS)[number]['key'];
 
 export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   adminUid,
   adminEmail,
+  adminRole = 'super_admin',
+  adminPermissions = FULL_ADMIN_PERMISSIONS,
   getIdToken,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('clinics');
-  const [focusTab, setFocusTab] = useState<AdminTab>('clinics');
+  const visibleTabs = useMemo(
+    () => ADMIN_TABS.filter((tab) => hasAdminPermission(adminPermissions, tab.permission)),
+    [adminPermissions]
+  );
+
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => visibleTabs[0]?.key ?? 'clinics');
+  const [focusTab, setFocusTab] = useState<AdminTab>(() => visibleTabs[0]?.key ?? 'clinics');
   const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelId = useId();
-  const activeTabId = ADMIN_TABS.find(({ key }) => key === activeTab)?.id;
+
+  useEffect(() => {
+    if (visibleTabs.length > 0 && !visibleTabs.some((t) => t.key === activeTab)) {
+      setActiveTab(visibleTabs[0].key);
+      setFocusTab(visibleTabs[0].key);
+    }
+  }, [visibleTabs, activeTab]);
+
+  const activeTabId = visibleTabs.find(({ key }) => key === activeTab)?.id;
+  const canManageTeam = hasAdminPermission(adminPermissions, 'team');
 
   const handleTabNavigation = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = ADMIN_TABS.length - 1;
+    const last = visibleTabs.length - 1;
+    if (last < 0) return;
     let nextIndex: number;
     switch (event.key) {
       case 'ArrowRight': nextIndex = index === last ? 0 : index + 1; break;
@@ -47,8 +85,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
       default: return;
     }
     event.preventDefault();
-    // Rove focus without loading another section until Enter, Space, or a click.
-    setFocusTab(ADMIN_TABS[nextIndex].key);
+    setFocusTab(visibleTabs[nextIndex].key);
     tabButtonRefs.current[nextIndex]?.focus();
   };
 
@@ -57,14 +94,16 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
       <section className="card zoovio-admin-hero" aria-labelledby="zoovioAdminTitle">
         <div className="zoovio-admin-intro">
           <div className="zoovio-admin-copy">
-            <span className="active-pet-kicker zoovio-admin-kicker">Módulo Zoovio Admin · Acceso restringido</span>
+            <span className="active-pet-kicker zoovio-admin-kicker">
+              Módulo Zoovio Admin · {ADMIN_ROLE_LABELS[adminRole]}
+            </span>
             <h1 id="zoovioAdminTitle" className="zoovio-admin-heading">
               <ShieldCheck size={22} aria-hidden="true" />
               <span>Gobierno, validación clínica y gestión de la plataforma</span>
             </h1>
             <p className="muted zoovio-admin-description">
               Sesión administrativa verificada (<bdi className="zoovio-admin-email">{adminEmail}</bdi>).
-              Cada aprobación clínica, gestión de cohorte y publicación legal queda auditada en Firestore Rules.
+              Cada aprobación de clínica, tienda o propietario, gestión de equipo y publicación legal queda auditada en Firestore Rules.
             </p>
           </div>
           <span className="zoovio-admin-security-tag">
@@ -81,7 +120,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
             if (!event.currentTarget.contains(event.relatedTarget)) setFocusTab(activeTab);
           }}
         >
-          {ADMIN_TABS.map(({ key, id, label, Icon }, index) => (
+          {visibleTabs.map(({ key, id, label, Icon }, index) => (
             <button
               key={key}
               ref={(element) => { tabButtonRefs.current[index] = element; }}
@@ -99,7 +138,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                 setFocusTab(key);
               }}
             >
-              <Icon size={15} aria-hidden="true" />
+              <Icon size={15} aria-hidden={true} />
               <span>{label}</span>
             </button>
           ))}
@@ -107,13 +146,24 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
       </section>
 
       <div className="zoovio-admin-content" id={panelId} role="tabpanel" aria-labelledby={activeTabId} tabIndex={0}>
-        {activeTab === 'clinics' ? (
-          <AdminVetApprovalPanel adminUid={adminUid} />
-        ) : activeTab === 'market' ? (
+        {activeTab === 'clinics' && hasAdminPermission(adminPermissions, 'approvals') ? (
+          <div className="zoovio-admin-approvals-stack">
+            <AdminVetApprovalPanel adminUid={adminUid} />
+            <AdminStoreApprovalPanel getIdToken={getIdToken} />
+          </div>
+        ) : activeTab === 'owners' && hasAdminPermission(adminPermissions, 'approvals') ? (
+          <AdminOwnerApprovalPanel adminUid={adminUid} />
+        ) : activeTab === 'market' && hasAdminPermission(adminPermissions, 'market') ? (
           <React.Suspense fallback={<p className="muted">Cargando administración de Zoovio Market…</p>}>
             <AdminMarketPanel getIdToken={getIdToken} />
           </React.Suspense>
-        ) : (
+        ) : activeTab === 'team' && canManageTeam ? (
+          <AdminTeamPanel adminUid={adminUid} adminEmail={adminEmail} />
+        ) : visibleTabs.length === 0 ? (
+          <section className="card">
+            <p className="muted">Tu cuenta administrativa no tiene módulos habilitados actualmente.</p>
+          </section>
+        ) : (activeTab === 'participants' || activeTab === 'metrics' || activeTab === 'legal') ? (
           <>
             <AdminPilotConsole
               adminUid={adminUid}
@@ -122,7 +172,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
             />
             {activeTab === 'metrics' ? <AdminAiCoreSummaryCard /> : null}
           </>
-        )}
+        ) : null}
       </div>
     </div>
   );

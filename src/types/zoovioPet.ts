@@ -1752,7 +1752,7 @@ export interface ProvisionalLinkVerificationOptions {
 
 export type PilotDemoRole = 'owner' | 'vet';
 
-export type PilotParticipantRole = 'owner' | 'vet_independent';
+export type PilotParticipantRole = 'owner' | 'vet_independent' | 'store';
 
 export type PilotParticipantStatus = 'invitado' | 'activo' | 'pausado' | 'revocado';
 

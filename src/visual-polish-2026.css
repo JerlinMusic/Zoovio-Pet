@@ -47,7 +47,7 @@
 /* 8. Consistencia: botones/formularios/ventanas/notificaciones sin desborde */
 :is(.pp-btn, .pp-input, select.pp-input, textarea.pp-input) { max-width: 100%; }
 .pp-btn { min-height: 44px; }
-:is(dialog, [role="dialog"]) { max-width: min(96vw, 720px); max-height: 92dvh; overflow: auto; }
+:is(dialog, [role="dialog"]):not(.zds-backdrop, .znative-alert-backdrop, .znative-search-backdrop, .pp-modal-backdrop, .zh-modal-backdrop) { max-width: min(96vw, 720px); max-height: 92dvh; overflow: auto; }
 img, video, canvas, svg { max-width: 100%; }
 @media (max-width: 640px) {
   .zoovio-workspace-main .card { border-radius: 16px; }
@@ -78,7 +78,7 @@ img, video, canvas, svg { max-width: 100%; }
 .petbot-launcher-btn { box-shadow: 0 2px 10px rgb(0 0 0 / .14); }
 @media (max-width: 820px) {
   .zoovio-workspace-main table { display: block; overflow-x: auto; }
-  :is([role="dialog"], dialog) { width: calc(100vw - 24px); }
+  :is([role="dialog"], dialog):not(.zds-backdrop, .znative-alert-backdrop, .znative-search-backdrop, .pp-modal-backdrop, .zh-modal-backdrop) { width: calc(100vw - 24px); }
 }
 
 /* 70 mejoras por módulo (10 c/u): capa visual común, sin duplicar sistemas.
@@ -192,7 +192,7 @@ img, video, canvas, svg { max-width: 100%; }
 .zoovio-workspace-main :is(label) { font-weight: 600; }
 .zoovio-workspace-main :is(input, select, textarea):focus-visible { outline: none; box-shadow: var(--zv-focus-ring); }
 :where([aria-busy="true"], .workspace-loading) { min-height: 44px; }
-:is(dialog, [role="dialog"]) { border-radius: 20px; }
+:is(dialog, [role="dialog"]):not(.zds-backdrop, .znative-alert-backdrop, .znative-search-backdrop, .pp-modal-backdrop, .zh-modal-backdrop) { border-radius: 20px; }
 .module-drawer :is(a, button) { min-height: 44px; }
 @media (max-width: 640px) {
   .zoovio-workspace-main :is(h1) { font-size: 1.45rem; }

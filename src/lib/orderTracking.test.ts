@@ -24,5 +24,5 @@ test('avisos de pedidos solo para propietario con novedad', () => {
 test('ayuda contextual mapea rol a categoría', () => {
   assert.equal(helpCategoryForRole('vet'), 'zoovio_vet');
   assert.equal(helpCategoryForRole('owner'), 'zoovio_pet');
-  assert.equal(helpCategoryForRole('store'), 'primeros_pasos');
+  assert.equal(helpCategoryForRole('store'), 'zoovio_market');
 });

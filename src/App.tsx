@@ -364,6 +364,14 @@ import {
 } from './lib/consultPrep';
 import { resolveAccessDecision, resolveInitialPortalMode } from './lib/accessControl';
 import {
+  EMPTY_ADMIN_PERMISSIONS,
+  FULL_ADMIN_PERMISSIONS,
+  normalizeAdminEmail,
+  resolveEffectiveAdminSession,
+  type AdminPermissions,
+  type AdminTeamRole,
+} from './lib/adminTeam';
+import {
   CANONICAL_VERIFICATION_META,
   DEFAULT_SHARED_CATEGORIES,
   buildLongitudinalHealthProfile,
@@ -768,6 +776,8 @@ function ZoovioPetApp() {
   const [cloudUserProfile, setCloudUserProfile] = useState<UserProfile | null>(null);
   const [cloudVetRegistration, setCloudVetRegistration] = useState<VetRegistration | null>(null);
   const [isAdminUser, setIsAdminUser] = useState(false);
+  const [adminRole, setAdminRole] = useState<AdminTeamRole>('approvals');
+  const [adminPermissions, setAdminPermissions] = useState<AdminPermissions>(EMPTY_ADMIN_PERMISSIONS);
   const [userDocLoaded, setUserDocLoaded] = useState(false);
   const [vetRegDocLoaded, setVetRegDocLoaded] = useState(false);
   const [clinicsLoaded, setClinicsLoaded] = useState(false);
@@ -1421,6 +1431,8 @@ function ZoovioPetApp() {
         setCloudUserProfile(null);
         setCloudVetRegistration(null);
         setIsAdminUser(false);
+        setAdminRole('approvals');
+        setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
         setUserDocLoaded(false);
         setVetRegDocLoaded(false);
         setClinicsLoaded(false);
@@ -1625,6 +1637,8 @@ function ZoovioPetApp() {
       setCloudUserProfile(null);
       setCloudVetRegistration(null);
       setIsAdminUser(false);
+      setAdminRole('approvals');
+      setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
       setUserDocLoaded(false);
       setVetRegDocLoaded(false);
       setAdminChecked(false);
@@ -1654,6 +1668,8 @@ function ZoovioPetApp() {
     if (!isEmailVerified) {
       setCloudVetRegistration(null);
       setIsAdminUser(false);
+      setAdminRole('approvals');
+      setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
       setVetRegDocLoaded(false);
       setAdminChecked(false);
       return () => {
@@ -1687,6 +1703,8 @@ function ZoovioPetApp() {
       if (isBootstrapAdminUser(user)) {
         if (!cancelled) {
           setIsAdminUser(true);
+          setAdminRole('super_admin');
+          setAdminPermissions(FULL_ADMIN_PERMISSIONS);
           setAdminChecked(true);
         }
         return;
@@ -1697,9 +1715,63 @@ function ZoovioPetApp() {
       }
       try {
         const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setIsAdminUser(adminSnap.exists());
+        if (adminSnap.exists()) {
+          const resolved = resolveEffectiveAdminSession({
+            isBootstrapAdmin: false,
+            adminDocData: adminSnap.data() as Record<string, unknown>,
+          });
+          if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+            setIsAdminUser(true);
+            setAdminRole(resolved.role);
+            setAdminPermissions(resolved.permissions);
+          }
+          return;
+        }
+        const verifiedEmail = user.emailVerified === true ? normalizeAdminEmail(user.email || '') : '';
+        if (verifiedEmail) {
+          const inviteRef = doc(db, 'adminInvites', verifiedEmail);
+          const inviteSnap = await getDoc(inviteRef);
+          if (inviteSnap.exists()) {
+            const inviteData = inviteSnap.data() as Record<string, unknown>;
+            if (inviteData.status === 'pendiente' && !inviteData.boundUid) {
+              const nowIso = new Date().toISOString();
+              const resolved = resolveEffectiveAdminSession({
+                isBootstrapAdmin: false,
+                adminDocData: inviteData,
+              });
+              const batch = writeBatch(db);
+              batch.set(doc(db, 'admins', user.uid), {
+                email: verifiedEmail,
+                displayName: typeof inviteData.displayName === 'string' ? inviteData.displayName : verifiedEmail,
+                role: resolved.role,
+                permissions: resolved.permissions,
+                status: 'activo',
+                updatedAtIso: nowIso,
+              });
+              batch.update(inviteRef, {
+                status: 'activo',
+                boundUid: user.uid,
+                updatedAtIso: nowIso,
+              });
+              await batch.commit();
+              if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+                setIsAdminUser(true);
+                setAdminRole(resolved.role);
+                setAdminPermissions(resolved.permissions);
+              }
+              return;
+            }
+          }
+        }
+        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+          setIsAdminUser(false);
+          setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
+        }
       } catch {
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setIsAdminUser(false);
+        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+          setIsAdminUser(false);
+          setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
+        }
       } finally {
         if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setAdminChecked(true);
       }
@@ -3644,6 +3716,8 @@ function ZoovioPetApp() {
       setUserClinicInvites([]);
       setClinicRosterInvites([]);
       setIsAdminUser(false);
+      setAdminRole('approvals');
+      setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
       setUserDocLoaded(false);
       setVetRegDocLoaded(false);
       setClinicsLoaded(false);
@@ -13804,6 +13878,8 @@ function ZoovioPetApp() {
                   <AdminConsoleView
                     adminUid={user.uid}
                     adminEmail={user.email || user.phoneNumber || user.uid}
+                    adminRole={adminRole}
+                    adminPermissions={adminPermissions}
                     getIdToken={getAuthIdToken}
                   />
                   </React.Suspense>
@@ -16632,7 +16708,6 @@ function ZoovioPetApp() {
             canLaunchTour={true}
             canLaunchSetup={true}
             canReportFeedback={true}
-            initialCategory={portalMode === 'vet' ? 'zoovio_vet' : 'zoovio_pet'}
             contextLabel={portalMode === 'vet' ? 'Ayuda para tu clínica' : 'Ayuda para propietarios'}
             onStartTour={() => {
               setPilotTourStepIndex(0);

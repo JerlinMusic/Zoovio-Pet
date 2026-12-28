@@ -405,6 +405,10 @@ service cloud.firestore {
     function isIso(v) { return isBoundedString(v, 10, 40); }
     function incPetExists() { return exists(/databases/$(database)/documents/pets/$(incoming().petId)); }
     function incClinicExists() { return exists(/databases/$(database)/documents/clinics/$(incoming().clinicId)); }
+    function mpEx(id) { return exists(/databases/$(database)/documents/medicationPlans/$(id)); }
+    function mpD(id) { return get(/databases/$(database)/documents/medicationPlans/$(id)).data; }
+    function ctEx(id) { return exists(/databases/$(database)/documents/chatThreads/$(id)); }
+    function ctD(id) { return get(/databases/$(database)/documents/chatThreads/$(id)).data; }
     function incCreatedNow() { return incoming().createdAt == request.time; }
     function hasExactKeys(d, k) { return d.keys().hasOnly(k) && d.keys().size() == k.size(); }
     function isBoundedString(val, minLen, maxLen) {
@@ -1601,7 +1605,7 @@ service cloud.firestore {
         && isBoundedString(data.email, 5, 160)
         && isBoundedString(data.displayName, 2, 80)
         && isOptStr(data, 'clinicName', 100)
-        && data.participantType in ['owner', 'vet_independent']
+        && data.participantType in ['owner', 'vet_independent', 'store']
         && data.status in ['invitado', 'activo', 'pausado', 'revocado']
         && isBoundedString(data.inviteCode, 6, 24)
         && isBoundedString(data.cohortTag, 2, 40)
@@ -1747,11 +1751,53 @@ service cloud.firestore {
     }
 
     // ====================
-    // Administrative Reviewers
+    // Administrative Reviewers & Role-Based Admin Team
     // ====================
+    function isSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && (
+          request.auth.token.get('email', '') == 'jerlinmurillomoreno@gmail.com'
+          || (
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'super_admin'
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('status', '') == 'activo'
+          )
+        );
+    }
+    function isVerifiedEmailMatch(emailId) {
+      return isVerifiedIdentity()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() == emailId;
+    }
+    function claimMatchesAdminInvite() {
+      let e = request.auth.token.get('email', '').lower();
+      let inv = get(/databases/$(database)/documents/adminInvites/$(e)).data;
+      return request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/adminInvites/$(e))
+        && inv.status == 'pendiente'
+        && inv.get('boundUid', '') == ''
+        && hasExactKeys(incoming(), ['email', 'displayName', 'role', 'permissions', 'status', 'updatedAtIso'])
+        && incoming().email == e
+        && incoming().role == inv.role
+        && incoming().permissions == inv.permissions
+        && incoming().status == 'activo';
+    }
     match /admins/{adminUid} {
-      allow get: if isVerifiedIdentity() && isValidId(adminUid) && isOwner(adminUid);
-      allow list, create, update, delete: if false;
+      allow get: if isVerifiedIdentity() && isValidId(adminUid) && (isOwner(adminUid) || isSuperAdmin());
+      allow list, update, delete: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (isVerifiedIdentity() && isValidId(adminUid) && isOwner(adminUid) && claimMatchesAdminInvite());
+    }
+    match /adminInvites/{inviteEmail} {
+      allow get: if isSuperAdmin() || isVerifiedEmailMatch(inviteEmail);
+      allow list, create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (isVerifiedEmailMatch(inviteEmail)
+          && existing().status == 'pendiente'
+          && existing().get('boundUid', '') == ''
+          && incoming().status == 'activo'
+          && incoming().boundUid == request.auth.uid
+          && diffOnly(['status', 'boundUid', 'updatedAtIso']));
     }
 
     // ====================
@@ -2549,7 +2595,7 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(messageId)
-          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && ctEx(threadId)
           && (exOwn()
             || isAuthorizedForClinicOwner(existing().clinicOwnerId));
         allow list: if isVerifiedUser() && isValidId(threadId)
@@ -2562,11 +2608,11 @@ service cloud.firestore {
           && incoming().threadId == threadId
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
-          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
-          && (get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId == request.auth.uid ||
-              isAuthorizedForClinicOwner(get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId))
-          && incoming().ownerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId
-          && incoming().clinicOwnerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId
+          && ctEx(threadId)
+          && (ctD(threadId).ownerId == request.auth.uid ||
+              isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
+          && incoming().ownerId == ctD(threadId).ownerId
+          && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
           && ((incoming().senderRole == 'owner' && inOwn()) ||
               (incoming().senderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)));
         allow update, delete: if false;
@@ -2574,7 +2620,7 @@ service cloud.firestore {
 
       match /attachments/{attachmentId} {
         allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(attachmentId)
-          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && ctEx(threadId)
           && (exOwn()
             || isAuthorizedForClinicOwner(existing().clinicOwnerId));
         allow list: if isVerifiedUser() && isValidId(threadId)
@@ -2587,11 +2633,11 @@ service cloud.firestore {
           && incoming().threadId == threadId
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
-          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
-          && (get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId == request.auth.uid ||
-              isAuthorizedForClinicOwner(get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId))
-          && incoming().ownerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerId
-          && incoming().clinicOwnerId == get(/databases/$(database)/documents/chatThreads/$(threadId)).data.clinicOwnerId;
+          && ctEx(threadId)
+          && (ctD(threadId).ownerId == request.auth.uid ||
+              isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
+          && incoming().ownerId == ctD(threadId).ownerId
+          && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId;
         allow update: if isVerifiedUser()
           && isValidId(threadId)
           && isValidId(attachmentId)
@@ -2894,11 +2940,11 @@ service cloud.firestore {
           && incoming().planId == planId
           && (inOwn() || isAuthorizedForClinicOwner(incoming().get('clinicOwnerId', '')))
           && okCTs()
-          && exists(/databases/$(database)/documents/medicationPlans/$(planId))
-          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == incoming().ownerId
-          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.petId == incoming().petId
-          && (get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == request.auth.uid
-            || isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', '')));
+          && mpEx(planId)
+          && mpD(planId).ownerId == incoming().ownerId
+          && mpD(planId).petId == incoming().petId
+          && (mpD(planId).ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(mpD(planId).get('clinicOwnerId', '')));
         allow update: if isVerifiedUser()
           && isValidId(planId)
           && isValidId(doseLogId)
@@ -2911,9 +2957,9 @@ service cloud.firestore {
           && incoming().doseDate == existing().doseDate
           && incoming().slotIndex == existing().slotIndex
           && okUTs()
-          && exists(/databases/$(database)/documents/medicationPlans/$(planId))
-          && (get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == request.auth.uid
-            || isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', '')))
+          && mpEx(planId)
+          && (mpD(planId).ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(mpD(planId).get('clinicOwnerId', '')))
           && diffOnly([
             'taken', 'administeredAtIso', 'notes', 'updatedAt'
           ]);
@@ -2928,8 +2974,8 @@ service cloud.firestore {
             exOwn()
             || (
               isApprovedClinic()
-              && exists(/databases/$(database)/documents/medicationPlans/$(planId))
-              && isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', ''))
+              && mpEx(planId)
+              && isAuthorizedForClinicOwner(mpD(planId).get('clinicOwnerId', ''))
             )
           );
         allow list: if isVerifiedUser()
@@ -2938,8 +2984,8 @@ service cloud.firestore {
             exOwn()
             || (
               isApprovedClinic()
-              && exists(/databases/$(database)/documents/medicationPlans/$(planId))
-              && isAuthorizedForClinicOwner(get(/databases/$(database)/documents/medicationPlans/$(planId)).data.get('clinicOwnerId', ''))
+              && mpEx(planId)
+              && isAuthorizedForClinicOwner(mpD(planId).get('clinicOwnerId', ''))
             )
           );
         allow create: if isVerifiedUser()
@@ -2949,9 +2995,9 @@ service cloud.firestore {
           && incoming().planId == planId
           && inOwn()
           && okCTs()
-          && exists(/databases/$(database)/documents/medicationPlans/$(planId))
-          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/medicationPlans/$(planId)).data.petId == incoming().petId;
+          && mpEx(planId)
+          && mpD(planId).ownerId == request.auth.uid
+          && mpD(planId).petId == incoming().petId;
         allow update: if isVerifiedUser()
           && isValidId(planId)
           && isValidId(logId)
@@ -3616,14 +3662,15 @@ service cloud.firestore {
         && index.participantId == participantId
         && proof.participantId == participantId
         && proof.code is string
-        && proof.code.matches('^ZV-(TUT|VET)-[A-HJ-NP-Z2-9]{16}$')
+        && proof.code.matches('^ZV-(TUT|VET|STR)-[A-HJ-NP-Z2-9]{16}$')
         && proof.code == participant.inviteCode
         && participant.email == email
         && participant.status in ['invitado', 'activo']
         && ((proof.role == 'owner' && participant.participantType == 'owner'
               && proof.code.matches('^ZV-TUT-.*$'))
-          || (proof.role == 'store' && participant.participantType == 'owner'
-              && proof.code.matches('^ZV-TUT-.*$'))
+          || (proof.role == 'store' && (
+              (participant.participantType == 'store' && proof.code.matches('^ZV-STR-.*$'))
+              || (participant.participantType == 'owner' && proof.code.matches('^ZV-TUT-.*$'))))
           || (proof.role == 'vet' && participant.participantType == 'vet_independent'
               && proof.code.matches('^ZV-VET-.*$')));
     }

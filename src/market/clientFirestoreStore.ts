@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   runTransaction,
   setDoc,
@@ -2174,6 +2175,23 @@ export async function clientFetchAdminMarketProviders(): Promise<MarketProviderR
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, MARKET_COLLECTIONS.providers);
   }
+}
+
+export function clientSubscribeAdminMarketProviders(
+  onData: (providers: MarketProviderRecord[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const q = query(collection(db, MARKET_COLLECTIONS.providers), limit(200));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => mapProvider(d.id, d.data() as Record<string, unknown>));
+      onData(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function clientDecideAdminMarketProvider(

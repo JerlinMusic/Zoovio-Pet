@@ -85,6 +85,7 @@ import {
   clientSetProviderProductPublication,
   clientSetProviderServicePublication,
   clientSkipMarketReminder,
+  clientSubscribeAdminMarketProviders,
   clientUpdateAdminMarketPromotion,
   clientUpdateMarketCartItem,
   clientUpdateMyMarketProvider,
@@ -342,6 +343,13 @@ export async function initMarketPayment(
 
 export async function fetchAdminMarketProviders(_getIdToken: MarketApiOptions['getIdToken']): Promise<MarketProviderRecord[]> {
   return clientFetchAdminMarketProviders();
+}
+
+export function subscribeAdminMarketProviders(
+  onData: (providers: MarketProviderRecord[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  return clientSubscribeAdminMarketProviders(onData, onError);
 }
 
 export async function decideAdminMarketProvider(

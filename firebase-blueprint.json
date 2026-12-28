@@ -5198,6 +5198,36 @@
         "summary",
         "createdAt"
       ]
+    },
+    "AdminTeamInvite": {
+      "title": "AdminTeamInvite",
+      "description": "Role-based platform administrator invitation keyed by normalized lowercase email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["super_admin", "approvals", "market", "participants", "support", "legal"] },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "approvals": { "type": "boolean" },
+            "participants": { "type": "boolean" },
+            "metrics": { "type": "boolean" },
+            "legal": { "type": "boolean" },
+            "market": { "type": "boolean" },
+            "team": { "type": "boolean" }
+          },
+          "required": ["approvals", "participants", "metrics", "legal", "market", "team"]
+        },
+        "status": { "type": "string", "enum": ["pendiente", "activo", "suspendido"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "boundUid": { "type": "string", "maxLength": 128 },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "invitedByEmail": { "type": "string", "maxLength": 160 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email", "displayName", "role", "permissions", "status", "boundUid", "invitedByUid", "invitedByEmail", "createdAtIso", "updatedAtIso"]
     }
   },
   "firestore": {
@@ -5218,6 +5248,12 @@
         "$ref": "#/entities/AdminMarker"
       },
       "description": "Protected administrative validator records."
+    },
+    "/adminInvites/{inviteEmail}": {
+      "schema": {
+        "$ref": "#/entities/AdminTeamInvite"
+      },
+      "description": "Role-based platform administrator invitations and permissions managed by super admins."
     },
     "/vetRegistrations/{registrationId}": {
       "schema": {

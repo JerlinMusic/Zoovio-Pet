@@ -23,6 +23,7 @@ export interface PilotMetricsSummary {
   pausedOrRevokedCount: number;
   ownersCount: number;
   vetsCount: number;
+  storesCount: number;
   vetApprovedCount: number;
   onboardingCompletedCount: number;
   tourCompletedCount: number;
@@ -81,6 +82,7 @@ export function computePilotMetricsSummary(params: {
 
   const ownersCount = participants.filter((p) => p.participantType === 'owner').length;
   const vetsCount = participants.filter((p) => p.participantType === 'vet_independent').length;
+  const storesCount = participants.filter((p) => p.participantType === 'store').length;
   const vetApprovedCount = vetRegistrations.filter((v) => v.approvalStatus === 'aprobado').length;
 
   const onboardingCompletedCount = participants.filter((p) => p.onboardingCompleted === true).length;
@@ -175,6 +177,7 @@ export function computePilotMetricsSummary(params: {
     pausedOrRevokedCount,
     ownersCount,
     vetsCount,
+    storesCount,
     vetApprovedCount,
     onboardingCompletedCount,
     tourCompletedCount,
@@ -205,8 +208,8 @@ export function normalizeInviteCode(raw: string): string {
     .slice(0, 24);
 }
 
-export function generatePilotInviteCode(role: 'owner' | 'vet_independent'): string {
-  const prefix = role === 'vet_independent' ? 'ZV-VET' : 'ZV-TUT';
+export function generatePilotInviteCode(role: 'owner' | 'vet_independent' | 'store'): string {
+  const prefix = role === 'vet_independent' ? 'ZV-VET' : role === 'store' ? 'ZV-STR' : 'ZV-TUT';
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   const bytes = crypto.getRandomValues(new Uint8Array(16));

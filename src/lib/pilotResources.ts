@@ -26,82 +26,154 @@ export interface PilotSetupStepDef {
 export interface PilotFaqItem {
   id: string;
   category:
-    | 'primeros_pasos'
+    | 'cuenta'
+    | 'seguridad'
+    | 'privacidad_piloto'
     | 'zoovio_pet'
-    | 'zoovio_health'
-    | 'zoovio_connect'
+    | 'zoovio_market'
     | 'petbot_ia'
     | 'zoovio_vet'
-    | 'privacidad_piloto';
+    | 'zoovio_admin';
   categoryLabel: string;
   question: string;
   answer: string;
   tags: string[];
 }
 
+export interface PilotHelpTopicCard {
+  id: PilotFaqItem['category'];
+  title: string;
+  description: string;
+  tone: 'teal' | 'amber' | 'emerald' | 'purple' | 'cyan' | 'violet' | 'blue' | 'slate';
+}
+
+export const PILOT_HELP_TOPIC_CARDS: PilotHelpTopicCard[] = [
+  {
+    id: 'cuenta',
+    title: 'Configuración de la cuenta',
+    description: 'Ajusta tu perfil, tus notificaciones, el tema claro u oscuro y tus preferencias.',
+    tone: 'teal',
+  },
+  {
+    id: 'seguridad',
+    title: 'Inicio de sesión, recuperación y seguridad',
+    description: 'Resuelve problemas de acceso, verificación de correo y restablecimiento de contraseña.',
+    tone: 'amber',
+  },
+  {
+    id: 'privacidad_piloto',
+    title: 'Privacidad, reportes y normas',
+    description: 'Protección de datos, consentimientos, reportes y normas de convivencia de la comunidad.',
+    tone: 'emerald',
+  },
+  {
+    id: 'zoovio_pet',
+    title: 'Pet · Mis mascotas',
+    description: 'Perfiles, vacunas, historial de salud, peso, alimentación, citas, QR y documentos.',
+    tone: 'purple',
+  },
+  {
+    id: 'zoovio_market',
+    title: 'Zoovio Market',
+    description: 'Compra comida, ropa y servicios, revisa tus pedidos o gestiona el inventario de tu tienda.',
+    tone: 'cyan',
+  },
+  {
+    id: 'petbot_ia',
+    title: 'PetBot IA',
+    description: 'Orientación informativa, resúmenes de cuidado y digitalización asistida de documentos.',
+    tone: 'violet',
+  },
+  {
+    id: 'zoovio_vet',
+    title: 'Vet · Atención clínica',
+    description: 'Agenda, pacientes, consultas, prescripciones, Kardex y chat para clínicas aprobadas.',
+    tone: 'blue',
+  },
+  {
+    id: 'zoovio_admin',
+    title: 'Admin · Gestión de plataforma',
+    description: 'Aprobaciones de clínicas, tiendas y propietarios, participantes, textos legales y equipo.',
+    tone: 'slate',
+  },
+];
+
 export const PILOT_FAQ_CATEGORIES: Array<{
   id: 'all' | PilotFaqItem['category'];
   label: string;
 }> = [
   { id: 'all', label: 'Todos los temas' },
-  { id: 'primeros_pasos', label: 'Primeros pasos' },
-  { id: 'zoovio_pet', label: 'Zoovio Pet' },
-  { id: 'zoovio_health', label: 'Zoovio Health' },
-  { id: 'zoovio_connect', label: 'Zoovio Connect' },
-  { id: 'petbot_ia', label: 'PetBot IA' },
-  { id: 'zoovio_vet', label: 'Zoovio Vet' },
+  { id: 'cuenta', label: 'Configuración de la cuenta' },
+  { id: 'seguridad', label: 'Inicio de sesión y seguridad' },
   { id: 'privacidad_piloto', label: 'Privacidad' },
+  { id: 'zoovio_pet', label: 'Pet' },
+  { id: 'zoovio_market', label: 'Zoovio Market' },
+  { id: 'petbot_ia', label: 'PetBot IA' },
+  { id: 'zoovio_vet', label: 'Vet' },
+  { id: 'zoovio_admin', label: 'Admin' },
 ];
 
 export function helpCategoryForRole(role: 'owner' | 'vet' | 'store' | 'admin'): PilotFaqItem['category'] {
-  return role === 'vet' ? 'zoovio_vet' : role === 'owner' ? 'zoovio_pet' : 'primeros_pasos';
+  if (role === 'vet') return 'zoovio_vet';
+  if (role === 'store') return 'zoovio_market';
+  if (role === 'admin') return 'zoovio_admin';
+  return 'zoovio_pet';
 }
 
 export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
   {
-    id: 'faq_invite_code',
-    category: 'primeros_pasos',
-    categoryLabel: 'Primeros pasos',
-    question: '¿Cómo ingreso o invito participantes a la plataforma controlado?',
+    id: 'faq_account_settings',
+    category: 'cuenta',
+    categoryLabel: 'Cuenta',
+    question: '¿Cómo actualizo mi perfil, notificaciones y preferencias de visualización?',
     answer:
-      'El administrador de la plataforma registra a cada tutor o veterinaria independiente desde Zoovio Admin > Participantes y genera un código de invitación único. Las clínicas independientes siguen pasando por verificación documental y aprobación antes de acceder a registros clínicos.',
-    tags: ['invitación', 'código', 'admin', 'registro'],
+      'Desde el menú de tu cuenta puedes acceder al asistente inicial, al recorrido guiado y a las preferencias de notificaciones. Para alternar entre tema claro y oscuro usa el botón de tema en la barra superior de la plataforma.',
+    tags: ['cuenta', 'perfil', 'notificaciones', 'tema', 'preferencias'],
   },
   {
-    id: 'faq_owner_vs_clinic_writes',
-    category: 'zoovio_health',
-    categoryLabel: 'Zoovio Health',
-    question: '¿Qué información clínica puede editar el tutor vs. la clínica veterinaria?',
+    id: 'faq_login_recovery_security',
+    category: 'seguridad',
+    categoryLabel: 'Seguridad',
+    question: '¿Qué hago si olvidé mi contraseña, no recibo el correo de verificación o tengo problemas para entrar?',
     answer:
-      'El tutor administra su perfil, identificación QR, diario de bienestar, pesaje en casa, nutrición, adherencia en casa y bóveda personal. Las consultas clínicas oficiales, peso clínico, diagnósticos, prescripciones, Kardex y documentos clínicos firmados son exclusivos de clínicas aprobadas con autorización vigente.',
-    tags: ['permisos', 'expediente', 'adenda', 'historia clínica'],
+      'En la pantalla de acceso pulsa «¿Olvidaste tu contraseña?» para recibir un enlace seguro de restablecimiento en tu correo registrado. Si tu cuenta está pendiente de verificación, revisa la carpeta de spam o correo no deseado y reenvía el enlace. Cierra sesión siempre en equipos compartidos.',
+    tags: ['contraseña', 'recuperar', 'acceso', 'verificación', 'seguridad', 'sesión'],
   },
   {
-    id: 'faq_grants_revoke',
-    category: 'zoovio_health',
-    categoryLabel: 'Zoovio Health',
-    question: '¿Cómo autorizo o revoco el acceso de una veterinaria al historial de mi mascota?',
+    id: 'faq_privacy_legal_reports',
+    category: 'privacidad_piloto',
+    categoryLabel: 'Privacidad',
+    question: '¿Cómo funcionan la privacidad, los consentimientos, las normas de la comunidad y los reportes?',
     answer:
-      'Desde Zoovio Health > Exportar / Autorizar puedes conceder acceso temporal a una clínica aprobada por categorías (vacunas, consultas, documentos) y revocar el permiso en cualquier momento con efecto inmediato.',
-    tags: ['autorización', 'revocar', 'clínica', 'privacidad'],
+      'Tus datos e historiales clínicos permanecen privados y protegidos por rol: cada usuario solo accede a la información que le corresponde. Los términos y políticas se publican con control de versiones en la pestaña «Términos, privacidad y consentimientos». Usa siempre la plataforma con respeto, sin publicar datos sensibles de terceros ni suplantar identidad. Si detectas un error, incidente de privacidad o tienes una sugerencia, usa «Reportar error o feedback» en el menú de cuenta o en este centro sin incluir contraseñas.',
+    tags: ['privacidad', 'términos', 'consentimiento', 'seguridad', 'normas', 'comunidad', 'reportar', 'error', 'feedback'],
+  },
+  {
+    id: 'faq_owner_pet_clinical_access',
+    category: 'zoovio_pet',
+    categoryLabel: 'Pet',
+    question: '¿Qué información puedo gestionar en Pet y cómo autorizo o revoco el acceso de una veterinaria?',
+    answer:
+      'En Pet administras el perfil de tus mascotas, identificación QR, diario de bienestar, pesaje en casa, nutrición, adherencia en casa, bóveda de documentos, citas y chat veterinario. Las consultas oficiales, diagnósticos, prescripciones, Kardex y documentos firmados son exclusivos de clínicas aprobadas con tu autorización vigente, la cual puedes otorgar o revocar en cualquier momento con efecto inmediato.',
+    tags: ['mascotas', 'permisos', 'autorización', 'revocar', 'clínica', 'citas', 'chat', 'dosis'],
   },
   {
     id: 'faq_pet_qr',
     category: 'zoovio_pet',
-    categoryLabel: 'Zoovio Pet',
-    question: '¿Qué muestra el código QR de la Identificación QR de Zoovio Pet?',
+    categoryLabel: 'Pet',
+    question: '¿Qué muestra el código QR de identificación de mi mascota?',
     answer:
-      'El QR usa un token temporal revocable y respeta tu configuración de visibilidad pública (foto, alergias, vacunas o contacto de emergencia), manteniendo ocultos documentos privados y dirección exacta.',
+      'El código QR usa un token temporal revocable y respeta tu configuración de visibilidad pública (foto, alergias, vacunas o contacto de emergencia), manteniendo ocultos tus documentos privados y tu dirección exacta.',
     tags: ['pasaporte', 'qr', 'emergencia', 'extravío'],
   },
   {
-    id: 'faq_connect_appointments',
-    category: 'zoovio_connect',
-    categoryLabel: 'Zoovio Connect',
-    question: '¿Cómo funcionan las citas, recordatorios de dosis y el chat directo?',
+    id: 'faq_market_orders_inventory',
+    category: 'zoovio_market',
+    categoryLabel: 'Zoovio Market',
+    question: '¿Cómo compro productos, reviso mi historial de pedidos o gestiono el inventario de mi tienda?',
     answer:
-      'En Zoovio Connect puedes solicitar y confirmar citas en clínicas activas, exportar recordatorios (.ics), registrar la toma diaria de medicamentos prescritos y conversar en hilos directos por mascota.',
-    tags: ['citas', 'chat', 'tratamientos', 'dosis'],
+      'Como propietario puedes explorar el catálogo de comida, ropa y servicios de tiendas aprobadas, completar pedidos y consultar el historial detallado de tus compras y facturas. Si administras una tienda registrada, desde tu espacio comercial gestionas perfil, productos, servicios e inventario con control de stock en tiempo real.',
+    tags: ['market', 'tienda', 'pedidos', 'compras', 'facturas', 'inventario', 'stock', 'productos'],
   },
   {
     id: 'faq_petbot_scope',
@@ -110,34 +182,25 @@ export const PILOT_FAQ_ITEMS: PilotFaqItem[] = [
     question: '¿PetBot IA reemplaza una consulta veterinaria?',
     answer:
       'No. PetBot IA ofrece orientación informativa, apoyo para resumir datos del perfil y digitalización asistida (OCR) pendiente de confirmación del usuario o profesional; nunca emite diagnósticos definitivos ni sustituye atención veterinaria presencial.',
-    tags: ['petbot', 'ocr', 'ia', 'límites'],
+    tags: ['petbot', 'ocr', 'ia', 'límites', 'asistente'],
   },
   {
     id: 'faq_vet_approval',
     category: 'zoovio_vet',
-    categoryLabel: 'Zoovio Vet',
-    question: '¿Qué requisitos necesita una clínica independiente para operar en Zoovio Vet?',
+    categoryLabel: 'Vet',
+    question: '¿Qué requisitos necesita una clínica veterinaria para operar en Vet?',
     answer:
-      'Debe completar las 3 etapas de registro empresarial (NIT/identificación, responsable sanitario con tarjeta profesional y soportes documentales) y recibir aprobación administrativa antes de emitir registros clínicos.',
-    tags: ['veterinaria', 'aprobación', 'credenciales', 'sedes'],
+      'Debe completar las 3 etapas de registro empresarial (NIT/identificación, responsable sanitario con matrícula profesional y soportes documentales) y recibir aprobación administrativa antes de emitir registros clínicos o gestionar pacientes.',
+    tags: ['veterinaria', 'aprobación', 'credenciales', 'sedes', 'kardex'],
   },
   {
-    id: 'faq_legal_versions',
-    category: 'privacidad_piloto',
-    categoryLabel: 'Privacidad',
-    question: '¿Cómo se aprueban y actualizan los términos, consentimientos y política de privacidad?',
+    id: 'faq_admin_panel',
+    category: 'zoovio_admin',
+    categoryLabel: 'Admin',
+    question: '¿Qué tareas se gestionan desde el módulo Admin?',
     answer:
-      'Todo texto legal sigue un flujo estricto en Zoovio Admin: Borrador → En revisión → Revisado y aprobado → Publicado. No es posible publicar un texto sin revisión aprobada previa, y cada aceptación queda registrada con su número de versión.',
-    tags: ['términos', 'privacidad', 'consentimiento', 'versionado'],
-  },
-  {
-    id: 'faq_feedback_channel',
-    category: 'privacidad_piloto',
-    categoryLabel: 'Privacidad',
-    question: '¿Cómo reporto un error o envío sugerencias en la plataforma?',
-    answer:
-      'Usa el botón «Reportar / Feedback» en el menú de usuario o en la barra de ayuda. Selecciona el módulo, la severidad y describe los pasos sin incluir contraseñas ni información sensible.',
-    tags: ['error', 'bug', 'feedback', 'soporte'],
+      'El administrador principal y su equipo autorizado revisan y aprueban solicitudes de clínicas veterinarias, tiendas aliadas y propietarios, administran participantes, consultan métricas y reportes, publican textos legales versionados y gestionan roles en Equipo Zoovio Pet y permisos.',
+    tags: ['admin', 'aprobaciones', 'tiendas', 'propietarios', 'equipo', 'permisos', 'legales'],
   },
 ];
 

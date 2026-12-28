@@ -72,11 +72,13 @@ test('storage.rules enforces default-deny on legacy chatAttachments path and val
 test('firestore.rules enforces chat attachment safety, clinic approval revocation, admin immutability, and QR expiration', () => {
   const firestoreRules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
 
-  // Admin marker records cannot be created, updated, listed, or deleted from clients
+  // Admin records are managed exclusively by super admins; self-create is restricted to exact-match verified invites
   assert.match(
     firestoreRules,
-    /match \/admins\/\{adminUid\}\s*\{\s*allow get: if isVerifiedIdentity\(\) && isValidId\(adminUid\) && isOwner\(adminUid\);\s*allow list, create, update, delete: if false;/
+    /match \/admins\/\{adminUid\}\s*\{\s*allow get: if isVerifiedIdentity\(\) && isValidId\(adminUid\) && \(isOwner\(adminUid\) \|\| isSuperAdmin\(\)\);\s*allow list, update, delete: if isSuperAdmin\(\);\s*allow create: if isSuperAdmin\(\) \|\| \(isVerifiedIdentity\(\) && isValidId\(adminUid\) && isOwner\(adminUid\) && claimMatchesAdminInvite\(\)\);/
   );
+  assert.match(firestoreRules, /function claimMatchesAdminInvite\(\)/);
+  assert.match(firestoreRules, /match \/adminInvites\/\{inviteEmail\}/);
 
   // Rejected vet cannot reset status back to pendiente_revision
   assert.match(

@@ -7,10 +7,8 @@ import type { AccountType } from '../../types/zoovioPet';
 
 interface Props { user: User; initialRole: AccountType; onSignOut: () => void; }
 
-// Store participants are invited as owners (ZV-TUT) per firestore.rules
-// validPilotProof, so code format is validated against the owner prefix.
 function codeRoleFor(role: AccountType): AccountType {
-  return role === 'vet' ? 'vet' : 'owner';
+  return role === 'vet' ? 'vet' : role === 'store' ? 'store' : 'owner';
 }
 
 function readPendingSignupRole(email: string, fallback: AccountType): AccountType {

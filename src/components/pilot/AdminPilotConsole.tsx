@@ -281,6 +281,10 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
       setCohortFeedback('Indica el nombre comercial de la clínica veterinaria independiente.');
       return;
     }
+    if (newRole === 'store' && newClinicName.trim().length < 2) {
+      setCohortFeedback('Indica el nombre comercial de la tienda aliada.');
+      return;
+    }
     if (participants.some((p) => p.email.toLowerCase() === cleanEmail && p.status !== 'revocado')) {
       setCohortFeedback('Ya existe un participante registrado con ese correo en la plataforma.');
       return;
@@ -295,7 +299,10 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
       const record: Omit<PilotParticipant, 'id'> = {
         email: cleanEmail,
         displayName: cleanName.slice(0, 80),
-        clinicName: newRole === 'vet_independent' ? newClinicName.trim().slice(0, 100) : '',
+        clinicName:
+          newRole === 'vet_independent' || newRole === 'store'
+            ? newClinicName.trim().slice(0, 100)
+            : '',
         participantType: newRole,
         status: 'invitado',
         inviteCode,
@@ -538,7 +545,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
             <div>
               <h2 id="pilotCohortCreateTitle">Invitar y gestionar participantes</h2>
               <p className="muted">
-                Control de cohorte para propietarios y veterinarias independientes sin habilitar registro abierto público.
+                Control de cohorte para propietarios, veterinarias independientes y tiendas aliadas sin habilitar registro abierto público.
               </p>
             </div>
             <span className="pilot-count-tag tabular-nums">
@@ -558,6 +565,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               >
                 <option value="owner">Propietario de mascota</option>
                 <option value="vet_independent">Veterinaria independiente</option>
+                <option value="store">Tienda aliada / Zoovio Market</option>
               </select>
             </label>
 
@@ -589,16 +597,16 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
               />
             </label>
 
-            {newRole === 'vet_independent' ? (
+            {newRole === 'vet_independent' || newRole === 'store' ? (
               <label className="pp-label">
-                Nombre de la clínica veterinaria *
+                {newRole === 'store' ? 'Nombre comercial de la tienda *' : 'Nombre de la clínica veterinaria *'}
                 <input
                   id="pilotNewParticipantClinic"
                   type="text"
                   className="pp-input"
                   maxLength={100}
                   required
-                  placeholder="Ej. Clínica Veterinaria Norte"
+                  placeholder={newRole === 'store' ? 'Ej. Pet Shop Huellas' : 'Ej. Clínica Veterinaria Norte'}
                   value={newClinicName}
                   onChange={(e) => setNewClinicName(e.target.value)}
                 />
@@ -692,7 +700,9 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                         {p.email} ·{' '}
                         {p.participantType === 'vet_independent'
                           ? `Veterinaria (${p.clinicName || 'Sin nombre'})`
-                          : 'Propietario'}{' '}
+                          : p.participantType === 'store'
+                            ? `Tienda (${p.clinicName || 'Sin nombre'})`
+                            : 'Propietario'}{' '}
                         · Cohorte: {p.cohortTag}
                       </p>
                       <p className="muted tabular-nums">

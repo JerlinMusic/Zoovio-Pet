@@ -391,7 +391,7 @@ export function AuthLanding({
             </h1>
             <p className="auth-gate-subtitle">
               Tu plataforma privada de salud animal y coordinación veterinaria. Inicia sesión según
-              tu perfil para acceder de forma segura a tu espacio autorizado.
+              tu perfil y accede de forma segura a tu espacio.
             </p>
 
             <ul className="auth-gate-pillars" aria-label="Principios de acceso">
@@ -400,8 +400,8 @@ export function AuthLanding({
                 <div>
                   <strong>Información clínica protegida</strong>
                   <span>
-                    Los historiales de salud, documentos y pasaportes permanecen privados hasta
-                    autenticar tu cuenta.
+                    Los historiales de salud, documentos y pasaportes de tu mascota permanecen
+                    privados en tu cuenta.
                   </span>
                 </div>
               </li>
@@ -410,8 +410,9 @@ export function AuthLanding({
                 <div>
                   <strong>Paneles separados por perfil</strong>
                   <span>
-                    Cada cuenta accede únicamente a su entorno autorizado de propietario, clínica
-                    veterinaria verificada o tienda aliada.
+                    El acceso está estrictamente controlado para garantizar que cada usuario solo
+                    pueda consultar y gestionar la información, las funciones y los recursos que le
+                    corresponden, protegiendo la privacidad y evitando accesos no autorizados.
                   </span>
                 </div>
               </li>
@@ -944,7 +945,7 @@ export function AuthLanding({
                 onClick={() => onOpenCreateAccount(selectedProfile)}
               >
                 <UserPlus size={16} aria-hidden="true" />
-                Crear cuenta
+                Crear cuenta nueva
               </button>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { DocumentPreviewAction } from './DocumentPreviewAction';
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import {
   collection,
   doc,
@@ -20,10 +20,28 @@ export function AdminVetApprovalPanel({ adminUid }: AdminVetApprovalPanelProps) 
   const [registrations, setRegistrations] = useState<VetRegistration[]>([]);
   const [docsByReg, setDocsByReg] = useState<Record<string, VetSupportingDoc[]>>({});
   const [notesByReg, setNotesByReg] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [feedback, setFeedback] = useState('');
 
+  const loadRegistrations = async () => {
+    setLoading(true);
+    try {
+      const snap = await getDocs(collection(db, 'vetRegistrations'));
+      const list = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<VetRegistration, 'id'>),
+      }));
+      setRegistrations(list);
+    } catch {
+      setFeedback('No se pudieron actualizar las solicitudes de veterinarias.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
+    setLoading(true);
     const unsub = onSnapshot(
       collection(db, 'vetRegistrations'),
       (snap) => {
@@ -32,8 +50,11 @@ export function AdminVetApprovalPanel({ adminUid }: AdminVetApprovalPanelProps) 
           ...(d.data() as Omit<VetRegistration, 'id'>),
         }));
         setRegistrations(list);
+        setLoading(false);
       },
-      () => {}
+      () => {
+        setLoading(false);
+      }
     );
     return () => unsub();
   }, []);
@@ -85,10 +106,35 @@ export function AdminVetApprovalPanel({ adminUid }: AdminVetApprovalPanelProps) 
   if (registrations.length === 0) {
     return (
       <section className="card" aria-labelledby="adminVetTitle">
-        <h2 id="adminVetTitle">
-          <ShieldCheck size={18} aria-hidden="true" /> Validación administrativa de veterinarias
-        </h2>
-        <p className="muted">No hay solicitudes empresariales registradas para revisión en este momento.</p>
+        <div className="bar">
+          <div>
+            <h2 id="adminVetTitle">
+              <ShieldCheck size={18} aria-hidden="true" /> Validación administrativa de veterinarias
+            </h2>
+            <p className="muted completeness-meta">
+              Solo administradores autorizados pueden aprobar o rechazar establecimientos antes de habilitar privilegios clínicos.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="pp-btn alt"
+            disabled={loading}
+            onClick={() => void loadRegistrations()}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Actualizar</span>
+          </button>
+        </div>
+        {feedback ? (
+          <p className="quick-summary-status" role="status">
+            {feedback}
+          </p>
+        ) : null}
+        <p className="muted">
+          {loading
+            ? 'Cargando solicitudes de veterinarias…'
+            : 'No hay solicitudes empresariales registradas para revisión en este momento.'}
+        </p>
       </section>
     );
   }
@@ -105,6 +151,15 @@ export function AdminVetApprovalPanel({ adminUid }: AdminVetApprovalPanelProps) 
             Solo administradores autorizados pueden aprobar o rechazar establecimientos antes de habilitar privilegios clínicos.
           </p>
         </div>
+        <button
+          type="button"
+          className="pp-btn alt"
+          disabled={loading}
+          onClick={() => void loadRegistrations()}
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          <span>Actualizar</span>
+        </button>
       </div>
 
       {feedback ? (

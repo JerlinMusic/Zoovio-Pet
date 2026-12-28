@@ -164,10 +164,7 @@ export function PushAlertsModal({
 
   return (
     <div
-      className="znative-alert-backdrop fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="push-modal-title"
+      className="zds-backdrop znative-alert-backdrop fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -175,6 +172,9 @@ export function PushAlertsModal({
       <div
         ref={modalPanelRef}
         tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="push-modal-title"
         className="zsig-modal-surface bg-white dark:bg-[#13211b] border border-slate-200 dark:border-[#273e34] rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden text-slate-900 dark:text-[#e8f1ec] shadow-2xl"
       >
         {/* Header */}
