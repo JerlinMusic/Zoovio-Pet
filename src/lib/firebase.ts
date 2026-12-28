@@ -52,7 +52,10 @@ import {
 import { firestoreErrorDiagnostic, safeFirestoreOperationError, type OperationType } from './firestoreDiagnostics';
 export { OperationType, type FirestoreErrorInfo } from './firestoreDiagnostics';
 
-const useLocalEmulators = import.meta.env?.DEV && import.meta.env.VITE_ZOOVIO_EMULATORS === '1';
+const useLocalEmulators = Boolean(
+  (import.meta.env?.DEV && import.meta.env.VITE_ZOOVIO_EMULATORS === '1') ||
+  import.meta.env?.VITE_ZOOVIO_PREVIEW_SAFE === '1'
+);
 const emulatorProject = 'demo-zoovio-mobile';
 const firebaseConfig = useLocalEmulators
   ? {
