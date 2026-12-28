@@ -3295,14 +3295,18 @@ function ZoovioPetApp() {
 
   // Offline outbox queue & automatic Firestore sync on reconnect
   const queueOfflineOperation = useCallback(
-    (op: SyncOperation) => {
+    (op: SyncOperation, requireDurable = false): boolean => {
       if (mobileOwnerShellActive) {
-        setSyncErrorNotice('El trabajo sin conexión estará disponible cuando Zoovio active almacenamiento móvil seguro.');
-        return;
+        setSyncErrorNotice('El envío sin conexión no está disponible todavía en la aplicación móvil. Tu borrador se conserva; vuelve a intentarlo cuando recuperes la conexión.');
+        return false;
       }
-      if (!user || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return;
+      if (!user || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return false;
       const unsaved = unsavedOutboxRef.current.get(user.uid) || new Map<string, SyncOperation>();
       if (!persistJournalOperation(user.uid, op)) {
+        if (requireDurable) {
+          setSyncErrorNotice('No pudimos guardar el mensaje de forma segura. Tu borrador se conserva; libera espacio e inténtalo de nuevo.');
+          return false;
+        }
         unsaved.set(op.opId, op);
         unsavedOutboxRef.current.set(user.uid, unsaved);
         setSyncErrorNotice('El almacenamiento local está casi lleno. Libera espacio antes de cerrar la pestaña.');
@@ -3310,12 +3314,13 @@ function ZoovioPetApp() {
         unsaved.delete(op.opId);
       }
       setSyncOutbox([...new Map([...loadSyncOutbox(user.uid), ...unsaved.values()].map(item => [item.opId, item])).values()]);
-      if (!mobileOwnerShellActive && latestSnapshotRef.current && canApplyScopedUpdate(latestSnapshotRef.current.uid, auth.currentUser?.uid, hydratedUidRef.current)) {
+      if (latestSnapshotRef.current && canApplyScopedUpdate(latestSnapshotRef.current.uid, auth.currentUser?.uid, hydratedUidRef.current)) {
         saveCloudSnapshot({
           ...latestSnapshotRef.current,
           cachedAtIso: new Date().toISOString(),
         });
       }
+      return true;
     },
     [user]
   );
@@ -8322,7 +8327,13 @@ function ZoovioPetApp() {
           : {}),
     };
     const queueChatOffline = () => {
-      queueOfflineOperation(operation);
+      if (!queueOfflineOperation(operation, true)) {
+        throw new Error(
+          mobileOwnerShellActive
+            ? 'El envío sin conexión aún no está disponible en la aplicación móvil. Tu borrador se conserva; vuelve a intentarlo cuando recuperes la conexión.'
+            : 'No pudimos guardar el mensaje de forma segura. Tu borrador se conserva; inténtalo de nuevo.'
+        );
+      }
       setStatusMessage('Mensaje guardado sin conexión. Se enviará automáticamente al reconectar.');
     };
 
