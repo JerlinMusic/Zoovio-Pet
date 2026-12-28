@@ -158,8 +158,11 @@ test('raw market catalog documents are not readable anonymously or by buyers; on
   await assertFails(getDoc(doc(owner, 'market_products', 'prodDraft')));
   await assertSucceeds(getDoc(doc(providerA, 'market_products', 'prodDraft')));
   await assertFails(getDoc(doc(providerB, 'market_products', 'prodDraft')));
+  await assertFails(getDoc(doc(anon, 'market_inventory', 'prodA')));
+  await assertFails(getDoc(doc(owner, 'market_inventory', 'prodA')));
   await assertFails(getDoc(doc(providerB, 'market_inventory', 'prodA')));
   await assertSucceeds(getDoc(doc(providerA, 'market_inventory', 'prodA')));
+  await assertSucceeds(getDoc(doc(admin, 'market_inventory', 'prodA')));
   await assertFails(getDoc(doc(providerB, 'market_providers', 'providerA')));
   await assertSucceeds(getDoc(doc(providerA, 'market_providers', 'providerA')));
   await assertSucceeds(getDoc(doc(admin, 'market_providers', 'providerB')));

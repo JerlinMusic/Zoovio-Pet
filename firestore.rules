@@ -3931,7 +3931,8 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /market_inventory/{inventoryId} {
-      allow read: if isVerifiedUser();
+      // Inventory is private operational data: only its provider and admins may read.
+      allow read: if isAdminOrProvider();
       allow create: if mOnly(['id','providerId','productId','stock','reservedStock','updatedAtIso'])
         && incoming().productId == inventoryId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
         && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().reservedStock == 0));
