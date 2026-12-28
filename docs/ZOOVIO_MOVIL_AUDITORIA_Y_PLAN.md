@@ -322,3 +322,36 @@ Referencias técnicas:
 - Se reutiliza el isotipo existente `public/assets/zoovio-isotipo-transparent.png` como recurso nativo de splash; no se redibuja el logo.
 - Los iconos adaptativos Android deben apuntar al recurso existente `@drawable/zoovio_splash_logo`, no al recurso genérico `@mipmap/ic_launcher_foreground` que no existe en el proyecto.
 - Se desactiva `android:allowBackup` para evitar respaldar datos de la app mientras la persistencia clínica móvil no está certificada.
+
+
+## 10. Bloque 3 — auditoría del CI actual y decisión de Auth/App Check (27-12-2026)
+
+### Estado actual de rama y CI
+- SHA revisado: a9f93b1a8bb6a220129caf88229a89378a57d575.
+- PR #39: abierto, borrador, 82 commits y 73 archivos cambiados en la consulta.
+- Workflow: `.github/workflows/firebase-rules-ci.yml`; ahora escucha `push` en `feat/movil-propietarios-capacitor` y ejecuta suites de calidad aunque el PR sea borrador. El E2E legado completo se difiere en pushes, pero la suite focalizada owner mobile sí se ejecuta.
+- Ejecución observada: GitHub Actions run 52200568138, job 161421268267.
+- Éxitos comprobados: bun install/lockfile, auditoría de dependencias high/critical, TypeScript, lint Firestore, pruebas unitarias/RBAC/negativas, build web, cap sync Android/iOS, instalación SDK Android API 36, compilación Android debug APK y suite de Auth/Firestore/Storage Emulator.
+- E2E legado completo: omitido por condición explícita para push/PR draft.
+- Suite focalizada Playwright owner mobile: FALLÓ. El log registra 6 pruebas fallidas y 3 aprobadas. Las fallidas esperan la navegación móvil del propietario después de login, la pantalla de admisión después de verificar correo, o el estado de sesión; no se debe presentar la autenticación móvil como validada. Las pruebas de aislamiento de roles están incluidas en el mismo comando, pero se requiere revisar el reporte individual para atribuir los 3 éxitos; no se afirma aquí que toda la suite de roles pasó.
+- No se ejecutó Xcode/iOS. Android debug APK sí se compiló en el runner Linux.
+
+### Hallazgo que bloquea cerrar Auth
+El flujo móvil actualmente usa Firebase JS Auth con `inMemoryPersistence` en el runtime Capacitor y Firestore `memoryLocalCache()`. Esto evita persistir tokens/datos clínicos en el almacenamiento web, pero la sesión no sobrevive al cierre completo de la app. Es una decisión segura temporal, no una implementación final de persistencia segura nativa.
+El test CI confirma que la ruta de login/registro móvil no está pasando de forma consistente a workspace/admisión. No se cambiará el gate de seguridad para hacer pasar las pruebas; primero debe corregirse el fixture/flujo y determinarse por qué las pruebas esperan navegación pero no la encuentran.
+
+### Revisión de plugins candidatos
+- `@capacitor-firebase/app-check` 9.0.0: licencia Apache-2.0, compatibilidad declarada con Capacitor >=9 y soporte activo según su README/npm. Usa Play Integrity en Android y App Attest en iOS; requiere configuración Firebase por plataforma, capability/entitlement App Attest en iOS y un debug token registrado para pruebas en emuladores. Es tercero/no oficial; no se instala en este bloque porque la configuración de proyecto y la validación de cuotas/proveedores deben completarse primero.
+- `@capacitor-firebase/authentication`: plugin tercero/no oficial con SDK nativos de proveedores; su documentación advierte que el login nativo ocurre primero en la capa nativa y requiere pasos adicionales para propagar/compartir la sesión con Firebase JS SDK/Firestore. No se instala sin diseñar y probar esa sincronización; evitar dos sesiones de identidad divergentes.
+- Alternativa inmediata: mantener Firebase JS Auth con memoria en runtime y sin persistencia local en Capacitor. Es segura contra persistencia web accidental, pero exige reautenticación tras reinicio y no cumple aún el requisito de sesión persistente.
+- Almacenamiento seguro nativo: no instalar un plugin sin revisión adicional de repositorio, mantenimiento, licencia, Capacitor 9, iOS Keychain/Android Keystore, cifrado/backup y tratamiento de refresh tokens. No usar Preferences/localStorage como sustituto.
+- App Check oficial: Firebase documenta Play Integrity (Android) y App Attest/DeviceCheck (Apple), así como verificación de tokens para backends propios. La cuota estándar documentada de Play Integrity es 10.000 llamadas/día; hay que comprobar consumo y límites del proyecto antes de activar. No se activó enforcement ni se cambió configuración de producción.
+- No se modificó Firebase Console, App Check enforcement, reglas ni datos reales.
+
+### Decisión
+No instalar plugins de Auth/App Check/secure storage en forma especulativa. No activar enforcement, no introducir persistencia local en webview y no degradar controles. Mantener bloqueada la persistencia nativa hasta terminar revisión del plugin seguro y aprobar la configuración Firebase por plataforma. Continuar mientras tanto con correcciones de flujo y pruebas aisladas sin afectar producción.
+
+### Referencias técnicas
+- Firebase App Check: https://firebase.google.com/docs/app-check
+- Capawesome App Check plugin y compatibilidad Capacitor 9: https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/app-check
+- Capawesome Authentication plugin y sincronización de sesión nativa/web: https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/authentication
