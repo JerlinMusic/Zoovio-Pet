@@ -101,7 +101,11 @@ if (container) {
     window.clearTimeout(slowTimer);
     window.clearTimeout(deadlineTimer);
   };
-  void import('./App.tsx').then(({default: App}) => {
+  void import('./lib/firebase').then(async ({initializeFirebaseAppCheck}) => {
+    // App Check is initialized before App mounts and starts Firebase listeners.
+    await initializeFirebaseAppCheck();
+    return import('./App.tsx');
+  }).then(({default: App}) => {
     clearTimers();
     // Disable any retry before mounting a session or permitting interactions.
     startupRecovery?.finish();
