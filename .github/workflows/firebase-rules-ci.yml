@@ -73,8 +73,10 @@ jobs:
       - name: Synchronize Capacitor Android and iOS projects
         run: npx cap sync
 
-      - name: Accept Android SDK licenses from the preinstalled runner SDK
-        run: yes | sdkmanager --licenses
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android API 37 and build tools
         run: sdkmanager "platforms;android-37" "build-tools;37.0.0"

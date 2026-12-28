@@ -269,7 +269,7 @@ Referencias técnicas:
 - La suite responsive general se mantiene separada; sus pruebas de clínica/veterinario en viewport móvil verifican el portal web y no se contabilizan como paridad de la app nativa.
 - Persistencia nativa: Firebase JS Auth permanece en `inMemoryPersistence`. El login funciona durante la ejecución de la app, pero la sesión no sobrevive al cierre/reinicio. No se copia refresh token a Preferences/localStorage. Se documenta como pendiente bloqueante hasta una solución Keychain/Android Keystore con integración soportada y pruebas nativas.
 - App Check nativo requiere registrar las apps Android/iOS y configurar Play Integrity/App Attest en Firebase Console y verificar el token en backend. No hay configuración nativa ni enforcement configurado; no se activa a medias ni se relajan reglas.
-- CI usa Node 24, sincroniza Capacitor y compila APK debug en runner Ubuntu estándar gratuito del repositorio público. iOS se sincroniza desde Linux; la compilación requiere macOS/Xcode. No se publica ni se envía a revisión.
+- CI usa Node 24, sincroniza Capacitor y compila APK debug en runner Ubuntu estándar gratuito del repositorio público. El setup-android instala solo command-line tools (sin el paquete obsoleto tools) y los paquetes API/build-tools explícitos. iOS se sincroniza desde Linux; la compilación requiere macOS/Xcode. No se publica ni se envía a revisión.
 
 
 ### Resultado de la primera compilación Android
