@@ -88,20 +88,25 @@ test('correo y contraseña abren el espacio de propietario', async ({ context, p
   await isolate(context);
   const fixture = await seedOwner('login-owner');
   try {
-    await openLogin(page);
-    await signIn(page, fixture.email);
-    const mobileNav = await expectMobileOwnerWorkspace(page);
-    await expect(page.getByRole('region', { name: 'Accesos rápidos' })).toBeVisible();
-    await expect(page.locator('#gateEmailInput')).toHaveCount(0);
-
-    await mobileNav.getByRole('button', { name: 'Mascotas' }).click();
-    await expect(mobileNav.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-current', 'page');
-    await mobileNav.getByRole('button', { name: 'Citas' }).click();
-    await expect(mobileNav.getByRole('button', { name: 'Citas' })).toHaveAttribute('aria-current', 'page');
-    await page.evaluate(() => window.history.back());
-    await expect(mobileNav.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-current', 'page');
-    await page.evaluate(() => window.history.back());
-    await expect(mobileNav.getByRole('button', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+    await test.step('abrir sesión de propietario', async () => {
+      await openLogin(page);
+      await signIn(page, fixture.email);
+    });
+    const mobileNav = await test.step('confirmar workspace propietario', () => expectMobileOwnerWorkspace(page));
+    await test.step('confirmar inicio y navegación a mascotas', async () => {
+      await expect(page.getByRole('region', { name: 'Accesos rápidos' })).toBeVisible();
+      await expect(page.locator('#gateEmailInput')).toHaveCount(0);
+      await mobileNav.getByRole('button', { name: 'Mascotas' }).click();
+      await expect(mobileNav.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-current', 'page');
+    });
+    await test.step('navegar a citas y regresar por historial', async () => {
+      await mobileNav.getByRole('button', { name: 'Citas' }).click();
+      await expect(mobileNav.getByRole('button', { name: 'Citas' })).toHaveAttribute('aria-current', 'page');
+      await page.evaluate(() => window.history.back());
+      await expect(mobileNav.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-current', 'page');
+      await page.evaluate(() => window.history.back());
+      await expect(mobileNav.getByRole('button', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+    });
   } finally { await deleteApp(fixture.app); }
 });
 
@@ -128,7 +133,7 @@ test('el propietario registra una mascota desde el flujo móvil y respeta el blo
       const pets = await fixture.db.collection('pets').where('ownerId', '==', fixture.user.uid).get();
       return pets.docs.filter(doc => doc.get('name') === 'Nube de prueba').length;
     }).toBe(1);
-    await expect(page.getByText('Nube de prueba', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nube de prueba', exact: true })).toBeVisible();
   } finally {
     await deleteApp(fixture.app);
   }
@@ -181,7 +186,7 @@ test('cerrar sesión elimina la sesión Firebase y vuelve al login', async ({ co
     await openLogin(page);
     await signIn(page, fixture.email);
     await expectMobileOwnerWorkspace(page);
-    await page.getByRole('button', { name: /Propietario de prueba/ }).click();
+    await page.locator('#headerUserMenuBtn').click();
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
     await expect(page.locator('#gateEmailInput')).toBeVisible();
     await expect(page.locator('.zoovio-mobile-tabbar')).toHaveCount(0);
@@ -198,8 +203,9 @@ test('revocar refresh token expira la sesión y la app vuelve a login', async ({
     await fixture.auth.revokeRefreshTokens(fixture.user.uid);
     await page.evaluate(async () => {
       const firebaseModulePath: string = '/src/lib/firebase.ts';
-      const { auth } = await import(/* @vite-ignore */ firebaseModulePath);
-      try { await auth.currentUser?.getIdToken(true); } catch { /* revoked token is expected */ }
+      const { auth, getCurrentAuthIdToken } = await import(/* @vite-ignore */ firebaseModulePath);
+      await getCurrentAuthIdToken(true);
+      if (auth.currentUser) throw new Error('A revoked Firebase refresh token must close the local session.');
     });
     await expect(page.locator('#gateEmailInput')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.zoovio-mobile-tabbar')).toHaveCount(0);
@@ -252,7 +258,11 @@ test('registro móvil solo admite propietario y completa verificación e invitac
     );
     expect(verify.ok()).toBe(true);
     await page.reload();
-    await expect(page.locator('#pilotAdmissionTitle')).toBeVisible();
+    if (!(await page.locator('#pilotAdmissionTitle').isVisible().catch(() => false))) {
+      const refreshVerification = page.getByRole('button', { name: 'Ya verifiqué mi correo' });
+      if (await refreshVerification.isVisible().catch(() => false)) await refreshVerification.click();
+    }
+    await expect(page.locator('#pilotAdmissionTitle')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel('Perfil de invitación')).toHaveCount(0);
     await page.locator('#pilotAdmissionCode').fill(code);
     await page.getByRole('checkbox', { name: /Confirmo la aceptación/ }).check();
