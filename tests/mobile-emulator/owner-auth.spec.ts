@@ -139,7 +139,8 @@ test('revocar refresh token expira la sesión y la app vuelve a login', async ({
     await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
     await fixture.auth.revokeRefreshTokens(fixture.user.uid);
     await page.evaluate(async () => {
-      const { auth } = await import('/src/lib/firebase.ts');
+      const firebaseModulePath: string = '/src/lib/firebase.ts';
+      const { auth } = await import(/* @vite-ignore */ firebaseModulePath);
       try { await auth.currentUser?.getIdToken(true); } catch { /* revoked token is expected */ }
     });
     await expect(page.locator('#gateEmailInput')).toBeVisible({ timeout: 30_000 });
