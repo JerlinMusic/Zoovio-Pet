@@ -411,3 +411,31 @@ No instalar plugins de Auth/App Check/secure storage en forma especulativa. No a
 - Corrección aplicada en `firestore.rules` (commit `770af1a`): para el payload de emergencia público se exige cardinalidad exacta de 29 claves; las 29 claves obligatorias se acceden y validan en `qrIsMinimumEmergency`, `qrIsValidNewEmergency` y `qrCanCreateEmergency`, por lo que un campo ausente falla al evaluarse y una clave adicional rompe la cardinalidad. `scanCount` y `lastScannedAtIso` quedan excluidos en nuevos tokens. La validación completa para QR clínico queda separada y limitada a niveles `cuidador` y `veterinario`; no se relaja verificación de correo, propiedad de la mascota, expiración, revocación ni minimización de datos públicos.
 - Commit `4d6fb4a` corrige el selector único del test de actualización. La ejecución siguiente debe demostrar: actualización de mascota, peso intacto, subregistro clínico intacto, creación y revocación de QR, privacidad del payload público y todas las pruebas de Auth/roles.
 - Estado actual: no se declara QR certificado hasta que la siguiente suite de emuladores pase. Los cambios se mantienen en PR #39 y usan solo emuladores y cuentas sintéticas.
+
+
+## 16. Cierre de bloque: paridad del propietario, QR privado y emuladores (28-12-2026)
+
+**Ejecución de referencia:** [workflow 52238203020](https://github.com/JerlinMusic/Zoovio-Pet/actions/runs/52238203020), commit `ab1410b5c462315ef1185edab7e961a7a6428732`, rama `feat/movil-propietarios-capacitor`, PR #39.
+
+Resultados verificados:
+- TypeScript, auditoría de dependencias, lint de reglas Firestore y suite unitaria/RBAC: aprobados; **494/494** pruebas.
+- Build web aislado, sincronización Capacitor Android/iOS y APK Android Debug: aprobados.
+- Auth + Firestore + Storage Emulator: **36/36** pruebas aprobadas.
+- Suite móvil Playwright con Firebase Emulators: **13/13** pruebas aprobadas en 45.5 s; incluye login, registro de propietario, recuperación, logout, cuenta deshabilitada, roles ajenos, ausencia de sesión, panel, perfil, alta/edición de mascotas, historial de solo lectura, QR y revocación.
+
+### Decisión de seguridad QR
+
+La validación inicial del QR excedía el límite de 1.000 expresiones de Firestore. Se redujo el documento persistido de un token público de 29 a **20 campos**: no se guardan siquiera como cadenas vacías microchip, peso, raza, sexo, fecha de nacimiento, medicamentos, vacunas ni resúmenes clínicos. El adaptador de lectura completa los valores vacíos que necesita la UI; el nivel cuidador/veterinario conserva su esquema clínico separado. La creación pública utiliza una validación acotada y la revocación solo modifica `revoked` y `updatedAt`.
+
+Se encontró además un riesgo distinto: Firestore no puede ocultar campos de un documento en una lectura directa. Permitir `get` anónimo sobre `qrAccessTokens` habría expuesto también `ownerId` y `petId`, aunque la vista React los ocultara. Por eso la lectura directa quedó restringida al propietario. Las vistas públicas y las de destinatarios autenticados usan `/api/pet/qr-passport/:tokenId`, que aplica `toPublicLimitedQrPassport` o `toAuthorizedQrPassport` y omite identificadores internos. Las pruebas Firestore ahora niegan lecturas directas a anónimos y a otros usuarios verificados, y niegan insertar campos clínicos adicionales en un token público.
+
+### Estado de paridad del propietario
+
+- **Mascotas:** alta, consulta y edición de ficha base verificadas. La edición conserva peso y subregistro clínico; el peso permanece reservado a la clínica. No hay borrado físico de mascotas en este bloque para proteger la continuidad clínica; el retiro debe usar estado/archivo.
+- **Perfil y panel:** navegación del propietario, accesos rápidos, indicadores y actualización de nombre sincronizada entre Firebase Auth y Firestore verificados. Sigue pendiente ampliar pruebas de todos los campos editables del perfil y estados de completitud.
+- **Pasaporte QR:** emisión, esquema mínimo, visibilidad pública, revocación y lectura mediante endpoint seguro verificadas.
+- **Historial clínico:** registros visibles y controles de edición clínica bloqueados para propietario verificados.
+
+La suite E2E general heredada continúa omitida por configuración durante iteración de esta rama; no se confunde con la suite móvil específica que sí pasó. No se ejecutó preview Vercel, no se tocó producción ni `main`, no hubo merge, datos reales ni publicación. El piloto sigue en draft.
+
+**Siguiente bloque:** completar perfil del propietario (contacto, datos de emergencia y completitud), revisar paridad del panel y luego ampliar historial clínico/pasaporte con permisos de destinatarios y pruebas del endpoint público. Mantener la misma rama y PR #39.
