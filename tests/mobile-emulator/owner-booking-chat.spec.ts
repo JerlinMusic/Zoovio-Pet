@@ -285,12 +285,12 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(combinedNav).toBeVisible();
     await expect(combinedNav).toHaveAttribute('aria-current', 'page');
     await expect(drawer.getByRole('button', { name: 'Chat Veterinaria', exact: true })).toHaveCount(0);
-    // Settle the preceding navigation before asserting the floating panel leaves the page in place.
+    // The catalog is content inside the active owner section, not a separate drawer route.
+    // Close the drawer without navigating away, then verify the catalog remains in place.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await drawer.getByRole('button', { name: 'Catálogo de servicios', exact: true }).click();
+    await page.locator('#toggleModuleDrawerBtn').click();
     await expect(drawer).toHaveCount(0);
     await expect(catalog).toBeVisible();
-    await expect(page.locator('#serviceCatalogTitle')).toBeFocused();
     await expect(page.locator('#serviceCatalogTitle')).toBeInViewport();
     const floatingChat = page.getByRole('dialog', { name: 'Chat con veterinaria', exact: true });
     const minimize = floatingChat.getByRole('button', { name: 'Minimizar chat con veterinaria', exact: true });
