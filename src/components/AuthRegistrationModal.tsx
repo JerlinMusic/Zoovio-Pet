@@ -1058,48 +1058,22 @@ export function AuthRegistrationModal({
             </details>
           ) : null}
 
-          {/* Tabs: Register / Login / Recovery */}
-          <div className="auth-mode-tabs" role="tablist" aria-label="Opciones de acceso">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'register'}
-              className={`pp-btn ${view === 'register' ? '' : 'alt'}`}
-              onClick={() => {
-                setView('register');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
-            >
-              Crear cuenta
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'login'}
-              className={`pp-btn ${view === 'login' ? '' : 'alt'}`}
-              onClick={() => {
-                setView('login');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'recovery'}
-              className={`pp-btn ${view === 'recovery' ? '' : 'alt'}`}
-              onClick={() => {
-                setView('recovery');
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
-            >
-              Recuperar contraseña
-            </button>
-          </div>
+          {view === 'register' ? (
+            <div className="auth-mode-tabs" role="tablist" aria-label="Opciones de registro">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                className="pp-btn"
+                onClick={() => {
+                  setErrorMsg('');
+                  setInfoMsg('');
+                }}
+              >
+                Crear cuenta nueva
+              </button>
+            </div>
+          ) : null}
 
           {activeUnverifiedEmailUser ? (
             <div className="auth-verify-banner" role="status" aria-live="polite">
@@ -2592,7 +2566,7 @@ export function AuthRegistrationModal({
                 <button
                   type="button"
                   className="pp-btn alt"
-                  onClick={() => setView('login')}
+                  onClick={onClose}
                 >
                   Volver a iniciar sesión
                 </button>
