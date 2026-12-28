@@ -193,14 +193,14 @@ test('cerrar sesión elimina la sesión Firebase y vuelve al login', async ({ co
   } finally { await deleteApp(fixture.app); }
 });
 
-test('revocar refresh token expira la sesión y la app vuelve a login', async ({ context, page }) => {
+test('una cuenta deshabilitada invalida el token y cierra la sesión móvil', async ({ context, page }) => {
   await isolate(context);
   const fixture = await seedOwner('login-expired');
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
     await expectMobileOwnerWorkspace(page);
-    await fixture.auth.revokeRefreshTokens(fixture.user.uid);
+    await fixture.auth.updateUser(fixture.user.uid, { disabled: true });
     await page.evaluate(async () => {
       const firebaseModulePath: string = '/src/lib/firebase.ts';
       const { auth, getCurrentAuthIdToken } = await import(/* @vite-ignore */ firebaseModulePath);
@@ -262,7 +262,13 @@ test('registro móvil solo admite propietario y completa verificación e invitac
       const refreshVerification = page.getByRole('button', { name: 'Ya verifiqué mi correo' });
       if (await refreshVerification.isVisible().catch(() => false)) await refreshVerification.click();
     }
-    await expect(page.locator('#pilotAdmissionTitle')).toBeVisible({ timeout: 30_000 });
+    try {
+      await expect(page.locator('#pilotAdmissionTitle')).toBeVisible({ timeout: 30_000 });
+    } catch (error) {
+      const diagnostic = await page.getByLabel('Diagnóstico temporal de acceso').innerText({ timeout: 1_000 }).catch(() => 'panel no disponible');
+      const body = await page.locator('body').innerText({ timeout: 1_000 }).catch(() => 'body no disponible');
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\\n[mobile-registration-admission] ${JSON.stringify({ diagnostic, body: body.slice(0, 1800) })}`);
+    }
     await expect(page.getByLabel('Perfil de invitación')).toHaveCount(0);
     await page.locator('#pilotAdmissionCode').fill(code);
     await page.getByRole('checkbox', { name: /Confirmo la aceptación/ }).check();
