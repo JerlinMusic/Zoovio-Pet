@@ -65,7 +65,9 @@ jobs:
       - name: Run unit, RBAC/ABAC, and negative security specs
         run: npm test
 
-      - name: Build production bundle
+      - name: Build isolated preview web bundle
+        env:
+          VERCEL_ENV: preview
         run: npm run build
 
       - name: Synchronize Capacitor Android and iOS projects
