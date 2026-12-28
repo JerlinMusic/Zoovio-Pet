@@ -1845,7 +1845,13 @@ function ZoovioPetApp() {
     let cancelled = false;
     setAdminChecked(false);
     setMobileRoleCheckFailed(false);
-    void getDoc(doc(db, 'admins', user.uid)).then((snap) => {
+    void (async () => {
+      // Auth user.emailVerified can update before the cached ID token claim.
+      // Refresh first so Firestore rules evaluate the current email_verified claim.
+      const freshToken = await getCurrentAuthIdToken(true);
+      if (!freshToken) throw new Error('auth-token-refresh-failed');
+      return getDocFromServer(doc(db, 'admins', user.uid));
+    })().then((snap) => {
       if (!cancelled && isCurrentAccountSession(user.uid)) setIsAdminUser(snap.exists());
     }).catch((error) => {
       if (!cancelled && isCurrentAccountSession(user.uid)) {
