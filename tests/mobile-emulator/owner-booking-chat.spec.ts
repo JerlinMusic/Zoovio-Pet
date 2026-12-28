@@ -270,6 +270,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect.poll(async () => (await chatThread.ref.collection('attachments').doc(voiceFixtures[1].id).get()).get('transcription')).toBe(transcriptText);
     await page.unroute('**/api/chat/transcribe-voice');
     await page.setViewportSize({ width: 390, height: 844 });
+    const drawer = page.locator('#zoovioModuleDrawer');
     // The catalog is a contextual destination within the active owner
     // workspace. Validate the actual mobile content, not the desktop drawer:
     // the native owner shell intentionally uses its own bottom tab navigation.
