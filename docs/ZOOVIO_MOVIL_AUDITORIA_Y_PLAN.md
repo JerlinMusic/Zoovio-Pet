@@ -278,3 +278,11 @@ Referencias técnicas:
 - La instalación Android falló antes de Gradle: `android-actions/setup-android@v3` invocó el paquete obsoleto `sdkmanager tools`, que ya no existe en el SDK preinstalado del runner. No llegó a compilar APK.
 - Se reemplazó esa acción por el `sdkmanager` ya instalado en el runner y canal estable (`--channel=0`), instalando únicamente `platforms;android-37` y `build-tools;37.0.0`. Si esos paquetes no están disponibles en canal estable, la compilación se detendrá sin aceptar paquetes preview.
 - El build CI ahora establece `VERCEL_ENV=preview`: el bundle sincronizado a Android usa `demo-zoovio-mobile` y endpoints de emulador local, nunca el Firebase productivo. La compilación APK, si llega a completarse, será una compilación técnica aislada y no una APK de distribución.
+
+
+## Navegación atrás del propietario
+
+- El shell móvil registra el destino actual en el historial del WebView. Al cambiar entre Inicio, Mascotas, Citas, Market y PetBot, cada destino se conserva como entrada de navegación.
+- El evento `popstate` restaura la pestaña anterior. En Android, el botón físico Atrás usa el historial del WebView cuando existe; en iOS, el gesto de navegación atrás utiliza la misma pila. Al regresar a la entrada inicial se vuelve a Inicio sin añadir otra entrada, dejando que el siguiente Atrás cierre/minimice la app según el sistema.
+- El comportamiento solo está activo en Capacitor o en la vista previa explícita `?vista=movil`; la navegación web de escritorio no se modifica.
+- La suite `owner-auth.spec.ts` comprueba la secuencia Mascotas → Citas → Atrás → Mascotas → Atrás → Inicio en el shell móvil. La prueba de hardware físico sigue pendiente hasta disponer de dispositivos/emuladores Android e iOS reales.

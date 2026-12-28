@@ -24,7 +24,6 @@ import {
   isPopupBlockedMessage,
   isVerifiedAuthUser,
   mapFirebaseAuthError,
-  facebookProvider,
   microsoftProvider,
   RecaptchaVerifier,
   sendEmailVerification,
@@ -113,7 +112,7 @@ export function AuthLanding({
   const [smsCode, setSmsCode] = useState('');
   const [smsConfirmation, setSmsConfirmation] = useState<ConfirmationResult | null>(null);
   const [smsAction, setSmsAction] = useState<'' | 'send' | 'verify'>('');
-  const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft' | 'facebook'>('');
+  const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft'>('');
 
   const clearGateRecaptcha = () => {
     if (gateRecaptchaRef.current) {
@@ -153,14 +152,13 @@ export function AuthLanding({
   const emailPending = pendingMethod === 'email' || (signingIn && !pendingMethod);
   const googlePending = pendingMethod === 'google';
   const microsoftPending = pendingMethod === 'microsoft';
-  const facebookPending = pendingMethod === 'facebook';
   const phonePending = Boolean(smsAction);
   const isBusy = signingIn || Boolean(pendingMethod) || phonePending;
-  const hasExternalProviders =
+  const hasExternalProviders = !mobileOwnerOnly && (
     ENABLED_AUTH_PROVIDERS.google ||
     ENABLED_AUTH_PROVIDERS.microsoft ||
-    ENABLED_AUTH_PROVIDERS.facebook ||
-    ENABLED_AUTH_PROVIDERS.phoneSms;
+    ENABLED_AUTH_PROVIDERS.phoneSms
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,31 +278,31 @@ export function AuthLanding({
     }
   };
 
-  const handleExternalProviderSignIn = async (providerName: 'microsoft' | 'facebook') => {
+  const handleMicrosoftSignIn = async () => {
     if (isBusy) return;
     setLocalError('');
     setLocalInfo('');
     if (!attempt.begin()) return;
     onPhoneProfilePrepare?.(selectedProfile, '');
-    setPendingMethod(providerName);
+    setPendingMethod('microsoft');
     try {
-      const outcome = await signInWithProviderSafe(providerName === 'microsoft' ? microsoftProvider : facebookProvider, {
-        providerName,
+      const outcome = await signInWithProviderSafe(microsoftProvider, {
+        providerName: 'microsoft',
         role: selectedProfile,
       });
       if (outcome.redirected || !outcome.credential) {
-        setLocalInfo(`Redirigiendo de forma segura a ${providerName === 'microsoft' ? 'Microsoft' : 'Facebook'} para iniciar sesión…`);
+        setLocalInfo('Redirigiendo de forma segura a Microsoft para iniciar sesión…');
         return;
       }
       const cred = outcome.credential;
       if (!isVerifiedAuthUser(cred.user) && cred.user.email) {
         await sendEmailVerification(cred.user).catch(() => {});
         onPhoneAuthFeedback?.(
-          `Sesión iniciada con ${providerName === 'microsoft' ? 'Microsoft' : 'Facebook'}. Verifica tu correo electrónico (${cred.user.email}) para habilitar tu historial clínico.`
+          `Sesión iniciada con Microsoft. Verifica tu correo electrónico (${cred.user.email}) para habilitar tu historial clínico.`
         );
       } else {
         onPhoneAuthFeedback?.(
-          `Sesión iniciada con ${providerName === 'microsoft' ? 'Microsoft' : 'Facebook'} como ${cred.user.displayName || cred.user.email || 'usuario Zoovio Pet'}.`
+          `Sesión iniciada con Microsoft como ${cred.user.displayName || cred.user.email || 'usuario Zoovio Pet'}.`
         );
       }
     } catch (err) {
@@ -314,8 +312,6 @@ export function AuthLanding({
       setPendingMethod('');
     }
   };
-  const handleMicrosoftSignIn = () => handleExternalProviderSignIn('microsoft');
-  const handleFacebookSignIn = () => handleExternalProviderSignIn('facebook');
 
   return (
     <div className="auth-gate-shell">
@@ -625,6 +621,12 @@ export function AuthLanding({
               </button>
             </form>
 
+            {mobileOwnerOnly ? (
+              <p className="muted auth-mobile-provider-note" role="note">
+                El acceso nativo con Google y Microsoft estará disponible cuando finalicemos su integración segura. Por ahora puedes ingresar con tu correo y contraseña.
+              </p>
+            ) : null}
+
             {hasExternalProviders ? (
               <>
                 <div className="auth-divider">
@@ -716,18 +718,6 @@ export function AuthLanding({
                     </button>
                   ) : null}
 
-                  {ENABLED_AUTH_PROVIDERS.facebook ? (
-                    <button
-                      type="button"
-                      id="gateFacebookSignInBtn"
-                      className="pp-btn alt auth-login-btn auth-gate-provider-btn"
-                      aria-busy={facebookPending}
-                      disabled={isBusy}
-                      onClick={() => void handleFacebookSignIn()}
-                    >
-                      <span>Continuar con Facebook</span>
-                    </button>
-                  ) : null}
                   {ENABLED_AUTH_PROVIDERS.phoneSms ? (
                     <button
                       type="button"

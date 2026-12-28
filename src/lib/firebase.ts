@@ -53,7 +53,8 @@ import { firestoreErrorDiagnostic, safeFirestoreOperationError, type OperationTy
 export { OperationType, type FirestoreErrorInfo } from './firestoreDiagnostics';
 
 const useLocalEmulators = Boolean(
-  import.meta.env?.DEV && import.meta.env.VITE_ZOOVIO_EMULATORS === '1'
+  (import.meta.env?.DEV && import.meta.env.VITE_ZOOVIO_EMULATORS === '1') ||
+  import.meta.env?.VITE_ZOOVIO_PREVIEW_SAFE === '1'
 );
 const emulatorProject = 'demo-zoovio-mobile';
 const firebaseConfig = useLocalEmulators
@@ -191,7 +192,7 @@ export const PRIVACY_POLICY_VERSION = 'pendiente_publicacion_v0';
 export const ENABLED_AUTH_PROVIDERS = {
   emailPassword: true,
   google: true,
-  facebook: true,
+  facebook: false,
   microsoft: true,
   phoneSms: false, // Phone Auth exige Blaze; en Spark no mostrar un acceso que no puede completarse (PR #16/#18).
 } as const;
@@ -288,7 +289,6 @@ export type OAuthProviderKey = 'google' | 'microsoft' | 'facebook';
 export interface OAuthRedirectIntent {
   providerName: OAuthProviderKey;
   role: 'owner' | 'vet' | 'store';
-  returnTo: string;
   ts: number;
 }
 
@@ -319,7 +319,7 @@ export function isPopupBlockedMessage(message: string): boolean {
 function saveOAuthRedirectIntent(providerName: OAuthProviderKey, role: 'owner' | 'vet' | 'store'): void {
   if (typeof window === 'undefined') return;
   try {
-    const payload: OAuthRedirectIntent = { providerName, role, returnTo: `${window.location.pathname}${window.location.search}`, ts: Date.now() };
+    const payload: OAuthRedirectIntent = { providerName, role, ts: Date.now() };
     window.sessionStorage.setItem(OAUTH_REDIRECT_INTENT_KEY, JSON.stringify(payload));
   } catch {
     // Ignore storage unavailability in strict privacy contexts
@@ -342,13 +342,9 @@ export function consumeOAuthRedirectIntent(): OAuthRedirectIntent | null {
     ) {
       return null;
     }
-    const returnTo = typeof parsed.returnTo === 'string' && parsed.returnTo.startsWith('/') && !parsed.returnTo.startsWith('//')
-      ? parsed.returnTo
-      : '/';
     return {
       providerName: parsed.providerName,
       role: parsed.role,
-      returnTo,
       ts: parsed.ts,
     };
   } catch {
@@ -416,10 +412,10 @@ export async function signInWithProviderSafe(
     const shouldFallbackToRedirect =
       code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
 
-    // Si el navegador bloquea el popup, redirect es el fallback seguro en
-    // web/vista previa móvil y shell nativo. El dominio debe estar autorizado
-    // en Firebase; App consume el intent y getRedirectResult al volver.
-    if (shouldFallbackToRedirect && !isEmbeddedFrame()) {
+    // En web/vista previa el redirect entre dominios (vercel.app ->
+    // firebaseapp.com) no recupera el resultado: solo popup y error visible.
+    // El fallback redirect se conserva únicamente en el shell nativo.
+    if (shouldFallbackToRedirect && isNativeShell() && !isEmbeddedFrame()) {
       saveOAuthRedirectIntent(options.providerName, options.role);
       await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return { credential: null, redirected: true };

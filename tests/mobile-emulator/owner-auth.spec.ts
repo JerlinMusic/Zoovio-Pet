@@ -70,9 +70,19 @@ test('correo y contraseña abren el espacio de propietario', async ({ context, p
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
-    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    const mobileNav = page.getByRole('navigation', ownerNav());
+    await expect(mobileNav).toBeVisible();
     await expect(page.getByRole('region', { name: 'Accesos rápidos' })).toBeVisible();
     await expect(page.locator('#gateEmailInput')).toHaveCount(0);
+
+    await mobileNav.getByRole('button', { name: 'Mascotas' }).click();
+    await expect(mobileNav.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-current', 'page');
+    await mobileNav.getByRole('button', { name: 'Citas' }).click();
+    await expect(mobileNav.getByRole('button', { name: 'Citas' })).toHaveAttribute('aria-current', 'page');
+    await page.evaluate(() => window.history.back());
+    await expect(mobileNav.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-current', 'page');
+    await page.evaluate(() => window.history.back());
+    await expect(mobileNav.getByRole('button', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
   } finally { await deleteApp(fixture.app); }
 });
 

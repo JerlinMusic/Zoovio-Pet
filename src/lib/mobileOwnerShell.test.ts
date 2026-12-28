@@ -61,10 +61,10 @@ test('solo un propietario autenticado y con perfil resuelto entra al espacio mó
   assert.deepEqual(resolveMobileOwnerDecision(resolvedOwner), { screen: 'owner-workspace' });
 });
 
-test('administrador entra como propietario al espacio móvil', () => {
+test('administrador no puede entrar al espacio móvil de propietario', () => {
   assert.deepEqual(
     resolveMobileOwnerDecision({ ...resolvedOwner, isAdmin: true, accountType: 'owner' }),
-    { screen: 'owner-workspace' },
+    { screen: 'desktop-only-notice', accountType: 'admin' },
   );
 });
 
@@ -113,8 +113,8 @@ test('solo propietario verificado con perfil resuelto inicializa listeners de pr
   assert.equal(canInitializeOwnerData(ownerListenerContext), true);
 });
 
-test('móvil inicializa datos de propietario para administrador y no para clínica, tienda o rol desconocido', () => {
-  assert.equal(canInitializeOwnerData({ ...ownerListenerContext, isAdmin: true }), true);
+test('móvil no inicializa datos para administrador, clínica, tienda o rol desconocido', () => {
+  assert.equal(canInitializeOwnerData({ ...ownerListenerContext, isAdmin: true }), false);
   for (const accountType of ['vet', 'store', null] as const) {
     assert.equal(canInitializeOwnerData({ ...ownerListenerContext, accountType }), false);
   }
@@ -191,25 +191,18 @@ test('si Auth nativo no puede garantizar memoria, no cae a persistencia web inse
   assert.match(firebaseSource, /if \(Capacitor\.isNativePlatform\(\)\) \{[\s\S]*?throw err;/);
 });
 
-test('la pantalla de acceso móvil solo ofrece perfil propietario y muestra Google/Microsoft/Facebook', () => {
+test('la pantalla de acceso móvil solo ofrece perfil propietario y no muestra OAuth aún no integrado', () => {
   assert.match(authLandingSource, /mobileOwnerOnly\?: boolean/);
   assert.match(authLandingSource, /!mobileOwnerOnly \?/);
-  assert.match(authLandingSource, /const hasExternalProviders =/);
-  assert.match(authLandingSource, /Continuar con Google/);
-  assert.match(authLandingSource, /Continuar con Microsoft/);
-  assert.match(authLandingSource, /Continuar con Facebook/);
-  assert.match(firebaseSource, /facebook: true/);
-  assert.match(firebaseSource, /shouldFallbackToRedirect && !isEmbeddedFrame\(\)/);
+  assert.match(authLandingSource, /const hasExternalProviders = !mobileOwnerOnly/);
   assert.match(authLandingSource, /mobileOwnerOnly \? 'owner' : initialProfile/);
 });
 
 test('el registro móvil fuerza accountType owner y oculta roles de clínica/tienda', () => {
   assert.match(authModalSource, /mobileOwnerOnly \? 'owner' : initialAccountType/);
   assert.match(authModalSource, /!mobileOwnerOnly \?/);
-  assert.match(authModalSource, /ENABLED_AUTH_PROVIDERS\.google/);
-  assert.match(authModalSource, /ENABLED_AUTH_PROVIDERS\.microsoft/);
-  assert.match(authModalSource, /ENABLED_AUTH_PROVIDERS\.facebook/);
-  assert.doesNotMatch(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.(google|microsoft|facebook)/);
+  assert.match(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.google/);
+  assert.match(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.microsoft/);
 });
 
 
@@ -234,22 +227,21 @@ test('clínicas propias se consultan solo en web; propietario móvil conserva el
   assert.match(appSource, /query\(collection\(db, 'clinicServices'\), where\('isActive', '==', true\)\)/);
 });
 
-test('solo la app nativa no procesa intenciones OAuth; la vista previa móvil sí', () => {
+test('la app nativa no procesa intenciones OAuth de navegador', () => {
   const oauthStart = appSource.indexOf('// Complete any OAuth redirect sign-in fallback');
   const authStart = appSource.indexOf('// Auth listener & user profile bootstrap');
   const oauthEffect = appSource.slice(oauthStart, authStart);
-  assert.match(oauthEffect, /if \(isNativeMobileShell\(Capacitor\)\) return;/);
-  assert.match(oauthEffect, /intent\.returnTo/);
+  assert.match(oauthEffect, /if \(MOBILE_OWNER_SHELL_ENABLED\) return;/);
 });
 
 
 const vercelSource = readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8');
 const viteConfigSource = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
 
-test('Vercel previews never proxy APIs to Render production and use real Firebase for provider login', () => {
+test('Vercel previews never proxy APIs to Render production and use isolated Firebase emulators', () => {
   assert.ok(!vercelSource.includes('petpass-uj54.onrender.com'));
-  assert.match(viteConfigSource, /isVercelPreviewBuild = false/);
-  assert.doesNotMatch(firebaseSource, /VITE_ZOOVIO_PREVIEW_SAFE === '1'/);
+  assert.match(viteConfigSource, /process\.env\.VERCEL_ENV === 'preview'/);
+  assert.match(firebaseSource, /VITE_ZOOVIO_PREVIEW_SAFE/);
   assert.match(firebaseSource, /emulatorProject = 'demo-zoovio-mobile'/);
 });
 
