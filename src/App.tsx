@@ -13128,17 +13128,6 @@ function ZoovioPetApp() {
   const contextualUnreadCount = useMemo(()=>combinedAlertFeed.reduce((sum,a)=>sum+(isContextUnread(a,contextReceipts)?(a.category==='mensaje' ? a.count || 0 : 1):0),0),[combinedAlertFeed,contextReceipts]);
 
   // Scoped QR Passport public verification link (strictly >= 16-char non-revoked expiring token)
-  // Página propia de acción de cuenta: enlaces de correo con confirmación
-  // explícita (verificación, recuperación y cambio de correo).
-  if (window.location.pathname === '/auth/action') {
-    return (
-      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
-        <AuthActionHandler />
-      </React.Suspense>
-    );
-  }
-
-
   // En Capacitor, resolver el perfil y autorizar estrictamente owner ANTES
   // de montar Market o cualquier espacio autenticado. Admin, vet, store y
   // perfiles desconocidos no deben heredar la experiencia del propietario.
@@ -13156,6 +13145,132 @@ function ZoovioPetApp() {
     adminChecked && !isAdminUser && !isBootstrapAdmin &&
     !cloudUserProfile && !mobileRoleCheckFailed
   );
+
+  // Keep mobile tab navigation in the WebView history so Android's system
+  // Back action and iOS edge navigation return to the previous owner tab.
+  // This is active only in the native shell or the explicit mobile preview;
+  // the desktop web navigation history is unchanged.
+  const mobileOwnerActiveTab: MobileOwnerTabId = tiendasOpen
+    ? 'market'
+    : petBotModuleOpen
+      ? 'petbot'
+      : zoovioPetSection === 'mascotas'
+        ? 'mascotas'
+        : (zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario')
+          ? 'citas'
+          : 'inicio';
+  const mobileOwnerActiveTabRef = useRef<MobileOwnerTabId>(mobileOwnerActiveTab);
+  mobileOwnerActiveTabRef.current = mobileOwnerActiveTab;
+  const mobileOwnerHistoryReadyRef = useRef(false);
+  const suppressMobileOwnerHistoryPushRef = useRef(false);
+
+  const handleMobileOwnerTabSelect = useCallback((tab: MobileOwnerTabId) => {
+    if (tab === 'petbot') {
+      setAdminConsoleOpen(false);
+      setPortalMode('owner');
+      setTiendasOpen(false);
+      setPetBotTriggerNonce((previous) => previous + 1);
+      return;
+    }
+
+    setPetBotMinimizeNonce((previous) => previous + 1);
+    setPetBotModuleOpen(false);
+
+    if (tab === 'market') {
+      setAdminConsoleOpen(false);
+      setPortalMode('owner');
+      setTiendasOpen(true);
+      return;
+    }
+
+    handleSelectZoovioPetSection(
+      tab === 'mascotas' ? 'mascotas' : tab === 'citas' ? 'reservas_chat' : 'resumen'
+    );
+  }, [handleSelectZoovioPetSection]);
+
+  useEffect(() => {
+    if (!mobileOwnerShellActive || mobileOwnerDecision.screen !== 'owner-workspace' || !user) {
+      mobileOwnerHistoryReadyRef.current = false;
+      return;
+    }
+
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state as Record<string, unknown>
+      : {};
+    const storedTab = typeof currentState.__zoovioOwnerTab === 'string'
+      ? currentState.__zoovioOwnerTab
+      : '';
+
+    if (isMobileOwnerTabId(storedTab)) {
+      if (storedTab !== mobileOwnerActiveTabRef.current) {
+        handleMobileOwnerTabSelect(storedTab);
+      }
+    } else {
+      window.history.replaceState(
+        { ...currentState, __zoovioOwnerTab: mobileOwnerActiveTabRef.current },
+        '',
+        window.location.href
+      );
+    }
+
+    mobileOwnerHistoryReadyRef.current = true;
+
+    const handlePopState = (event: PopStateEvent) => {
+      const nextState = event.state && typeof event.state === 'object'
+        ? event.state as Record<string, unknown>
+        : {};
+      const candidate = typeof nextState.__zoovioOwnerTab === 'string'
+        ? nextState.__zoovioOwnerTab
+        : '';
+      if (isMobileOwnerTabId(candidate)) {
+        if (candidate !== mobileOwnerActiveTabRef.current) handleMobileOwnerTabSelect(candidate);
+        return;
+      }
+
+      if (mobileOwnerActiveTabRef.current !== 'inicio') {
+        suppressMobileOwnerHistoryPushRef.current = true;
+        handleMobileOwnerTabSelect('inicio');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      mobileOwnerHistoryReadyRef.current = false;
+      suppressMobileOwnerHistoryPushRef.current = false;
+    };
+  }, [mobileOwnerShellActive, mobileOwnerDecision.screen, user?.uid, handleMobileOwnerTabSelect]);
+
+  useEffect(() => {
+    if (!mobileOwnerShellActive || mobileOwnerDecision.screen !== 'owner-workspace' || !mobileOwnerHistoryReadyRef.current) return;
+    if (suppressMobileOwnerHistoryPushRef.current) {
+      suppressMobileOwnerHistoryPushRef.current = false;
+      return;
+    }
+
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state as Record<string, unknown>
+      : {};
+    if (currentState.__zoovioOwnerTab === mobileOwnerActiveTab) return;
+
+    window.history.pushState(
+      { ...currentState, __zoovioOwnerTab: mobileOwnerActiveTab },
+      '',
+      window.location.href
+    );
+  }, [mobileOwnerActiveTab, mobileOwnerShellActive, mobileOwnerDecision.screen]);
+
+  // Página propia de acción de cuenta: enlaces de correo con confirmación
+  // explícita (verificación, recuperación y cambio de correo).
+  if (window.location.pathname === '/auth/action') {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
+        <AuthActionHandler />
+      </React.Suspense>
+    );
+  }
+
+
 
   if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'profile-loading') {
     return (
@@ -13748,120 +13863,6 @@ function ZoovioPetApp() {
       </React.Suspense>
     );
   }
-
-  // Keep mobile tab navigation in the WebView history so Android's system
-  // Back action and iOS edge navigation return to the previous owner tab.
-  // This is active only in the native shell or the explicit mobile preview;
-  // the desktop web navigation history is unchanged.
-  const mobileOwnerActiveTab: MobileOwnerTabId = tiendasOpen
-    ? 'market'
-    : petBotModuleOpen
-      ? 'petbot'
-      : zoovioPetSection === 'mascotas'
-        ? 'mascotas'
-        : (zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario')
-          ? 'citas'
-          : 'inicio';
-  const mobileOwnerActiveTabRef = useRef<MobileOwnerTabId>(mobileOwnerActiveTab);
-  mobileOwnerActiveTabRef.current = mobileOwnerActiveTab;
-  const mobileOwnerHistoryReadyRef = useRef(false);
-  const suppressMobileOwnerHistoryPushRef = useRef(false);
-
-  const handleMobileOwnerTabSelect = useCallback((tab: MobileOwnerTabId) => {
-    if (tab === 'petbot') {
-      setAdminConsoleOpen(false);
-      setPortalMode('owner');
-      setTiendasOpen(false);
-      setPetBotTriggerNonce((previous) => previous + 1);
-      return;
-    }
-
-    setPetBotMinimizeNonce((previous) => previous + 1);
-    setPetBotModuleOpen(false);
-
-    if (tab === 'market') {
-      setAdminConsoleOpen(false);
-      setPortalMode('owner');
-      setTiendasOpen(true);
-      return;
-    }
-
-    handleSelectZoovioPetSection(
-      tab === 'mascotas' ? 'mascotas' : tab === 'citas' ? 'reservas_chat' : 'resumen'
-    );
-  }, [handleSelectZoovioPetSection]);
-
-  useEffect(() => {
-    if (!mobileOwnerShellActive || mobileOwnerDecision.screen !== 'owner-workspace' || !user) {
-      mobileOwnerHistoryReadyRef.current = false;
-      return;
-    }
-
-    const currentState = window.history.state && typeof window.history.state === 'object'
-      ? window.history.state as Record<string, unknown>
-      : {};
-    const storedTab = typeof currentState.__zoovioOwnerTab === 'string'
-      ? currentState.__zoovioOwnerTab
-      : '';
-
-    if (isMobileOwnerTabId(storedTab)) {
-      if (storedTab !== mobileOwnerActiveTabRef.current) {
-        handleMobileOwnerTabSelect(storedTab);
-      }
-    } else {
-      window.history.replaceState(
-        { ...currentState, __zoovioOwnerTab: mobileOwnerActiveTabRef.current },
-        '',
-        window.location.href
-      );
-    }
-
-    mobileOwnerHistoryReadyRef.current = true;
-
-    const handlePopState = (event: PopStateEvent) => {
-      const nextState = event.state && typeof event.state === 'object'
-        ? event.state as Record<string, unknown>
-        : {};
-      const candidate = typeof nextState.__zoovioOwnerTab === 'string'
-        ? nextState.__zoovioOwnerTab
-        : '';
-      if (isMobileOwnerTabId(candidate)) {
-        if (candidate !== mobileOwnerActiveTabRef.current) handleMobileOwnerTabSelect(candidate);
-        return;
-      }
-
-      if (mobileOwnerActiveTabRef.current !== 'inicio') {
-        suppressMobileOwnerHistoryPushRef.current = true;
-        handleMobileOwnerTabSelect('inicio');
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-      mobileOwnerHistoryReadyRef.current = false;
-      suppressMobileOwnerHistoryPushRef.current = false;
-    };
-  }, [mobileOwnerShellActive, mobileOwnerDecision.screen, user?.uid, handleMobileOwnerTabSelect]);
-
-  useEffect(() => {
-    if (!mobileOwnerShellActive || mobileOwnerDecision.screen !== 'owner-workspace' || !mobileOwnerHistoryReadyRef.current) return;
-    if (suppressMobileOwnerHistoryPushRef.current) {
-      suppressMobileOwnerHistoryPushRef.current = false;
-      return;
-    }
-
-    const currentState = window.history.state && typeof window.history.state === 'object'
-      ? window.history.state as Record<string, unknown>
-      : {};
-    if (currentState.__zoovioOwnerTab === mobileOwnerActiveTab) return;
-
-    window.history.pushState(
-      { ...currentState, __zoovioOwnerTab: mobileOwnerActiveTab },
-      '',
-      window.location.href
-    );
-  }, [mobileOwnerActiveTab, mobileOwnerShellActive, mobileOwnerDecision.screen]);
 
   return (
     <>
