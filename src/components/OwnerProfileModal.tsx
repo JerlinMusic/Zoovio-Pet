@@ -41,7 +41,7 @@ export function OwnerProfileModal({
 
   if (!open) return null;
 
-  const normalizedName = name.trim().replace(/\\s+/g, ' ');
+  const normalizedName = name.trim().replace(/\s+/g, ' ');
   const canSave = normalizedName.length >= 2 && normalizedName.length <= 80 &&
     normalizedName !== displayName.trim() && !saving;
 
