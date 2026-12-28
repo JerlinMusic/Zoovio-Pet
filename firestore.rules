@@ -2732,14 +2732,11 @@ service cloud.firestore {
 
     // Shape of the minimal emergency payload used by the existing UI.
     function qrIsMinimumEmergency(data) {
-      return data.keys().hasOnly([
-          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
-          'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
-          'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
-          'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
-          'vaccinesSummary', 'recentClinicalSummary', 'publicVisibility', 'scanCount', 'lastScannedAtIso',
-          'createdByName', 'createdAt', 'updatedAt'
-        ])
+      // Exactly 29 required keys. Every key is accessed by this validator or
+      // qrCanCreateEmergency; the fixed key count rejects both missing and
+      // additional fields without the quadratic hasOnly() cost of 31 names.
+      // scanCount and lastScannedAtIso are deliberately not part of new tokens.
+      return data.keys().size() == 29
         && data.accessLevel == 'publico_limitado'
         && data.createdByName == 'Tutor Zoovio Pet'
         && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
@@ -2810,7 +2807,11 @@ service cloud.firestore {
       // Keep the existing legacy path as-is. The bounded emergency validator
       // handles the existing minimal payload within Firestore's expression budget.
       allow create: if qrCanCreateEmergency(tokenId, request.resource.data);
+      // The bounded public-limited path above handles emergency tokens.
+      // Keep the full clinical-token validator only for caregiver/veterinarian
+      // grants so public tokens do not pay for both large validators.
       allow create: if isVerifiedUser()
+        && incoming().accessLevel in ['cuidador', 'veterinario']
         && isValidId(tokenId)
         && tokenId.size() >= 16
         && isValidQrAccessToken(incoming())
