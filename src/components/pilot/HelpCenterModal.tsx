@@ -244,46 +244,61 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                 })}
               </div>
             ) : (
-              <div className="zhelp-filter-bar">
-                <button
-                  type="button"
-                  className="pp-btn alt"
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setSearchQuery('');
-                  }}
-                >
-                  <ArrowLeft size={14} aria-hidden="true" />
-                  <span>Ver todos los temas</span>
-                </button>
-                {activeCard ? (
-                  <span className="muted zhelp-active-topic-label">{activeCard.title}</span>
-                ) : null}
-              </div>
-            )}
-
-            <div className="pilot-faq-list">
-              {filteredFaq.length === 0 ? (
-                <p className="muted">
-                  No encontramos respuestas para “{searchQuery.trim()}”. Prueba con otra palabra o
-                  regresa a todos los temas.
-                </p>
-              ) : (
-                filteredFaq.map((item) => (
-                  <details
-                    key={item.id}
-                    className="pilot-faq-item"
-                    open={selectedCategory !== 'all' || Boolean(searchQuery.trim())}
+              <>
+                <div className="zhelp-filter-bar">
+                  <button
+                    type="button"
+                    className="pp-btn alt"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setSearchQuery('');
+                    }}
                   >
-                    <summary className="pilot-faq-question">
-                      <span className="pilot-faq-cat-tag">{item.categoryLabel}</span>
-                      <span>{item.question}</span>
-                    </summary>
-                    <p className="pilot-faq-answer">{item.answer}</p>
-                  </details>
-                ))
-              )}
-            </div>
+                    <ArrowLeft size={14} aria-hidden="true" />
+                    <span>Ver todos los temas</span>
+                  </button>
+                  {activeCard ? (
+                    <span className="muted zhelp-active-topic-label">{activeCard.title}</span>
+                  ) : null}
+                </div>
+
+                <div
+                  className={`zhelp-answer-list ${
+                    filteredFaq.length > 1 ? 'zhelp-answer-list--grid' : ''
+                  }`}
+                >
+                  {filteredFaq.length === 0 ? (
+                    <p className="muted">
+                      No encontramos respuestas para “{searchQuery.trim()}”. Prueba con otra palabra o
+                      regresa a todos los temas.
+                    </p>
+                  ) : (
+                    filteredFaq.map((item) => {
+                      const cardMeta = PILOT_HELP_TOPIC_CARDS.find((c) => c.id === item.category);
+                      const Icon = TOPIC_ICON_MAP[item.category];
+                      const tone = cardMeta?.tone ?? 'slate';
+                      return (
+                        <article
+                          key={item.id}
+                          className={`zhelp-answer-card zhelp-tone-${tone}`}
+                        >
+                          <div className="zhelp-answer-head">
+                            <span className="zhelp-topic-icon" aria-hidden="true">
+                              <Icon size={22} aria-hidden={true} />
+                            </span>
+                            <div className="zhelp-answer-meta">
+                              <span className="zhelp-answer-kicker">{item.categoryLabel}</span>
+                              <h3 className="zhelp-topic-title">{item.question}</h3>
+                            </div>
+                          </div>
+                          <p className="zhelp-answer-body">{item.answer}</p>
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="pilot-help-legal-panel">

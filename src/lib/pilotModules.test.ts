@@ -88,6 +88,8 @@ test('recorrido guiado, checklist inicial y FAQ cubren roles owner/vet y los 6 m
   assert.equal(faqCategories.has('zoovio_admin'), true);
   assert.equal(PILOT_FAQ_ITEMS.some((item) => item.id === 'faq_invite_code'), false);
   assert.equal(PILOT_FAQ_ITEMS.filter((item) => item.category === 'privacidad_piloto').length, 1);
+  assert.equal(PILOT_FAQ_ITEMS.filter((item) => item.category === 'zoovio_pet').length, 1);
+  assert.equal(PILOT_FAQ_ITEMS.length, faqCategories.size);
 });
 
 test('bloquea publicación de textos legales sin revisión y aprobación previas', () => {
