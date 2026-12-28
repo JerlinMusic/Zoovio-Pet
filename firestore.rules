@@ -2779,44 +2779,45 @@ service cloud.firestore {
           )
         );
       allow list: if isVerifiedUser() && exOwn();
-      // Keep the existing legacy path as-is. The bounded emergency validator
-      // handles the existing minimal payload within Firestore's expression budget.
-      allow create: if qrCanCreateEmergency(tokenId, request.resource.data);
-      // The bounded public-limited path above handles emergency tokens.
-      // Keep the full clinical-token validator only for caregiver/veterinarian
-      // grants so public tokens do not pay for both large validators.
-      allow create: if isVerifiedUser()
-        && incoming().accessLevel in ['cuidador', 'veterinario']
-        && isValidId(tokenId)
-        && tokenId.size() >= 16
-        && isValidQrAccessToken(incoming())
-        && incoming().tokenId == tokenId
-        && inOwn()
-        && incoming().revoked == false
-        && incoming().expiresAt > request.time
-        && okCTs()
-        && exists(/databases/$(database)/documents/pets/$(incoming().petId))
-        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
-      // Revocation changes only two fields; do not revalidate immutable summaries.
-      allow update: if isVerifiedUser()
-        && isValidId(tokenId) && tokenId.size() >= 16
-        && resource.data.tokenId == tokenId
-        && resource.data.ownerId == request.auth.uid
-        && resource.data.accessLevel == 'publico_limitado'
-        && resource.data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
-        && request.resource.data.revoked == true
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt']);
-      allow update: if isVerifiedUser()
-        && isValidId(tokenId)
-        && isValidQrAccessToken(incoming())
-        && exOwn()
-        && incoming().tokenId == existing().tokenId
-        && incoming().petId == existing().petId
-        && keepOwn()
-        && okUTs()
-        && incoming().revoked == true
-        && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'updatedAt']);
+      // Use one conditional rule: separate allow statements are OR-combined
+      // and can evaluate both large validators for the same write, exhausting
+      // Firestore's 1,000-expression budget even when the public branch is valid.
+      allow create: if incoming().accessLevel == 'publico_limitado'
+        ? qrCanCreateEmergency(tokenId, incoming())
+        : isVerifiedUser()
+          && incoming().accessLevel in ['cuidador', 'veterinario']
+          && isValidId(tokenId)
+          && tokenId.size() >= 16
+          && isValidQrAccessToken(incoming())
+          && incoming().tokenId == tokenId
+          && inOwn()
+          && incoming().revoked == false
+          && incoming().expiresAt > request.time
+          && okCTs()
+          && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+          && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
+      // Public emergency tokens need only the two-field revocation check.
+      // Clinical grants use their full immutable-payload validator in the other
+      // branch; a single conditional avoids evaluating both rule trees.
+      allow update: if resource.data.accessLevel == 'publico_limitado'
+        ? isVerifiedUser()
+          && isValidId(tokenId) && tokenId.size() >= 16
+          && resource.data.tokenId == tokenId
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
+          && request.resource.data.revoked == true
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt'])
+        : isVerifiedUser()
+          && isValidId(tokenId)
+          && isValidQrAccessToken(incoming())
+          && exOwn()
+          && incoming().tokenId == existing().tokenId
+          && incoming().petId == existing().petId
+          && keepOwn()
+          && okUTs()
+          && incoming().revoked == true
+          && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'updatedAt']);
       allow delete: if isVerifiedUser() && isValidId(tokenId) && exOwn();
     }
 
