@@ -13503,7 +13503,7 @@ function ZoovioPetApp() {
           onOpenPasswordRecovery={(typedEmail) =>
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
-          onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
+        onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
         onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
