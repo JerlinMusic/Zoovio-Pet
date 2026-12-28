@@ -61,7 +61,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       birthDate: '2023-01-01', sex: 'Hembra', weightKg: 12, microchip: '', neutered: false,
       photoUrl: '', emergencyContact: '', notes: '', createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
-    await page.goto('/acceso');
+    await page.goto('/acceso?vista=movil');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
