@@ -139,6 +139,30 @@ test('el propietario registra una mascota desde el flujo móvil y respeta el blo
   }
 });
 
+test('el propietario actualiza su nombre visible y lo sincroniza con Auth y Firestore', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('owner-profile');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    await expectMobileOwnerWorkspace(page);
+    await page.locator('#headerUserMenuBtn').click();
+    await page.getByRole('menuitem', { name: 'Mi perfil' }).click();
+    const dialog = page.locator('#ownerProfileModal');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('#ownerProfileDisplayName').fill('Jerlin de prueba');
+    await dialog.getByRole('button', { name: 'Guardar perfil' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => {
+      const profile = await fixture.db.collection('users').doc(fixture.user.uid).get();
+      return profile.get('displayName');
+    }).toBe('Jerlin de prueba');
+    await expect(page.locator('#headerUserMenuBtn')).toContainText('Jerlin de prueba');
+  } finally {
+    await deleteApp(fixture.app);
+  }
+});
+
 test('credenciales incorrectas muestran un error y no abren el workspace', async ({ context, page }) => {
   await isolate(context);
   const fixture = await seedOwner('login-invalid');
