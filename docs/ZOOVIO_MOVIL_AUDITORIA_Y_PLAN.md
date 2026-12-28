@@ -300,3 +300,11 @@ Referencias técnicas:
 - La primera compilación con API 36 llegó a Gradle, pero falló en `checkDebugAarMetadata`: `androidx.core:core-ktx:1.19.1` y `androidx.core:core:1.19.1` exigen `compileSdk 37`.
 - No se acepta SDK Preview ni se eleva el compileSdk a 37. Se fija `androidxCoreVersion=1.18.0`, que requiere API 36, manteniendo `targetSdk=36` y el requisito de Google Play. El cambio se limita a la versión de AndroidX Core; el resto de dependencias queda igual.
 - La siguiente compilación verificará esta combinación con AGP 9.4.1 / Gradle 9.8.2 y SDK estable 36. Si otra dependencia exige API 37, se detiene y se documenta, sin aceptar licencias preview.
+
+
+### Reconciliación final del toolchain Android
+
+- Se revierte el intento intermedio de compilar con `platforms;android-37` del canal preview. No se acepta ni se usa SDK preview.
+- Configuración de compilación fijada a `minSdkVersion=24`, `compileSdkVersion=36`, `targetSdkVersion=36`, AndroidX Core `1.18.0`, SDK Platform `android-36` y Build Tools `36.0.0`, todos del canal estable.
+- La versión `androidx.core:1.19.1` fue la dependencia que exigió API 37 en el primer intento; se reemplazó por `1.18.0` para mantener compatibilidad con API 36 y conservar soporte para dispositivos desde API 24.
+- El workflow usa explícitamente `sdkmanager --channel=0`; si el SDK estable no resuelve otra dependencia, se documentará y se detendrá, sin instalar previews.
