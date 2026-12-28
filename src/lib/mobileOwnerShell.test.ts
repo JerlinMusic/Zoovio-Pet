@@ -185,10 +185,23 @@ test('deep links públicos y Market no saltan la admisión del propietario en m�
   assert.match(appSource, /mobileOwnerDecision\.screen === 'owner-workspace'\) && \(window\.location\.pathname === '\/market'/);
 });
 
-test('Capacitor usa Auth en memoria y Firestore sin caché persistente del navegador', () => {
-  assert.match(firebaseSource, /persistence: inMemoryPersistence/);
+test('Capacitor restaura la sesión Auth desde IndexedDB y mantiene Firestore sin caché clínica persistente', () => {
+  assert.match(firebaseSource, /persistence: indexedDBLocalPersistence/);
+  assert.match(firebaseSource, /initializeAuth-native-indexeddb/);
   assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
   assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
+});
+
+const mainSource = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
+
+test('App Check nativo se inicializa antes de montar React y activar listeners de la aplicación', () => {
+  const securityImport = mainSource.indexOf("import('./lib/firebase')");
+  const securityReady = mainSource.indexOf('await initializeFirebaseAppCheck()', securityImport);
+  const appImport = mainSource.indexOf("return import('./App.tsx')", securityReady);
+  assert.ok(securityImport >= 0 && securityReady > securityImport && appImport > securityReady);
+  assert.match(firebaseSource, /FirebaseAppCheck\.initialize\(\{ isTokenAutoRefreshEnabled: true \}\)/);
+  assert.match(firebaseSource, /new CustomProvider\(/);
+  assert.match(firebaseSource, /initializeAppCheck\(app, \{ provider, isTokenAutoRefreshEnabled: true \}\)/);
 });
 
 test('el shell móvil no hidrata datos de invitado desde localStorage', () => {
