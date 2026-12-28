@@ -367,3 +367,14 @@ No instalar plugins de Auth/App Check/secure storage en forma especulativa. No a
 - Reversión: cambiar `git.deploymentEnabled["feat/movil-propietarios-capacitor"]` a `true` o retirar solo esa entrada del objeto. Hacerlo cuando la ventana de 24 horas vuelva a tener margen; el siguiente push retomará los previews de esta rama.
 - Documentación oficial: `https://vercel.com/docs/project-configuration/git-configuration` y `https://vercel.com/docs/builds/managing-builds`.
 
+
+
+## 12. Diagnóstico de demora en CI móvil y ajuste del harness (28-12-2026)
+
+- Workflow observado: [52203054920](https://github.com/JerlinMusic/Zoovio-Pet/actions/runs/52203054920), commit `fa06e90ae925a62862f9de246ef498cc4cb583e6`, PR #39. A las 01:50:57 UTC, el job `security-and-quality` seguía activo y el paso 22 llevaba 13 min 04 s sin transición; el mismo paso en la ejecución anterior 52200568138 terminó en 4 min 48 s.
+- Todos los pasos previos del run 52203054920 terminaron: TypeScript, reglas Firestore, unitarias/RBAC, build web aislado, Capacitor sync, APK Android Debug, suite Auth/Firestore/Storage y Chromium. El E2E legado se omitió por condición del PR draft.
+- El endpoint de logs del job devolvió `BlobNotFound` mientras el job seguía activo. No hay evidencia suficiente para atribuir la demora a Playwright, Firebase Auth/Firestore Emulator o al APK; tampoco se puede afirmar una causa raíz del fallo funcional de admisión.
+- Se identificó una ineficiencia demostrable en `tests/global-warmup.ts`: recorría 406 archivos TS/TSX/CSS y los solicitaba a Vite en lotes de 8, con hasta 120 s por solicitud. El calentamiento completo podía consumir muchos minutos antes de finalizar los tests.
+- Decisión segura y gratuita: reducir el warmup a `src/main.tsx`, dejando que Vite y el navegador resuelvan imports estáticos y módulos diferidos según las rutas realmente probadas; limitar la solicitud inicial a 60 s. Se agrega un timeout explícito de 20 min al paso focalizado para que una futura ejecución no quede consumiendo el runner hasta el límite global de 45 min.
+- El siguiente push en esta misma rama activa la política de concurrencia existente (`cancel-in-progress: true`) y reemplaza la ejecución antigua por una nueva. No se crea otra rama/PR, no se usa Vercel, no se accede a producción ni a datos reales.
+- Estado funcional: autenticación/admisión de propietario sigue **sin certificar** hasta que los diagnósticos de la nueva ejecución identifiquen por qué no aparece el workspace. Las pruebas de CRUD de mascotas y aislamiento siguen pendientes de resultado final.

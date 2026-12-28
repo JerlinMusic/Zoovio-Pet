@@ -110,5 +110,6 @@ jobs:
         run: echo "Legacy full E2E suite (418 tests) is deferred on draft feature pushes; targeted owner mobile emulator tests remain enabled."
 
       - name: Run owner-only authentication and role-isolation suites with Firebase emulators
+        timeout-minutes: 20
         run: |
           firebase emulators:exec --config firebase.mobile-test.json --project demo-zoovio-mobile --only auth,firestore,storage "npm run test:mobile-owner"
