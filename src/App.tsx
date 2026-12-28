@@ -177,7 +177,7 @@ import { collectContextAlerts, readContextAlertsEnabled, writeContextAlertsEnabl
 import { validateClinicalWritePermission } from './lib/clinicalPermissions';
 import { clinicSlotMatches, releaseRetiredClinicSlot, type ClinicSlotIdentity } from './lib/clinicSlotLifecycle';
 import { isFutureBookingSlot } from './lib/bookingClock';
-import { createCriticalWriteGate, isCurrentAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
+import { createCriticalWriteGate, isCurrentAccount, isCurrentAuthEventAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
 import { isAuthDiagnosticEnabled, readAuthDiagnostic, writeAuthDiagnostic, type AuthDiagnosticState } from './lib/authDiagnostic';
 import { presentWorkspaceError } from './lib/excellenceExperience';
 import {
@@ -777,6 +777,12 @@ function ZoovioPetApp() {
   const selectedLoginProfileRef = useRef<AccountType>('owner');
   const explicitSignOutRef = useRef(false);
   const lastAuthUidRef = useRef<string | null>(null);
+  // The Auth event UID is authoritative while auth.currentUser catches up.
+  // A null event UID (logout) or a different UID (account switch) always rejects stale work.
+  const isCurrentAccountSession = (expectedUid: string | null | undefined) =>
+    MOBILE_OWNER_SHELL_ENABLED
+      ? isCurrentAuthEventAccount(expectedUid, lastAuthUidRef.current, auth.currentUser?.uid)
+      : isCurrentAccount(expectedUid, auth.currentUser?.uid);
   const pendingSmsDisplayNameRef = useRef<string>('');
   const routedUidRef = useRef<string | null>(null);
   const [verificationCheckVersion, setVerificationCheckVersion] = useState(0);
@@ -1679,19 +1685,19 @@ function ZoovioPetApp() {
             updatedAt: serverTimestamp(),
           }, { merge: true });
         } catch (err) {
-          if (isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) && !isNetworkOfflineError(err)) {
+          if (isCurrentAccountSession(firebaseUser.uid) && !isNetworkOfflineError(err)) {
             const code = (err as { code?: string })?.code || 'firestore/error';
             setAuthMessage(`Sesión verificada; no se pudo guardar tu información privada (${code}).`);
           }
         }
-        if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(firebaseUser.uid)) return;
         pendingSmsDisplayNameRef.current = '';
 
         if (isVerifiedAuthUser(firebaseUser)) {
           void firebaseUser
             .getIdToken()
             .then((idToken) =>
-              isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) ? fetch('/api/sql/sync-user', {
+              isCurrentAccountSession(firebaseUser.uid) ? fetch('/api/sql/sync-user', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${idToken}` },
               }) : undefined
@@ -1701,7 +1707,7 @@ function ZoovioPetApp() {
       } catch (err) {
         const code = (err as { code?: string })?.code || 'firestore/error';
         updateAuthDiagnostic({ lastEvent: 'profile-bootstrap-error', errorCode: code });
-        if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) || isNetworkOfflineError(err)) return;
+        if (!isCurrentAccountSession(firebaseUser.uid) || isNetworkOfflineError(err)) return;
         setAuthMessage(`Sesión verificada, pero no se pudo cargar tu perfil (${code}). Intenta de nuevo o avisa al administrador.`);
       }
     }, (err) => {
@@ -1730,7 +1736,7 @@ function ZoovioPetApp() {
       doc(db, 'users', user.uid),
       { includeMetadataChanges: true },
       (snap) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         // A locally optimistic profile write is not proof of server admission.
         if (snap.metadata.hasPendingWrites) return;
         if (snap.exists()) {
@@ -1742,7 +1748,7 @@ function ZoovioPetApp() {
         updateAuthDiagnostic({ lastEvent: 'profile-snapshot', userDocLoaded: true, hasProfile: snap.exists(), currentUser: Boolean(auth.currentUser) });
       },
       (err) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         const code = (err as { code?: string })?.code || 'firestore/error';
         updateAuthDiagnostic({ lastEvent: 'profile-snapshot-error', userDocLoaded: true, errorCode: code });
         setAuthMessage(`No se pudo leer tu perfil (${code}). Tu sesión sigue activa; intenta recargar.`);
@@ -1765,7 +1771,7 @@ function ZoovioPetApp() {
     const unsubVetReg = onSnapshot(
       doc(db, 'vetRegistrations', user.uid),
       (snap) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         if (snap.exists()) {
           setCloudVetRegistration({
             id: snap.id,
@@ -1777,14 +1783,14 @@ function ZoovioPetApp() {
         setVetRegDocLoaded(true);
       },
       () => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         setVetRegDocLoaded(true);
       }
     );
 
     let cancelled = false;
     const checkAdmin = async () => {
-      if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      if (!isCurrentAccountSession(user.uid)) return;
       if (isBootstrapAdminUser(user)) {
         if (!cancelled) {
           setIsAdminUser(true);
@@ -1798,11 +1804,11 @@ function ZoovioPetApp() {
       }
       try {
         const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setIsAdminUser(adminSnap.exists());
+        if (!cancelled && isCurrentAccountSession(user.uid)) setIsAdminUser(adminSnap.exists());
       } catch {
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setIsAdminUser(false);
+        if (!cancelled && isCurrentAccountSession(user.uid)) setIsAdminUser(false);
       } finally {
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setAdminChecked(true);
+        if (!cancelled && isCurrentAccountSession(user.uid)) setAdminChecked(true);
       }
     };
     void checkAdmin();
@@ -1839,14 +1845,14 @@ function ZoovioPetApp() {
     setAdminChecked(false);
     setMobileRoleCheckFailed(false);
     void getDoc(doc(db, 'admins', user.uid)).then((snap) => {
-      if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setIsAdminUser(snap.exists());
+      if (!cancelled && isCurrentAccountSession(user.uid)) setIsAdminUser(snap.exists());
     }).catch(() => {
-      if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+      if (!cancelled && isCurrentAccountSession(user.uid)) {
         setIsAdminUser(false);
         setMobileRoleCheckFailed(true);
       }
     }).finally(() => {
-      if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setAdminChecked(true);
+      if (!cancelled && isCurrentAccountSession(user.uid)) setAdminChecked(true);
     });
     return () => { cancelled = true; };
   }, [mobileOwnerShellActive, authReady, user, isEmailVerified, userDocLoaded, cloudUserProfile?.accountType]);
@@ -1864,7 +1870,7 @@ function ZoovioPetApp() {
     const unsubPets = onSnapshot(
       petsQ,
       (snap) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         const list = snap.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<Pet, 'id'>),
@@ -1879,7 +1885,7 @@ function ZoovioPetApp() {
         setCloudPetsLoaded(true);
       },
       (err) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         if (isNetworkOfflineError(err)) {
           setCloudPetsLoaded(true);
           return;
@@ -4069,7 +4075,7 @@ function ZoovioPetApp() {
   const isCurrentPetWorkspace = (revision: number) =>
     committedPetWorkspace.current.scope === currentPetWorkspaceScope &&
     committedPetWorkspace.current.revision === revision &&
-    (!isCloudMode || isCurrentAccount(user?.uid, auth.currentUser?.uid));
+    (!isCloudMode || isCurrentAccountSession(user?.uid));
 
   const buildLocalUnifiedEntries = useCallback(
     (pet: LocalPet): UnifiedEntry[] => {
@@ -5282,7 +5288,7 @@ function ZoovioPetApp() {
               });
             }
           } catch (err) {
-            if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+            if (!isCurrentAccountSession(user.uid)) return;
             if (isNetworkOfflineError(err)) {
               queuePetOffline();
             } else {
@@ -5292,9 +5298,9 @@ function ZoovioPetApp() {
         }
       }
 
-      if (user && !isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      if (user && !isCurrentAccountSession(user.uid)) return;
       await upsertPassportForPet(targetId, nextPassport);
-      if (user && !isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      if (user && !isCurrentAccountSession(user.uid)) return;
       await appendAuditLog(
         targetId,
         petWizardMode === 'create' ? 'crear_mascota' : 'actualizar_perfil',
@@ -5310,7 +5316,7 @@ function ZoovioPetApp() {
         !currentPetSummary &&
         committedPetWorkspace.current.revision === saveRevision + 1 &&
         committedPetWorkspace.current.scope === JSON.stringify([user?.uid ?? '', portalMode, effectiveClinicOwnerUid, targetId]) &&
-        (!isCloudMode || isCurrentAccount(user?.uid, auth.currentUser?.uid));
+        (!isCloudMode || isCurrentAccountSession(user?.uid));
       if (!isCurrentPetWorkspace(saveRevision) && !firstPetBecameActive) return;
       if (petWizardMode === 'create') {
         if (isCloudMode) setActiveCloudPetId(targetId);
@@ -8097,7 +8103,7 @@ function ZoovioPetApp() {
       }
     }
 
-    if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return threadId;
+    if (!isCurrentAccountSession(user.uid)) return threadId;
     if (initialSenderRole === 'owner') {
       // The snapshot can arrive after navigation; retain the exact verified new thread.
       setOwnerChatThreads((previous) => previous.some((thread) => thread.id === threadId)

@@ -24,3 +24,17 @@ export function shouldProtectPendingWrites(gate: CriticalWriteGate, unsavedOutbo
 export function isCurrentAccount(expectedUid: string | null | undefined, currentUid: string | null | undefined): boolean {
   return Boolean(expectedUid && currentUid && expectedUid === currentUid);
 }
+
+/**
+ * Accept an async result while Firebase Auth's currentUser is briefly null only
+ * when the latest onAuthStateChanged event still belongs to the expected UID.
+ * A sign-out event or account switch invalidates all work from the old account.
+ */
+export function isCurrentAuthEventAccount(
+  expectedUid: string | null | undefined,
+  lastAuthEventUid: string | null | undefined,
+  currentUid: string | null | undefined,
+): boolean {
+  if (!expectedUid || !lastAuthEventUid || expectedUid !== lastAuthEventUid) return false;
+  return currentUid == null || currentUid === expectedUid;
+}
