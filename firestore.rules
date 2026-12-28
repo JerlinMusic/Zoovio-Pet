@@ -2701,42 +2701,32 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(petId) && exOwn();
     }
 
-    // One bounded validator for every QR access level. Keep this compact:
-    // Firestore evaluates overlapping match permissions against a 1,000-expression
-    // budget. All 29 payload keys are read below, so cardinality excludes unknown keys.
-    function qrCanCreateToken(tokenId, data) {
+    // Public emergency tokens store only 20 fields. Sensitive clinical fields
+    // are not persisted at all, so anonymous reads cannot disclose them.
+    function qrCanCreatePublicToken(tokenId, data) {
       return request.auth != null
         && request.auth.token.get('email_verified', false) == true
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && tokenId is string && tokenId.size() >= 16 && tokenId.size() <= 128
         && tokenId.matches('^[A-Za-z0-9_-]+$')
-        && data.keys().size() == 29
+        && data.keys().size() == 20
         && data.tokenId == tokenId
         && data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 128
         && data.petId.matches('^[A-Za-z0-9_-]+$')
         && data.ownerId == request.auth.uid
         && data.passportCode is string && data.passportCode.size() >= 4 && data.passportCode.size() <= 40
-        && data.accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
-        && data.recipientLabel is string && data.recipientLabel.size() >= 1 && data.recipientLabel.size() <= 100
+        && data.accessLevel == 'publico_limitado'
+        && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia', 'Lectura de placa PP-CO']
         && data.revoked == false
         && data.expiresAtIso is string && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
         && data.expiresAt is timestamp && data.expiresAt > request.time
         && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 60
         && data.petSpecies is string && data.petSpecies.size() >= 1 && data.petSpecies.size() <= 30
-        && data.petBreed is string && data.petBreed.size() <= 80
-        && data.petSex is string && data.petSex.size() <= 20
-        && data.petBirthDate is string && data.petBirthDate.size() <= 20
-        && data.petWeightLabel is string && data.petWeightLabel.size() <= 30
         && data.petPhotoUrl is string && data.petPhotoUrl.size() <= 250000
         && data.physicalTraits is string && data.physicalTraits.size() <= 240
-        && data.microchip is string && data.microchip.size() <= 40
         && data.habitualClinic is string && data.habitualClinic.size() <= 140
         && data.emergencyContactLine is string && data.emergencyContactLine.size() <= 140
-        && isValidStringList(data.allergiesSummary, 20)
-        && isValidStringList(data.chronicSummary, 20)
-        && isValidStringList(data.medicationsSummary, 20)
-        && isValidStringList(data.vaccinesSummary, 20)
-        && isValidStringList(data.recentClinicalSummary, 20)
+        && data.allergiesSummary is list && data.allergiesSummary.size() <= 20
         && data.publicVisibility is map && data.publicVisibility.keys().size() == 6
         && data.publicVisibility.showPhoto is bool
         && data.publicVisibility.showPhysicalTraits is bool
@@ -2744,22 +2734,15 @@ service cloud.firestore {
         && data.publicVisibility.showAllergies is bool
         && data.publicVisibility.showHabitualClinic is bool
         && data.publicVisibility.showLostBanner is bool
+        && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
+        && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
+        && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
+        && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
+        && (data.publicVisibility.showEmergencyContact
+          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
         && data.createdByName is string && data.createdByName.size() <= 80
         && data.createdAt == request.time
         && data.updatedAt == request.time
-        && (data.accessLevel != 'publico_limitado' || (
-          data.petBreed == '' && data.petSex == '' && data.petBirthDate == ''
-          && data.petWeightLabel == '' && data.microchip == ''
-          && data.chronicSummary == [] && data.medicationsSummary == []
-          && data.vaccinesSummary == [] && data.recentClinicalSummary == []
-          && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
-          && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
-          && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
-          && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
-          && (data.publicVisibility.showEmergencyContact
-            || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
-        ))
-        && exists(/databases/$(database)/documents/pets/$(data.petId))
         && get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == request.auth.uid;
     }
 
@@ -2783,7 +2766,19 @@ service cloud.firestore {
           )
         );
       allow list: if isVerifiedUser() && exOwn();
-      allow create: if qrCanCreateToken(tokenId, incoming());
+      allow create: if incoming().accessLevel == 'publico_limitado'
+        ? qrCanCreatePublicToken(tokenId, incoming())
+        : isVerifiedUser()
+          && isValidId(tokenId)
+          && tokenId.size() >= 16
+          && isValidQrAccessToken(incoming())
+          && incoming().tokenId == tokenId
+          && inOwn()
+          && incoming().revoked == false
+          && incoming().expiresAt > request.time
+          && okCTs()
+          && exists(/databases/$(database)/documents/pets/$(incoming().petId))
+          && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
       // Tokens are immutable after issue; an owner may only revoke them.
       allow update: if isVerifiedUser()
         && isValidId(tokenId) && tokenId.size() >= 16
