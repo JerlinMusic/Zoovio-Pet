@@ -1,9 +1,11 @@
 import { Capacitor } from '@capacitor/core';
+import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
+import { createFirebaseAuthStorageAdapter } from './nativeAuthPersistence';
 import { initializeApp } from 'firebase/app';
 import { CustomProvider, initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   browserLocalPersistence,
-  indexedDBLocalPersistence,
+  getReactNativePersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
   connectAuthEmulator,
@@ -117,12 +119,12 @@ function createAuthInstance() {
   try {
     const isNativeShell = Capacitor.isNativePlatform();
     const instance = initializeAuth(app, isNativeShell
-      ? { persistence: indexedDBLocalPersistence }
+      ? { persistence: getReactNativePersistence(createFirebaseAuthStorageAdapter(SecureStoragePlugin)) }
       : {
           persistence: [browserLocalPersistence, browserSessionPersistence],
           popupRedirectResolver: browserPopupRedirectResolver,
         });
-    authInitMode = isNativeShell ? 'initializeAuth-native-indexeddb' : 'initializeAuth-local-session';
+    authInitMode = isNativeShell ? 'initializeAuth-native-keychain-keystore' : 'initializeAuth-local-session';
     return instance;
   } catch (err) {
     if (Capacitor.isNativePlatform()) {
