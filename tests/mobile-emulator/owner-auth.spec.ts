@@ -86,6 +86,36 @@ test('correo y contraseña abren el espacio de propietario', async ({ context, p
   } finally { await deleteApp(fixture.app); }
 });
 
+test('el propietario registra una mascota desde el flujo móvil y respeta el bloqueo clínico de peso', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('mobile-pet-create');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    const mobileNav = page.getByRole('navigation', ownerNav());
+    await expect(mobileNav).toBeVisible();
+    await mobileNav.getByRole('button', { name: 'Mascotas' }).click();
+    await expect(page.getByRole('heading', { name: /Gestión integral de mascotas \(1\)/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Registrar mascota' }).click();
+    const dialog = page.locator('#progressivePetDialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByPlaceholder('Ej. Luna').fill('Nube de prueba');
+    await dialog.getByRole('button', { name: 'Siguiente paso' }).click();
+    await expect(dialog.getByLabel(/Peso actual \(kg\)/)).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Guardar y continuar después' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect.poll(async () => {
+      const pets = await fixture.db.collection('pets').where('ownerId', '==', fixture.user.uid).get();
+      return pets.docs.filter(doc => doc.get('name') === 'Nube de prueba').length;
+    }).toBe(1);
+    await expect(page.getByText('Nube de prueba', { exact: true })).toBeVisible();
+  } finally {
+    await deleteApp(fixture.app);
+  }
+});
+
 test('credenciales incorrectas muestran un error y no abren el workspace', async ({ context, page }) => {
   await isolate(context);
   const fixture = await seedOwner('login-invalid');
