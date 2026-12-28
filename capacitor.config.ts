@@ -22,7 +22,21 @@ const config: CapacitorConfig = {
     contentInset: 'automatic',
     limitsNavigationsToAppBoundDomains: true,
   },
+  experimental: {
+    ios: {
+      spm: {
+        swiftToolsVersion: '6.1',
+        packageTraits: {
+          '@capacitor-firebase/authentication': ['Google', 'Facebook'],
+        },
+      },
+    },
+  },
   plugins: {
+    FirebaseAuthentication: {
+      providers: ['google.com', 'microsoft.com', 'facebook.com'],
+      skipNativeAuth: false,
+    },
     SplashScreen: {
       launchShowDuration: 1200,
       launchAutoHide: true,
