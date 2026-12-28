@@ -204,7 +204,7 @@ test('App Check nativo se inicializa antes de montar React y activar listeners d
   const securityReady = mainSource.indexOf('await initializeFirebaseAppCheck()', firebaseImport);
   const appImport = mainSource.indexOf("return import('./App.tsx')", securityReady);
   assert.ok(storageImport >= 0 && storageReady > storageImport && nativeCheckImport > storageReady && nativeCheckReady > nativeCheckImport && firebaseImport > nativeCheckReady && securityReady > firebaseImport && appImport > securityReady);
-  assert.match(firebaseSource, /FirebaseAppCheck\.initialize\(\{ isTokenAutoRefreshEnabled: true \}\)/);
+  assert.match(mainSource, /FirebaseAppCheck\.initialize\(\{ isTokenAutoRefreshEnabled: true \}\)/);
   assert.match(firebaseSource, /new CustomProvider\(/);
   assert.match(firebaseSource, /initializeAppCheck\(app, \{ provider, isTokenAutoRefreshEnabled: true \}\)/);
 });
