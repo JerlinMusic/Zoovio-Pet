@@ -19,6 +19,7 @@ import {
 import {
   auth,
   ENABLED_AUTH_PROVIDERS,
+  facebookProvider,
   getSafeStandaloneAppUrl,
   isEmbeddedFrame,
   isPopupBlockedMessage,
@@ -152,11 +153,13 @@ export function AuthLanding({
   const emailPending = pendingMethod === 'email' || (signingIn && !pendingMethod);
   const googlePending = pendingMethod === 'google';
   const microsoftPending = pendingMethod === 'microsoft';
+  const facebookPending = pendingMethod === 'facebook';
   const phonePending = Boolean(smsAction);
   const isBusy = signingIn || Boolean(pendingMethod) || phonePending;
-  const hasExternalProviders = !mobileOwnerOnly && (
+  const hasExternalProviders = (
     ENABLED_AUTH_PROVIDERS.google ||
     ENABLED_AUTH_PROVIDERS.microsoft ||
+    ENABLED_AUTH_PROVIDERS.facebook ||
     ENABLED_AUTH_PROVIDERS.phoneSms
   );
 
@@ -313,6 +316,31 @@ export function AuthLanding({
     }
   };
 
+  const handleFacebookSignIn = async () => {
+    if (isBusy) return;
+    setLocalError('');
+    setLocalInfo('');
+    if (!attempt.begin()) return;
+    onPhoneProfilePrepare?.(selectedProfile, '');
+    setPendingMethod('facebook');
+    try {
+      const outcome = await signInWithProviderSafe(facebookProvider, { providerName: 'facebook', role: selectedProfile });
+      if (outcome.credential) {
+        const user = outcome.credential.user;
+        if (!isVerifiedAuthUser(user) && user.email) {
+          await sendEmailVerification(user).catch(() => {});
+          onPhoneAuthFeedback?.(`Sesión iniciada con Facebook. Verifica tu correo electrónico (${user.email}) para habilitar tu historial clínico.`);
+        } else {
+          onPhoneAuthFeedback?.(`Sesión iniciada con Facebook como ${user.displayName || user.email || 'usuario Zoovio Pet'}.`);
+        }
+      }
+    } catch (err) {
+      setLocalError(mapFirebaseAuthError(err));
+    } finally {
+      attempt.end();
+      setPendingMethod('');
+    }
+  };
   return (
     <div className="auth-gate-shell">
       <header className="zoovio-header auth-gate-header">
@@ -621,12 +649,6 @@ export function AuthLanding({
               </button>
             </form>
 
-            {mobileOwnerOnly ? (
-              <p className="muted auth-mobile-provider-note" role="note">
-                El acceso nativo con Google y Microsoft estará disponible cuando finalicemos su integración segura. Por ahora puedes ingresar con tu correo y contraseña.
-              </p>
-            ) : null}
-
             {hasExternalProviders ? (
               <>
                 <div className="auth-divider">
@@ -718,6 +740,30 @@ export function AuthLanding({
                     </button>
                   ) : null}
 
+                  {ENABLED_AUTH_PROVIDERS.facebook ? (
+                    <button
+                      type="button"
+                      id="gateFacebookSignInBtn"
+                      className={`pp-btn alt auth-login-btn auth-gate-provider-btn ${facebookPending ? 'is-loading' : ''}`}
+                      aria-busy={facebookPending}
+                      disabled={isBusy}
+                      onClick={() => void handleFacebookSignIn()}
+                    >
+                      {facebookPending ? (
+                        <>
+                          <AuthButtonSpinner size={16} />
+                          <span>Conectando con Facebook…</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg className="auth-provider-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                            <path fill="#1877F2" d="M24 12a12 12 0 1 0-13.875 11.86v-8.39H7.08V12h3.045V9.35c0-3.005 1.79-4.68 4.54-4.68 1.315 0 2.69.235 2.69.235v2.96h-1.515c-1.49 0-1.955.925-1.955 1.875V12h3.325l-.53 3.47h-2.795v8.39A12.003 12.003 0 0 0 24 12Z"/>
+                          </svg>
+                          <span>Continuar con Facebook</span>
+                        </>
+                      )}
+                    </button>
+                  ) : null}
                   {ENABLED_AUTH_PROVIDERS.phoneSms ? (
                     <button
                       type="button"
