@@ -113,3 +113,53 @@ html[data-zoovio-preview="movil"] .zoovio-mobile-tabbar {
   transform: translateX(-50%);
   width: min(430px, 100vw);
 }
+
+
+/* Owner account summary: compact, readable in narrow Capacitor WebViews. */
+.owner-profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid rgb(24 63 51 / 0.12);
+  border-radius: 16px;
+  background: rgb(24 63 51 / 0.035);
+}
+.owner-profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e4eee8;
+  color: #183f33;
+}
+.owner-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.owner-profile-summary-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.owner-profile-summary-copy strong { color: #183f33; font-size: 14px; overflow-wrap: anywhere; }
+.owner-profile-summary-copy span { color: #63756c; font-size: 12px; }
+.owner-profile-summary-copy .owner-profile-verified { color: #26734f; font-weight: 650; }
+.owner-profile-summary-copy .owner-profile-pending { color: #93651b; font-weight: 650; }
+@media (max-width: 540px) {
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .pp-modal-card {
+    width: min(100% - 20px, 520px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .pilot-modal-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .pilot-modal-actions-right {
+    display: flex;
+    width: 100%;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .pilot-modal-actions-right > button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
