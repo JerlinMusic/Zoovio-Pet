@@ -194,6 +194,10 @@ test('el propietario actualiza su nombre visible y lo sincroniza con Auth y Fire
     await page.getByRole('menuitem', { name: 'Mi perfil' }).click();
     const dialog = page.locator('#ownerProfileModal');
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator('#ownerProfileEmail')).toHaveValue(fixture.email);
+    await expect(dialog.locator('#ownerProfileEmail')).toHaveAttribute('readonly', '');
+    await expect(dialog.locator('#ownerProfilePhone')).toHaveValue('No registrado');
+    await expect(dialog.locator('#ownerProfilePhone')).toHaveAttribute('readonly', '');
     await dialog.locator('#ownerProfileDisplayName').fill('Jerlin de prueba');
     await dialog.getByRole('button', { name: 'Guardar perfil' }).click();
     await expect(dialog).toBeHidden();
