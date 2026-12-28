@@ -49,3 +49,12 @@ Android primero; iOS preparado en código.
 - Push real (FCM/APNs), cuentas de Google Play (25 USD una vez) y Apple
   Developer (99 USD/año), publicación en tiendas, prueba en dispositivo
   real y compilación nativa firmada. Nada de eso se afirma sin evidencia.
+
+
+## Continuidad del desarrollo y protección de cuota (2026-12-28)
+
+- PR 39 y rama `feat/movil-propietarios-capacitor` siguen siendo la única base de desarrollo móvil.
+- La última ejecución completada inspeccionada (run `52200568138`, commit `a9f93b1`) aprobó TypeScript, reglas, unitarias/RBAC, build web, sincronización Capacitor, APK Android debug y emuladores; la suite Playwright de propietario terminó con 6 fallos y 3 aprobaciones. Por tanto, el login móvil y el registro/admisión todavía no están certificados.
+- Los tests de autenticación incorporan el panel temporal existente `?diag=auth` para registrar el estado de Auth, perfil y pantalla cuando la navegación no aparece. No se relaja el gate de seguridad para hacer pasar pruebas.
+- La cuota Hobby del proyecto Vercel llegó a 100/100 deployments en 24 horas. Solo se pausa el deployment automático de esta rama mediante `git.deploymentEnabled`; producción y otras ramas no se desactivan. La reversión está documentada en `docs/ZOOVIO_MOVIL_AUDITORIA_Y_PLAN.md`.
+- Sin costos adicionales, sin publicación, sin cambios de Firebase Console ni pruebas contra datos reales.

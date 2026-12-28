@@ -48,8 +48,9 @@ async function seedOwner(label: string) {
 }
 
 async function openLogin(page: Page) {
-  await page.goto('/acceso?vista=movil');
+  await page.goto('/acceso?vista=movil&diag=auth');
   await expect(page.locator('#gateEmailInput')).toBeVisible();
+  await expect(page.getByLabel('Diagnóstico temporal de acceso')).toBeVisible();
   await expect(page.locator('#loginRoleVet')).toHaveCount(0);
   await expect(page.locator('#loginRoleStore')).toHaveCount(0);
   await expect(page.locator('#gateGoogleSignInBtn')).toHaveCount(0);
@@ -64,14 +65,29 @@ async function signIn(page: Page, email: string, secret = password) {
 
 const ownerNav = () => ({ name: 'Navegación principal de Zoovio Pet' });
 
+async function expectMobileOwnerWorkspace(page: Page) {
+  const nav = page.getByRole('navigation', ownerNav());
+  try {
+    await expect(nav).toBeVisible({ timeout: 8_000 });
+  } catch (error) {
+    const diagnostic = await page.getByLabel('Diagnóstico temporal de acceso').innerText().catch(() => 'panel no disponible');
+    const body = await page.locator('body').innerText().catch(() => '');
+    console.error('[mobile-owner-auth-diagnostic]', JSON.stringify({
+      diagnostic,
+      body: body.slice(0, 1200),
+    }));
+    throw error;
+  }
+  return nav;
+}
+
 test('correo y contraseña abren el espacio de propietario', async ({ context, page }) => {
   await isolate(context);
   const fixture = await seedOwner('login-owner');
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
-    const mobileNav = page.getByRole('navigation', ownerNav());
-    await expect(mobileNav).toBeVisible();
+    const mobileNav = await expectMobileOwnerWorkspace(page);
     await expect(page.getByRole('region', { name: 'Accesos rápidos' })).toBeVisible();
     await expect(page.locator('#gateEmailInput')).toHaveCount(0);
 
@@ -92,8 +108,7 @@ test('el propietario registra una mascota desde el flujo móvil y respeta el blo
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
-    const mobileNav = page.getByRole('navigation', ownerNav());
-    await expect(mobileNav).toBeVisible();
+    const mobileNav = await expectMobileOwnerWorkspace(page);
     await mobileNav.getByRole('button', { name: 'Mascotas' }).click();
     await expect(page.getByRole('heading', { name: /Gestión integral de mascotas \(1\)/ })).toBeVisible();
 
@@ -152,7 +167,7 @@ test('recuperación envía y aplica el código de restablecimiento del emulador'
     expect(reset.ok()).toBe(true);
     await page.reload();
     await signIn(page, fixture.email, 'ZoovioNueva!2027');
-    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await expectMobileOwnerWorkspace(page);
   } finally { await deleteApp(fixture.app); }
 });
 
@@ -162,7 +177,7 @@ test('cerrar sesión elimina la sesión Firebase y vuelve al login', async ({ co
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
-    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await expectMobileOwnerWorkspace(page);
     await page.getByRole('button', { name: /Propietario de prueba/ }).click();
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
     await expect(page.locator('#gateEmailInput')).toBeVisible();
@@ -176,7 +191,7 @@ test('revocar refresh token expira la sesión y la app vuelve a login', async ({
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
-    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await expectMobileOwnerWorkspace(page);
     await fixture.auth.revokeRefreshTokens(fixture.user.uid);
     await page.evaluate(async () => {
       const firebaseModulePath: string = '/src/lib/firebase.ts';
@@ -239,7 +254,7 @@ test('registro móvil solo admite propietario y completa verificación e invitac
     await page.locator('#pilotAdmissionCode').fill(code);
     await page.getByRole('checkbox', { name: /Confirmo la aceptación/ }).check();
     await page.getByRole('button', { name: 'Validar invitación' }).click();
-    await expect(page.getByRole('navigation', ownerNav())).toBeVisible();
+    await expectMobileOwnerWorkspace(page);
     const profile = await db.collection('users').doc(account.uid).get();
     expect(profile.get('accountType')).toBe('owner');
   } finally { await deleteApp(app); }

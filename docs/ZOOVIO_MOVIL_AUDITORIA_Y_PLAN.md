@@ -357,9 +357,13 @@ No instalar plugins de Auth/App Check/secure storage en forma especulativa. No a
 - Capawesome Authentication plugin y sincronización de sesión nativa/web: https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/authentication
 
 
-### 11. Control de costo de previews y estado de ejecución posterior
-- Vercel Git deployment context consultado: equipo `jerlinmurillomoreno-7594`, plan `hobby` (gratuito), proyecto existente `zooviopetcolombia` vinculado a `JerlinMusic/Zoovio-Pet`.
-- La documentación oficial de Vercel confirma que Hobby incluye previews automáticos para cada push, es un plan gratuito y, al exceder límites incluidos, pausa el uso en lugar de facturar uso adicional; no se puede comprar uso adicional desde Hobby sin pasar a Pro. Referencias: https://vercel.com/docs/plans/hobby y https://vercel.com/docs/plans.
-- Por tanto, los previews automáticos autorizados pueden continuar dentro de los recursos Hobby existentes. No se cambió de plan, no se compró uso, no se solicitó upgrade y no se invocó un deploy manual. El endpoint de cargos devolvió `costs_not_found`; eso no es un reporte de facturación ni se interpreta como saldo cero.
-- El preview del branch se consultó mediante la integración existente; no se inició un deployment manual desde el agente.
-- El workflow GitHub Actions usa `ubuntu-latest` estándar en repositorio público y permisos de solo lectura. Mantener esta configuración; si se requiere runner pago, artefactos con costo, servicio adicional o aumento de cuotas, detenerse y solicitar autorización.
+### 11. Control temporal de cuota de previews Vercel
+
+- Consulta real del proyecto Hobby `zooviopetcolombia` en la ventana móvil de 24 horas: **100 deployments creados de 100 permitidos**. Distribución: `feat/movil-propietarios-capacitor` 82, `main` 7 y `fix/integracion-ventana-ci` 11. La consulta fue a nivel del proyecto, no solo de la rama.
+- No se cambia a Pro, no se compra cuota, no se ejecuta deployment manual y no se toca producción.
+- Se desactiva únicamente el deployment Git automático de `feat/movil-propietarios-capacitor` mediante `git.deploymentEnabled` en `vercel.json`. Las ramas no especificadas mantienen el valor predeterminado `true`; `main` y las demás ramas conservan su comportamiento.
+- No se usa `ignoreCommand`: Vercel documenta que los builds cancelados por ese mecanismo siguen contando para las cuotas. `git.deploymentEnabled` impide crear el deployment de la rama y es la alternativa adecuada para esta pausa.
+- GitHub Actions, las pruebas unitarias, la compilación Android y los emuladores Firebase siguen funcionando. La rama se prueba mediante CI, nunca contra producción.
+- Reversión: cambiar `git.deploymentEnabled["feat/movil-propietarios-capacitor"]` a `true` o retirar solo esa entrada del objeto. Hacerlo cuando la ventana de 24 horas vuelva a tener margen; el siguiente push retomará los previews de esta rama.
+- Documentación oficial: `https://vercel.com/docs/project-configuration/git-configuration` y `https://vercel.com/docs/builds/managing-builds`.
+
