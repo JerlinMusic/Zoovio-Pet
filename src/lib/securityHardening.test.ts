@@ -495,7 +495,7 @@ test('Vercel & Render deployment configs and Express server enforce CSSLP/CSSD h
   assert.match(firebaseClient, /export function getSafeStandaloneAppUrl/);
   assert.match(appSource, /getRedirectResult\(auth\)/);
   assert.match(appSource, /signInWithProviderSafe\(googleProvider/);
-  assert.match(authLanding, /signInWithProviderSafe\(microsoftProvider/);
+  assert.match(authLanding, /signInWithProviderSafe\(providerName === 'microsoft' \? microsoftProvider : facebookProvider/);
   assert.match(authLanding, /rel="noopener noreferrer"/);
   assert.match(authModal, /signInWithProviderSafe\(provider/);
   assert.match(authModal, /rel="noopener noreferrer"/);
