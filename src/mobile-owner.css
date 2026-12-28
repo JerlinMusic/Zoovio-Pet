@@ -65,6 +65,9 @@ html[data-zoovio-shell="native-owner"] body {
 html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) {
   --zoovio-mobile-tabbar-height: 64px;
 }
+html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) body {
+  padding-bottom: calc(var(--zoovio-mobile-tabbar-height) + env(safe-area-inset-bottom));
+}
 html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .zoovio-floating-actions {
   bottom: calc(var(--zoovio-mobile-tabbar-height) + env(safe-area-inset-bottom) + 12px);
 }
