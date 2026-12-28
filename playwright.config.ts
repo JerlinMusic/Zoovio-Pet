@@ -11,11 +11,14 @@ const launchOptions = fs.existsSync(PREINSTALLED_HEADLESS_SHELL)
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
-  workers: 1,
-  retries: process.env.CI ? 2 : 0,
-  timeout: process.env.CI ? 90_000 : 45_000,
+  // CI: 404 casos (202 x escritorio/móvil) en serie superaban el timeout de 35m del job;
+  // paralelizar por archivo sin reducir alcance ni aserciones. Con 4 workers hubo
+  // contención y timeouts en cadena; 3 workers + 1 reintento equilibra tiempo y estabilidad.
+  workers: process.env.CI ? 3 : 1,
+  retries: process.env.CI ? 1 : 0,
+  timeout: process.env.CI ? 120_000 : 45_000,
   expect: {
-    timeout: process.env.CI ? 20_000 : 10_000,
+    timeout: process.env.CI ? 25_000 : 10_000,
   },
   globalSetup: './tests/global-warmup.ts',
   reporter: [['list']],
@@ -49,3 +52,4 @@ export default defineConfig({
     env: { VITE_ZOOVIO_EMULATORS: '1', DISABLE_HMR: 'true' },
   },
 });
+
