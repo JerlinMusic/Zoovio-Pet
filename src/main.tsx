@@ -101,7 +101,11 @@ if (container) {
     window.clearTimeout(slowTimer);
     window.clearTimeout(deadlineTimer);
   };
-  void import('./lib/firebase').then(async ({initializeFirebaseAppCheck}) => {
+  void import('./lib/nativeAuthPersistence').then(async ({initializeNativeSecureStorage}) => {
+    // Validate Keychain/Keystore before Firebase Auth is initialized.
+    if (Capacitor.isNativePlatform()) await initializeNativeSecureStorage();
+    return import('./lib/firebase');
+  }).then(async ({initializeFirebaseAppCheck}) => {
     // App Check is initialized before App mounts and starts Firebase listeners.
     await initializeFirebaseAppCheck();
     return import('./App.tsx');
