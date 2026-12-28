@@ -2227,12 +2227,13 @@ test('a verified tutor can issue and revoke a minimal emergency QR', async () =>
       createdAt: serverTimestamp(),
     });
     await assertSucceeds(batch.commit());
-    const publicData = (await assertSucceeds(getDoc(publicToken))).data();
-    assert.deepEqual(publicData?.allergiesSummary, allergiesSummary);
-    assert.equal('microchip' in (publicData || {}), false);
-    assert.equal('petWeightLabel' in (publicData || {}), false);
-    assert.equal('medicationsSummary' in (publicData || {}), false);
-    assert.equal('recentClinicalSummary' in (publicData || {}), false);
+    const ownerData = (await assertSucceeds(getDoc(token))).data();
+    assert.deepEqual(ownerData?.allergiesSummary, allergiesSummary);
+    assert.equal('microchip' in (ownerData || {}), false);
+    assert.equal('petWeightLabel' in (ownerData || {}), false);
+    assert.equal('medicationsSummary' in (ownerData || {}), false);
+    assert.equal('recentClinicalSummary' in (ownerData || {}), false);
+    await assertFails(getDoc(publicToken));
     assert.equal((await assertSucceeds(getDoc(audit))).exists(), true);
     await assertSucceeds(updateDoc(token, { revoked: true, updatedAt: serverTimestamp() }));
     await assertFails(getDoc(publicToken));
@@ -2240,7 +2241,7 @@ test('a verified tutor can issue and revoke a minimal emergency QR', async () =>
   }
 });
 
-test('unauthenticated QR get is limited to publico_limitado; caregiver and vet tokens require a verified user', async () => {
+test('QR token documents are owner-only; public and recipient views use the sanitized server route', async () => {
   const uid = 'owner1';
   const pet = 'pet-qr-scope-fixture';
   const expiry = new Date(Date.now() + 3_600_000);
@@ -2276,7 +2277,9 @@ test('unauthenticated QR get is limited to publico_limitado; caregiver and vet t
       showEmergencyContact: false, showHabitualClinic: false, showLostBanner: false },
     createdByName: 'Tutor Zoovio Pet', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   }));
-  await assertSucceeds(getDoc(doc(visitor, 'qrAccessTokens', publicId)));
+  await assertFails(getDoc(doc(visitor, 'qrAccessTokens', publicId)));
+  await assertFails(getDoc(doc(verifiedOutsider, 'qrAccessTokens', publicId)));
+  await assertSucceeds(getDoc(doc(owner, 'qrAccessTokens', publicId)));
 
   for (const accessLevel of ['cuidador', 'veterinario'] as const) {
     const tokenId = `qr-scope-${accessLevel}-token-01`;
@@ -2296,7 +2299,7 @@ test('unauthenticated QR get is limited to publico_limitado; caregiver and vet t
     });
     await assertFails(getDoc(doc(visitor, 'qrAccessTokens', tokenId)));
     await assertFails(getDoc(doc(unverifiedOutsider, 'qrAccessTokens', tokenId)));
-    await assertSucceeds(getDoc(doc(verifiedOutsider, 'qrAccessTokens', tokenId)));
+    await assertFails(getDoc(doc(verifiedOutsider, 'qrAccessTokens', tokenId)));
     await assertSucceeds(getDoc(doc(owner, 'qrAccessTokens', tokenId)));
   }
 });
