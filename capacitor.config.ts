@@ -29,6 +29,9 @@ const config: CapacitorConfig = {
         packageTraits: {
           '@capacitor-firebase/authentication': ['Google', 'Facebook'],
         },
+        packageOptions: {
+          '@capacitor-firebase/app-check': { symlink: true },
+        },
       },
     },
   },
