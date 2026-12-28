@@ -5586,50 +5586,51 @@ function ZoovioPetApp() {
 
     const expiresAtDate = new Date(payload.expiresAtIso);
     const optimisticToken: QrAccessToken = { id: tokenId, ...payload };
-    const syncPayload = accessLevel === 'publico_limitado'
-      ? {
-          tokenId: payload.tokenId,
-          petId: payload.petId,
-          passportCode: payload.passportCode,
-          accessLevel: payload.accessLevel,
-          recipientLabel: payload.recipientLabel,
-          expiresAtIso: payload.expiresAtIso,
-          publicVisibility: payload.publicVisibility,
-          petName: payload.petName,
-          petSpecies: payload.petSpecies,
-          petPhotoUrl: payload.petPhotoUrl,
-          physicalTraits: payload.physicalTraits,
-          habitualClinic: payload.habitualClinic,
-          emergencyContactLine: payload.emergencyContactLine,
-          allergiesSummary: payload.allergiesSummary,
-          createdByName: payload.createdByName,
-        }
-      : {
-          tokenId: payload.tokenId,
-          petId: payload.petId,
-          passportCode: payload.passportCode,
-          accessLevel: payload.accessLevel,
-          recipientLabel: payload.recipientLabel,
-          expiresAtIso: payload.expiresAtIso,
-          publicVisibility: payload.publicVisibility,
-          petName: payload.petName,
-          petSpecies: payload.petSpecies,
-          petBreed: payload.petBreed,
-          petSex: payload.petSex,
-          petBirthDate: payload.petBirthDate,
-          petWeightLabel: payload.petWeightLabel,
-          petPhotoUrl: payload.petPhotoUrl,
-          physicalTraits: payload.physicalTraits,
-          microchip: payload.microchip,
-          habitualClinic: payload.habitualClinic,
-          emergencyContactLine: payload.emergencyContactLine,
-          allergiesSummary: payload.allergiesSummary,
-          chronicSummary: payload.chronicSummary,
-          medicationsSummary: payload.medicationsSummary,
-          vaccinesSummary: payload.vaccinesSummary,
-          recentClinicalSummary: payload.recentClinicalSummary,
-          createdByName: payload.createdByName,
-        };
+    const syncPayload: Extract<SyncOperation, { kind: 'create_qr_token' }>['payload'] =
+      accessLevel === 'publico_limitado'
+        ? {
+            tokenId: payload.tokenId,
+            petId: payload.petId,
+            passportCode: payload.passportCode,
+            accessLevel: 'publico_limitado',
+            recipientLabel: payload.recipientLabel,
+            expiresAtIso: payload.expiresAtIso,
+            publicVisibility: payload.publicVisibility || DEFAULT_QR_PUBLIC_VISIBILITY,
+            petName: payload.petName,
+            petSpecies: payload.petSpecies,
+            petPhotoUrl: payload.petPhotoUrl,
+            physicalTraits: payload.physicalTraits,
+            habitualClinic: payload.habitualClinic,
+            emergencyContactLine: payload.emergencyContactLine,
+            allergiesSummary: payload.allergiesSummary,
+            createdByName: payload.createdByName,
+          }
+        : {
+            tokenId: payload.tokenId,
+            petId: payload.petId,
+            passportCode: payload.passportCode,
+            accessLevel,
+            recipientLabel: payload.recipientLabel,
+            expiresAtIso: payload.expiresAtIso,
+            publicVisibility: payload.publicVisibility || DEFAULT_QR_PUBLIC_VISIBILITY,
+            petName: payload.petName,
+            petSpecies: payload.petSpecies,
+            petBreed: payload.petBreed,
+            petSex: payload.petSex,
+            petBirthDate: payload.petBirthDate,
+            petWeightLabel: payload.petWeightLabel,
+            petPhotoUrl: payload.petPhotoUrl,
+            physicalTraits: payload.physicalTraits,
+            microchip: payload.microchip,
+            habitualClinic: payload.habitualClinic,
+            emergencyContactLine: payload.emergencyContactLine,
+            allergiesSummary: payload.allergiesSummary,
+            chronicSummary: payload.chronicSummary,
+            medicationsSummary: payload.medicationsSummary,
+            vaccinesSummary: payload.vaccinesSummary,
+            recentClinicalSummary: payload.recentClinicalSummary,
+            createdByName: payload.createdByName,
+          };
 
     const tokenRef = doc(db, 'qrAccessTokens', tokenId);
     const tokenData = {
@@ -5793,14 +5794,14 @@ function ZoovioPetApp() {
 
       const expiresAtDate = new Date(payload.expiresAtIso);
       const optimisticToken: QrAccessToken = { id: tokenId, ...payload };
-      const syncPayload = {
+      const syncPayload: Extract<SyncOperation, { kind: 'create_qr_token' }>['payload'] = {
         tokenId: payload.tokenId,
         petId: payload.petId,
         passportCode: payload.passportCode,
-        accessLevel: payload.accessLevel,
+        accessLevel: 'publico_limitado',
         recipientLabel: payload.recipientLabel,
         expiresAtIso: payload.expiresAtIso,
-        publicVisibility: payload.publicVisibility,
+        publicVisibility: payload.publicVisibility || DEFAULT_QR_PUBLIC_VISIBILITY,
         petName: payload.petName,
         petSpecies: payload.petSpecies,
         petPhotoUrl: payload.petPhotoUrl,
