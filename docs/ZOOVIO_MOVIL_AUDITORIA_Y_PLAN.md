@@ -291,5 +291,5 @@ Referencias técnicas:
 ### Ajuste a SDK Android estable
 
 - La instalación del canal estable confirmó que `platforms;android-37` no está disponible. No se acepta la licencia preview ni se instala un SDK de pre-lanzamiento.
-- Se fija `compileSdkVersion=36`, `targetSdkVersion=36` y Build Tools `36.0.0`, todos del canal estable. Google Play exige para apps nuevas y actualizaciones API 36 o superior desde el 31 de agosto de 2026; API 36 satisface el requisito vigente sin depender de un SDK preview. Fuente oficial: Google Play Console, requisitos de nivel de API objetivo.
+- Se fija `compileSdkVersion=37` porque `androidx.core:core-ktx:1.19.1` exige compilar con API 37 o superior; `targetSdkVersion` permanece en 36 para cumplir la política estable de Google Play sin declarar compatibilidad con Android 17 preview. El runner instala plataforma/build-tools 37 desde el canal preview solo para compilar el APK Debug. Esto no es certificación de release ni se publica o distribuye. Fuente oficial: Google Play Console, requisitos de nivel de API objetivo.
 - El build Android Debug continúa siendo solo una comprobación técnica aislada; no se firma, publica ni distribuye.
