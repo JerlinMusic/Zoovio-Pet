@@ -2747,24 +2747,13 @@ service cloud.firestore {
     }
 
     match /qrAccessTokens/{tokenId} {
-      // Unauthenticated get is limited to live publico_limitado emergency tokens.
-      // cuidador / veterinario documents require a verified signed-in user.
-      allow get: if isValidId(tokenId)
+      // Token documents contain internal ownerId/petId fields. Only the owner
+      // may read them directly; public and recipient views use the server route,
+      // which strips internal identifiers and applies the access-level projection.
+      allow get: if isVerifiedUser()
+        && isValidId(tokenId)
         && tokenId.size() >= 16
-        && (
-          (isVerifiedUser() && exOwn()) ||
-          (
-            existing().revoked == false
-            && existing().expiresAt > request.time
-            && existing().accessLevel == 'publico_limitado'
-          ) ||
-          (
-            isVerifiedUser()
-            && existing().revoked == false
-            && existing().expiresAt > request.time
-            && existing().accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
-          )
-        );
+        && exOwn();
       allow list: if isVerifiedUser() && exOwn();
       allow create: if incoming().accessLevel == 'publico_limitado'
         ? qrCanCreatePublicToken(tokenId, incoming())
