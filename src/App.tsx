@@ -3297,7 +3297,7 @@ function ZoovioPetApp() {
   const queueOfflineOperation = useCallback(
     (op: SyncOperation, requireDurable = false): boolean => {
       if (mobileOwnerShellActive) {
-        setSyncErrorNotice('El envío sin conexión no está disponible todavía en la aplicación móvil. Tu borrador se conserva; vuelve a intentarlo cuando recuperes la conexión.');
+        setSyncErrorNotice('Las operaciones sin conexión aún no están disponibles en la aplicación móvil mientras se habilita el almacenamiento seguro.');
         return false;
       }
       if (!user || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return false;
