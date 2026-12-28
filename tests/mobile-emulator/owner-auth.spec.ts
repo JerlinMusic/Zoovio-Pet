@@ -72,11 +72,10 @@ async function expectMobileOwnerWorkspace(page: Page) {
   } catch (error) {
     const diagnostic = await page.getByLabel('Diagnóstico temporal de acceso').innerText().catch(() => 'panel no disponible');
     const body = await page.locator('body').innerText().catch(() => '');
-    console.error('[mobile-owner-auth-diagnostic]', JSON.stringify({
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\n[mobile-owner-auth-diagnostic] ${JSON.stringify({
       diagnostic,
-      body: body.slice(0, 1200),
-    }));
-    throw error;
+      body: body.slice(0, 1800),
+    })}`);
   }
   return nav;
 }
