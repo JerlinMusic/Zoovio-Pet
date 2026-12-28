@@ -42,8 +42,7 @@ let originalBodyOverflow = '';
 export function useAccessibleModal(
   open: boolean,
   containerRef: RefObject<HTMLElement | null>,
-  onClose: () => void,
-  skipRestoreFocusRef?: RefObject<boolean>
+  onClose: () => void
 ) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -128,9 +127,7 @@ export function useAccessibleModal(
 
       const prevEl = previousFocusRef.current;
       const restoreToStack = modalStack[modalStack.length - 1];
-      // A selected search result performs in-page navigation and owns the next focus target.
-      // Do not steal focus back to the search trigger after that destination has been revealed.
-      if (wasTopmost && !skipRestoreFocusRef?.current && prevEl && isAvailable(prevEl)) {
+      if (wasTopmost && prevEl && isAvailable(prevEl)) {
         window.setTimeout(() => {
           const active = document.activeElement;
           if (modalStack[modalStack.length - 1] === restoreToStack && isAvailable(prevEl) &&
