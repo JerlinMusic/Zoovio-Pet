@@ -50,7 +50,9 @@ async function seedOwner(label: string) {
 async function openLogin(page: Page) {
   await page.goto('/acceso?vista=movil&diag=auth');
   await expect(page.locator('#gateEmailInput')).toBeVisible();
-  await expect(page.getByLabel('Diagnóstico temporal de acceso')).toBeVisible();
+  const diagnosticPanel = page.getByLabel('Diagnóstico temporal de acceso');
+  await expect(diagnosticPanel).toBeVisible();
+  await expect(diagnosticPanel).toHaveCSS('pointer-events', 'none');
   await expect(page.locator('#loginRoleVet')).toHaveCount(0);
   await expect(page.locator('#loginRoleStore')).toHaveCount(0);
   await expect(page.locator('#gateGoogleSignInBtn')).toHaveCount(0);
