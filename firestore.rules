@@ -2701,60 +2701,64 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(petId) && exOwn();
     }
 
-    // Public emergency QR creation uses a compact, owner-only validator.
-    // The payload has 29 required keys; every field is accessed below, so the
-    // fixed cardinality rejects unknown keys without expensive hasOnly() checks.
-    function qrCanCreateEmergency(tokenId, data) {
+    // One bounded validator for every QR access level. Keep this compact:
+    // Firestore evaluates overlapping match permissions against a 1,000-expression
+    // budget. All 29 payload keys are read below, so cardinality excludes unknown keys.
+    function qrCanCreateToken(tokenId, data) {
       return request.auth != null
         && request.auth.token.get('email_verified', false) == true
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && tokenId is string
-        && tokenId.size() >= 16 && tokenId.size() <= 128
+        && tokenId is string && tokenId.size() >= 16 && tokenId.size() <= 128
         && tokenId.matches('^[A-Za-z0-9_-]+$')
         && data.keys().size() == 29
         && data.tokenId == tokenId
-        && data.petId is string
-        && data.petId.size() >= 1 && data.petId.size() <= 128
+        && data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 128
         && data.petId.matches('^[A-Za-z0-9_-]+$')
         && data.ownerId == request.auth.uid
-        && data.passportCode is string
-        && data.passportCode.size() >= 4 && data.passportCode.size() <= 40
-        && data.accessLevel == 'publico_limitado'
-        && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
+        && data.passportCode is string && data.passportCode.size() >= 4 && data.passportCode.size() <= 40
+        && data.accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
+        && data.recipientLabel is string && data.recipientLabel.size() >= 1 && data.recipientLabel.size() <= 100
         && data.revoked == false
-        && data.expiresAtIso is string
-        && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
+        && data.expiresAtIso is string && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
         && data.expiresAt is timestamp && data.expiresAt > request.time
         && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 60
         && data.petSpecies is string && data.petSpecies.size() >= 1 && data.petSpecies.size() <= 30
-        && data.petBreed == '' && data.petSex == '' && data.petBirthDate == ''
-        && data.petWeightLabel == '' && data.microchip == ''
+        && data.petBreed is string && data.petBreed.size() <= 80
+        && data.petSex is string && data.petSex.size() <= 20
+        && data.petBirthDate is string && data.petBirthDate.size() <= 20
+        && data.petWeightLabel is string && data.petWeightLabel.size() <= 30
         && data.petPhotoUrl is string && data.petPhotoUrl.size() <= 250000
         && data.physicalTraits is string && data.physicalTraits.size() <= 240
+        && data.microchip is string && data.microchip.size() <= 40
         && data.habitualClinic is string && data.habitualClinic.size() <= 140
         && data.emergencyContactLine is string && data.emergencyContactLine.size() <= 140
         && isValidStringList(data.allergiesSummary, 20)
-        && data.chronicSummary == []
-        && data.medicationsSummary == []
-        && data.vaccinesSummary == []
-        && data.recentClinicalSummary == []
-        && data.publicVisibility is map
-        && data.publicVisibility.keys().size() == 6
+        && isValidStringList(data.chronicSummary, 20)
+        && isValidStringList(data.medicationsSummary, 20)
+        && isValidStringList(data.vaccinesSummary, 20)
+        && isValidStringList(data.recentClinicalSummary, 20)
+        && data.publicVisibility is map && data.publicVisibility.keys().size() == 6
         && data.publicVisibility.showPhoto is bool
         && data.publicVisibility.showPhysicalTraits is bool
         && data.publicVisibility.showEmergencyContact is bool
         && data.publicVisibility.showAllergies is bool
         && data.publicVisibility.showHabitualClinic is bool
         && data.publicVisibility.showLostBanner is bool
-        && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
-        && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
-        && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
-        && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
-        && (data.publicVisibility.showEmergencyContact
-          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
-        && data.createdByName == 'Tutor Zoovio Pet'
+        && data.createdByName is string && data.createdByName.size() <= 80
         && data.createdAt == request.time
         && data.updatedAt == request.time
+        && (data.accessLevel != 'publico_limitado' || (
+          data.petBreed == '' && data.petSex == '' && data.petBirthDate == ''
+          && data.petWeightLabel == '' && data.microchip == ''
+          && data.chronicSummary == [] && data.medicationsSummary == []
+          && data.vaccinesSummary == [] && data.recentClinicalSummary == []
+          && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
+          && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
+          && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
+          && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
+          && (data.publicVisibility.showEmergencyContact
+            || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
+        ))
         && exists(/databases/$(database)/documents/pets/$(data.petId))
         && get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == request.auth.uid;
     }
@@ -2779,45 +2783,15 @@ service cloud.firestore {
           )
         );
       allow list: if isVerifiedUser() && exOwn();
-      // Use one conditional rule: separate allow statements are OR-combined
-      // and can evaluate both large validators for the same write, exhausting
-      // Firestore's 1,000-expression budget even when the public branch is valid.
-      allow create: if incoming().accessLevel == 'publico_limitado'
-        ? qrCanCreateEmergency(tokenId, incoming())
-        : isVerifiedUser()
-          && incoming().accessLevel in ['cuidador', 'veterinario']
-          && isValidId(tokenId)
-          && tokenId.size() >= 16
-          && isValidQrAccessToken(incoming())
-          && incoming().tokenId == tokenId
-          && inOwn()
-          && incoming().revoked == false
-          && incoming().expiresAt > request.time
-          && okCTs()
-          && exists(/databases/$(database)/documents/pets/$(incoming().petId))
-          && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
-      // Public emergency tokens need only the two-field revocation check.
-      // Clinical grants use their full immutable-payload validator in the other
-      // branch; a single conditional avoids evaluating both rule trees.
-      allow update: if resource.data.accessLevel == 'publico_limitado'
-        ? isVerifiedUser()
-          && isValidId(tokenId) && tokenId.size() >= 16
-          && resource.data.tokenId == tokenId
-          && resource.data.ownerId == request.auth.uid
-          && resource.data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
-          && request.resource.data.revoked == true
-          && request.resource.data.updatedAt == request.time
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt'])
-        : isVerifiedUser()
-          && isValidId(tokenId)
-          && isValidQrAccessToken(incoming())
-          && exOwn()
-          && incoming().tokenId == existing().tokenId
-          && incoming().petId == existing().petId
-          && keepOwn()
-          && okUTs()
-          && incoming().revoked == true
-          && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'updatedAt']);
+      allow create: if qrCanCreateToken(tokenId, incoming());
+      // Tokens are immutable after issue; an owner may only revoke them.
+      allow update: if isVerifiedUser()
+        && isValidId(tokenId) && tokenId.size() >= 16
+        && resource.data.tokenId == tokenId
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.revoked == true
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt']);
       allow delete: if isVerifiedUser() && isValidId(tokenId) && exOwn();
     }
 
