@@ -1633,34 +1633,45 @@ function ZoovioPetApp() {
         const privateRef = doc(db, 'users', firebaseUser.uid, 'private', 'info');
         // Auth bootstrap and explicit registration may run concurrently. Read both documents
         // transactionally so defaults never replace a profile or private info created meanwhile.
-        const admittedForPrivateInfo = await runTransaction(db, async (tx) => {
-          const snap = await tx.get(userRef);
-          // Firebase Auth may create an identity through OAuth or SMS, but only
-          // an admitted account can create the actual workspace profile.
-          // Bootstrap administrator (verified email, rules isAdminFast) is
-          // admitted by definition: provision own owner profile if missing,
-          // otherwise admin Google sign-in dead-ends at admission/loading.
-          if (!snap.exists()) {
-            if (!isBootstrapAdminUser(firebaseUser)) return false;
-            tx.set(userRef, {
-              uid: firebaseUser.uid,
-              displayName: safeName,
-              photoURL: safePhoto,
-              preferredPortal: 'owner',
-              accountType: 'owner',
-              vetApprovalStatus: 'none',
-              privacyPolicyAccepted: true,
-              privacyPolicyVersion: PRIVACY_POLICY_VERSION,
-              authProvider: (firebaseUser.providerData[0]?.providerId || 'password').slice(0, 40),
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
+        let admittedForPrivateInfo = false;
+        if (mobileOwnerShellActive) {
+          // Native owner shell: verify only this caller's profile and admin
+          // grant before any private-profile write or SQL synchronization.
+          // Missing, unverified, unknown and non-owner identities fail closed.
+          if (firebaseUser.emailVerified && !isBootstrapAdminUser(firebaseUser)) {
+            const profileSnap = await getDocFromServer(userRef);
+            if (profileSnap.exists() && profileSnap.data()?.accountType === 'owner') {
+              const adminSnap = await getDocFromServer(doc(db, 'admins', firebaseUser.uid));
+              admittedForPrivateInfo = !adminSnap.exists();
+            }
           }
-          return true;
-        });
+        } else {
+          // Preserve the existing web bootstrap and role behavior unchanged.
+          admittedForPrivateInfo = await runTransaction(db, async (tx) => {
+            const snap = await tx.get(userRef);
+            if (!snap.exists()) {
+              if (!isBootstrapAdminUser(firebaseUser)) return false;
+              tx.set(userRef, {
+                uid: firebaseUser.uid,
+                displayName: safeName,
+                photoURL: safePhoto,
+                preferredPortal: 'owner',
+                accountType: 'owner',
+                vetApprovalStatus: 'none',
+                privacyPolicyAccepted: true,
+                privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+                authProvider: (firebaseUser.providerData[0]?.providerId || 'password').slice(0, 40),
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            }
+            return true;
+          });
+        }
+        if (!admittedForPrivateInfo) return;
         // Private info is best-effort and separate: its denial must not roll
         // back profile provisioning or block an admitted sign-in.
-        if (admittedForPrivateInfo) try {
+        try {
           await setDoc(privateRef, {
             uid: firebaseUser.uid,
             email: (firebaseUser.email || '').slice(0, 160),
@@ -13132,12 +13143,19 @@ function ZoovioPetApp() {
     isAdmin: isAdminUser || isBootstrapAdmin,
     accountType: mobileRoleCheckFailed ? null : (cloudUserProfile?.accountType ?? null),
   });
+  // A verified identity without a profile may reach only the owner invitation
+  // gate, after its own profile and admin checks have completed.
+  const mobileOwnerAdmissionPending = Boolean(
+    mobileOwnerShellActive && user && isEmailVerified && userDocLoaded &&
+    adminChecked && !isAdminUser && !isBootstrapAdmin &&
+    !cloudUserProfile && !mobileRoleCheckFailed
+  );
 
   if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'profile-loading') {
     return <WorkspaceLoading label="Verificando tu perfil de propietario…" />;
   }
 
-  if (mobileOwnerShellActive && user && isEmailVerified && mobileOwnerDecision.screen === 'desktop-only-notice') {
+  if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'desktop-only-notice') {
     const accountLabel =
       mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' :
       mobileOwnerDecision.accountType === 'store' ? 'tienda' :
@@ -13229,8 +13247,17 @@ function ZoovioPetApp() {
   }
 
   // Loading gate while Firebase Auth or Firestore profile permissions resolve
-  if (!mobileOwnerShellActive && user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user)) {
-    return <PilotAdmissionGate key={user.uid} user={user} initialRole={selectedLoginProfileRef.current} onSignOut={() => void handleSignOut()} />;
+  if (user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user) &&
+      (!mobileOwnerShellActive || mobileOwnerAdmissionPending)) {
+    return (
+      <PilotAdmissionGate
+        key={user.uid}
+        user={user}
+        initialRole={mobileOwnerShellActive ? 'owner' : selectedLoginProfileRef.current}
+        mobileOwnerOnly={mobileOwnerShellActive}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
   }
 
   if (accessDecision.screen === 'loading') {

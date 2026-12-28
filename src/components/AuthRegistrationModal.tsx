@@ -420,7 +420,7 @@ export function AuthRegistrationModal({
       return;
     }
 
-    const registerRole: AccountType = accountType === 'store' ? 'store' : 'owner';
+    const registerRole: AccountType = mobileOwnerOnly ? 'owner' : accountType === 'store' ? 'store' : 'owner';
     if (!validAdmissionCode(pilotInviteCode, 'owner')) {
       setErrorMsg('Ingresa un código válido de invitación.');
       return;
