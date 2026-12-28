@@ -31,7 +31,7 @@ Alcance: aplicación Capacitor Android/iOS exclusiva para propietarios.
 
 ### Implementado en esta rama
 
-- Cambiar Firebase JS Auth nativo a `getReactNativePersistence(...)` sobre `capacitor-secure-storage-plugin`, para guardar la sesión en Keychain (iOS) y Android Keystore y restaurarla después de cerrar/reabrir la app.
+- Cambiar Firebase JS Auth nativo a un adaptador de persistencia que almacena el estado serializado en Keychain (iOS) y Android Keystore mediante `capacitor-secure-storage-plugin`; la app valida el almacenamiento antes de inicializar Auth.
 - Integrar `@capacitor-firebase/app-check` 9.x con Play Integrity (Android), App Attest (iOS) y un CustomProvider para el SDK Firebase JavaScript.
 - Inicializar App Check antes de montar React y antes de que la aplicación empiece a escuchar Firestore/Storage.
 - Instalar la factoría nativa de App Check en el AppDelegate de iOS y configurar la opción SwiftPM requerida.
