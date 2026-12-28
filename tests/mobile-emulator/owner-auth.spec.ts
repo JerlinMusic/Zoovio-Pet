@@ -181,6 +181,7 @@ test('el historial clínico del propietario muestra registros y mantiene edició
     await signIn(page, fixture.email);
     await expectMobileOwnerWorkspace(page);
     await page.getByRole('button', { name: 'Ficha sanitaria' }).click();
+    await page.getByRole('tab', { name: /Historial de salud y peso/ }).click();
     await expect(page.getByRole('heading', { name: /Línea cronológica clínica de Luna de prueba/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Consulta preventiva de prueba' })).toBeVisible();
     const timeline = page.locator('#expedientePanelTimeline');
@@ -202,6 +203,7 @@ test('el propietario genera y revoca un QR público limitado sin exponer datos c
     await expect(page.getByRole('heading', { name: /Pasaporte digital inteligente de Luna de prueba/ })).toBeVisible();
     await page.getByRole('tab', { name: /Compartir y QR/ }).click();
     await page.getByRole('button', { name: 'Generar enlace y código QR' }).click();
+    await expect(page.getByText(/Enlace QR seguro generado/)).toBeVisible({ timeout: 10_000 });
 
     await expect.poll(async () => {
       const snapshot = await fixture.db.collection('qrAccessTokens').where('petId', '==', fixture.petId).get();
