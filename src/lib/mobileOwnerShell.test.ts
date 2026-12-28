@@ -223,8 +223,8 @@ test('clínicas propias se consultan solo en web; propietario móvil conserva el
   assert.notEqual(ownerClinicGate, -1);
   assert.notEqual(ownerClinicQuery, -1);
   assert.ok(ownerClinicGate < ownerClinicQuery && ownerClinicQuery < ownerClinicGateEnd);
-  assert.match(appSource, /query\\(collection\\(db, 'clinics'\\), where\\('isActive', '==', true\\)\\)/);
-  assert.match(appSource, /query\\(collection\\(db, 'clinicServices'\\), where\\('isActive', '==', true\\)\\)/);
+  assert.match(appSource, /query\(collection\(db, 'clinics'\), where\('isActive', '==', true\)\)/);
+  assert.match(appSource, /query\(collection\(db, 'clinicServices'\), where\('isActive', '==', true\)\)/);
 });
 
 test('la app nativa no procesa intenciones OAuth de navegador', () => {
@@ -240,7 +240,7 @@ const viteConfigSource = readFileSync(new URL('../../vite.config.ts', import.met
 
 test('Vercel previews never proxy APIs to Render production and use isolated Firebase emulators', () => {
   assert.doesNotMatch(vercelSource, /petpass-uj54\\.onrender\\.com/);
-  assert.match(viteConfigSource, /process\\.env\\.VERCEL_ENV === 'preview'/);
+  assert.match(viteConfigSource, /process\.env\.VERCEL_ENV === 'preview'/);
   assert.match(firebaseSource, /VITE_ZOOVIO_PREVIEW_SAFE/);
   assert.match(firebaseSource, /emulatorProject = 'demo-zoovio-mobile'/);
 });
