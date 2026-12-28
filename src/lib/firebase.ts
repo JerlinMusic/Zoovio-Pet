@@ -4,7 +4,6 @@ import { initializeApp } from 'firebase/app';
 import { CustomProvider, initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   browserLocalPersistence,
-  indexedDBLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
   connectAuthEmulator,
@@ -155,7 +154,7 @@ export function initializeFirebaseAppCheck(): Promise<void> {
     appCheckInitialization = (async () => {
       if (Capacitor.isNativePlatform()) {
         const { FirebaseAppCheck } = await import('@capacitor-firebase/app-check');
-        await FirebaseAppCheck.initialize({ isTokenAutoRefreshEnabled: true });
+        // Native App Check was initialized in main.tsx before Firebase JS imports.
         const provider = new CustomProvider({
           getToken: async () => {
             const result = await FirebaseAppCheck.getToken({ forceRefresh: false });
