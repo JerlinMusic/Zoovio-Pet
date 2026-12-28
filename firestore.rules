@@ -1170,11 +1170,11 @@ service cloud.firestore {
         && isStrMax(data.microchip, 40)
         && isStrMax(data.habitualClinic, 140)
         && isStrMax(data.emergencyContactLine, 140)
-        && isValidStringList(data.allergiesSummary, 20)
-        && isValidStringList(data.chronicSummary, 20)
-        && isValidStringList(data.medicationsSummary, 20)
-        && isValidStringList(data.vaccinesSummary, 20)
-        && isValidStringList(data.recentClinicalSummary, 20)
+        && data.allergiesSummary is list && data.allergiesSummary.size() <= 20
+        && data.chronicSummary is list && data.chronicSummary.size() <= 20
+        && data.medicationsSummary is list && data.medicationsSummary.size() <= 20
+        && data.vaccinesSummary is list && data.vaccinesSummary.size() <= 20
+        && data.recentClinicalSummary is list && data.recentClinicalSummary.size() <= 20
         && (!('publicVisibility' in data) || isValidQrPublicVisibility(data.publicVisibility))
         && (!('scanCount' in data) || (data.scanCount is int && data.scanCount >= 0 && data.scanCount <= 1000000))
         && (!('lastScannedAtIso' in data) || isStrMax(data.lastScannedAtIso, 40))
