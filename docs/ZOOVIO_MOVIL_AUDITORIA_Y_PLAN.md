@@ -293,3 +293,10 @@ Referencias técnicas:
 - La instalación del canal estable confirmó que `platforms;android-37` no está disponible. No se acepta la licencia preview ni se instala un SDK de pre-lanzamiento.
 - Se fija `compileSdkVersion=37` porque `androidx.core:core-ktx:1.19.1` exige compilar con API 37 o superior; `targetSdkVersion` permanece en 36 para cumplir la política estable de Google Play sin declarar compatibilidad con Android 17 preview. El runner instala plataforma/build-tools 37 desde el canal preview solo para compilar el APK Debug. Esto no es certificación de release ni se publica o distribuye. Fuente oficial: Google Play Console, requisitos de nivel de API objetivo.
 - El build Android Debug continúa siendo solo una comprobación técnica aislada; no se firma, publica ni distribuye.
+
+
+### Ajuste de compatibilidad AndroidX para API 36
+
+- La primera compilación con API 36 llegó a Gradle, pero falló en `checkDebugAarMetadata`: `androidx.core:core-ktx:1.19.1` y `androidx.core:core:1.19.1` exigen `compileSdk 37`.
+- No se acepta SDK Preview ni se eleva el compileSdk a 37. Se fija `androidxCoreVersion=1.18.0`, que requiere API 36, manteniendo `targetSdk=36` y el requisito de Google Play. El cambio se limita a la versión de AndroidX Core; el resto de dependencias queda igual.
+- La siguiente compilación verificará esta combinación con AGP 9.4.1 / Gradle 9.8.2 y SDK estable 36. Si otra dependencia exige API 37, se detiene y se documenta, sin aceptar licencias preview.
