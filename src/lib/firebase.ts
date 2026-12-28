@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { CustomProvider, initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   browserLocalPersistence,
-  inMemoryPersistence,
+  indexedDBLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
   connectAuthEmulator,
@@ -117,12 +117,12 @@ function createAuthInstance() {
   try {
     const isNativeShell = Capacitor.isNativePlatform();
     const instance = initializeAuth(app, isNativeShell
-      ? { persistence: inMemoryPersistence }
+      ? { persistence: indexedDBLocalPersistence }
       : {
           persistence: [browserLocalPersistence, browserSessionPersistence],
           popupRedirectResolver: browserPopupRedirectResolver,
         });
-    authInitMode = isNativeShell ? 'initializeAuth-native-memory' : 'initializeAuth-local-session';
+    authInitMode = isNativeShell ? 'initializeAuth-native-indexeddb' : 'initializeAuth-local-session';
     return instance;
   } catch (err) {
     if (Capacitor.isNativePlatform()) {
@@ -137,11 +137,39 @@ function createAuthInstance() {
 export const auth = createAuthInstance();
 export const AUTH_INIT_MODE = authInitMode;
 const appCheckSiteKey = import.meta.env?.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
-if (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && !useLocalEmulators && appCheckSiteKey) {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(appCheckSiteKey),
-    isTokenAutoRefreshEnabled: true,
-  });
+let appCheckInitialization: Promise<void> | null = null;
+
+/**
+ * App Check must be ready before the React application mounts and starts
+ * Firestore/Storage requests. Native uses Play Integrity (Android) or
+ * App Attest (iOS), then bridges the attestation token into the Firebase JS SDK.
+ * Emulator runs intentionally bypass App Check.
+ */
+export function initializeFirebaseAppCheck(): Promise<void> {
+  if (useLocalEmulators || typeof window === 'undefined') return Promise.resolve();
+  if (!appCheckInitialization) {
+    appCheckInitialization = (async () => {
+      if (Capacitor.isNativePlatform()) {
+        const { FirebaseAppCheck } = await import('@capacitor-firebase/app-check');
+        await FirebaseAppCheck.initialize({ isTokenAutoRefreshEnabled: true });
+        const provider = new CustomProvider({
+          getToken: async () => {
+            const result = await FirebaseAppCheck.getToken({ forceRefresh: false });
+            return { token: result.token, expireTimeMillis: result.expireTimeMillis };
+          },
+        });
+        initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
+        return;
+      }
+      if (appCheckSiteKey) {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaV3Provider(appCheckSiteKey),
+          isTokenAutoRefreshEnabled: true,
+        });
+      }
+    })();
+  }
+  return appCheckInitialization;
 }
 export const db: Firestore = createFirestoreInstance();
 if (useLocalEmulators) {
