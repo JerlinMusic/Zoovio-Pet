@@ -1,18 +1,27 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
   Compass,
   FileText,
+  KeyRound,
   ListChecks,
   MessageSquareWarning,
+  PawPrint,
   Search,
+  Shield,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Stethoscope,
+  UserCog,
   X,
 } from 'lucide-react';
 import { useAccessibleModal } from '../../hooks/useAccessibleModal';
 import {
   LEGAL_DOC_TYPE_LABELS,
-  PILOT_FAQ_CATEGORIES,
   PILOT_FAQ_ITEMS,
+  PILOT_HELP_TOPIC_CARDS,
   type PilotFaqItem,
 } from '../../lib/pilotResources';
 import type { LegalDocumentVersion } from '../../types/zoovioPet';
@@ -31,6 +40,20 @@ interface HelpCenterModalProps {
   contextLabel?: string;
 }
 
+const TOPIC_ICON_MAP: Record<
+  PilotFaqItem['category'],
+  React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>
+> = {
+  cuenta: UserCog,
+  seguridad: KeyRound,
+  privacidad_piloto: ShieldCheck,
+  zoovio_pet: PawPrint,
+  zoovio_market: ShoppingBag,
+  petbot_ia: Sparkles,
+  zoovio_vet: Stethoscope,
+  zoovio_admin: Shield,
+};
+
 export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   open,
   publishedLegalDocs,
@@ -48,8 +71,23 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   useAccessibleModal(open, panelRef, onClose);
 
   const [activeTab, setActiveTab] = useState<'faq' | 'legal'>('faq');
-  const [selectedCategory, setSelectedCategory] = useState<'all' | PilotFaqItem['category']>(initialCategory ?? 'all');
+  const [selectedCategory, setSelectedCategory] = useState<'all' | PilotFaqItem['category']>(
+    initialCategory ?? 'all'
+  );
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setSelectedCategory(initialCategory ?? 'all');
+      setSearchQuery('');
+      setActiveTab('faq');
+    }
+  }, [open, initialCategory]);
+
+  const activeCard = useMemo(
+    () => PILOT_HELP_TOPIC_CARDS.find((c) => c.id === selectedCategory) || null,
+    [selectedCategory]
+  );
 
   const filteredFaq = useMemo(() => {
     const q = searchQuery.trim().toLocaleLowerCase('es');
@@ -83,9 +121,9 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
           <div className="pilot-modal-head-copy">
             <span className="active-pet-kicker">
               <BookOpen size={13} aria-hidden="true" />
-              <span>{contextLabel ?? 'Centro de ayuda y preguntas frecuentes'} · Zoovio Pet</span>
+              <span>{contextLabel ?? 'Centro de ayuda'} · Zoovio Pet</span>
             </span>
-            <h2 id="pilotHelpCenterTitle">Guía operativa, FAQ y documentos legales</h2>
+            <h2 id="pilotHelpCenterTitle">Guía de uso, seguridad, privacidad y soporte</h2>
           </div>
           <button
             type="button"
@@ -151,7 +189,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             onClick={() => setActiveTab('faq')}
           >
             <BookOpen size={15} aria-hidden="true" />
-            <span>Preguntas frecuentes</span>
+            <span>Temas y preguntas frecuentes</span>
           </button>
           <button
             type="button"
@@ -170,14 +208,14 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
           <div className="pilot-help-faq-panel">
             <div className="pilot-help-search-row">
               <label className="pp-label pilot-help-search-label" htmlFor="helpCenterSearchInput">
-                Buscar en ayuda y FAQ
+                Buscar en ayuda y guías
                 <div className="pilot-search-input-wrap">
                   <Search size={15} aria-hidden="true" />
                   <input
                     id="helpCenterSearchInput"
                     type="search"
                     className="pp-input"
-                    placeholder="Ej. identificación QR, permisos, vacunación, demo…"
+                    placeholder="Ej. contraseña, privacidad, QR, pedidos, clínicas…"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
@@ -185,37 +223,82 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
               </label>
             </div>
 
-            <div className="pilot-faq-category-row" role="group" aria-label="Filtrar FAQ por módulo">
-              {PILOT_FAQ_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`facility-filter-btn ${selectedCategory === cat.id ? 'active' : ''}`}
-                  aria-pressed={selectedCategory === cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
+            {selectedCategory === 'all' && !searchQuery.trim() ? (
+              <div className="zhelp-topics-grid" role="group" aria-label="Temas del centro de ayuda">
+                {PILOT_HELP_TOPIC_CARDS.map((card) => {
+                  const Icon = TOPIC_ICON_MAP[card.id];
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className={`zhelp-topic-card zhelp-tone-${card.tone}`}
+                      onClick={() => setSelectedCategory(card.id)}
+                    >
+                      <span className="zhelp-topic-icon" aria-hidden="true">
+                        <Icon size={22} aria-hidden={true} />
+                      </span>
+                      <span className="zhelp-topic-title">{card.title}</span>
+                      <span className="zhelp-topic-desc">{card.description}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                <div className="zhelp-filter-bar">
+                  <button
+                    type="button"
+                    className="pp-btn alt"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setSearchQuery('');
+                    }}
+                  >
+                    <ArrowLeft size={14} aria-hidden="true" />
+                    <span>Ver todos los temas</span>
+                  </button>
+                  {activeCard ? (
+                    <span className="muted zhelp-active-topic-label">{activeCard.title}</span>
+                  ) : null}
+                </div>
 
-            <div className="pilot-faq-list">
-              {filteredFaq.length === 0 ? (
-                <p className="muted">
-                  No encontramos respuestas para “{searchQuery.trim()}”. Prueba con otra palabra o reporta tu duda en el canal de feedback.
-                </p>
-              ) : (
-                filteredFaq.map((item) => (
-                  <details key={item.id} className="pilot-faq-item">
-                    <summary className="pilot-faq-question">
-                      <span className="pilot-faq-cat-tag">{item.categoryLabel}</span>
-                      <span>{item.question}</span>
-                    </summary>
-                    <p className="pilot-faq-answer">{item.answer}</p>
-                  </details>
-                ))
-              )}
-            </div>
+                <div
+                  className={`zhelp-answer-list ${
+                    filteredFaq.length > 1 ? 'zhelp-answer-list--grid' : ''
+                  }`}
+                >
+                  {filteredFaq.length === 0 ? (
+                    <p className="muted">
+                      No encontramos respuestas para “{searchQuery.trim()}”. Prueba con otra palabra o
+                      regresa a todos los temas.
+                    </p>
+                  ) : (
+                    filteredFaq.map((item) => {
+                      const cardMeta = PILOT_HELP_TOPIC_CARDS.find((c) => c.id === item.category);
+                      const Icon = TOPIC_ICON_MAP[item.category];
+                      const tone = cardMeta?.tone ?? 'slate';
+                      return (
+                        <article
+                          key={item.id}
+                          className={`zhelp-answer-card zhelp-tone-${tone}`}
+                        >
+                          <div className="zhelp-answer-head">
+                            <span className="zhelp-topic-icon" aria-hidden="true">
+                              <Icon size={22} aria-hidden={true} />
+                            </span>
+                            <div className="zhelp-answer-meta">
+                              <span className="zhelp-answer-kicker">{item.categoryLabel}</span>
+                              <h3 className="zhelp-topic-title">{item.question}</h3>
+                            </div>
+                          </div>
+                          <p className="zhelp-answer-body">{item.answer}</p>
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="pilot-help-legal-panel">
@@ -223,7 +306,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
               <div className="pilot-empty-box">
                 <strong>Aún no hay textos legales publicados en este entorno.</strong>
                 <p className="muted">
-                  Cuando el equipo administrador apruebe y publique los documentos vigentes en Zoovio Admin, aparecerán aquí con su número de versión y fecha.
+                  Cuando el equipo administrador apruebe y publique los documentos vigentes en Zoovio
+                  Admin, aparecerán aquí con su número de versión y fecha.
                 </p>
               </div>
             ) : (
@@ -256,7 +340,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         )}
 
         <div className="pilot-modal-actions">
-          <span className="muted">Zoovio Pet · Soporte</span>
+          <span className="muted">Zoovio Pet · Centro de ayuda</span>
           <button type="button" className="pp-btn" onClick={onClose}>
             Cerrar
           </button>
