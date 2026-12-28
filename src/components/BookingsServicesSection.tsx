@@ -477,8 +477,18 @@ export function BookingsServicesSection({
       () => catalogHeadingRef.current ?? directoryHeadingRef.current,
       true,
       () => {
-        lastCatalogRequestRef.current = catalogOpenRequest;
-        onCatalogRequestCompleted?.(catalogOpenRequest);
+        // Search-modal focus restoration can run after the lazy workspace mounts.
+        // Reassert focus after that close cycle, without scrolling the mobile viewport.
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const heading = catalogHeadingRef.current ?? directoryHeadingRef.current;
+            if (heading?.getClientRects().length && !heading.closest('[hidden]')) {
+              heading.focus({ preventScroll: true });
+            }
+            lastCatalogRequestRef.current = catalogOpenRequest;
+            onCatalogRequestCompleted?.(catalogOpenRequest);
+          });
+        });
       },
     );
   }, [catalogOpenRequest, onCatalogRequestCompleted, selectedClinic?.id]);
