@@ -2229,6 +2229,12 @@ test('a verified tutor can issue and revoke a minimal emergency QR', async () =>
     await assertSucceeds(batch.commit());
     const ownerData = (await assertSucceeds(getDoc(token))).data();
     assert.deepEqual(ownerData?.allergiesSummary, allergiesSummary);
+    const invalidExtraFieldToken = doc(owner, 'qrAccessTokens', tokenId + '-extra');
+    await assertFails(setDoc(invalidExtraFieldToken, {
+      ...ownerData,
+      tokenId: tokenId + '-extra',
+      medicationsSummary: ['Resumen clínico no permitido en QR público'],
+    }));
     assert.equal('microchip' in (ownerData || {}), false);
     assert.equal('petWeightLabel' in (ownerData || {}), false);
     assert.equal('medicationsSummary' in (ownerData || {}), false);
