@@ -53,6 +53,7 @@ interface InstitutionalHeaderProps {
   onSignOut: () => void;
   signOutLabel?: string;
   onOpenHelpCenter?: () => void;
+  onOpenProfile?: () => void;
   onOpenFeedbackModal?: () => void;
   onOpenSetupWizard?: () => void;
   onStartGuidedTour?: () => void;
@@ -87,6 +88,7 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
   onSignOut,
   signOutLabel = 'Cerrar sesión',
   onOpenHelpCenter,
+  onOpenProfile,
   onOpenFeedbackModal,
   onOpenSetupWizard,
   onStartGuidedTour,
@@ -445,6 +447,20 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
                 </div>
 
                 <div className="header-user-dropdown-actions">
+                  {onOpenProfile && portalMode === 'owner' ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      id="headerOpenOwnerProfileBtn"
+                      className="pp-btn alt header-user-dropdown-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenProfile();
+                      }}
+                    >
+                      <span>Mi perfil</span>
+                    </button>
+                  ) : null}
                   {onStartGuidedTour ? (
                     <button
                       type="button"

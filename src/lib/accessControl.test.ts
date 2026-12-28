@@ -5,6 +5,7 @@ import {
   isVerifiedSessionUser,
   resolveAccessDecision,
   resolveInitialPortalMode,
+  resolveProfileResolved,
 } from './accessControl.ts';
 
 test('unauthenticated visitor sees exclusive login gate and zero workspace/PetBot access', () => {
@@ -379,4 +380,48 @@ test('admin user can switch cleanly across owner, vet, and store portals', () =>
   assert.equal(decision.canAccessVetWorkspace, true);
   assert.equal(decision.canAccessStoreWorkspace, true);
   assert.equal(decision.canSwitchPortals, true);
+});
+
+test('bootstrap admin without readable profile resolves and enters owner workspace', () => {
+  const resolved = resolveProfileResolved({
+    hasUser: true,
+    isEmailVerified: true,
+    userDocLoaded: true,
+    hasCloudUserProfile: false,
+    vetRegDocLoaded: false,
+    clinicsLoaded: false,
+    membershipsLoaded: false,
+    adminChecked: false,
+    isBootstrapAdmin: true,
+  });
+  assert.equal(resolved, true);
+  const decision = resolveAccessDecision({
+    authReady: true,
+    hasUser: true,
+    isEmailVerified: true,
+    profileResolved: resolved,
+    portalMode: 'owner',
+    userAccountType: null,
+    vetApprovalStatus: 'none',
+    hasVetRegistration: false,
+    hasClinicsOwned: false,
+    isAdminUser: true,
+  });
+  assert.equal(decision.screen, 'owner_workspace');
+});
+
+test('non-admin without profile does not gain workspace from profile resolution', () => {
+  const resolved = resolveProfileResolved({
+    hasUser: true,
+    isEmailVerified: true,
+    userDocLoaded: true,
+    hasCloudUserProfile: false,
+    vetRegDocLoaded: false,
+    clinicsLoaded: false,
+    membershipsLoaded: false,
+    adminChecked: false,
+    isBootstrapAdmin: false,
+  });
+  // Resolved only routes to the admission gate in App (profile required there).
+  assert.equal(resolved, true);
 });

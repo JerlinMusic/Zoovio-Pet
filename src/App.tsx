@@ -5,6 +5,9 @@ import { canTrackPilotUsage, type AnalyticsConsent } from './lib/controlledPilot
 import { canDisplaySharedGrant, nextGrantExpiryDelay, grantReadableTypes, validGrantInput, safeLookupId, allowsBackgroundWork } from './lib/signatureExperience';
 import { findCurrentHistoryEntry } from './lib/experienceMastery';
 import { AvatarInitial } from './components/AvatarInitial';
+import { Capacitor } from '@capacitor/core';
+import { canInitializeNonOwnerData, canInitializeOwnerData, isMobileOwnerShell, isMobileOwnerTabId, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
+import { MobileOwnerTabBar } from './components/MobileOwnerTabBar';
 import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
 import { queueWorkspaceReveal } from './lib/workspaceViewport';
@@ -113,6 +116,8 @@ const BookingsServicesSection = deferRecoverableOwnerFeature<React.ComponentProp
 const TreatmentsRemindersSection = deferWorkspace<React.ComponentProps<typeof import('./components/TreatmentsRemindersSection')['TreatmentsRemindersSection']>>(async () => ({ default: (await import('./components/TreatmentsRemindersSection')).TreatmentsRemindersSection }));
 const DirectChatSection = deferRecoverableOwnerFeature<React.ComponentProps<typeof import('./components/DirectChatSection')['DirectChatSection']>>('Chat directo con veterinaria', async () => ({ default: (await import('./components/DirectChatSection')).DirectChatSection }));
 import type { AuthModalView } from './components/AuthRegistrationModal';
+const OwnerProfileModal = deferOpenModal<React.ComponentProps<typeof import('./components/OwnerProfileModal')['OwnerProfileModal']>>(async () => ({ default: (await import('./components/OwnerProfileModal')).OwnerProfileModal }));
+
 const AuthRegistrationModal = deferOpenModal<React.ComponentProps<typeof import('./components/AuthRegistrationModal')['AuthRegistrationModal']>>(async () => ({ default: (await import('./components/AuthRegistrationModal')).AuthRegistrationModal }));
 import { AuthLanding } from './components/AuthLanding';
 import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
@@ -175,7 +180,8 @@ import { collectContextAlerts, readContextAlertsEnabled, writeContextAlertsEnabl
 import { validateClinicalWritePermission } from './lib/clinicalPermissions';
 import { clinicSlotMatches, releaseRetiredClinicSlot, type ClinicSlotIdentity } from './lib/clinicSlotLifecycle';
 import { isFutureBookingSlot } from './lib/bookingClock';
-import { createCriticalWriteGate, isCurrentAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
+import { createCriticalWriteGate, isCurrentAccount, isCurrentAuthEventAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
+import { isAuthDiagnosticEnabled, readAuthDiagnostic, writeAuthDiagnostic, type AuthDiagnosticState } from './lib/authDiagnostic';
 import { presentWorkspaceError } from './lib/excellenceExperience';
 import {
   createInitialWorkspaceNavState,
@@ -326,6 +332,7 @@ import {
   findActiveTokenForPassportCode,
   normalizePassportCode,
 } from './lib/qrTagScanner';
+import { toAuthorizedQrPassport } from './lib/qrPassportAccess';
 import {
   buildUnifiedTreatmentEvents,
   getDefaultClinicServices,
@@ -362,7 +369,7 @@ import {
   resolveAttendingClinicForPet,
   selectRecentConsultAntecedents,
 } from './lib/consultPrep';
-import { resolveAccessDecision, resolveInitialPortalMode } from './lib/accessControl';
+import { resolveAccessDecision, resolveInitialPortalMode, resolveProfileResolved } from './lib/accessControl';
 import {
   EMPTY_ADMIN_PERMISSIONS,
   FULL_ADMIN_PERMISSIONS,
@@ -396,9 +403,11 @@ import type {
 } from './lib/petbot';
 import {
   auth,
+  AUTH_INIT_MODE,
   consumeOAuthRedirectIntent,
   db,
   getRedirectResult,
+  getCurrentAuthIdToken,
   googleProvider,
   handleFirestoreError,
   isBootstrapAdminUser,
@@ -409,6 +418,8 @@ import {
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithProviderSafe,
+  signOutNativeOAuthSession,
+  updateProfile,
 } from './lib/firebase';
 import {
   FIELD_LIMITS,
@@ -574,7 +585,13 @@ const DEFAULT_SEED_PETS: LocalPet[] = [
   },
 ];
 
+const MOBILE_OWNER_SHELL_ENABLED = isMobileOwnerShell(
+  Capacitor,
+  typeof window !== 'undefined' ? window.location.search : '',
+);
+
 function loadLocalPets(): LocalPet[] {
+  if (MOBILE_OWNER_SHELL_ENABLED) return [];
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_SEED_PETS);
@@ -607,6 +624,7 @@ const ZOOVIO_PRIVACY_SETTINGS_KEY = 'zoovio-privacy-settings-v1';
 const ZOOVIO_VET_OPS_KEY = 'zoovio_vet_ops_v1';
 
 function loadStoredJsonArray<T>(key: string): T[] {
+  if (MOBILE_OWNER_SHELL_ENABLED) return [];
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return [];
@@ -767,7 +785,19 @@ function ZoovioPetApp() {
   const [criticalWrites] = useState(createCriticalWriteGate);
   const [signingIn, setSigningIn] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
+  const [authDiagnostic, setAuthDiagnostic] = useState<AuthDiagnosticState>(() => readAuthDiagnostic());
+  const updateAuthDiagnostic = useCallback((patch: Partial<AuthDiagnosticState>) => {
+    setAuthDiagnostic((prev) => writeAuthDiagnostic({ ...prev, init: AUTH_INIT_MODE, ...patch }));
+  }, []);
   const selectedLoginProfileRef = useRef<AccountType>('owner');
+  const explicitSignOutRef = useRef(false);
+  const lastAuthUidRef = useRef<string | null>(null);
+  // The Auth event UID is authoritative while auth.currentUser catches up.
+  // A null event UID (logout) or a different UID (account switch) always rejects stale work.
+  const isCurrentAccountSession = (expectedUid: string | null | undefined) =>
+    MOBILE_OWNER_SHELL_ENABLED
+      ? isCurrentAuthEventAccount(expectedUid, lastAuthUidRef.current, auth.currentUser?.uid)
+      : isCurrentAccount(expectedUid, auth.currentUser?.uid);
   const pendingSmsDisplayNameRef = useRef<string>('');
   const routedUidRef = useRef<string | null>(null);
   const [verificationCheckVersion, setVerificationCheckVersion] = useState(0);
@@ -778,6 +808,7 @@ function ZoovioPetApp() {
   const [isAdminUser, setIsAdminUser] = useState(false);
   const [adminRole, setAdminRole] = useState<AdminTeamRole>('approvals');
   const [adminPermissions, setAdminPermissions] = useState<AdminPermissions>(EMPTY_ADMIN_PERMISSIONS);
+  const [mobileRoleCheckFailed, setMobileRoleCheckFailed] = useState(false);
   const [userDocLoaded, setUserDocLoaded] = useState(false);
   const [vetRegDocLoaded, setVetRegDocLoaded] = useState(false);
   const [clinicsLoaded, setClinicsLoaded] = useState(false);
@@ -813,6 +844,8 @@ function ZoovioPetApp() {
   const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
   const [pilotHelpOpen, setPilotHelpOpen] = useState(false);
   const [pilotFeedbackOpen, setPilotFeedbackOpen] = useState(false);
+  const [ownerProfileOpen, setOwnerProfileOpen] = useState(false);
+  const [savingOwnerProfile, setSavingOwnerProfile] = useState(false);
   const [legalPromptDismissed, setLegalPromptDismissed] = useState(false);
   const [cloudPilotOnboarding, setCloudPilotOnboarding] = useState<{
     uid: string;
@@ -1053,13 +1086,13 @@ function ZoovioPetApp() {
 
   // Passports, QR tokens & audit logs (synced with localStorage in guest mode or Firestore when signed in)
   const [localPassports, setLocalPassports] = useState<Record<string, PetPassport>>(() =>
-    loadLocalPassports()
+    MOBILE_OWNER_SHELL_ENABLED ? {} : loadLocalPassports()
   );
   const [localQrTokens, setLocalQrTokens] = useState<QrAccessToken[]>(() =>
-    loadLocalQrTokens()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalQrTokens()
   );
   const [localAuditLogs, setLocalAuditLogs] = useState<PassportAuditLog[]>(() =>
-    loadLocalAuditLogs()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalAuditLogs()
   );
   const [cloudPassports, setCloudPassports] = useState<Record<string, PetPassport>>({});
   const [cloudQrTokens, setCloudQrTokens] = useState<QrAccessToken[]>([]);
@@ -1090,22 +1123,22 @@ function ZoovioPetApp() {
   const [chatReadVersion, setChatReadVersion] = useState(0);
 
   // Guest localStorage state for C, D, E
-  const [localClinics] = useState<Clinic[]>(() => loadLocalClinics());
-  const [localServices, setLocalServices] = useState<ClinicService[]>(() => loadLocalServices());
+  const [localClinics] = useState<Clinic[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalClinics());
+  const [localServices, setLocalServices] = useState<ClinicService[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalServices());
   const [localAppointments, setLocalAppointments] = useState<Appointment[]>(() =>
-    loadLocalAppointments()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalAppointments()
   );
-  const [localPackets, setLocalPackets] = useState<SharedPacket[]>(() => loadLocalPackets());
-  const [localMedPlans, setLocalMedPlans] = useState<MedicationPlan[]>(() => loadLocalMedPlans());
+  const [localPackets, setLocalPackets] = useState<SharedPacket[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalPackets());
+  const [localMedPlans, setLocalMedPlans] = useState<MedicationPlan[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalMedPlans());
   const [localDoseLogs, setLocalDoseLogs] = useState<MedicationDoseLog[]>(() =>
-    loadLocalDoseLogs()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalDoseLogs()
   );
-  const [localChatThreads, setLocalChatThreads] = useState<ChatThread[]>(() => loadLocalThreads());
+  const [localChatThreads, setLocalChatThreads] = useState<ChatThread[]>(() => MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalThreads());
   const [localChatMessages, setLocalChatMessages] = useState<LocalChatMessage[]>(() =>
-    loadLocalMessages()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalMessages()
   );
   const [localChatAttachments, setLocalChatAttachments] = useState<ChatAttachment[]>(() =>
-    loadLocalChatAttachments()
+    MOBILE_OWNER_SHELL_ENABLED ? [] : loadLocalChatAttachments()
   );
 
   // Zoovio Health longitudinal core, grants, addenda & owner adherence state
@@ -1254,6 +1287,7 @@ function ZoovioPetApp() {
     Record<string, LostPetSighting[]>
   >({});
   const [localPrivacySettings, setLocalPrivacySettings] = useState<OwnerPrivacySettings>(() => {
+    if (MOBILE_OWNER_SHELL_ENABLED) return createDefaultOwnerPrivacySettings('guest');
     try {
       const raw = localStorage.getItem(ZOOVIO_PRIVACY_SETTINGS_KEY);
       if (raw) {
@@ -1373,6 +1407,18 @@ function ZoovioPetApp() {
     return isVerifiedAuthUser(activeUser);
   }, [user, verificationCheckVersion]);
 
+  // Resolve the platform before any role-scoped effect can create a listener.
+  const mobileOwnerShellActive = MOBILE_OWNER_SHELL_ENABLED;
+  const mobileOwnerDataAccessAllowed = canInitializeOwnerData({
+    nativeShell: mobileOwnerShellActive,
+    hasUser: Boolean(user && authReady),
+    emailVerified: isEmailVerified,
+    profileResolved: Boolean(userDocLoaded && adminChecked),
+    isAdmin: isAdminUser || mobileRoleCheckFailed || isBootstrapAdminUser(user),
+    accountType: mobileRoleCheckFailed ? null : (cloudUserProfile?.accountType ?? null),
+  });
+  const mobileNonOwnerDataAccessAllowed = canInitializeNonOwnerData(mobileOwnerShellActive);
+
   useEffect(() => {
     if (!authReady || !user || !isEmailVerified || publicPassportTokenId) return;
     if (typeof window === 'undefined') return;
@@ -1385,10 +1431,12 @@ function ZoovioPetApp() {
   useEffect(() => {
     if (redirectCheckedRef.current) return;
     redirectCheckedRef.current = true;
+    // Native owner sign-in intentionally exposes email/password only. Never consume
+    // a stale browser OAuth redirect intent inside the Capacitor WebView.
+    if (MOBILE_OWNER_SHELL_ENABLED) return;
     const intent = consumeOAuthRedirectIntent();
-    if (intent) {
-      selectedLoginProfileRef.current = intent.role;
-    }
+    if (!intent) return;
+    selectedLoginProfileRef.current = intent.role;
     getRedirectResult(auth)
       .then((result) => {
         if (!result?.user) return;
@@ -1414,7 +1462,25 @@ function ZoovioPetApp() {
   useEffect(() => {
     auth.languageCode = 'es';
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser ? !isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) : Boolean(auth.currentUser)) return;
+      // El payload del listener es la fuente autoritativa: auth.currentUser
+      // puede ir rezagado tras el popup entre dominios y descartar aquí el
+      // evento dejaba la app en login sin error (sesión creada pero nunca
+      // aplicada). Las operaciones async siguen validando cuenta vigente.
+      if (!firebaseUser && lastAuthUidRef.current && !explicitSignOutRef.current) {
+        setAuthMessage('Tu sesión se cerró inesperadamente (auth/session-lost). Vuelve a iniciar sesión; si se repite, permite cookies/almacenamiento para este sitio.');
+        updateAuthDiagnostic({ lastEvent: 'auth-null-after-user', hasUser: false, currentUser: Boolean(auth.currentUser), errorCode: 'auth/session-lost' });
+      } else {
+        updateAuthDiagnostic({
+          lastEvent: firebaseUser ? 'auth-user' : 'auth-null',
+          hasUser: Boolean(firebaseUser),
+          currentUser: Boolean(auth.currentUser),
+          emailVerified: firebaseUser?.emailVerified === true,
+          bootstrapAdmin: isBootstrapAdminUser(firebaseUser),
+          errorCode: firebaseUser ? '' : undefined,
+        });
+      }
+      if (firebaseUser) explicitSignOutRef.current = false;
+      lastAuthUidRef.current = firebaseUser?.uid ?? null;
       setUser(firebaseUser);
       setAuthReady(true);
 
@@ -1433,6 +1499,7 @@ function ZoovioPetApp() {
         setIsAdminUser(false);
         setAdminRole('approvals');
         setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
+        setMobileRoleCheckFailed(false);
         setUserDocLoaded(false);
         setVetRegDocLoaded(false);
         setClinicsLoaded(false);
@@ -1517,12 +1584,17 @@ function ZoovioPetApp() {
         if (!firebaseUser) return;
       }
 
-      // Hydrate cached outbox & offline snapshot immediately for zero-stall offline access
+      // On native builds, do not hydrate mixed-role local snapshots before the server has
+      // confirmed the owner's role. Native offline persistence stays disabled until it
+      // can be backed by secure storage and a role-scoped cache.
       if (hydratedUidRef.current !== firebaseUser.uid) {
         hydratedUidRef.current = firebaseUser.uid;
         syncBlockedRef.current = false;
         syncRetryCountRef.current = 0;
         syncNextAttemptRef.current = 0;
+        if (mobileOwnerShellActive) {
+          setSyncOutbox([]);
+        } else {
         const restored = readSyncOutbox(firebaseUser.uid);
         setSyncOutbox(restored.operations);
         if (restored.unreadable) setSyncErrorNotice('Hay cambios locales que no se pudieron leer. Se conservan para revisión.');
@@ -1571,6 +1643,7 @@ function ZoovioPetApp() {
           setAdminChecked(true);
           setCloudPetsLoaded(true);
         }
+        }
       }
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -1593,29 +1666,65 @@ function ZoovioPetApp() {
         const privateRef = doc(db, 'users', firebaseUser.uid, 'private', 'info');
         // Auth bootstrap and explicit registration may run concurrently. Read both documents
         // transactionally so defaults never replace a profile or private info created meanwhile.
-        await runTransaction(db, async (tx) => {
-          const snap = await tx.get(userRef);
-          const privateSnap = await tx.get(privateRef);
-          // Firebase Auth may create an identity through OAuth or SMS, but only
-          // an admitted account can create the actual workspace profile.
-          if (!snap.exists()) return;
-          if (!privateSnap.exists()) {
-            tx.set(privateRef, {
-              uid: firebaseUser.uid,
-              email: (firebaseUser.email || '').slice(0, 160),
-              phone: (firebaseUser.phoneNumber || '').slice(0, 40),
-              updatedAt: serverTimestamp(),
-            });
+        let admittedForPrivateInfo = false;
+        if (mobileOwnerShellActive) {
+          // Native owner shell: verify only this caller's profile and admin
+          // grant before any private-profile write or SQL synchronization.
+          // Missing, unverified, unknown and non-owner identities fail closed.
+          if (firebaseUser.emailVerified && !isBootstrapAdminUser(firebaseUser)) {
+            const profileSnap = await getDocFromServer(userRef);
+            if (profileSnap.exists() && profileSnap.data()?.accountType === 'owner') {
+              const adminSnap = await getDocFromServer(doc(db, 'admins', firebaseUser.uid));
+              admittedForPrivateInfo = !adminSnap.exists();
+            }
           }
-        });
-        if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid)) return;
+        } else {
+          // Preserve the existing web bootstrap and role behavior unchanged.
+          admittedForPrivateInfo = await runTransaction(db, async (tx) => {
+            const snap = await tx.get(userRef);
+            if (!snap.exists()) {
+              if (!isBootstrapAdminUser(firebaseUser)) return false;
+              tx.set(userRef, {
+                uid: firebaseUser.uid,
+                displayName: safeName,
+                photoURL: safePhoto,
+                preferredPortal: 'owner',
+                accountType: 'owner',
+                vetApprovalStatus: 'none',
+                privacyPolicyAccepted: true,
+                privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+                authProvider: (firebaseUser.providerData[0]?.providerId || 'password').slice(0, 40),
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            }
+            return true;
+          });
+        }
+        if (!admittedForPrivateInfo) return;
+        // Private info is best-effort and separate: its denial must not roll
+        // back profile provisioning or block an admitted sign-in.
+        try {
+          await setDoc(privateRef, {
+            uid: firebaseUser.uid,
+            email: (firebaseUser.email || '').slice(0, 160),
+            phone: (firebaseUser.phoneNumber || '').slice(0, 40),
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+        } catch (err) {
+          if (isCurrentAccountSession(firebaseUser.uid) && !isNetworkOfflineError(err)) {
+            const code = (err as { code?: string })?.code || 'firestore/error';
+            setAuthMessage(`Sesión verificada; no se pudo guardar tu información privada (${code}).`);
+          }
+        }
+        if (!isCurrentAccountSession(firebaseUser.uid)) return;
         pendingSmsDisplayNameRef.current = '';
 
         if (isVerifiedAuthUser(firebaseUser)) {
           void firebaseUser
             .getIdToken()
             .then((idToken) =>
-              isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) ? fetch('/api/sql/sync-user', {
+              isCurrentAccountSession(firebaseUser.uid) ? fetch('/api/sql/sync-user', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${idToken}` },
               }) : undefined
@@ -1623,9 +1732,16 @@ function ZoovioPetApp() {
             .catch(() => {});
         }
       } catch (err) {
-        if (!isCurrentAccount(firebaseUser.uid, auth.currentUser?.uid) || isNetworkOfflineError(err)) return;
-        handleFirestoreError(err, OperationType.WRITE, `users/${firebaseUser.uid}`);
+        const code = (err as { code?: string })?.code || 'firestore/error';
+        updateAuthDiagnostic({ lastEvent: 'profile-bootstrap-error', errorCode: code });
+        if (!isCurrentAccountSession(firebaseUser.uid) || isNetworkOfflineError(err)) return;
+        setAuthMessage(`Sesión verificada, pero no se pudo cargar tu perfil (${code}). Intenta de nuevo o avisa al administrador.`);
       }
+    }, (err) => {
+      const code = (err as { code?: string })?.code || 'auth/listener-error';
+      updateAuthDiagnostic({ lastEvent: 'auth-listener-error', errorCode: code });
+      setAuthMessage(`No se pudo verificar tu sesión (${code}). Recarga e intenta de nuevo.`);
+      setAuthReady(true);
     });
 
     return () => unsubscribe();
@@ -1649,7 +1765,7 @@ function ZoovioPetApp() {
       doc(db, 'users', user.uid),
       { includeMetadataChanges: true },
       (snap) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         // A locally optimistic profile write is not proof of server admission.
         if (snap.metadata.hasPendingWrites) return;
         if (snap.exists()) {
@@ -1658,19 +1774,25 @@ function ZoovioPetApp() {
           setCloudUserProfile(null);
         }
         setUserDocLoaded(true);
+        updateAuthDiagnostic({ lastEvent: 'profile-snapshot', userDocLoaded: true, hasProfile: snap.exists(), currentUser: Boolean(auth.currentUser) });
       },
-      () => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      (err) => {
+        if (!isCurrentAccountSession(user.uid)) return;
+        const code = (err as { code?: string })?.code || 'firestore/error';
+        updateAuthDiagnostic({ lastEvent: 'profile-snapshot-error', userDocLoaded: true, errorCode: code });
+        setAuthMessage(`No se pudo leer tu perfil (${code}). Tu sesión sigue activa; intenta recargar.`);
         setUserDocLoaded(true);
       }
     );
 
-    if (!isEmailVerified) {
+    if (!isEmailVerified || mobileOwnerShellActive) {
+      // Mobile role bootstrap reads only the caller's own profile. Vet registration
+      // is not a prerequisite and is never subscribed from the owner-only shell.
       setCloudVetRegistration(null);
       setIsAdminUser(false);
       setAdminRole('approvals');
       setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
-      setVetRegDocLoaded(false);
+      setVetRegDocLoaded(mobileOwnerShellActive && isEmailVerified);
       setAdminChecked(false);
       return () => {
         unsubUser();
@@ -1680,7 +1802,7 @@ function ZoovioPetApp() {
     const unsubVetReg = onSnapshot(
       doc(db, 'vetRegistrations', user.uid),
       (snap) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         if (snap.exists()) {
           setCloudVetRegistration({
             id: snap.id,
@@ -1692,14 +1814,14 @@ function ZoovioPetApp() {
         setVetRegDocLoaded(true);
       },
       () => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         setVetRegDocLoaded(true);
       }
     );
 
     let cancelled = false;
     const checkAdmin = async () => {
-      if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      if (!isCurrentAccountSession(user.uid)) return;
       if (isBootstrapAdminUser(user)) {
         if (!cancelled) {
           setIsAdminUser(true);
@@ -1720,7 +1842,7 @@ function ZoovioPetApp() {
             isBootstrapAdmin: false,
             adminDocData: adminSnap.data() as Record<string, unknown>,
           });
-          if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+          if (!cancelled && isCurrentAccountSession(user.uid)) {
             setIsAdminUser(true);
             setAdminRole(resolved.role);
             setAdminPermissions(resolved.permissions);
@@ -1754,7 +1876,7 @@ function ZoovioPetApp() {
                 updatedAtIso: nowIso,
               });
               await batch.commit();
-              if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+              if (!cancelled && isCurrentAccountSession(user.uid)) {
                 setIsAdminUser(true);
                 setAdminRole(resolved.role);
                 setAdminPermissions(resolved.permissions);
@@ -1763,17 +1885,17 @@ function ZoovioPetApp() {
             }
           }
         }
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+        if (!cancelled && isCurrentAccountSession(user.uid)) {
           setIsAdminUser(false);
           setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
         }
       } catch {
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) {
+        if (!cancelled && isCurrentAccountSession(user.uid)) {
           setIsAdminUser(false);
           setAdminPermissions(EMPTY_ADMIN_PERMISSIONS);
         }
       } finally {
-        if (!cancelled && isCurrentAccount(user.uid, auth.currentUser?.uid)) setAdminChecked(true);
+        if (!cancelled && isCurrentAccountSession(user.uid)) setAdminChecked(true);
       }
     };
     void checkAdmin();
@@ -1785,9 +1907,54 @@ function ZoovioPetApp() {
     };
   }, [authReady, user, isEmailVerified]);
 
-  // Listen to cloud pets only after account admission
+  // Mobile: resolve admin privilege from the minimal role record before any owner data listener.
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !cloudUserProfile) {
+    if (!mobileOwnerShellActive) return;
+    if (!authReady || !user || !isEmailVerified || !userDocLoaded) {
+      setAdminChecked(false);
+      setMobileRoleCheckFailed(false);
+      return;
+    }
+    if (isBootstrapAdminUser(user)) {
+      setIsAdminUser(true);
+      setMobileRoleCheckFailed(false);
+      setAdminChecked(true);
+      return;
+    }
+    const accountType = cloudUserProfile?.accountType ?? null;
+    if (accountType === 'vet' || accountType === 'store') {
+      setIsAdminUser(false);
+      setMobileRoleCheckFailed(false);
+      setAdminChecked(true);
+      return;
+    }
+    let cancelled = false;
+    setAdminChecked(false);
+    setMobileRoleCheckFailed(false);
+    void (async () => {
+      // Auth user.emailVerified can update before the cached ID token claim.
+      // Refresh first so Firestore rules evaluate the current email_verified claim.
+      const freshToken = await getCurrentAuthIdToken(true);
+      if (!freshToken) throw new Error('auth-token-refresh-failed');
+      return getDocFromServer(doc(db, 'admins', user.uid));
+    })().then((snap) => {
+      if (!cancelled && isCurrentAccountSession(user.uid)) setIsAdminUser(snap.exists());
+    }).catch((error) => {
+      if (!cancelled && isCurrentAccountSession(user.uid)) {
+        const code = (error as { code?: string })?.code || 'admin-check-failed';
+        updateAuthDiagnostic({ lastEvent: 'mobile-admin-check-error', errorCode: code });
+        setIsAdminUser(false);
+        setMobileRoleCheckFailed(true);
+      }
+    }).finally(() => {
+      if (!cancelled && isCurrentAccountSession(user.uid)) setAdminChecked(true);
+    });
+    return () => { cancelled = true; };
+  }, [mobileOwnerShellActive, authReady, user, isEmailVerified, userDocLoaded, cloudUserProfile?.accountType]);
+
+  // Listen to cloud pets only after account admission AND mobile owner authorization.
+  useEffect(() => {
+    if (!authReady || !user || !isEmailVerified || !cloudUserProfile || !mobileOwnerDataAccessAllowed) {
       setCloudPets([]);
       setCloudPetsLoaded(false);
       setActiveCloudPetId('');
@@ -1798,7 +1965,7 @@ function ZoovioPetApp() {
     const unsubPets = onSnapshot(
       petsQ,
       (snap) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         const list = snap.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<Pet, 'id'>),
@@ -1813,7 +1980,7 @@ function ZoovioPetApp() {
         setCloudPetsLoaded(true);
       },
       (err) => {
-        if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+        if (!isCurrentAccountSession(user.uid)) return;
         if (isNetworkOfflineError(err)) {
           setCloudPetsLoaded(true);
           return;
@@ -1823,7 +1990,7 @@ function ZoovioPetApp() {
     );
 
     return () => unsubPets();
-  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid]);
+  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid, mobileOwnerDataAccessAllowed]);
 
   // Real accounts start with their own records only. Demo data stays in the demo workspace.
   // The empty-owner state offers explicit registration rather than importing unscoped local examples.
@@ -1843,9 +2010,9 @@ function ZoovioPetApp() {
     [cloudPets]
   );
 
-  // Listen to documents & records across all cloud pets (verified users only)
+  // Listen to documents & records across all cloud pets (verified owners only on mobile)
   useEffect(() => {
-    if (!user || !isEmailVerified || !cloudPetIdsKey) {
+    if (!user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !cloudPetIdsKey) {
       if (!user || !isEmailVerified || cloudPetsLoaded) {
         setCloudDataByPet(prev => retainScopedBuckets(prev, new Set()));
       }
@@ -1912,7 +2079,7 @@ function ZoovioPetApp() {
       active = false;
       unsubscribers.forEach((unsub) => unsub());
     };
-  }, [user, isEmailVerified, cloudPetIdsKey, cloudPetsLoaded]);
+  }, [user, isEmailVerified, cloudPetIdsKey, cloudPetsLoaded, mobileOwnerDataAccessAllowed]);
 
   const documents = useMemo(
     () => (activeCloudPet ? cloudDataByPet[activeCloudPet.id]?.docs || [] : []),
@@ -1928,7 +2095,7 @@ function ZoovioPetApp() {
   useEffect(() => {
     analyticsConsentRef.current = null;
     setAnalyticsConsentUid('');
-    if (!authReady || !user || !isEmailVerified || !cloudUserProfile) {
+    if (!authReady || !user || !isEmailVerified || !cloudUserProfile || !mobileOwnerDataAccessAllowed) {
       setCloudPassports({});
       setCloudQrTokens([]);
       setCloudAuditLogs([]);
@@ -1990,7 +2157,7 @@ function ZoovioPetApp() {
         query(collection(db, 'qrAccessTokens'), where('ownerId', '==', user.uid)),
         (snap) => {
           const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<QrAccessToken, 'id'>) }))
+            .map((d) => toAuthorizedQrPassport(d.id, d.data(), { includeOwnerIdentifiers: true }))
             .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
           setCloudQrTokens(list);
         },
@@ -2057,6 +2224,7 @@ function ZoovioPetApp() {
       )
     );
 
+    if (mobileNonOwnerDataAccessAllowed) {
     setClinicsLoaded(false);
     unsubs.push(
       onSnapshot(
@@ -2072,6 +2240,11 @@ function ZoovioPetApp() {
         }
       )
     );
+    } else {
+      // Owners need only the public clinic directory; never query clinics owned by this UID.
+      setClinics([]);
+      setClinicsLoaded(true);
+    }
 
     unsubs.push(
       onSnapshot(
@@ -2310,7 +2483,7 @@ function ZoovioPetApp() {
       analyticsConsentRef.current = null;
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid]);
+  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid, mobileOwnerDataAccessAllowed]);
 
   const activeCloudLostReportIdsKey = useMemo(
     () =>
@@ -2325,7 +2498,7 @@ function ZoovioPetApp() {
   // Red de extraviadas: sincroniza la tarjeta segura de las alertas propias
   // activas (incluye alertas anteriores a la red) y retira las cerradas.
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified) return;
+    if (!authReady || !user || !isEmailVerified || !mobileOwnerDataAccessAllowed) return;
     for (const report of cloudLostReports) {
       const card = toLostNetworkCard(report);
       if (card) {
@@ -2339,10 +2512,10 @@ function ZoovioPetApp() {
         void deleteDoc(doc(db, 'lostPetNetworkCards', report.id)).catch(() => {});
       }
     }
-  }, [authReady, user, isEmailVerified, cloudLostReports]);
+  }, [authReady, user, isEmailVerified, cloudLostReports, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !activeCloudLostReportIdsKey) {
+    if (!authReady || !user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !activeCloudLostReportIdsKey) {
       setCloudSightingsByReportId({});
       return;
     }
@@ -2362,11 +2535,11 @@ function ZoovioPetApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isEmailVerified, activeCloudLostReportIdsKey]);
+  }, [authReady, user, isEmailVerified, activeCloudLostReportIdsKey, mobileOwnerDataAccessAllowed]);
 
   // Multi-account institutional memberships & email invitations for the signed-in user
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !cloudUserProfile) {
+    if (mobileOwnerShellActive || !authReady || !user || !isEmailVerified || !cloudUserProfile) {
       setUserClinicMemberships([]);
       setUserClinicInvites([]);
       setMembershipsLoaded(false);
@@ -2409,7 +2582,7 @@ function ZoovioPetApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid]);
+  }, [authReady, user, isEmailVerified, cloudUserProfile?.uid, mobileOwnerDataAccessAllowed]);
 
   const activeUserStaffMembership = useMemo(
     () => userClinicMemberships.find((m) => m.status === 'activo') || null,
@@ -2418,7 +2591,7 @@ function ZoovioPetApp() {
 
   // When an independent staff member has an active membership in another owner's clinic, load clinic & registration
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !activeUserStaffMembership) {
+    if (mobileOwnerShellActive || !authReady || !user || !isEmailVerified || !activeUserStaffMembership) {
       setLinkedVetClinic(null);
       setLinkedVetRegistration(null);
       return;
@@ -2493,7 +2666,7 @@ function ZoovioPetApp() {
 
   // Sync /clinicBindings/{uid} for Firestore rule enforcement when operating as bound staff
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !isOnline) return;
+    if (mobileOwnerShellActive || !authReady || !user || !isEmailVerified || !isOnline) return;
     const m = activeUserStaffMembership;
     if (!m || m.clinicOwnerId === user.uid) return;
     if (linkedVetClinic && linkedVetClinic.isActive === false) return;
@@ -2528,7 +2701,8 @@ function ZoovioPetApp() {
   );
 
   const hasVetAccessListeners = Boolean(
-    authReady &&
+    mobileNonOwnerDataAccessAllowed &&
+      authReady &&
       user &&
       isEmailVerified &&
       (isAdminUser ||
@@ -2765,7 +2939,7 @@ function ZoovioPetApp() {
   );
 
   useEffect(() => {
-    if (!user || !isEmailVerified || !cloudMedPlanIdsKey) {
+    if (!user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !cloudMedPlanIdsKey) {
       if (!user || !isEmailVerified) setCloudDoseLogsByPlan({});
       return;
     }
@@ -2813,7 +2987,7 @@ function ZoovioPetApp() {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [user, isEmailVerified, cloudMedPlanIdsKey]);
+  }, [user, isEmailVerified, cloudMedPlanIdsKey, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
     if (!hasVetAccessListeners || !user || !vetMedPlanIdsKey) {
@@ -3030,7 +3204,7 @@ function ZoovioPetApp() {
   }, [user, isEmailVerified, cloudDataByPet, grantedCloudDataByPet]);
 
   useEffect(() => {
-    if (!user || !isEmailVerified || !addendumRecordTargetsKey) {
+    if (!user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !addendumRecordTargetsKey) {
       setCloudAddendaByRecordId(prev => retainScopedBuckets(prev, new Set()));
       return;
     }
@@ -3066,7 +3240,7 @@ function ZoovioPetApp() {
       active = false;
       unsubs.forEach((u) => u());
     };
-  }, [user, isEmailVerified, addendumRecordTargetsKey, cloudPetIdsKey]);
+  }, [user, isEmailVerified, addendumRecordTargetsKey, cloudPetIdsKey, mobileOwnerDataAccessAllowed]);
 
   const outboxThreads = useMemo(() => getPendingThreadsFromOutbox(syncOutbox), [syncOutbox]);
   const activeOwnerThreadIdForSync = useMemo(() => {
@@ -3092,7 +3266,7 @@ function ZoovioPetApp() {
   }, [vetThreads, outboxThreads, selectedVetThreadId, user, effectiveClinicOwnerUid]);
 
   useEffect(() => {
-    if (!user || !isEmailVerified || !activeOwnerThreadIdForSync) {
+    if (!user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !activeOwnerThreadIdForSync) {
       setOwnerThreadMessages([]);
       setOwnerThreadAttachments([]);
       return;
@@ -3142,7 +3316,7 @@ function ZoovioPetApp() {
       unsubMsgs();
       unsubAtts();
     };
-  }, [user, isEmailVerified, activeOwnerThreadIdForSync]);
+  }, [user, isEmailVerified, activeOwnerThreadIdForSync, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
     if (!hasVetAccessListeners || !user || !activeVetThreadIdForSync) {
@@ -3200,10 +3374,18 @@ function ZoovioPetApp() {
 
   // Offline outbox queue & automatic Firestore sync on reconnect
   const queueOfflineOperation = useCallback(
-    (op: SyncOperation) => {
-      if (!user || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return;
+    (op: SyncOperation, requireDurable = false): boolean => {
+      if (mobileOwnerShellActive) {
+        setSyncErrorNotice('Las operaciones sin conexión aún no están disponibles en la aplicación móvil mientras se habilita el almacenamiento seguro.');
+        return false;
+      }
+      if (!user || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return false;
       const unsaved = unsavedOutboxRef.current.get(user.uid) || new Map<string, SyncOperation>();
       if (!persistJournalOperation(user.uid, op)) {
+        if (requireDurable) {
+          setSyncErrorNotice('No pudimos guardar el mensaje de forma segura. Tu borrador se conserva; libera espacio e inténtalo de nuevo.');
+          return false;
+        }
         unsaved.set(op.opId, op);
         unsavedOutboxRef.current.set(user.uid, unsaved);
         setSyncErrorNotice('El almacenamiento local está casi lleno. Libera espacio antes de cerrar la pestaña.');
@@ -3217,12 +3399,13 @@ function ZoovioPetApp() {
           cachedAtIso: new Date().toISOString(),
         });
       }
+      return true;
     },
     [user]
   );
 
   const flushOutboxNow = useCallback(async (manual = false) => {
-    if (!user || !isEmailVerified || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return;
+    if (mobileOwnerShellActive || !user || !isEmailVerified || !canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setIsOnline(false);
       return;
@@ -3401,7 +3584,7 @@ function ZoovioPetApp() {
       const onlineNow = typeof navigator === 'undefined' || navigator.onLine;
       setIsOnline(onlineNow);
       if (document.visibilityState === 'hidden') {
-        if (latestSnapshotRef.current && canApplyScopedUpdate(latestSnapshotRef.current.uid, auth.currentUser?.uid, hydratedUidRef.current)) {
+        if (!mobileOwnerShellActive && latestSnapshotRef.current && canApplyScopedUpdate(latestSnapshotRef.current.uid, auth.currentUser?.uid, hydratedUidRef.current)) {
           saveCloudSnapshot({
             ...latestSnapshotRef.current,
             cachedAtIso: new Date().toISOString(),
@@ -3418,7 +3601,7 @@ function ZoovioPetApp() {
         event.preventDefault();
         (event as BeforeUnloadEvent).returnValue = '';
       }
-      if (latestSnapshotRef.current && canApplyScopedUpdate(latestSnapshotRef.current.uid, auth.currentUser?.uid, hydratedUidRef.current)) {
+      if (!mobileOwnerShellActive && latestSnapshotRef.current && canApplyScopedUpdate(latestSnapshotRef.current.uid, auth.currentUser?.uid, hydratedUidRef.current)) {
         saveCloudSnapshot({
           ...latestSnapshotRef.current,
           cachedAtIso: new Date().toISOString(),
@@ -3442,7 +3625,7 @@ function ZoovioPetApp() {
   }, [flushOutboxNow, criticalWrites]);
 
   useEffect(() => {
-    if (!user) return;
+    if (mobileOwnerShellActive || !user) return;
     const onStorage = (event: StorageEvent) => {
       if (event.key !== null && !event.key.startsWith(syncJournalPrefix(user.uid)) && event.key !== `zoovio_sync_outbox_v1_${user.uid}`) return;
       if (!canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current)) return;
@@ -3457,7 +3640,7 @@ function ZoovioPetApp() {
   }, [user, setSyncOutbox]);
 
   useEffect(() => {
-    if (!isOnline || !user || !isEmailVerified || syncOutbox.length === 0 || isSyncingOutbox || syncBlockedRef.current) {
+    if (mobileOwnerShellActive || !isOnline || !user || !isEmailVerified || syncOutbox.length === 0 || isSyncingOutbox || syncBlockedRef.current) {
       return;
     }
     const attempt = syncRetryCountRef.current;
@@ -3468,8 +3651,9 @@ function ZoovioPetApp() {
     return () => window.clearTimeout(timer);
   }, [isOnline, user, isEmailVerified, syncOutbox.length, isSyncingOutbox, flushOutboxNow]);
 
-  // Continuously persist cloud snapshot to localStorage (debounced + immediate on visibility/unload)
+  // Persist mixed-role web snapshots only in the desktop browser; native cache awaits secure storage.
   useEffect(() => {
+    if (mobileOwnerShellActive) return;
     if (!user || !isEmailVerified) {
       latestSnapshotRef.current = null;
       return;
@@ -3634,16 +3818,19 @@ function ZoovioPetApp() {
     selectedLoginProfileRef.current = profile;
     setSigningIn(true);
     setAuthMessage('');
+    updateAuthDiagnostic({ lastEvent: 'google-popup-start', errorCode: '' });
     try {
       const outcome = await signInWithProviderSafe(googleProvider, {
         providerName: 'google',
         role: profile,
       });
+      updateAuthDiagnostic({ lastEvent: outcome.redirected ? 'google-redirect' : 'google-popup-success', hasUser: Boolean(outcome.credential?.user), currentUser: Boolean(auth.currentUser), emailVerified: outcome.credential?.user.emailVerified === true, bootstrapAdmin: isBootstrapAdminUser(outcome.credential?.user ?? null) });
       if (outcome.redirected) {
         setAuthMessage('Redirigiendo de forma segura a Google para iniciar sesión…');
         return;
       }
     } catch (err) {
+      updateAuthDiagnostic({ lastEvent: 'google-popup-error', currentUser: Boolean(auth.currentUser), errorCode: (err as { code?: string })?.code || 'auth/error' });
       setAuthMessage(mapFirebaseAuthError(err));
     } finally {
       setSigningIn(false);
@@ -3697,7 +3884,9 @@ function ZoovioPetApp() {
         return;
       }
       latestSnapshotRef.current = null;
+      explicitSignOutRef.current = true;
       await signOut(auth);
+      await signOutNativeOAuthSession();
       if (signingOutUid) clearCloudSnapshot(signingOutUid);
       setPortalMode('owner');
       navigateOwnerTab('inicio');
@@ -3759,12 +3948,23 @@ function ZoovioPetApp() {
     isVetApproved: canActivateVetClinic,
     scope: 'documents',
   });
+  const isBootstrapAdmin = isBootstrapAdminUser(user);
   const profileResolved = Boolean(
     user &&
-      isCurrentAccount(user.uid, auth.currentUser?.uid) &&
       hydratedUidRef.current === user.uid &&
-      (!isEmailVerified ||
-        (userDocLoaded && vetRegDocLoaded && clinicsLoaded && membershipsLoaded && adminChecked))
+      (mobileOwnerShellActive
+        ? userDocLoaded && adminChecked && isEmailVerified
+        : resolveProfileResolved({
+        hasUser: Boolean(user),
+        isEmailVerified,
+        userDocLoaded,
+        hasCloudUserProfile: Boolean(cloudUserProfile),
+        vetRegDocLoaded,
+        clinicsLoaded,
+        membershipsLoaded,
+        adminChecked,
+        isBootstrapAdmin,
+      }))
   );
 
   // Determine authenticated user's initial workspace once Firestore profile & permissions resolve
@@ -3804,7 +4004,7 @@ function ZoovioPetApp() {
         authReady,
         hasUser: Boolean(user),
         isEmailVerified,
-        profileResolved: profileResolved && Boolean(cloudUserProfile),
+        profileResolved: profileResolved && (Boolean(cloudUserProfile) || isBootstrapAdmin),
         portalMode,
         userAccountType: cloudUserProfile?.accountType || null,
         vetApprovalStatus: effectiveVetApprovalStatus,
@@ -3812,13 +4012,15 @@ function ZoovioPetApp() {
         hasClinicsOwned: effectiveVetClinics.length > 0,
         hasActiveClinicMembership: hasApprovedActiveStaffMembership,
         isClinicActive: isClinicCurrentlyActive,
-        isAdminUser,
+        isAdminUser: isAdminUser || isBootstrapAdmin,
       }),
     [
       authReady,
       user,
       isEmailVerified,
       profileResolved,
+      cloudUserProfile,
+      isBootstrapAdmin,
       portalMode,
       cloudUserProfile?.accountType,
       effectiveVetApprovalStatus,
@@ -3831,8 +4033,18 @@ function ZoovioPetApp() {
     ]
   );
 
+  const authDiagnosticPanel = isAuthDiagnosticEnabled(typeof window !== 'undefined' ? window.location.search : '') ? (
+    <aside aria-label="Diagnóstico temporal de acceso" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 9999, background: '#10231a', color: '#eafff2', padding: 12, borderRadius: 12, fontSize: 12, lineHeight: 1.5, pointerEvents: 'none' }}>
+      <strong>Diagnóstico acceso</strong>
+      <div>init={AUTH_INIT_MODE} evento={authDiagnostic.lastEvent} pantalla={accessDecision.screen}</div>
+      <div>authReady={String(authReady)} user={String(Boolean(user))} currentUser={String(Boolean(auth.currentUser))} emailVerified={String(isEmailVerified)} bootstrap={String(isBootstrapAdmin)}</div>
+      <div>userDocLoaded={String(userDocLoaded)} adminChecked={String(adminChecked)} roleCheckFailed={String(mobileRoleCheckFailed)} perfil={String(Boolean(cloudUserProfile))} tipo={cloudUserProfile?.accountType || 'sin perfil'} profileResolved={String(profileResolved)} hydrated={String(Boolean(user && hydratedUidRef.current === user.uid))} error={authDiagnostic.errorCode || 'ninguno'}</div>
+    </aside>
+  ) : null;
+
   useEffect(() => {
     if (!user || !authReady || !isEmailVerified || !profileResolved || !isOnline || !allowsBackgroundWork()) return;
+    if (mobileOwnerShellActive && !mobileOwnerDataAccessAllowed) return;
     if (publicPassportTokenId || publicLostReportId) return;
     const warm = () => {
       if (!allowsBackgroundWork() || auth.currentUser?.uid !== user.uid) return;
@@ -3966,7 +4178,7 @@ function ZoovioPetApp() {
   const isCurrentPetWorkspace = (revision: number) =>
     committedPetWorkspace.current.scope === currentPetWorkspaceScope &&
     committedPetWorkspace.current.revision === revision &&
-    (!isCloudMode || isCurrentAccount(user?.uid, auth.currentUser?.uid));
+    (!isCloudMode || isCurrentAccountSession(user?.uid));
 
   const buildLocalUnifiedEntries = useCallback(
     (pet: LocalPet): UnifiedEntry[] => {
@@ -5179,7 +5391,7 @@ function ZoovioPetApp() {
               });
             }
           } catch (err) {
-            if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+            if (!isCurrentAccountSession(user.uid)) return;
             if (isNetworkOfflineError(err)) {
               queuePetOffline();
             } else {
@@ -5189,9 +5401,9 @@ function ZoovioPetApp() {
         }
       }
 
-      if (user && !isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      if (user && !isCurrentAccountSession(user.uid)) return;
       await upsertPassportForPet(targetId, nextPassport);
-      if (user && !isCurrentAccount(user.uid, auth.currentUser?.uid)) return;
+      if (user && !isCurrentAccountSession(user.uid)) return;
       await appendAuditLog(
         targetId,
         petWizardMode === 'create' ? 'crear_mascota' : 'actualizar_perfil',
@@ -5207,7 +5419,7 @@ function ZoovioPetApp() {
         !currentPetSummary &&
         committedPetWorkspace.current.revision === saveRevision + 1 &&
         committedPetWorkspace.current.scope === JSON.stringify([user?.uid ?? '', portalMode, effectiveClinicOwnerUid, targetId]) &&
-        (!isCloudMode || isCurrentAccount(user?.uid, auth.currentUser?.uid));
+        (!isCloudMode || isCurrentAccountSession(user?.uid));
       if (!isCurrentPetWorkspace(saveRevision) && !firstPetBecameActive) return;
       if (petWizardMode === 'create') {
         if (isCloudMode) setActiveCloudPetId(targetId);
@@ -5462,32 +5674,51 @@ function ZoovioPetApp() {
 
     const expiresAtDate = new Date(payload.expiresAtIso);
     const optimisticToken: QrAccessToken = { id: tokenId, ...payload };
-    const syncPayload = {
-      tokenId: payload.tokenId,
-      petId: payload.petId,
-      passportCode: payload.passportCode,
-      accessLevel: payload.accessLevel,
-      recipientLabel: payload.recipientLabel,
-      expiresAtIso: payload.expiresAtIso,
-      ...(payload.publicVisibility ? { publicVisibility: payload.publicVisibility } : {}),
-      petName: payload.petName,
-      petSpecies: payload.petSpecies,
-      petBreed: payload.petBreed,
-      petSex: payload.petSex,
-      petBirthDate: payload.petBirthDate,
-      petWeightLabel: payload.petWeightLabel,
-      petPhotoUrl: payload.petPhotoUrl,
-      physicalTraits: payload.physicalTraits,
-      microchip: payload.microchip,
-      habitualClinic: payload.habitualClinic,
-      emergencyContactLine: payload.emergencyContactLine,
-      allergiesSummary: payload.allergiesSummary,
-      chronicSummary: payload.chronicSummary,
-      medicationsSummary: payload.medicationsSummary,
-      vaccinesSummary: payload.vaccinesSummary,
-      recentClinicalSummary: payload.recentClinicalSummary,
-      createdByName: payload.createdByName,
-    };
+    const syncPayload: Extract<SyncOperation, { kind: 'create_qr_token' }>['payload'] =
+      accessLevel === 'publico_limitado'
+        ? {
+            tokenId: payload.tokenId,
+            petId: payload.petId,
+            passportCode: payload.passportCode,
+            accessLevel: 'publico_limitado',
+            recipientLabel: payload.recipientLabel,
+            expiresAtIso: payload.expiresAtIso,
+            publicVisibility: payload.publicVisibility || DEFAULT_QR_PUBLIC_VISIBILITY,
+            petName: payload.petName,
+            petSpecies: payload.petSpecies,
+            petPhotoUrl: payload.petPhotoUrl,
+            physicalTraits: payload.physicalTraits,
+            habitualClinic: payload.habitualClinic,
+            emergencyContactLine: payload.emergencyContactLine,
+            allergiesSummary: payload.allergiesSummary,
+            createdByName: payload.createdByName,
+          }
+        : {
+            tokenId: payload.tokenId,
+            petId: payload.petId,
+            passportCode: payload.passportCode,
+            accessLevel,
+            recipientLabel: payload.recipientLabel,
+            expiresAtIso: payload.expiresAtIso,
+            publicVisibility: payload.publicVisibility || DEFAULT_QR_PUBLIC_VISIBILITY,
+            petName: payload.petName,
+            petSpecies: payload.petSpecies,
+            petBreed: payload.petBreed,
+            petSex: payload.petSex,
+            petBirthDate: payload.petBirthDate,
+            petWeightLabel: payload.petWeightLabel,
+            petPhotoUrl: payload.petPhotoUrl,
+            physicalTraits: payload.physicalTraits,
+            microchip: payload.microchip,
+            habitualClinic: payload.habitualClinic,
+            emergencyContactLine: payload.emergencyContactLine,
+            allergiesSummary: payload.allergiesSummary,
+            chronicSummary: payload.chronicSummary,
+            medicationsSummary: payload.medicationsSummary,
+            vaccinesSummary: payload.vaccinesSummary,
+            recentClinicalSummary: payload.recentClinicalSummary,
+            createdByName: payload.createdByName,
+          };
 
     const tokenRef = doc(db, 'qrAccessTokens', tokenId);
     const tokenData = {
@@ -5651,29 +5882,21 @@ function ZoovioPetApp() {
 
       const expiresAtDate = new Date(payload.expiresAtIso);
       const optimisticToken: QrAccessToken = { id: tokenId, ...payload };
-      const syncPayload = {
+      const syncPayload: Extract<SyncOperation, { kind: 'create_qr_token' }>['payload'] = {
         tokenId: payload.tokenId,
         petId: payload.petId,
         passportCode: payload.passportCode,
-        accessLevel: payload.accessLevel,
+        accessLevel: 'publico_limitado',
         recipientLabel: payload.recipientLabel,
         expiresAtIso: payload.expiresAtIso,
+        publicVisibility: payload.publicVisibility || DEFAULT_QR_PUBLIC_VISIBILITY,
         petName: payload.petName,
         petSpecies: payload.petSpecies,
-        petBreed: payload.petBreed,
-        petSex: payload.petSex,
-        petBirthDate: payload.petBirthDate,
-        petWeightLabel: payload.petWeightLabel,
         petPhotoUrl: payload.petPhotoUrl,
         physicalTraits: payload.physicalTraits,
-        microchip: payload.microchip,
         habitualClinic: payload.habitualClinic,
         emergencyContactLine: payload.emergencyContactLine,
         allergiesSummary: payload.allergiesSummary,
-        chronicSummary: payload.chronicSummary,
-        medicationsSummary: payload.medicationsSummary,
-        vaccinesSummary: payload.vaccinesSummary,
-        recentClinicalSummary: payload.recentClinicalSummary,
         createdByName: payload.createdByName,
       };
 
@@ -7780,13 +8003,36 @@ function ZoovioPetApp() {
     chatReadVersion,
   ]);
 
-  const getAuthIdToken = useCallback(async (forceRefresh = false) => {
-    if (!user) return undefined;
-    try {
-      return await user.getIdToken(forceRefresh);
-    } catch {
-      return undefined;
+  const handleSaveOwnerProfile = useCallback(async (nextDisplayName: string) => {
+    const activeUser = auth.currentUser;
+    const normalizedName = nextDisplayName.trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!user || !activeUser || activeUser.uid !== user.uid || cloudUserProfile?.accountType !== 'owner') {
+      throw new Error('La sesión no corresponde a un perfil propietario autorizado.');
     }
+    if (normalizedName.length < 2) throw new Error('El nombre debe tener al menos dos caracteres.');
+    setSavingOwnerProfile(true);
+    const previousAuthName = activeUser.displayName || '';
+    try {
+      await updateProfile(activeUser, { displayName: normalizedName });
+      try {
+        await updateDoc(doc(db, 'users', user.uid), {
+          displayName: normalizedName,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        await updateProfile(activeUser, { displayName: previousAuthName }).catch(() => {});
+        throw error;
+      }
+      setCloudUserProfile((previous) => previous ? { ...previous, displayName: normalizedName } : previous);
+      setStatusMessage('Perfil actualizado correctamente.');
+    } finally {
+      setSavingOwnerProfile(false);
+    }
+  }, [user, cloudUserProfile?.accountType]);
+
+  const getAuthIdToken = useCallback(async (forceRefresh = false) => {
+    if (!user || auth.currentUser?.uid !== user.uid) return undefined;
+    return getCurrentAuthIdToken(forceRefresh);
   }, [user]);
 
   const handleTranscribeChatAttachment = useCallback(
@@ -7994,7 +8240,7 @@ function ZoovioPetApp() {
       }
     }
 
-    if (!isCurrentAccount(user.uid, auth.currentUser?.uid)) return threadId;
+    if (!isCurrentAccountSession(user.uid)) return threadId;
     if (initialSenderRole === 'owner') {
       // The snapshot can arrive after navigation; retain the exact verified new thread.
       setOwnerChatThreads((previous) => previous.some((thread) => thread.id === threadId)
@@ -8162,7 +8408,13 @@ function ZoovioPetApp() {
           : {}),
     };
     const queueChatOffline = () => {
-      queueOfflineOperation(operation);
+      if (!queueOfflineOperation(operation, true)) {
+        throw new Error(
+          mobileOwnerShellActive
+            ? 'El envío sin conexión aún no está disponible en la aplicación móvil. Tu borrador se conserva; vuelve a intentarlo cuando recuperes la conexión.'
+            : 'No pudimos guardar el mensaje de forma segura. Tu borrador se conserva; inténtalo de nuevo.'
+        );
+      }
       setStatusMessage('Mensaje guardado sin conexión. Se enviará automáticamente al reconectar.');
     };
 
@@ -13019,7 +13271,181 @@ function ZoovioPetApp() {
   const contextualUnreadCount = useMemo(()=>combinedAlertFeed.reduce((sum,a)=>sum+(isContextUnread(a,contextReceipts)?(a.category==='mensaje' ? a.count || 0 : 1):0),0),[combinedAlertFeed,contextReceipts]);
 
   // Scoped QR Passport public verification link (strictly >= 16-char non-revoked expiring token)
-  if (publicPassportTokenId) {
+  // En Capacitor, resolver el perfil y autorizar estrictamente owner ANTES
+  // de montar Market o cualquier espacio autenticado. Admin, vet, store y
+  // perfiles desconocidos no deben heredar la experiencia del propietario.
+  const mobileOwnerDecision = resolveMobileOwnerDecision({
+    nativeShell: mobileOwnerShellActive,
+    hasUser: Boolean(user),
+    profileResolved: Boolean(profileResolved && isEmailVerified),
+    isAdmin: isAdminUser || isBootstrapAdmin,
+    accountType: mobileRoleCheckFailed ? null : (cloudUserProfile?.accountType ?? null),
+  });
+  // A verified identity without a profile may reach only the owner invitation
+  // gate, after its own profile and admin checks have completed.
+  const mobileOwnerAdmissionPending = Boolean(
+    mobileOwnerShellActive && user && isEmailVerified && userDocLoaded &&
+    adminChecked && !isAdminUser && !isBootstrapAdmin &&
+    !cloudUserProfile && !mobileRoleCheckFailed
+  );
+
+  // Keep mobile tab navigation in the WebView history so Android's system
+  // Back action and iOS edge navigation return to the previous owner tab.
+  // This is active only in the native shell or the explicit mobile preview;
+  // the desktop web navigation history is unchanged.
+  const mobileOwnerActiveTab: MobileOwnerTabId = tiendasOpen
+    ? 'market'
+    : petBotModuleOpen
+      ? 'petbot'
+      : zoovioPetSection === 'mascotas'
+        ? 'mascotas'
+        : (zoovioPetSection === 'reservas_chat' || zoovioPetSection === 'calendario')
+          ? 'citas'
+          : 'inicio';
+  const mobileOwnerActiveTabRef = useRef<MobileOwnerTabId>(mobileOwnerActiveTab);
+  mobileOwnerActiveTabRef.current = mobileOwnerActiveTab;
+  const mobileOwnerHistoryReadyRef = useRef(false);
+  const suppressMobileOwnerHistoryPushRef = useRef(false);
+
+  const handleMobileOwnerTabSelect = useCallback((tab: MobileOwnerTabId) => {
+    if (tab === 'petbot') {
+      setAdminConsoleOpen(false);
+      setPortalMode('owner');
+      setTiendasOpen(false);
+      setPetBotTriggerNonce((previous) => previous + 1);
+      return;
+    }
+
+    setPetBotMinimizeNonce((previous) => previous + 1);
+    setPetBotModuleOpen(false);
+
+    if (tab === 'market') {
+      setAdminConsoleOpen(false);
+      setPortalMode('owner');
+      setTiendasOpen(true);
+      return;
+    }
+
+    handleSelectZoovioPetSection(
+      tab === 'mascotas' ? 'mascotas' : tab === 'citas' ? 'reservas_chat' : 'resumen'
+    );
+  }, [handleSelectZoovioPetSection]);
+
+  useEffect(() => {
+    if (!mobileOwnerShellActive || mobileOwnerDecision.screen !== 'owner-workspace' || !user) {
+      mobileOwnerHistoryReadyRef.current = false;
+      return;
+    }
+
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state as Record<string, unknown>
+      : {};
+    const storedTab = typeof currentState.__zoovioOwnerTab === 'string'
+      ? currentState.__zoovioOwnerTab
+      : '';
+
+    if (isMobileOwnerTabId(storedTab)) {
+      if (storedTab !== mobileOwnerActiveTabRef.current) {
+        handleMobileOwnerTabSelect(storedTab);
+      }
+    } else {
+      window.history.replaceState(
+        { ...currentState, __zoovioOwnerTab: mobileOwnerActiveTabRef.current },
+        '',
+        window.location.href
+      );
+    }
+
+    mobileOwnerHistoryReadyRef.current = true;
+
+    const handlePopState = (event: PopStateEvent) => {
+      const nextState = event.state && typeof event.state === 'object'
+        ? event.state as Record<string, unknown>
+        : {};
+      const candidate = typeof nextState.__zoovioOwnerTab === 'string'
+        ? nextState.__zoovioOwnerTab
+        : '';
+      if (isMobileOwnerTabId(candidate)) {
+        if (candidate !== mobileOwnerActiveTabRef.current) handleMobileOwnerTabSelect(candidate);
+        return;
+      }
+
+      if (mobileOwnerActiveTabRef.current !== 'inicio') {
+        suppressMobileOwnerHistoryPushRef.current = true;
+        handleMobileOwnerTabSelect('inicio');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      mobileOwnerHistoryReadyRef.current = false;
+      suppressMobileOwnerHistoryPushRef.current = false;
+    };
+  }, [mobileOwnerShellActive, mobileOwnerDecision.screen, user?.uid, handleMobileOwnerTabSelect]);
+
+  useEffect(() => {
+    if (!mobileOwnerShellActive || mobileOwnerDecision.screen !== 'owner-workspace' || !mobileOwnerHistoryReadyRef.current) return;
+    if (suppressMobileOwnerHistoryPushRef.current) {
+      suppressMobileOwnerHistoryPushRef.current = false;
+      return;
+    }
+
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state as Record<string, unknown>
+      : {};
+    if (currentState.__zoovioOwnerTab === mobileOwnerActiveTab) return;
+
+    window.history.pushState(
+      { ...currentState, __zoovioOwnerTab: mobileOwnerActiveTab },
+      '',
+      window.location.href
+    );
+  }, [mobileOwnerActiveTab, mobileOwnerShellActive, mobileOwnerDecision.screen]);
+
+  // Página propia de acción de cuenta: enlaces de correo con confirmación
+  // explícita (verificación, recuperación y cambio de correo).
+  if (window.location.pathname === '/auth/action') {
+    return (
+      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
+        <AuthActionHandler />
+      </React.Suspense>
+    );
+  }
+
+
+
+  if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'profile-loading') {
+    return (
+      <>
+        <WorkspaceLoading label="Verificando tu perfil de propietario…" />
+        {authDiagnosticPanel}
+      </>
+    );
+  }
+
+  if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'desktop-only-notice') {
+    const accountLabel =
+      mobileOwnerDecision.accountType === 'vet' ? 'clínica veterinaria' :
+      mobileOwnerDecision.accountType === 'store' ? 'tienda' :
+      mobileOwnerDecision.accountType === 'admin' ? 'administración' : '';
+    return (
+      <>
+      <main className="zoovio-mobile-desktop-notice" id="main-content">
+        <h1>Zoovio Pet móvil es exclusivamente para propietarios</h1>
+        <p>
+          {accountLabel
+            ? `Tu cuenta corresponde a ${accountLabel}. Para proteger la separación de funciones y datos, utiliza la versión de escritorio de Zoovio Pet.`
+            : 'No pudimos confirmar que esta cuenta tenga un perfil de propietario. Por seguridad, no hemos abierto información ni funciones de la aplicación.'}
+        </p>
+        <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
+      </main>
+      {authDiagnosticPanel}
+      </>
+    );
+  }
+
+  if ((!mobileOwnerShellActive || mobileOwnerDecision.screen === 'owner-workspace') && publicPassportTokenId) {
     return (
       <>
         <header className="zoovio-header">
@@ -13050,7 +13476,7 @@ function ZoovioPetApp() {
   }
 
   // Public lost-pet emergency link (?lost=<reportId>, strictly omits owner street address & email)
-  if (publicLostReportId) {
+  if ((!mobileOwnerShellActive || mobileOwnerDecision.screen === 'owner-workspace') && publicLostReportId) {
     return (
       <>
         <header className="zoovio-header">
@@ -13093,8 +13519,20 @@ function ZoovioPetApp() {
   }
 
   // Loading gate while Firebase Auth or Firestore profile permissions resolve
-  if (user && isEmailVerified && userDocLoaded && !cloudUserProfile) {
-    return <PilotAdmissionGate key={user.uid} user={user} initialRole={selectedLoginProfileRef.current} onSignOut={() => void handleSignOut()} />;
+  if (user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user) &&
+      (!mobileOwnerShellActive || mobileOwnerAdmissionPending)) {
+    return (
+      <>
+        <PilotAdmissionGate
+          key={user.uid}
+          user={user}
+          initialRole={mobileOwnerShellActive ? 'owner' : selectedLoginProfileRef.current}
+          mobileOwnerOnly={mobileOwnerShellActive}
+          onSignOut={() => void handleSignOut()}
+        />
+        {authDiagnosticPanel}
+      </>
+    );
   }
 
   if (accessDecision.screen === 'loading') {
@@ -13116,6 +13554,8 @@ function ZoovioPetApp() {
           <Loader2 size={20} className="petbot-spin" aria-hidden="true" />
           <span>Verificando sesión y permisos de acceso…</span>
         </div>
+        {authMessage ? <p role="alert">{authMessage}</p> : null}
+        {authDiagnosticPanel}
       </div>
     );
   }
@@ -13131,18 +13571,10 @@ function ZoovioPetApp() {
     );
   }
 
-  // Página propia de acción de cuenta: enlaces de correo con confirmación
-  // explícita (verificación, recuperación y cambio de correo).
-  if (window.location.pathname === '/auth/action') {
-    return (
-      <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Pet…" />}>
-        <AuthActionHandler />
-      </React.Suspense>
-    );
-  }
-
+  // El catálogo público también queda detrás del acceso de propietario dentro
+  // de la app; la navegación web pública conserva su comportamiento actual.
   // Public Zoovio Market storefront: catalog discovery stays available without authentication.
-  if (window.location.pathname === '/market' || window.location.pathname.startsWith('/market/')) {
+  if ((!mobileOwnerShellActive || mobileOwnerDecision.screen === 'owner-workspace') && (window.location.pathname === '/market' || window.location.pathname.startsWith('/market/'))) {
     const canShopFromPublicMarket = Boolean(user && accessDecision.canAccessOwnerWorkspace);
     return (
       <React.Suspense fallback={<WorkspaceLoading label="Cargando Zoovio Market…" />}>
@@ -13159,6 +13591,7 @@ function ZoovioPetApp() {
     );
   }
 
+
   // Exclusive initial welcome & access screen when unauthenticated (zero internal workspace DOM)
   if (accessDecision.screen === 'login') {
     return (
@@ -13167,11 +13600,11 @@ function ZoovioPetApp() {
           Saltar al contenido principal
         </a>
         <AuthLanding
-          selectedProfile={selectedLoginProfileRef.current}
+          mobileOwnerOnly={mobileOwnerShellActive}
+          selectedProfile={mobileOwnerShellActive ? 'owner' : selectedLoginProfileRef.current}
           onSelectProfile={(profile) => {
             // Selection is an intent only, not a permission. No root update for normal toggles.
             selectedLoginProfileRef.current = profile;
-            if (authMessage) setAuthMessage('');
           }}
           onEmailSignIn={handleGateEmailSignIn}
           onGoogleSignIn={handleGateGoogleSignIn}
@@ -13187,13 +13620,14 @@ function ZoovioPetApp() {
           onOpenPasswordRecovery={(typedEmail) =>
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
-          onOpenHelpCenter={() => setPilotHelpOpen(true)}
+        onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         />
         <AuthRegistrationModal
+          mobileOwnerOnly={mobileOwnerShellActive}
           open={authModalOpen}
           initialView={authModalView}
           initialAccountType={authModalAccountType}
@@ -13209,6 +13643,7 @@ function ZoovioPetApp() {
           publishedLegalDocs={[]}
           onClose={() => setPilotHelpOpen(false)}
         />
+        {authDiagnosticPanel}
       </>
     );
   }
@@ -13579,7 +14014,7 @@ function ZoovioPetApp() {
             setPortalMode(nextMode);
           }}
           onSelectModule={handleSelectModule}
-          onOpenHelpCenter={() => setPilotHelpOpen(true)}
+        onOpenHelpCenter={() => setPilotHelpOpen(true)}
           onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
         />
       </React.Suspense>
@@ -13649,13 +14084,14 @@ function ZoovioPetApp() {
         }}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        userDisplayName={user?.displayName || 'Mi cuenta'}
+        userDisplayName={cloudUserProfile?.displayName || user?.displayName || 'Mi cuenta'}
         userSecondaryLabel={user?.email || user?.phoneNumber || ''}
         userRoleLabel={userRoleLabel}
         activePetName={portalMode === 'owner' ? currentPetSummary?.name : undefined}
         activePetSpeciesLabel={portalMode === 'owner' && currentPetSummary ? displaySpecies(currentPetSummary.species) : undefined}
         onOpenActivePet={portalMode === 'owner' && currentPetSummary ? () => handleSelectZoovioPetSection('mascotas') : undefined}
         isAdminUser={isAdminUser}
+        onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
         onOpenHelpCenter={() => setPilotHelpOpen(true)}
         onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
         onOpenSetupWizard={() => setPilotSetupOpen(true)}
@@ -16656,6 +17092,19 @@ function ZoovioPetApp() {
             onClose={() => setPilotTourOpen(false)}
           />
 
+          <OwnerProfileModal
+            open={ownerProfileOpen && mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner'}
+            displayName={cloudUserProfile?.displayName || user.displayName || ''}
+            email={user.email || ''}
+            phone={user.phoneNumber || ''}
+            emailVerified={isEmailVerified}
+            photoURL={cloudUserProfile?.photoURL || user.photoURL || ''}
+            createdAtLabel={cloudUserProfile?.createdAt?.toDate?.().toLocaleDateString('es-CO', { year: 'numeric', month: 'long' }) || ''}
+            saving={savingOwnerProfile}
+            onSave={handleSaveOwnerProfile}
+            onClose={() => setOwnerProfileOpen(false)}
+          />
+
           <PilotSetupWizardModal
             open={pilotSetupOpen}
             roleContext={portalMode === 'vet' ? 'vet' : 'owner'}
@@ -16794,6 +17243,10 @@ function ZoovioPetApp() {
             onDismissLater={() => setLegalPromptDismissed(true)}
           />
         </>
+      ) : null}
+
+      {mobileOwnerShellActive && mobileOwnerDecision.screen === 'owner-workspace' && accessDecision.canAccessOwnerWorkspace ? (
+        <MobileOwnerTabBar activeTab={mobileOwnerActiveTab} onSelect={handleMobileOwnerTabSelect} />
       ) : null}
     </>
   );

@@ -5,7 +5,7 @@ import { auth, db, PRIVACY_POLICY_VERSION } from '../../lib/firebase';
 import { clearPendingPilotCode, normalizeAdmissionCode, readPendingPilotCode, validAdmissionCode } from '../../lib/pilotAdmission';
 import type { AccountType } from '../../types/zoovioPet';
 
-interface Props { user: User; initialRole: AccountType; onSignOut: () => void; }
+interface Props { user: User; initialRole: AccountType; mobileOwnerOnly?: boolean; onSignOut: () => void; }
 
 function codeRoleFor(role: AccountType): AccountType {
   return role === 'vet' ? 'vet' : role === 'store' ? 'store' : 'owner';
@@ -33,10 +33,11 @@ function clearPendingSignupRole() {
   }
 }
 
-export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
+export function PilotAdmissionGate({ user, initialRole, mobileOwnerOnly = false, onSignOut }: Props) {
   const email = (user.email || '').trim().toLowerCase();
-  const [role, setRole] = useState<AccountType>(() => readPendingSignupRole(email, initialRole));
-  const [code, setCode] = useState(() => readPendingPilotCode(email, codeRoleFor(readPendingSignupRole(email, initialRole))));
+  const pendingRole = mobileOwnerOnly ? 'owner' : readPendingSignupRole(email, initialRole);
+  const [role, setRole] = useState<AccountType>(pendingRole);
+  const [code, setCode] = useState(() => readPendingPilotCode(email, codeRoleFor(pendingRole)));
   const [displayName, setDisplayName] = useState(user.displayName || '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,9 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
 
   async function admit(institutional: boolean) {
     if (inFlight.current || !verifiedEmail || !consent || auth.currentUser?.uid !== user.uid) return;
-    if (!institutional && !validAdmissionCode(code, codeRoleFor(role))) return;
+    if (mobileOwnerOnly && institutional) return;
+    const admissionRole: AccountType = mobileOwnerOnly ? 'owner' : role;
+    if (!institutional && !validAdmissionCode(code, codeRoleFor(admissionRole))) return;
     inFlight.current = true;
     setBusy(true);
     setNotice('');
@@ -64,7 +67,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
         return;
       }
       const batch = writeBatch(db);
-      let targetRole: AccountType = institutional ? 'vet' : role;
+      let targetRole: AccountType = institutional ? 'vet' : admissionRole;
       let clinicInviteId: string | undefined;
       if (institutional) {
         targetRole = 'vet';
@@ -84,7 +87,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
         // Atomic admission proof: rules require pilotAdmissions, the
         // participant UID binding and the profile in the same batch.
         batch.set(doc(db, 'pilotAdmissions', user.uid), {
-          participantId, code: normalizeAdmissionCode(code), role, createdAt: serverTimestamp(),
+          participantId, code: normalizeAdmissionCode(code), role: admissionRole, createdAt: serverTimestamp(),
         });
         batch.update(doc(db, 'pilotParticipants', participantId), {
           uid: user.uid, updatedAt: serverTimestamp(), updatedAtIso: new Date().toISOString(),
@@ -159,6 +162,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
                 placeholder="Ej. Laura Pérez o Clínica Bosque Verde"
               />
             </label>
+            {!mobileOwnerOnly ? (
             <label className="pp-label">
               Perfil de invitación
               <select
@@ -176,6 +180,7 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
                 <option value="store">Tienda · Socio Market</option>
               </select>
             </label>
+            ) : null}
             <label className="pp-label">
               Código de invitación *
               <input
@@ -197,9 +202,11 @@ export function PilotAdmissionGate({ user, initialRole, onSignOut }: Props) {
             <button type="submit" className="pp-btn" disabled={busy || !consent || !validAdmissionCode(code, codeRoleFor(role))}>
               {busy ? 'Comprobando…' : 'Validar invitación'}
             </button>
-            <button type="button" className="pp-btn alt" disabled={busy || !consent} onClick={() => void admit(true)}>
-              Tengo una invitación institucional de clínica
-            </button>
+            {!mobileOwnerOnly ? (
+              <button type="button" className="pp-btn alt" disabled={busy || !consent} onClick={() => void admit(true)}>
+                Tengo una invitación institucional de clínica
+              </button>
+            ) : null}
           </form>
         )}
         {notice && <p role="status" aria-live="polite">{notice}</p>}

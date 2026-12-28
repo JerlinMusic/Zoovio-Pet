@@ -37,6 +37,7 @@ import type {
   PetSpecies,
   ChatRole,
   QrAccessToken,
+  QrPublicVisibility,
   RecordCategory,
   RecordStatus,
   UserProfile,
@@ -260,31 +261,50 @@ export type SyncOperation =
       createdAtIso: string;
       kind: 'create_qr_token';
       tokenId: string;
-      payload: {
-        tokenId: string;
-        petId: string;
-        passportCode: string;
-        accessLevel: PassportAccessLevel;
-        recipientLabel: string;
-        expiresAtIso: string;
-        petName: string;
-        petSpecies: string;
-        petBreed: string;
-        petSex: string;
-        petBirthDate: string;
-        petWeightLabel: string;
-        petPhotoUrl: string;
-        physicalTraits: string;
-        microchip: string;
-        habitualClinic: string;
-        emergencyContactLine: string;
-        allergiesSummary: string[];
-        chronicSummary: string[];
-        medicationsSummary: string[];
-        vaccinesSummary: string[];
-        recentClinicalSummary: string[];
-        createdByName: string;
-      };
+      payload:
+        | {
+            tokenId: string;
+            petId: string;
+            passportCode: string;
+            accessLevel: 'publico_limitado';
+            recipientLabel: string;
+            expiresAtIso: string;
+            publicVisibility: QrPublicVisibility;
+            petName: string;
+            petSpecies: string;
+            petPhotoUrl: string;
+            physicalTraits: string;
+            habitualClinic: string;
+            emergencyContactLine: string;
+            allergiesSummary: string[];
+            createdByName: string;
+          }
+        | {
+            tokenId: string;
+            petId: string;
+            passportCode: string;
+            accessLevel: 'cuidador' | 'veterinario';
+            recipientLabel: string;
+            expiresAtIso: string;
+            publicVisibility?: QrPublicVisibility;
+            petName: string;
+            petSpecies: string;
+            petBreed: string;
+            petSex: string;
+            petBirthDate: string;
+            petWeightLabel: string;
+            petPhotoUrl: string;
+            physicalTraits: string;
+            microchip: string;
+            habitualClinic: string;
+            emergencyContactLine: string;
+            allergiesSummary: string[];
+            chronicSummary: string[];
+            medicationsSummary: string[];
+            vaccinesSummary: string[];
+            recentClinicalSummary: string[];
+            createdByName: string;
+          };
     }
   | {
       opId: string;

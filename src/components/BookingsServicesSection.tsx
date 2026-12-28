@@ -472,13 +472,25 @@ export function BookingsServicesSection({
 
   // Wait for the lazy workspace and visible clinic catalogue to mount; keep the selected clinic.
   useEffect(() => {
-    if (!catalogOpenRequest || lastCatalogRequestRef.current === catalogOpenRequest) return;
+    // Do not complete the request on the directory heading while clinic data is still loading.
+    // Wait for a selected clinic and reveal the actual service catalog heading.
+    if (!catalogOpenRequest || lastCatalogRequestRef.current === catalogOpenRequest || !selectedClinic) return;
     return queueWorkspaceReveal(
-      () => catalogHeadingRef.current ?? directoryHeadingRef.current,
+      () => catalogHeadingRef.current,
       true,
       () => {
-        lastCatalogRequestRef.current = catalogOpenRequest;
-        onCatalogRequestCompleted?.(catalogOpenRequest);
+        // Search-modal focus restoration can run after the lazy workspace mounts.
+        // Reassert focus after that close cycle, without scrolling the mobile viewport.
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const heading = catalogHeadingRef.current;
+            if (heading?.getClientRects().length && !heading.closest('[hidden]')) {
+              heading.focus({ preventScroll: true });
+            }
+            lastCatalogRequestRef.current = catalogOpenRequest;
+            onCatalogRequestCompleted?.(catalogOpenRequest);
+          });
+        });
       },
     );
   }, [catalogOpenRequest, onCatalogRequestCompleted, selectedClinic?.id]);

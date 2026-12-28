@@ -1,11 +1,13 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { presentWorkspaceError } from '../lib/excellenceExperience';
+import { isAuthDiagnosticEnabled } from '../lib/authDiagnostic';
 
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
   isQuotaError: boolean;
+  diagnostic: string;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -18,16 +20,20 @@ export class ErrorBoundary extends React.Component<
       hasError: false,
       message: '',
       isQuotaError: false,
+      diagnostic: '',
     };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, ...presentWorkspaceError(error) };
+    return { hasError: true, diagnostic: `${error.name}: ${error.message}`.slice(0, 2_000), ...presentWorkspaceError(error) };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    if (import.meta.env.DEV) console.error('Zoovio Pet ErrorBoundary:', error, info);
+    if (import.meta.env.DEV || isAuthDiagnosticEnabled(window.location.search)) console.error('Zoovio Pet ErrorBoundary:', error, info);
     else console.error('Zoovio Pet: workspace recovery screen');
+    if (isAuthDiagnosticEnabled(window.location.search)) {
+      this.setState({ diagnostic: `${error.name}: ${error.message}\n${info.componentStack || ''}`.slice(0, 6_000) });
+    }
   }
 
   render() {
@@ -45,10 +51,11 @@ export class ErrorBoundary extends React.Component<
               <p className="text-sm zex-recovery-copy leading-relaxed">{this.state.message}</p>
               <p className="text-sm zex-recovery-copy">Si estabas registrando información clínica, verifica primero si se guardó antes de repetir la operación.</p>
             </div>
+            {isAuthDiagnosticEnabled(window.location.search) ? <pre aria-label="Diagnóstico de error" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11, maxHeight: 240, overflow: 'auto' }}>{this.state.diagnostic || 'Esperando diagnóstico…'}</pre> : null}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => this.setState({ hasError: false, message: '', isQuotaError: false })}
+                onClick={() => this.setState({ hasError: false, message: '', isQuotaError: false, diagnostic: '' })}
                 className="pp-btn inline-flex items-center justify-center gap-2 min-h-[44px]"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />

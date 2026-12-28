@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCriticalWriteGate,isCurrentAccount,shouldProtectPendingWrites} from './prePilotAssurance';
+import {createCriticalWriteGate,isCurrentAccount,isCurrentAuthEventAccount,shouldProtectPendingWrites} from './prePilotAssurance';
 import {resolveAccessDecision,type AccessDecisionInput} from './accessControl';
 import {getAuthorizedModules,ZOOVIO_MODULES} from '../modules/registry';
 import {validateClinicalWritePermission} from './clinicalPermissions';
@@ -59,4 +59,15 @@ test('clinical form gates deny owners and unapproved veterinarians across all sc
   assert.equal(validateClinicalWritePermission({signedIn:true,portalMode:'vet',isVetApproved:false,scope}).allowed,false);
   assert.equal(validateClinicalWritePermission({signedIn:true,portalMode:'vet',isVetApproved:true,scope}).allowed,true);
  }
+});
+
+test('Auth event UID tolerates a transient null currentUser but rejects logout and account switches',()=>{
+ assert.equal(isCurrentAuthEventAccount('A','A','A'),true);
+ assert.equal(isCurrentAuthEventAccount('A','A',null),true);
+ assert.equal(isCurrentAuthEventAccount('A','A',undefined),true);
+ assert.equal(isCurrentAuthEventAccount('A','B','A'),false);
+ assert.equal(isCurrentAuthEventAccount('A','A','B'),false);
+ assert.equal(isCurrentAuthEventAccount('A',null,null),false);
+ assert.equal(isCurrentAuthEventAccount('A','',null),false);
+ assert.equal(isCurrentAuthEventAccount(null,'A',null),false);
 });

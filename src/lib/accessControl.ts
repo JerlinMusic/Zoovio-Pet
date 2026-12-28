@@ -114,6 +114,33 @@ export function isBootstrapAdminSessionUser(
   );
 }
 
+export function resolveProfileResolved(input: {
+  hasUser: boolean;
+  isEmailVerified: boolean;
+  userDocLoaded: boolean;
+  hasCloudUserProfile: boolean;
+  vetRegDocLoaded: boolean;
+  clinicsLoaded: boolean;
+  membershipsLoaded: boolean;
+  adminChecked: boolean;
+  isBootstrapAdmin: boolean;
+}): boolean {
+  if (!input.hasUser) return false;
+  if (!input.isEmailVerified) return true;
+  // Bootstrap admin is admitted by verified email (rules isAdminFast); a
+  // missing/unreadable users profile or profile-gated listeners must not
+  // dead-end sign-in. Firestore rules still enforce real data access.
+  if (input.isBootstrapAdmin && input.userDocLoaded) return true;
+  if (input.userDocLoaded && !input.hasCloudUserProfile) return true;
+  return Boolean(
+    input.userDocLoaded &&
+      input.vetRegDocLoaded &&
+      input.clinicsLoaded &&
+      input.membershipsLoaded &&
+      input.adminChecked
+  );
+}
+
 export function resolveAccessDecision(input: AccessDecisionInput): AccessDecision {
   if (!input.authReady) {
     return {
