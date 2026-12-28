@@ -116,6 +116,8 @@ const BookingsServicesSection = deferRecoverableOwnerFeature<React.ComponentProp
 const TreatmentsRemindersSection = deferWorkspace<React.ComponentProps<typeof import('./components/TreatmentsRemindersSection')['TreatmentsRemindersSection']>>(async () => ({ default: (await import('./components/TreatmentsRemindersSection')).TreatmentsRemindersSection }));
 const DirectChatSection = deferRecoverableOwnerFeature<React.ComponentProps<typeof import('./components/DirectChatSection')['DirectChatSection']>>('Chat directo con veterinaria', async () => ({ default: (await import('./components/DirectChatSection')).DirectChatSection }));
 import type { AuthModalView } from './components/AuthRegistrationModal';
+const OwnerProfileModal = deferOpenModal<React.ComponentProps<typeof import('./components/OwnerProfileModal')['OwnerProfileModal']>>(async () => ({ default: (await import('./components/OwnerProfileModal')).OwnerProfileModal }));
+
 const AuthRegistrationModal = deferOpenModal<React.ComponentProps<typeof import('./components/AuthRegistrationModal')['AuthRegistrationModal']>>(async () => ({ default: (await import('./components/AuthRegistrationModal')).AuthRegistrationModal }));
 import { AuthLanding } from './components/AuthLanding';
 import { PilotAdmissionGate } from './components/pilot/PilotAdmissionGate';
@@ -406,6 +408,7 @@ import {
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithProviderSafe,
+  updateProfile,
 } from './lib/firebase';
 import {
   FIELD_LIMITS,
@@ -822,6 +825,8 @@ function ZoovioPetApp() {
   const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
   const [pilotHelpOpen, setPilotHelpOpen] = useState(false);
   const [pilotFeedbackOpen, setPilotFeedbackOpen] = useState(false);
+  const [ownerProfileOpen, setOwnerProfileOpen] = useState(false);
+  const [savingOwnerProfile, setSavingOwnerProfile] = useState(false);
   const [legalPromptDismissed, setLegalPromptDismissed] = useState(false);
   const [cloudPilotOnboarding, setCloudPilotOnboarding] = useState<{
     uid: string;
@@ -7898,6 +7903,33 @@ function ZoovioPetApp() {
     chatReadVersion,
   ]);
 
+  const handleSaveOwnerProfile = useCallback(async (nextDisplayName: string) => {
+    const activeUser = auth.currentUser;
+    const normalizedName = nextDisplayName.trim().replace(/\\s+/g, ' ').slice(0, 80);
+    if (!user || !activeUser || activeUser.uid !== user.uid || cloudUserProfile?.accountType !== 'owner') {
+      throw new Error('La sesión no corresponde a un perfil propietario autorizado.');
+    }
+    if (normalizedName.length < 2) throw new Error('El nombre debe tener al menos dos caracteres.');
+    setSavingOwnerProfile(true);
+    const previousAuthName = activeUser.displayName || '';
+    try {
+      await updateProfile(activeUser, { displayName: normalizedName });
+      try {
+        await updateDoc(doc(db, 'users', user.uid), {
+          displayName: normalizedName,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        await updateProfile(activeUser, { displayName: previousAuthName }).catch(() => {});
+        throw error;
+      }
+      setCloudUserProfile((previous) => previous ? { ...previous, displayName: normalizedName } : previous);
+      setStatusMessage('Perfil actualizado correctamente.');
+    } finally {
+      setSavingOwnerProfile(false);
+    }
+  }, [user, cloudUserProfile?.accountType]);
+
   const getAuthIdToken = useCallback(async (forceRefresh = false) => {
     if (!user || auth.currentUser?.uid !== user.uid) return undefined;
     return getCurrentAuthIdToken(forceRefresh);
@@ -13471,7 +13503,8 @@ function ZoovioPetApp() {
           onOpenPasswordRecovery={(typedEmail) =>
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
-          onOpenHelpCenter={() => setPilotHelpOpen(true)}
+          onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
+        onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
           theme={theme}
@@ -13935,7 +13968,7 @@ function ZoovioPetApp() {
         }}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        userDisplayName={user?.displayName || 'Mi cuenta'}
+        userDisplayName={cloudUserProfile?.displayName || user?.displayName || 'Mi cuenta'}
         userSecondaryLabel={user?.email || user?.phoneNumber || ''}
         userRoleLabel={userRoleLabel}
         activePetName={portalMode === 'owner' ? currentPetSummary?.name : undefined}
@@ -16938,6 +16971,16 @@ function ZoovioPetApp() {
               setStatusMessage('Recorrido guiado completado.');
             }}
             onClose={() => setPilotTourOpen(false)}
+          />
+
+          <OwnerProfileModal
+            open={ownerProfileOpen && mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner'}
+            displayName={cloudUserProfile?.displayName || user.displayName || ''}
+            email={user.email || ''}
+            phone={user.phoneNumber || ''}
+            saving={savingOwnerProfile}
+            onSave={handleSaveOwnerProfile}
+            onClose={() => setOwnerProfileOpen(false)}
           />
 
           <PilotSetupWizardModal
