@@ -239,7 +239,7 @@ const vercelSource = readFileSync(new URL('../../vercel.json', import.meta.url),
 const viteConfigSource = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
 
 test('Vercel previews never proxy APIs to Render production and use isolated Firebase emulators', () => {
-  assert.doesNotMatch(vercelSource, /petpass-uj54\\.onrender\\.com/);
+  assert.ok(!vercelSource.includes('petpass-uj54.onrender.com'));
   assert.match(viteConfigSource, /process\.env\.VERCEL_ENV === 'preview'/);
   assert.match(firebaseSource, /VITE_ZOOVIO_PREVIEW_SAFE/);
   assert.match(firebaseSource, /emulatorProject = 'demo-zoovio-mobile'/);
