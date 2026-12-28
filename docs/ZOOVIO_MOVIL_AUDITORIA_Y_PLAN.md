@@ -276,7 +276,7 @@ Referencias técnicas:
 
 - La primera ejecución superó TypeScript, lint, unitarias, build aislado y `npx cap sync`.
 - La instalación Android falló antes de Gradle: `android-actions/setup-android@v3` invocó el paquete obsoleto `sdkmanager tools`, que ya no existe en el SDK preinstalado del runner. No llegó a compilar APK.
-- Se reemplazó esa acción por el `sdkmanager` ya instalado en el runner y canal estable (`--channel=0`), instalando únicamente `platforms;android-37` y `build-tools;37.0.0`. Si esos paquetes no están disponibles en canal estable, la compilación se detendrá sin aceptar paquetes preview.
+- Se reemplazó esa acción por el `sdkmanager` ya instalado en el runner y canal estable (`--channel=0`), instalando únicamente `platforms;android-36` y `build-tools;36.0.0`. Si esos paquetes no están disponibles en canal estable, la compilación se detendrá sin aceptar paquetes preview.
 - El build CI ahora establece `VERCEL_ENV=preview`: el bundle sincronizado a Android usa `demo-zoovio-mobile` y endpoints de emulador local, nunca el Firebase productivo. La compilación APK, si llega a completarse, será una compilación técnica aislada y no una APK de distribución.
 
 
@@ -286,3 +286,10 @@ Referencias técnicas:
 - El evento `popstate` restaura la pestaña anterior. En Android, el botón físico Atrás usa el historial del WebView cuando existe; en iOS, el gesto de navegación atrás utiliza la misma pila. Al regresar a la entrada inicial se vuelve a Inicio sin añadir otra entrada, dejando que el siguiente Atrás cierre/minimice la app según el sistema.
 - El comportamiento solo está activo en Capacitor o en la vista previa explícita `?vista=movil`; la navegación web de escritorio no se modifica.
 - La suite `owner-auth.spec.ts` comprueba la secuencia Mascotas → Citas → Atrás → Mascotas → Atrás → Inicio en el shell móvil. La prueba de hardware físico sigue pendiente hasta disponer de dispositivos/emuladores Android e iOS reales.
+
+
+### Ajuste a SDK Android estable
+
+- La instalación del canal estable confirmó que `platforms;android-37` no está disponible. No se acepta la licencia preview ni se instala un SDK de pre-lanzamiento.
+- Se fija `compileSdkVersion=36`, `targetSdkVersion=36` y Build Tools `36.0.0`, todos del canal estable. Google Play exige para apps nuevas y actualizaciones API 36 o superior desde el 31 de agosto de 2026; API 36 satisface el requisito vigente sin depender de un SDK preview. Fuente oficial: Google Play Console, requisitos de nivel de API objetivo.
+- El build Android Debug continúa siendo solo una comprobación técnica aislada; no se firma, publica ni distribuye.
