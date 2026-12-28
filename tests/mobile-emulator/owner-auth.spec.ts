@@ -217,6 +217,25 @@ test('el propietario actualiza su nombre visible y lo sincroniza con Auth y Fire
 test('el historial clínico del propietario muestra registros y mantiene edición clínica bloqueada', async ({ context, page }) => {
   await isolate(context);
   const fixture = await seedOwner('owner-history');
+  const clinicalTimestamp = Timestamp.now();
+  await fixture.db.collection('pets').doc(fixture.petId).collection('records').doc('vaccine-record-test').set({
+    petId: fixture.petId, ownerId: fixture.user.uid, category: 'vacuna',
+    title: 'Vacuna antirrábica de prueba', date: '2026-12-10',
+    clinicOrVet: 'Clínica veterinaria de prueba', severityOrDose: 'Dosis anual',
+    nextDueDate: '2027-12-10', status: 'completado',
+    notes: 'Registro de vacunación sintético emitido por clínica.',
+    sourceType: 'clinic_emr', verificationStatus: 'registro_clinico_verificado',
+    createdAt: clinicalTimestamp, updatedAt: clinicalTimestamp,
+  });
+  await fixture.db.collection('pets').doc(fixture.petId).collection('documents').doc('vaccine-document-test').set({
+    petId: fixture.petId, ownerId: fixture.user.uid, title: 'Carné de vacunación adjunto de prueba',
+    docType: 'carne_vacunas', availability: 'disponible', date: '2026-12-10',
+    clinicSource: 'Clínica veterinaria de prueba', fileName: 'carnet-vacunas-prueba.pdf',
+    mimeType: 'application/pdf', fileDataUrl: 'data:application/pdf;base64,JVBERi0xLjQKJUVPRg==',
+    notes: 'Documento sintético para validar lectura del propietario.',
+    sourceType: 'clinic_emr', verificationStatus: 'documento_importado',
+    createdAt: clinicalTimestamp, updatedAt: clinicalTimestamp,
+  });
   try {
     await openLogin(page);
     await signIn(page, fixture.email);
@@ -225,6 +244,18 @@ test('el historial clínico del propietario muestra registros y mantiene edició
     await page.getByRole('navigation', { name: 'Secciones de Zoovio Health' }).getByRole('button', { name: 'Historial de salud' }).click();
     await expect(page.getByRole('heading', { name: /Línea cronológica clínica de Luna de prueba/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Consulta preventiva de prueba' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vacuna antirrábica de prueba' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Carné de vacunación adjunto de prueba' })).toBeVisible();
+    // Owner can read the document attachment but cannot alter clinical data.
+    const documentEvent = page.locator('.timeline-item').filter({ hasText: 'Carné de vacunación adjunto de prueba' });
+    await documentEvent.getByRole('button', { name: 'Ver detalle' }).click();
+    const detail = page.locator('dialog[aria-labelledby="tlDetailTitle"]');
+    await expect(detail.getByRole('heading', { name: 'Carné de vacunación adjunto de prueba' })).toBeVisible();
+    await expect(detail.getByText('Documento clínico de solo lectura')).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Ver adjunto' })).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Descargar adjunto' })).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Editar borrador' })).toHaveCount(0);
+    await detail.getByRole('button', { name: 'Cerrar' }).click().catch(() => {});
     // PetTimelinePanel is embedded in the Zoovio Health workspace, not the
     // legacy expedientePanelTimeline tabpanel. Assert against the rendered
     // timeline itself so the test follows the actual owner navigation path.
