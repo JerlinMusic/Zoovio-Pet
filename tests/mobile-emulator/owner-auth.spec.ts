@@ -30,8 +30,10 @@ async function seedOwner(label: string) {
   const adminAuth = getAuth(app);
   const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: 'Propietario de prueba' });
   const db = getFirestore(app, databaseId);
+  const profileTimestamp = Timestamp.now();
   await db.collection('users').doc(user.uid).set({
     uid: user.uid, accountType: 'owner', preferredPortal: 'owner', displayName: 'Propietario de prueba',
+    photoURL: user.photoURL || '', createdAt: profileTimestamp, updatedAt: profileTimestamp,
     vetApprovalStatus: 'none', privacyPolicyAccepted: true, privacyPolicyVersion: 'test', authProvider: 'password',
   });
   const participantId = 'mobile-' + suffix;
