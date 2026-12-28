@@ -1,11 +1,10 @@
 import { Capacitor } from '@capacitor/core';
-import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
-import { createFirebaseAuthStorageAdapter } from './nativeAuthPersistence';
+import { createFirebaseAuthPersistence, isNativeSecureStorageReady } from './nativeAuthPersistence';
 import { initializeApp } from 'firebase/app';
 import { CustomProvider, initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   browserLocalPersistence,
-  getReactNativePersistence,
+  indexedDBLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
   connectAuthEmulator,
@@ -118,8 +117,11 @@ function createAuthInstance() {
   if (typeof window === 'undefined') return getAuth(app);
   try {
     const isNativeShell = Capacitor.isNativePlatform();
+    if (isNativeShell && !isNativeSecureStorageReady()) {
+      throw new Error('Native secure storage must be verified before Firebase Auth initialization.');
+    }
     const instance = initializeAuth(app, isNativeShell
-      ? { persistence: getReactNativePersistence(createFirebaseAuthStorageAdapter(SecureStoragePlugin)) }
+      ? { persistence: createFirebaseAuthPersistence() }
       : {
           persistence: [browserLocalPersistence, browserSessionPersistence],
           popupRedirectResolver: browserPopupRedirectResolver,
