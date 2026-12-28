@@ -272,7 +272,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await page.setViewportSize({ width: 390, height: 844 });
     const drawer = page.locator('#zoovioModuleDrawer');
     if (!(await drawer.isVisible())) {
-      await page.locator('#toggleModuleDrawerBtn').click();
+      await page.keyboard.press('Escape');
     }
     // The current owner navigation groups secondary destinations under
     // "Citas y ayuda"; expand the group before asserting its active destination.
