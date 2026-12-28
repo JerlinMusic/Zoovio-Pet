@@ -483,7 +483,7 @@ export function BookingsServicesSection({
         // Reassert focus after that close cycle, without scrolling the mobile viewport.
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
-            const heading = catalogHeadingRef.current ?? directoryHeadingRef.current;
+            const heading = catalogHeadingRef.current;
             if (heading?.getClientRects().length && !heading.closest('[hidden]')) {
               heading.focus({ preventScroll: true });
             }
