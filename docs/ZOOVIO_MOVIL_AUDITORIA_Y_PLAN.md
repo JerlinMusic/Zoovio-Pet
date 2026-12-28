@@ -270,3 +270,11 @@ Referencias técnicas:
 - Persistencia nativa: Firebase JS Auth permanece en `inMemoryPersistence`. El login funciona durante la ejecución de la app, pero la sesión no sobrevive al cierre/reinicio. No se copia refresh token a Preferences/localStorage. Se documenta como pendiente bloqueante hasta una solución Keychain/Android Keystore con integración soportada y pruebas nativas.
 - App Check nativo requiere registrar las apps Android/iOS y configurar Play Integrity/App Attest en Firebase Console y verificar el token en backend. No hay configuración nativa ni enforcement configurado; no se activa a medias ni se relajan reglas.
 - CI usa Node 24, sincroniza Capacitor y compila APK debug en runner Ubuntu estándar gratuito del repositorio público. iOS se sincroniza desde Linux; la compilación requiere macOS/Xcode. No se publica ni se envía a revisión.
+
+
+### Resultado de la primera compilación Android
+
+- La primera ejecución superó TypeScript, lint, unitarias, build aislado y `npx cap sync`.
+- La instalación Android falló antes de Gradle: `android-actions/setup-android@v3` invocó el paquete obsoleto `sdkmanager tools`, que ya no existe en el SDK preinstalado del runner. No llegó a compilar APK.
+- Se reemplazó esa acción por el `sdkmanager` ya instalado en el runner y canal estable (`--channel=0`), instalando únicamente `platforms;android-37` y `build-tools;37.0.0`. Si esos paquetes no están disponibles en canal estable, la compilación se detendrá sin aceptar paquetes preview.
+- El build CI ahora establece `VERCEL_ENV=preview`: el bundle sincronizado a Android usa `demo-zoovio-mobile` y endpoints de emulador local, nunca el Firebase productivo. La compilación APK, si llega a completarse, será una compilación técnica aislada y no una APK de distribución.
