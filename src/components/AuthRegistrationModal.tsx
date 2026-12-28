@@ -1613,11 +1613,9 @@ export function AuthRegistrationModal({
 
                   {ownerStep === 1 ? (
                     <>
-                  {!mobileOwnerOnly ? (
-                    <div className="auth-divider">
-                      <span>O regístrate mediante proveedor oficial (sin capturar tu contraseña externa)</span>
-                    </div>
-                  ) : null}
+                  <div className="auth-divider">
+                    <span>O regístrate mediante proveedor oficial (sin capturar tu contraseña externa)</span>
+                  </div>
 
                   {/* Same consent state as step 2: OAuth/SMS require it before proceeding. */}
                   <label className="wizard-checkbox-row auth-policy-check">
@@ -1632,7 +1630,7 @@ export function AuthRegistrationModal({
                   </label>
 
                   <div className="auth-provider-grid">
-                    {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.google ? (
+                    {ENABLED_AUTH_PROVIDERS.google ? (
                       <button
                         type="button"
                         className="pp-btn alt"
@@ -1642,7 +1640,7 @@ export function AuthRegistrationModal({
                         Continuar con Google
                       </button>
                     ) : null}
-                    {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.facebook ? (
+                    {ENABLED_AUTH_PROVIDERS.facebook ? (
                       <button
                         type="button"
                         className="pp-btn alt"
@@ -1652,7 +1650,7 @@ export function AuthRegistrationModal({
                         Facebook
                       </button>
                     ) : null}
-                    {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.microsoft ? (
+                    {ENABLED_AUTH_PROVIDERS.microsoft ? (
                       <button
                         type="button"
                         className="pp-btn alt"
@@ -1662,7 +1660,7 @@ export function AuthRegistrationModal({
                         Microsoft / Outlook
                       </button>
                     ) : null}
-                    {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.phoneSms ? (
+                    {ENABLED_AUTH_PROVIDERS.phoneSms ? (
                       <button
                         type="button"
                         className="pp-btn alt"
@@ -1998,7 +1996,7 @@ export function AuthRegistrationModal({
                             </div>
 
                             <div className="controls">
-                              {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.google ? (
+                              {ENABLED_AUTH_PROVIDERS.google ? (
                                 <button
                                   type="button"
                                   className="pp-btn alt"
@@ -2008,7 +2006,7 @@ export function AuthRegistrationModal({
                                   Autenticar establecimiento con Google
                                 </button>
                               ) : null}
-                              {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.microsoft ? (
+                              {ENABLED_AUTH_PROVIDERS.microsoft ? (
                                 <button
                                   type="button"
                                   className="pp-btn alt"
@@ -2018,7 +2016,7 @@ export function AuthRegistrationModal({
                                   Conectar Microsoft / Outlook
                                 </button>
                               ) : null}
-                              {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.phoneSms ? (
+                              {ENABLED_AUTH_PROVIDERS.phoneSms ? (
                                 <button
                                   type="button"
                                   className="pp-btn alt"
@@ -2471,18 +2469,12 @@ export function AuthRegistrationModal({
                 </div>
               </form>
 
-              {!mobileOwnerOnly ? (
-                <div className="auth-divider">
-                  <span>O ingresa con tu proveedor autorizado</span>
-                </div>
-              ) : (
-                <p className="muted auth-mobile-provider-note" role="note">
-                  El acceso nativo con proveedores externos estará disponible cuando finalicemos su integración segura. Por ahora utiliza correo y contraseña.
-                </p>
-              )}
+              <div className="auth-divider">
+                <span>O ingresa con tu proveedor autorizado</span>
+              </div>
 
               <div className="auth-provider-grid">
-                {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.google ? (
+                {ENABLED_AUTH_PROVIDERS.google ? (
                   <button
                     type="button"
                     className="pp-btn alt"
@@ -2492,7 +2484,7 @@ export function AuthRegistrationModal({
                     Continuar con Google
                   </button>
                 ) : null}
-                {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.facebook ? (
+                {ENABLED_AUTH_PROVIDERS.facebook ? (
                   <button
                     type="button"
                     className="pp-btn alt"
@@ -2502,7 +2494,7 @@ export function AuthRegistrationModal({
                     Facebook
                   </button>
                 ) : null}
-                {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.microsoft ? (
+                {ENABLED_AUTH_PROVIDERS.microsoft ? (
                   <button
                     type="button"
                     className="pp-btn alt"
@@ -2512,7 +2504,7 @@ export function AuthRegistrationModal({
                     Microsoft / Outlook
                   </button>
                 ) : null}
-                {!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS.phoneSms ? (
+                {ENABLED_AUTH_PROVIDERS.phoneSms ? (
                   <button
                     type="button"
                     className="pp-btn alt"

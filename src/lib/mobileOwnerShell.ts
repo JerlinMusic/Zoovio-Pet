@@ -94,8 +94,7 @@ export function canInitializeOwnerData(input: MobileOwnerDataAccessInput): boole
     input.hasUser &&
     input.emailVerified &&
     input.profileResolved &&
-    !input.isAdmin &&
-    input.accountType === 'owner'
+    (input.isAdmin || input.accountType === 'owner')
   );
 }
 
@@ -114,7 +113,7 @@ export function resolveMobileOwnerDecision(input: {
   if (!input.nativeShell) return { screen: 'web-unchanged' };
   if (!input.hasUser) return { screen: 'owner-login' };
   if (!input.profileResolved) return { screen: 'profile-loading' };
-  if (input.isAdmin) return { screen: 'desktop-only-notice', accountType: 'admin' };
+  if (input.isAdmin) return { screen: 'owner-workspace' };
   if (input.accountType !== 'owner') {
     return { screen: 'desktop-only-notice', accountType: input.accountType ?? 'unknown' };
   }

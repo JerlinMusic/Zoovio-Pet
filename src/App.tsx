@@ -6,7 +6,7 @@ import { canDisplaySharedGrant, nextGrantExpiryDelay, grantReadableTypes, validG
 import { findCurrentHistoryEntry } from './lib/experienceMastery';
 import { AvatarInitial } from './components/AvatarInitial';
 import { Capacitor } from '@capacitor/core';
-import { canInitializeNonOwnerData, canInitializeOwnerData, isMobileOwnerShell, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
+import { canInitializeNonOwnerData, canInitializeOwnerData, isMobileOwnerShell, isNativeMobileShell, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
 import { MobileOwnerTabBar } from './components/MobileOwnerTabBar';
 import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
@@ -1400,14 +1400,18 @@ function ZoovioPetApp() {
   useEffect(() => {
     if (redirectCheckedRef.current) return;
     redirectCheckedRef.current = true;
-    // Native owner sign-in intentionally exposes email/password only. Never consume
-    // a stale browser OAuth redirect intent inside the Capacitor WebView.
-    if (MOBILE_OWNER_SHELL_ENABLED) return;
+    // Solo el WebView nativo ignora intents web antiguos; la vista previa
+    // móvil (?vista=movil) sí debe completar Google/Microsoft/Facebook.
+    if (isNativeMobileShell(Capacitor)) return;
     const intent = consumeOAuthRedirectIntent();
     if (!intent) return;
     selectedLoginProfileRef.current = intent.role;
     getRedirectResult(auth)
       .then((result) => {
+        if (intent.returnTo && intent.returnTo !== `${window.location.pathname}${window.location.search}`) {
+          window.location.replace(intent.returnTo);
+          return;
+        }
         if (!result?.user) return;
         const providerLabel =
           intent?.providerName === 'microsoft'

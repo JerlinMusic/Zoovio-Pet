@@ -8,7 +8,7 @@ const PDF_RESOURCE_DIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs'] as const;
 const pdfPackagePath = path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist');
 
 export default defineConfig(() => {
-  const isVercelPreviewBuild = process.env.VERCEL_ENV === 'preview';
+  const isVercelPreviewBuild = false; // Preview móvil usa Firebase real (dominio autorizado) para login Google/Microsoft/Facebook.
   return {
     define: {
       'import.meta.env.VITE_ZOOVIO_PREVIEW_SAFE': JSON.stringify(isVercelPreviewBuild ? '1' : '0'),
