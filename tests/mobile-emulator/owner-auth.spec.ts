@@ -41,12 +41,20 @@ async function seedOwner(label: string) {
     email, participantType: 'owner', status: 'activo', uid: user.uid,
   });
   await db.collection('pilotEnrollment').doc(email).set({ participantId });
-  await db.collection('pets').doc('pet-' + suffix).set({
+  const petId = 'pet-' + suffix;
+  const petTimestamp = Timestamp.now();
+  await db.collection('pets').doc(petId).set({
     ownerId: user.uid, name: 'Luna de prueba', species: 'Perro', breed: 'Mestizo',
-    birthDate: '2023-01-01', sex: 'Hembra', weightKg: 12, microchip: '', neutered: false,
-    photoUrl: '', emergencyContact: '', notes: '', createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+    birthDate: '2023-01-01', sex: 'Hembra', weightKg: 12, microchip: 'TEST-CHIP-PRIVATE', neutered: false,
+    photoUrl: '', emergencyContact: '', notes: '', createdAt: petTimestamp, updatedAt: petTimestamp,
   });
-  return { app, auth: adminAuth, db, user, email };
+  await db.collection('pets').doc(petId).collection('records').doc('record-' + suffix).set({
+    petId, ownerId: user.uid, category: 'consulta', title: 'Consulta preventiva de prueba',
+    date: '2026-12-01', clinicOrVet: 'Clínica veterinaria de prueba', severityOrDose: '',
+    nextDueDate: '', status: 'completado', notes: 'Registro clínico sintético para pruebas móviles.',
+    createdAt: petTimestamp, updatedAt: petTimestamp,
+  });
+  return { app, auth: adminAuth, db, user, email, petId };
 }
 
 async function openLogin(page: Page) {
@@ -160,6 +168,61 @@ test('el propietario actualiza su nombre visible y lo sincroniza con Auth y Fire
       return profile.get('displayName');
     }).toBe('Jerlin de prueba');
     await expect(page.locator('#headerUserMenuBtn')).toContainText('Jerlin de prueba');
+  } finally {
+    await deleteApp(fixture.app);
+  }
+});
+
+test('el historial clínico del propietario muestra registros y mantiene edición clínica bloqueada', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('owner-history');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    await expectMobileOwnerWorkspace(page);
+    await page.getByRole('button', { name: 'Ficha sanitaria' }).click();
+    await expect(page.getByRole('heading', { name: /Línea cronológica clínica de Luna de prueba/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Consulta preventiva de prueba' })).toBeVisible();
+    const timeline = page.locator('#expedientePanelTimeline');
+    await expect(timeline.getByText(/Solo visualización · Eventos administrados por clínica/)).toBeVisible();
+    await expect(timeline.getByRole('button', { name: 'Registrar evento clínico' })).toHaveCount(0);
+  } finally {
+    await deleteApp(fixture.app);
+  }
+});
+
+test('el propietario genera y revoca un QR público limitado sin exponer datos clínicos', async ({ context, page }) => {
+  await isolate(context);
+  const fixture = await seedOwner('owner-passport');
+  try {
+    await openLogin(page);
+    await signIn(page, fixture.email);
+    await expectMobileOwnerWorkspace(page);
+    await page.getByRole('button', { name: 'Identificación QR' }).click();
+    await expect(page.getByRole('heading', { name: /Pasaporte digital inteligente de Luna de prueba/ })).toBeVisible();
+    await page.getByRole('tab', { name: /Compartir y QR/ }).click();
+    await page.getByRole('button', { name: 'Generar enlace y código QR' }).click();
+
+    await expect.poll(async () => {
+      const snapshot = await fixture.db.collection('qrAccessTokens').where('petId', '==', fixture.petId).get();
+      return snapshot.size;
+    }).toBe(1);
+
+    const tokenSnapshot = await fixture.db.collection('qrAccessTokens').where('petId', '==', fixture.petId).get();
+    const token = tokenSnapshot.docs[0].data();
+    expect(token.accessLevel).toBe('publico_limitado');
+    expect(token.ownerId).toBe(fixture.user.uid);
+    expect(token.microchip).toBe('');
+    expect(token.petBreed).toBe('');
+    expect(token.recentClinicalSummary).toEqual([]);
+    expect(token.medicationsSummary).toEqual([]);
+    expect(token.vaccinesSummary).toEqual([]);
+
+    await page.getByRole('button', { name: 'Revocar' }).click();
+    await expect.poll(async () => {
+      const current = await fixture.db.collection('qrAccessTokens').doc(token.tokenId).get();
+      return current.get('revoked');
+    }).toBe(true);
   } finally {
     await deleteApp(fixture.app);
   }
