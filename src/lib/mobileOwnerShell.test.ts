@@ -198,10 +198,12 @@ const mainSource = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8')
 test('App Check nativo se inicializa antes de montar React y activar listeners de la aplicación', () => {
   const storageImport = mainSource.indexOf("import('./lib/nativeAuthPersistence')");
   const storageReady = mainSource.indexOf('await initializeNativeSecureStorage()', storageImport);
-  const firebaseImport = mainSource.indexOf("return import('./lib/firebase')", storageReady);
+  const nativeCheckImport = mainSource.indexOf("import('@capacitor-firebase/app-check')", storageReady);
+  const nativeCheckReady = mainSource.indexOf('await FirebaseAppCheck.initialize(', nativeCheckImport);
+  const firebaseImport = mainSource.indexOf("return import('./lib/firebase')", nativeCheckReady);
   const securityReady = mainSource.indexOf('await initializeFirebaseAppCheck()', firebaseImport);
   const appImport = mainSource.indexOf("return import('./App.tsx')", securityReady);
-  assert.ok(storageImport >= 0 && storageReady > storageImport && firebaseImport > storageReady && securityReady > firebaseImport && appImport > securityReady);
+  assert.ok(storageImport >= 0 && storageReady > storageImport && nativeCheckImport > storageReady && nativeCheckReady > nativeCheckImport && firebaseImport > nativeCheckReady && securityReady > firebaseImport && appImport > securityReady);
   assert.match(firebaseSource, /FirebaseAppCheck\.initialize\(\{ isTokenAutoRefreshEnabled: true \}\)/);
   assert.match(firebaseSource, /new CustomProvider\(/);
   assert.match(firebaseSource, /initializeAppCheck\(app, \{ provider, isTokenAutoRefreshEnabled: true \}\)/);
