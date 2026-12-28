@@ -186,7 +186,8 @@ test('deep links públicos y Market no saltan la admisión del propietario en m�
 });
 
 test('Capacitor persiste Auth en Keychain/Keystore y mantiene Firestore sin caché clínica persistente', () => {
-  assert.match(firebaseSource, /getReactNativePersistence\(createFirebaseAuthStorageAdapter\(SecureStoragePlugin\)\)/);
+  assert.match(firebaseSource, /createFirebaseAuthPersistence\(\)/);
+  assert.match(firebaseSource, /isNativeSecureStorageReady\(\)/);
   assert.match(firebaseSource, /initializeAuth-native-keychain-keystore/);
   assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
   assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
@@ -195,10 +196,12 @@ test('Capacitor persiste Auth en Keychain/Keystore y mantiene Firestore sin cach
 const mainSource = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
 
 test('App Check nativo se inicializa antes de montar React y activar listeners de la aplicación', () => {
-  const securityImport = mainSource.indexOf("import('./lib/firebase')");
-  const securityReady = mainSource.indexOf('await initializeFirebaseAppCheck()', securityImport);
+  const storageImport = mainSource.indexOf("import('./lib/nativeAuthPersistence')");
+  const storageReady = mainSource.indexOf('await initializeNativeSecureStorage()', storageImport);
+  const firebaseImport = mainSource.indexOf("return import('./lib/firebase')", storageReady);
+  const securityReady = mainSource.indexOf('await initializeFirebaseAppCheck()', firebaseImport);
   const appImport = mainSource.indexOf("return import('./App.tsx')", securityReady);
-  assert.ok(securityImport >= 0 && securityReady > securityImport && appImport > securityReady);
+  assert.ok(storageImport >= 0 && storageReady > storageImport && firebaseImport > storageReady && securityReady > firebaseImport && appImport > securityReady);
   assert.match(firebaseSource, /FirebaseAppCheck\.initialize\(\{ isTokenAutoRefreshEnabled: true \}\)/);
   assert.match(firebaseSource, /new CustomProvider\(/);
   assert.match(firebaseSource, /initializeAppCheck\(app, \{ provider, isTokenAutoRefreshEnabled: true \}\)/);
