@@ -254,11 +254,11 @@ test('el propietario genera y revoca un QR público limitado sin exponer datos c
     const token = tokenSnapshot.docs[0].data();
     expect(token.accessLevel).toBe('publico_limitado');
     expect(token.ownerId).toBe(fixture.user.uid);
-    expect(token.microchip).toBe('');
-    expect(token.petBreed).toBe('');
-    expect(token.recentClinicalSummary).toEqual([]);
-    expect(token.medicationsSummary).toEqual([]);
-    expect(token.vaccinesSummary).toEqual([]);
+    expect(Object.keys(token)).toHaveLength(20);
+    for (const privateField of [
+      'microchip', 'petBreed', 'petSex', 'petBirthDate', 'petWeightLabel',
+      'chronicSummary', 'medicationsSummary', 'vaccinesSummary', 'recentClinicalSummary',
+    ]) expect(token).not.toHaveProperty(privateField);
 
     await page.getByRole('button', { name: 'Revocar' }).click();
     await expect.poll(async () => {
