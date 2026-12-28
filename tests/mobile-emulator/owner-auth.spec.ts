@@ -255,7 +255,7 @@ test('el historial clínico del propietario muestra registros y mantiene edició
     await expect(detail.getByRole('button', { name: 'Ver adjunto' })).toBeVisible();
     await expect(detail.getByRole('button', { name: 'Descargar adjunto' })).toBeVisible();
     await expect(detail.getByRole('button', { name: 'Editar borrador' })).toHaveCount(0);
-    await detail.getByRole('button', { name: 'Cerrar' }).click().catch(() => {});
+    await detail.press('Escape');
     // PetTimelinePanel is embedded in the Zoovio Health workspace, not the
     // legacy expedientePanelTimeline tabpanel. Assert against the rendered
     // timeline itself so the test follows the actual owner navigation path.
