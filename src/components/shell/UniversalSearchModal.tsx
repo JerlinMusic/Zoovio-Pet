@@ -37,6 +37,7 @@ export function UniversalSearchModal({
   ariaLabel = 'Buscar en Zoovio PET',
 }: UniversalSearchModalProps) {
   const ref = useRef<HTMLElement | null>(null);
+  const skipRestoreFocusRef = useRef(false);
   const backdropRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -44,7 +45,11 @@ export function UniversalSearchModal({
   const deferredQuery = useDeferredValue(query);
   const pending = query !== deferredQuery;
   const close = () => { setQuery(''); onClose(); };
-  useAccessibleModal(open, ref, close);
+  useAccessibleModal(open, ref, close, skipRestoreFocusRef);
+
+  useEffect(() => {
+    if (open) skipRestoreFocusRef.current = false;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +112,9 @@ export function UniversalSearchModal({
   const selectResult = (result: ZoovioSearchResult) => {
     if (pending) return;
     setMemory(savePushRecent(scopeKey, result.id));
+    // The destination's reveal logic owns focus after a navigation result is selected.
+    // Avoid restoring focus to the search trigger when the modal closes.
+    skipRestoreFocusRef.current = true;
     close();
     result.action();
   };
