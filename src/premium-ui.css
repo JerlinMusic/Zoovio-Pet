@@ -1807,7 +1807,8 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
   gap: 10px;
 }
 .znative-search-sheet > .zds-search-results {
-  overflow-y:auto; overscroll-behavior:contain; min-height:0;
+  flex:1 1 auto; min-height:0; max-height:100%;
+  overflow-y:auto; overscroll-behavior:contain;
   scroll-padding-block:8px; padding:4px; margin:-4px;
 }
 .znative-search-sheet .zds-search-result { scroll-margin-block:4px; }
