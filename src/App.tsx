@@ -13897,7 +13897,6 @@ function ZoovioPetApp() {
             setPortalMode(nextMode);
           }}
           onSelectModule={handleSelectModule}
-          onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
         onOpenHelpCenter={() => setPilotHelpOpen(true)}
           onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
         />
@@ -13975,6 +13974,7 @@ function ZoovioPetApp() {
         activePetSpeciesLabel={portalMode === 'owner' && currentPetSummary ? displaySpecies(currentPetSummary.species) : undefined}
         onOpenActivePet={portalMode === 'owner' && currentPetSummary ? () => handleSelectZoovioPetSection('mascotas') : undefined}
         isAdminUser={isAdminUser}
+        onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
         onOpenHelpCenter={() => setPilotHelpOpen(true)}
         onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
         onOpenSetupWizard={() => setPilotSetupOpen(true)}
