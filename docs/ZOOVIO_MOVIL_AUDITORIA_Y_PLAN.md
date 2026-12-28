@@ -255,7 +255,7 @@ Referencias técnicas:
 
 - En la ejecución CI anterior, TypeScript, lint de reglas, unitarias/RBAC/ABAC, build web y Auth/Firestore/Storage Emulator suite completaron correctamente; el E2E general se omitió intencionalmente en PR draft y el test específico de propietario seguía ejecutándose al momento de la revisión.
 - La siguiente ejecución CI usa Node 24, ejecuta `npx cap sync` y los tests específicos de shell móvil. Sus resultados deben leerse desde el run asociado al último commit; no se declaran aquí como exitosos antes de que termine.
-- La compilación Android con Gradle aún no está certificada porque falta `android/gradle/wrapper/gradle-wrapper.jar` en el árbol; `cap sync` no equivale a compilar APK. Xcode/iOS no puede compilarse en el runner Linux. No se han probado dispositivos físicos.
+- La compilación Android usa Gradle 9.8.2 instalado directamente en el runner; el wrapper JAR no es necesario en CI aunque siga ausente del repositorio. Xcode/iOS no puede compilarse en el runner Linux. No se han probado dispositivos físicos.
 - El workflow evita E2E legacy que puede llamar servicios externos en pushes de esta rama; ejecuta el flujo móvil aislado contra emuladores. No se habilitaron runners de pago ni se fusionó el PR.
 - PR #39 sigue abierto y en borrador. No merge a main, producción, cambios de datos reales ni publicación en tiendas.
 
@@ -308,3 +308,10 @@ Referencias técnicas:
 - Configuración de compilación fijada a `minSdkVersion=24`, `compileSdkVersion=36`, `targetSdkVersion=36`, AndroidX Core `1.18.0`, SDK Platform `android-36` y Build Tools `36.0.0`, todos del canal estable.
 - La versión `androidx.core:1.19.1` fue la dependencia que exigió API 37 en el primer intento; se reemplazó por `1.18.0` para mantener compatibilidad con API 36 y conservar soporte para dispositivos desde API 24.
 - El workflow usa explícitamente `sdkmanager --channel=0`; si el SDK estable no resuelve otra dependencia, se documentará y se detendrá, sin instalar previews.
+
+
+### Corrección de recursos de splash Android
+
+- La primera compilación con SDK estable 36 y Gradle 9.8.2 llegó a `processDebugResources`, pero falló porque el tema de lanzamiento referenciaba `@drawable/splash`, recurso ausente.
+- Se añade `drawable/splash.xml` como layer-list y `drawable-nodpi/zoovio_splash_logo.png`, reutilizando el icono existente `public/icon-512.png` (marca de huella Zoovio) centrado sobre fondo blanco. No se rediseña ni sustituye el logotipo.
+- La siguiente ejecución vuelve a compilar el APK debug; aún no se declara compilación Android exitosa.
