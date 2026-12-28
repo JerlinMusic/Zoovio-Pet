@@ -470,3 +470,28 @@ La suite E2E general heredada continúa omitida por configuración durante itera
 - Bloqueo externo aún necesario para probar proveedores reales: registrar/descargar `google-services.json` y `GoogleService-Info.plist` desde el proyecto `quantum-house-43rp2`, habilitar Google/Microsoft/Facebook en Firebase Authentication y completar clientes/credenciales de Google, Microsoft Entra ID y Meta. No se crean archivos nativos ficticios ni se publican secretos.
 - Documento operativo: `docs/MOBILE_SOCIAL_AUTH_SETUP.md`.
 - La CI debe volver a validar la cabeza actual tras la integración. La visibilidad de los botones no se considera prueba de autenticación nativa real; esta requiere dispositivos y configuración OAuth de cada proveedor.
+
+
+## 19. Auditoría de sincronización Google AI Studio ↔ rama móvil (28-12-2026)
+
+**Referencias verificadas**
+- PR #39: abierto, sin merge; rama `feat/movil-propietarios-capacitor`, cabeza observada `1d846dd4e31a11b4cc49ee28a817c619b65e7ba5`.
+- `main` observado en `8145713d3b1a27d52845e4bcc1c2704cd83dc24e`.
+- Comparación entre ambas cabezas: divergencia; la rama móvil contiene 19 commits no presentes en `main`, y `main` contiene 180 commits no presentes en la rama móvil. No es seguro hacer una sincronización masiva ni reemplazar archivos completos.
+- Commit reciente de main `8145713`: mejoras del Centro de ayuda y dos recursos visuales. `src/components/pilot/HelpCenterModal.tsx` tiene el mismo blob SHA en main y en la rama móvil: ya está sincronizado.
+- Commit `d9c8b92`: cambios de consola y permisos de equipo administrativo; no se copian a la app móvil owner-only sin revisar su alcance de roles.
+- Commit `2d4c2b2` (#38): integra cambios de autenticación Facebook, reglas, Market, pruebas E2E y experiencia de carga. La rama móvil ya contiene Facebook habilitado y una integración nativa Capacitor más específica; se conserva esa implementación en vez de sobrescribirla con el flujo web de main.
+- Archivos con divergencia que requieren integración selectiva: `src/App.tsx`, `src/components/AuthLanding.tsx`, `src/lib/firebase.ts`, `firestore.rules`, `src/components/BookingsServicesSection.tsx`, `src/market/marketApi.ts`, `src/index.css` y `vercel.json`. En particular, la rama conserva la pausa de deployments automáticos de Vercel para esta rama; no quitarla.
+- Main incorpora `src/market/clientFirestoreStore.ts` y cambios extensos del SDK Market. No se copian de forma aislada porque deben revisarse junto con API, reglas, inventario, pedidos y los flujos de comprador/proveedor para evitar duplicación o pérdida de aislamiento.
+
+**CI observada**
+- Push de main en `8145713`: workflow `52271615739`, falló en el conjunto Auth/Firestore/Storage Emulator.
+- Los cuatro fallos reportados pertenecen a `tests/emulator/market.rules.emulator.test.ts` (casos de catálogo privado, aislamiento de carrito/pedidos, separación de clínica/Market AI y least privilege de recompensas/suscripciones/logística). El error observado fue `Expected request to fail, but it succeeded`: no se sincronizan reglas que actualmente permiten escrituras que las pruebas esperan denegar.
+- Push observado de la cabeza del PR: workflow `52272337283`, cancelado; no constituye una validación aprobada.
+
+**Decisión de integración**
+- Ya sincronizado: Centro de ayuda y disponibilidad/configuración de Facebook en la capa web; la implementación nativa móvil se conserva.
+- Retenido por seguridad: cambios recientes de `firestore.rules` y Market hasta resolver los cuatro fallos del emulador y auditar permisos de comprador/proveedor/administrador.
+- Retenido por solapamiento: cambios en App/Auth/Bookings y CSS; integrar por bloques pequeños con diff y pruebas, no reemplazo de archivos.
+- No se hizo merge, no se modificó `main`, no se publicó, no se ejecutó preview de Vercel y no se usaron datos reales.
+- Siguiente paso: corregir en la fuente principal los cuatro casos de reglas Market, luego comparar y portar únicamente los cambios compatibles a esta rama, ejecutar Auth/Firestore/Storage Emulator y Playwright móvil, y actualizar PR #39 con resultados.
