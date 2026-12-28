@@ -2754,6 +2754,12 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && tokenId is string && tokenId.size() >= 16 && tokenId.size() <= 128
         && tokenId.matches('^[A-Za-z0-9_-]+$')
+        && data.keys().hasOnly([
+          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel',
+          'revoked', 'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petPhotoUrl',
+          'physicalTraits', 'habitualClinic', 'emergencyContactLine', 'allergiesSummary',
+          'publicVisibility', 'createdByName', 'createdAt', 'updatedAt'
+        ])
         && data.keys().size() == 20
         && data.tokenId == tokenId
         && data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 128
@@ -2772,6 +2778,26 @@ service cloud.firestore {
         && data.habitualClinic is string && data.habitualClinic.size() <= 140
         && data.emergencyContactLine is string && data.emergencyContactLine.size() <= 140
         && data.allergiesSummary is list && data.allergiesSummary.size() <= 20
+        && (data.allergiesSummary.size() < 1 || (data.allergiesSummary[0] is string && data.allergiesSummary[0].size() <= 200))
+        && (data.allergiesSummary.size() < 2 || (data.allergiesSummary[1] is string && data.allergiesSummary[1].size() <= 200))
+        && (data.allergiesSummary.size() < 3 || (data.allergiesSummary[2] is string && data.allergiesSummary[2].size() <= 200))
+        && (data.allergiesSummary.size() < 4 || (data.allergiesSummary[3] is string && data.allergiesSummary[3].size() <= 200))
+        && (data.allergiesSummary.size() < 5 || (data.allergiesSummary[4] is string && data.allergiesSummary[4].size() <= 200))
+        && (data.allergiesSummary.size() < 6 || (data.allergiesSummary[5] is string && data.allergiesSummary[5].size() <= 200))
+        && (data.allergiesSummary.size() < 7 || (data.allergiesSummary[6] is string && data.allergiesSummary[6].size() <= 200))
+        && (data.allergiesSummary.size() < 8 || (data.allergiesSummary[7] is string && data.allergiesSummary[7].size() <= 200))
+        && (data.allergiesSummary.size() < 9 || (data.allergiesSummary[8] is string && data.allergiesSummary[8].size() <= 200))
+        && (data.allergiesSummary.size() < 10 || (data.allergiesSummary[9] is string && data.allergiesSummary[9].size() <= 200))
+        && (data.allergiesSummary.size() < 11 || (data.allergiesSummary[10] is string && data.allergiesSummary[10].size() <= 200))
+        && (data.allergiesSummary.size() < 12 || (data.allergiesSummary[11] is string && data.allergiesSummary[11].size() <= 200))
+        && (data.allergiesSummary.size() < 13 || (data.allergiesSummary[12] is string && data.allergiesSummary[12].size() <= 200))
+        && (data.allergiesSummary.size() < 14 || (data.allergiesSummary[13] is string && data.allergiesSummary[13].size() <= 200))
+        && (data.allergiesSummary.size() < 15 || (data.allergiesSummary[14] is string && data.allergiesSummary[14].size() <= 200))
+        && (data.allergiesSummary.size() < 16 || (data.allergiesSummary[15] is string && data.allergiesSummary[15].size() <= 200))
+        && (data.allergiesSummary.size() < 17 || (data.allergiesSummary[16] is string && data.allergiesSummary[16].size() <= 200))
+        && (data.allergiesSummary.size() < 18 || (data.allergiesSummary[17] is string && data.allergiesSummary[17].size() <= 200))
+        && (data.allergiesSummary.size() < 19 || (data.allergiesSummary[18] is string && data.allergiesSummary[18].size() <= 200))
+        && (data.allergiesSummary.size() < 20 || (data.allergiesSummary[19] is string && data.allergiesSummary[19].size() <= 200))
         && data.publicVisibility is map && data.publicVisibility.keys().size() == 6
         && data.publicVisibility.showPhoto is bool
         && data.publicVisibility.showPhysicalTraits is bool
