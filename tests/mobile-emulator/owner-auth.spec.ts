@@ -65,8 +65,9 @@ async function openLogin(page: Page) {
   await expect(diagnosticPanel).toHaveCSS('pointer-events', 'none');
   await expect(page.locator('#loginRoleVet')).toHaveCount(0);
   await expect(page.locator('#loginRoleStore')).toHaveCount(0);
-  await expect(page.locator('#gateGoogleSignInBtn')).toHaveCount(0);
-  await expect(page.locator('#gateMicrosoftSignInBtn')).toHaveCount(0);
+  await expect(page.locator('#gateGoogleSignInBtn')).toBeVisible();
+  await expect(page.locator('#gateMicrosoftSignInBtn')).toBeVisible();
+  await expect(page.locator('#gateFacebookSignInBtn')).toBeVisible();
 }
 
 async function signIn(page: Page, email: string, secret = password) {
