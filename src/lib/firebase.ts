@@ -379,6 +379,13 @@ export async function signInWithProviderSafe(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
   options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
 ): Promise<{ credential: UserCredential | null; redirected: boolean }> {
+  if (isNativeShell() && !isEmbeddedFrame()) {
+    const nativeOAuthError = new Error(
+      'El acceso con Google, Microsoft o Facebook aún no está habilitado en la app móvil. Continúa con correo y contraseña.'
+    ) as Error & { code: string };
+    nativeOAuthError.code = 'auth/operation-not-supported-in-this-environment';
+    throw nativeOAuthError;
+  }
   try {
     // Always invoke popup synchronously inside the user gesture to avoid popup blockers.
     const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
