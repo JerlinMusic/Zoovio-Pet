@@ -60,6 +60,39 @@ html[data-zoovio-shell="native-owner"] body {
   .zoovio-mobile-tabbar button:active { transform: none; }
 }
 
+/* Keep floating chat/PetBot launchers clear of the fixed five-tab mobile bar.
+   This applies to both Capacitor and the explicit mobile preview, never desktop web. */
+html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) {
+  --zoovio-mobile-tabbar-height: 64px;
+}
+html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .zoovio-floating-actions {
+  bottom: calc(var(--zoovio-mobile-tabbar-height) + env(safe-area-inset-bottom) + 12px);
+}
+
+@media (max-width: 540px) {
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .institutional-header-inner {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .institutional-header-right {
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .header-user-name,
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .header-active-context {
+    display: none;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .header-user-menu-btn {
+    min-width: 42px;
+    width: 42px;
+    padding-inline: 6px;
+    justify-content: center;
+  }
+  html:is([data-zoovio-shell="native-owner"], [data-zoovio-preview="movil"]) .header-user-menu-btn > svg {
+    display: none;
+  }
+}
+
 /* Vista previa web (?vista=movil): marco de teléfono para ver el aspecto
    sin instalar. Solo presentación; no altera permisos ni datos. */
 html[data-zoovio-preview="movil"] {
