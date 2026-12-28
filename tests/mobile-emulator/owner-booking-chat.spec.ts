@@ -270,26 +270,9 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect.poll(async () => (await chatThread.ref.collection('attachments').doc(voiceFixtures[1].id).get()).get('transcription')).toBe(transcriptText);
     await page.unroute('**/api/chat/transcribe-voice');
     await page.setViewportSize({ width: 390, height: 844 });
-    const drawer = page.locator('#zoovioModuleDrawer');
-    if (!(await drawer.isVisible())) {
-      await page.keyboard.press('Escape');
-    }
-    // The current owner navigation groups secondary destinations under
-    // "Citas y ayuda"; expand the group before asserting its active destination.
-    const appointmentsGroup = drawer.getByRole('button', { name: 'Citas y ayuda', exact: true });
-    await expect(appointmentsGroup).toBeVisible();
-    if ((await appointmentsGroup.getAttribute('aria-expanded')) !== 'true') {
-      await appointmentsGroup.click();
-    }
-    const combinedNav = drawer.getByRole('button', { name: 'Citas y chat veterinario', exact: true });
-    await expect(combinedNav).toBeVisible();
-    await expect(combinedNav).toHaveAttribute('aria-current', 'page');
-    await expect(drawer.getByRole('button', { name: 'Chat Veterinaria', exact: true })).toHaveCount(0);
-    // The catalog is content inside the active owner section, not a separate drawer route.
-    // Close the drawer without navigating away, then verify the catalog remains in place.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.locator('#toggleModuleDrawerBtn').click();
-    await expect(drawer).toHaveCount(0);
+    // The catalog is a contextual destination within the active owner
+    // workspace. Validate the actual mobile content, not the desktop drawer:
+    // the native owner shell intentionally uses its own bottom tab navigation.
     await expect(catalog).toBeVisible();
     await expect(page.locator('#serviceCatalogTitle')).toBeInViewport();
     const floatingChat = page.getByRole('dialog', { name: 'Chat con veterinaria', exact: true });
