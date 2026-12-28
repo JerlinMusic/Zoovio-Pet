@@ -187,7 +187,7 @@ No se instaló ningún plugin adicional en este bloque.
 
 - **`@capacitor-firebase/authentication` 9.x**: la documentación declara soporte activo para Capacitor 9 y uso de Firebase nativo. El proyecto del plugin es Apache-2.0. El plugin es de terceros y advierte que SDK nativos asociados pueden inicializarse y recopilar datos. Su sesión nativa no debe asumirse como sesión automática del Firebase JS SDK que ya utiliza Zoovio. Para mantener la misma fuente de verdad se requiere un puente de identidad seguro (validación del ID token nativo y emisión controlada de custom token en backend, o una integración de datos nativa completa). No se instala hasta diseñar y probar ese puente.
 - **`@capacitor-firebase/app-check` 9.x**: la documentación declara soporte activo para Capacitor 9; usa Play Integrity en Android y App Attest en iOS, y es Apache-2.0. Exige registrar las aplicaciones nativas Firebase, configurar App Attest/Swift Package Manager en iOS, inicializar App Check antes de otras llamadas Firebase y verificar tokens en backend. No se instala ni se activa enforcement sin la configuración nativa autorizada y pruebas aisladas.
-- **Almacenamiento seguro**: el candidato `@aparajita/capacitor-secure-storage` declara MIT, pero la documentación/changelog consultados siguen describiendo Capacitor 8; la compatibilidad efectiva con Capacitor 9 no quedó acreditada. No se instala. `Preferences`/localStorage no se consideran almacenamiento seguro.
+- **Almacenamiento seguro**: `@aparajita/capacitor-secure-storage@9.0.0` declara compatibilidad con Capacitor 9+, iOS 16+ y Android API 26+, licencia MIT y cero dependencias directas. Sin embargo, su publicación es muy reciente (3 días al 28-12-2026) y todavía no tiene historial suficiente para adoptarlo sin pruebas. Además, ofrece key/value seguro pero no implementa por sí solo la interfaz de persistencia de Firebase JS Auth. No se instala todavía; se mantiene Auth en memoria. `Preferences`/localStorage no se consideran almacenamiento seguro.
 - **Estado provisional seguro**: la sesión nativa es solo en memoria; al cerrar el proceso puede requerirse volver a iniciar sesión. Firestore usa caché en memoria. Offline persistente queda pendiente.
 - **Bloqueo de release**: App Check nativo todavía no está inicializado y los flujos sociales nativos no están certificados. No publicar la app hasta resolver ambos y verificar el token de App Check también en Express. No se debilitó ninguna regla Firebase ni se activó/desactivó enforcement de producción.
 
@@ -213,3 +213,48 @@ Referencias técnicas:
 4. Verificar que los listeners de propietario funcionan en emuladores con datos sintéticos y que perfiles no propietarios no disparan consultas.
 5. Implementar el puente Auth nativo y App Check nativo antes de release.
 6. Probar Android Gradle y Xcode en entornos compatibles; no se han probado aquí.
+
+
+---
+
+## 10. Bloque 3 — regresión de roles, OAuth y verificación CI (28-12-2026)
+
+### Auditoría adicional de inicialización
+
+- El bootstrap previo a conocer el rol queda limitado a Firebase Auth, la lectura del documento `users/{uid}` del propio UID y la comprobación puntual `admins/{uid}` necesaria para descartar una cuenta administrativa que declare perfil owner. No se instala un listener administrativo ni se consultan colecciones administrativas.
+- En móvil, los listeners de clínicas propias, membresías/invitaciones, registros veterinarios, roster, operaciones clínicas, servicios privados de clínicas, citas/planes/chats veterinarios y grants de acceso compartido permanecen detrás de `mobileNonOwnerDataAccessAllowed` o `hasVetAccessListeners`, que son falsos en el shell nativo.
+- El propietario conserva solo las consultas de directorio público de clínicas y servicios activos para descubrir clínicas y solicitar citas; no se consulta `clinics where ownerId == uid` desde móvil.
+- La ruta de OAuth redirect de navegador ahora se omite en el shell nativo. La pantalla móvil sigue limitando el acceso a correo/contraseña mientras los proveedores nativos no estén integrados.
+- El flujo web de los demás roles no cambia: `canInitializeOwnerData` permite la ruta web y las condiciones de clínica/veterinario conservan su comportamiento de escritorio.
+
+### Pruebas de regresión añadidas
+
+- `tests/mobile-emulator/owner.spec.ts`: el viaje principal de propietario ahora entra mediante `?vista=movil`, por lo que prueba el gate y el shell de propietario en el viewport móvil; la sesión de clínica de la prueba continúa usando la versión web.
+- `tests/mobile-emulator/owner-shell-role-isolation.spec.ts`: cuentas sintéticas en emuladores para administrador, clínica/veterinario, tienda, perfil desconocido y perfil ausente; verifica que se muestra el rechazo y que el tráfico Firestore no contiene colecciones de roles ajenos. Incluye usuario sin sesión.
+- `src/lib/mobileOwnerShell.test.ts`: amplía las comprobaciones estáticas de listeners de membresías, invitaciones, clínicas propias, operaciones veterinarias, chats y OAuth.
+- Estas pruebas no modifican ni consultan datos reales; usan el proyecto sintético `demo-zoovio-mobile` y emuladores locales de CI.
+
+### Compatibilidad nativa y dependencias
+
+- Capacitor 9 requiere Node.js 24+. El workflow de calidad se actualizó a Node 24 y añadió `npx cap sync` para sincronizar Android/iOS después del build. La ejecución CI actual debe completar antes de certificar este paso.
+- `@capacitor-firebase/authentication@9.0.0`: Apache-2.0 y soporte Capacitor >=9. Es un plugin no oficial de Firebase/Google y sus docs advierten que los SDK de terceros asociados pueden inicializarse y recopilar datos. Su opción `skipNativeAuth` no admite correo/contraseña; por tanto no resuelve el requisito de compartir automáticamente una misma sesión con el Firebase JS SDK que usa Firestore. No se instala hasta diseñar un puente de identidad con tokens verificables o migrar de forma integral los accesos Firebase.
+- `@capacitor-firebase/app-check@9.0.0`: Apache-2.0, soporte activo Capacitor 9, Play Integrity/App Attest y `getToken()` para backend. Requiere apps Android/iOS registradas en Firebase, configuración nativa y App Attest/SPM, inicialización antes de Firebase y verificación del token en Express. No se instala ni activa enforcement porque faltan los archivos/configuración nativa y la validación server-side.
+- `@aparajita/capacitor-secure-storage@9.0.0`: MIT, Capacitor 9+, cero dependencias directas; publicado 3 días antes de esta evaluación. No se adopta aún por su novedad y porque hace falta un adaptador seguro y probado para Firebase JS Auth.
+- No se contrataron cuentas, servicios, SDK de pago ni suscripciones. No se modificó Firebase Console.
+
+### Coste y despliegues de prueba
+
+- La conexión de Vercel consultada devuelve el equipo `jerlinmurillomoreno-7594` en plan **Hobby** y el proyecto `zooviopetcolombia` vinculado al repositorio.
+- Hobby cuesta USD 0 e incluye Git previews; si se agotan sus límites, Vercel pausa/bloquea la función hasta que se restablezca el uso, en vez de facturar consumo on-demand en ese plan. Se mantiene la restricción de no habilitar Pro, add-ons, máquinas de build de pago ni recursos extra.
+- La documentación de Vercel también indica que Hobby es para uso personal/no comercial. Mientras Zoovio siga en desarrollo y piloto sin explotación comercial, los previews se mantienen dentro del plan actual; antes de uso comercial habrá que revisar elegibilidad y no cambiar a un plan pago sin autorización.
+- Se desactivó el auto-build de Cloudflare exclusivamente para la rama móvil; no se tocó el Worker ni el entorno de producción.
+- Vercel Preview es únicamente validación visual/técnica. No es despliegue productivo, no cambia dominios de producción ni ejecuta migraciones.
+- Si Vercel muestra una cuota agotada, un recurso de pago, una solicitud de upgrade o un cargo potencial, se detienen los commits/previews y se informa antes de continuar.
+
+### Verificaciones y límites
+
+- En la ejecución CI anterior, TypeScript, lint de reglas, unitarias/RBAC/ABAC, build web y Auth/Firestore/Storage Emulator suite completaron correctamente; el E2E general se omitió intencionalmente en PR draft y el test específico de propietario seguía ejecutándose al momento de la revisión.
+- La siguiente ejecución CI usa Node 24, ejecuta `npx cap sync` y los tests específicos de shell móvil. Sus resultados deben leerse desde el run asociado al último commit; no se declaran aquí como exitosos antes de que termine.
+- La compilación Android con Gradle aún no está certificada porque falta `android/gradle/wrapper/gradle-wrapper.jar` en el árbol; `cap sync` no equivale a compilar APK. Xcode/iOS no puede compilarse en el runner Linux. No se han probado dispositivos físicos.
+- El workflow evita E2E legacy que puede llamar servicios externos en pushes de esta rama; ejecuta el flujo móvil aislado contra emuladores. No se habilitaron runners de pago ni se fusionó el PR.
+- PR #39 sigue abierto y en borrador. No merge a main, producción, cambios de datos reales ni publicación en tiendas.
