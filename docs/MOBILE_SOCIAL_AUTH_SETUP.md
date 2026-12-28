@@ -65,9 +65,9 @@ La inicialización nativa usa el token del plugin como `CustomProvider` del SDK 
 
 ## Persistencia de sesión móvil
 
-El SDK JavaScript de Firebase Auth utiliza `indexedDBLocalPersistence` dentro del contenedor nativo en lugar de `inMemoryPersistence`. Esto permite restaurar la sesión al reabrir la aplicación y evita que el usuario tenga que iniciar sesión de nuevo en cada arranque.
+El SDK JavaScript de Firebase Auth utiliza `getReactNativePersistence(...)` con `capacitor-secure-storage-plugin` en el shell nativo. La sesión se guarda mediante iOS Keychain y Android Keystore; no se usa `inMemoryPersistence` ni `localStorage` como almacén de credenciales. El cierre de sesión de Firebase debe eliminar el estado persistido. La app web conserva la persistencia de navegador existente.
 
-Esta persistencia reside en el almacenamiento privado de la WebView; **no equivale a guardar el refresh token directamente en iOS Keychain o Android Keystore**. La certificación de almacenamiento nativo endurecido y el borrado seguro al cerrar sesión siguen siendo parte del siguiente bloque de seguridad. No almacenar tokens ni datos clínicos en `localStorage` como sustituto.
+El plugin usa almacenamiento seguro nativo; su fallback web no es seguro y no se utiliza en producción web. Android mantiene `allowBackup=false` para evitar restaurar ciphertext sin la clave del Keystore.
 
 ## Arquitectura de sesión
 
