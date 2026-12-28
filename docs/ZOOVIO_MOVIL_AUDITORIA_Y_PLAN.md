@@ -355,3 +355,11 @@ No instalar plugins de Auth/App Check/secure storage en forma especulativa. No a
 - Firebase App Check: https://firebase.google.com/docs/app-check
 - Capawesome App Check plugin y compatibilidad Capacitor 9: https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/app-check
 - Capawesome Authentication plugin y sincronización de sesión nativa/web: https://github.com/capawesome-team/capacitor-firebase/tree/main/packages/authentication
+
+
+### 11. Control de costo de previews y estado de ejecución posterior
+- Vercel Git deployment context consultado: equipo `jerlinmurillomoreno-7594`, plan `hobby` (gratuito), proyecto existente `zooviopetcolombia` vinculado a `JerlinMusic/Zoovio-Pet`.
+- La documentación oficial de Vercel confirma que Hobby incluye previews automáticos para cada push, es un plan gratuito y, al exceder límites incluidos, pausa el uso en lugar de facturar uso adicional; no se puede comprar uso adicional desde Hobby sin pasar a Pro. Referencias: https://vercel.com/docs/plans/hobby y https://vercel.com/docs/plans.
+- Por tanto, los previews automáticos autorizados pueden continuar dentro de los recursos Hobby existentes. No se cambió de plan, no se compró uso, no se solicitó upgrade y no se invocó un deploy manual. El endpoint de cargos devolvió `costs_not_found`; eso no es un reporte de facturación ni se interpreta como saldo cero.
+- El preview del branch se consultó mediante la integración existente; no se inició un deployment manual desde el agente.
+- El workflow GitHub Actions usa `ubuntu-latest` estándar en repositorio público y permisos de solo lectura. Mantener esta configuración; si se requiere runner pago, artefactos con costo, servicio adicional o aumento de cuotas, detenerse y solicitar autorización.
