@@ -61,7 +61,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       birthDate: '2023-01-01', sex: 'Hembra', weightKg: 12, microchip: '', neutered: false,
       photoUrl: '', emergencyContact: '', notes: '', createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
-    await page.goto('/acceso');
+    await page.goto('/acceso?vista=movil');
     await page.locator('#gateEmailInput').fill(email);
     await page.locator('#gatePasswordInput').fill(password);
     await page.locator('#gateSubmitLoginBtn').click();
@@ -158,7 +158,8 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(catalog.getByRole('status').filter({ hasText: 'Cita solicitada' })).toBeVisible();
 
     // Verify the responsive inline chat and direct entry using the real isolated owner workspace.
-    await page.setViewportSize({ width: 1440, height: 900 });
+    // Keep the full booking + chat journey at the actual 390px mobile viewport.
+    await expect.poll(() => catalog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const inlineChat = page.getByRole('region', { name: 'Chat veterinaria', exact: true });
     await expect(inlineChat).toBeVisible();
     await expect.poll(() => inlineChat.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

@@ -2774,60 +2774,99 @@ service cloud.firestore {
         && qrHasCurrentOwner(data);
     }
 
+    // Public emergency tokens store only 20 fields. Sensitive clinical fields
+    // are not persisted at all, so anonymous reads cannot disclose them.
+    function qrCanCreatePublicToken(tokenId, data) {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && tokenId is string && tokenId.size() >= 16 && tokenId.size() <= 128
+        && tokenId.matches('^[A-Za-z0-9_-]+$')
+        && data.keys().hasOnly([
+          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel',
+          'revoked', 'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petPhotoUrl',
+          'physicalTraits', 'habitualClinic', 'emergencyContactLine', 'allergiesSummary',
+          'publicVisibility', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().size() == 20
+        && data.tokenId == tokenId
+        && data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 128
+        && data.petId.matches('^[A-Za-z0-9_-]+$')
+        && data.ownerId == request.auth.uid
+        && data.passportCode is string && data.passportCode.size() >= 4 && data.passportCode.size() <= 40
+        && data.accessLevel == 'publico_limitado'
+        && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia', 'Lectura de placa PP-CO']
+        && data.revoked == false
+        && data.expiresAtIso is string && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
+        && data.expiresAt is timestamp && data.expiresAt > request.time
+        && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 60
+        && data.petSpecies is string && data.petSpecies.size() >= 1 && data.petSpecies.size() <= 30
+        && data.petPhotoUrl is string && data.petPhotoUrl.size() <= 250000
+        && data.physicalTraits is string && data.physicalTraits.size() <= 240
+        && data.habitualClinic is string && data.habitualClinic.size() <= 140
+        && data.emergencyContactLine is string && data.emergencyContactLine.size() <= 140
+        && data.allergiesSummary is list && data.allergiesSummary.size() <= 20
+        && (data.allergiesSummary.size() < 1 || (data.allergiesSummary[0] is string && data.allergiesSummary[0].size() <= 200))
+        && (data.allergiesSummary.size() < 2 || (data.allergiesSummary[1] is string && data.allergiesSummary[1].size() <= 200))
+        && (data.allergiesSummary.size() < 3 || (data.allergiesSummary[2] is string && data.allergiesSummary[2].size() <= 200))
+        && (data.allergiesSummary.size() < 4 || (data.allergiesSummary[3] is string && data.allergiesSummary[3].size() <= 200))
+        && (data.allergiesSummary.size() < 5 || (data.allergiesSummary[4] is string && data.allergiesSummary[4].size() <= 200))
+        && (data.allergiesSummary.size() < 6 || (data.allergiesSummary[5] is string && data.allergiesSummary[5].size() <= 200))
+        && (data.allergiesSummary.size() < 7 || (data.allergiesSummary[6] is string && data.allergiesSummary[6].size() <= 200))
+        && (data.allergiesSummary.size() < 8 || (data.allergiesSummary[7] is string && data.allergiesSummary[7].size() <= 200))
+        && (data.allergiesSummary.size() < 9 || (data.allergiesSummary[8] is string && data.allergiesSummary[8].size() <= 200))
+        && (data.allergiesSummary.size() < 10 || (data.allergiesSummary[9] is string && data.allergiesSummary[9].size() <= 200))
+        && (data.allergiesSummary.size() < 11 || (data.allergiesSummary[10] is string && data.allergiesSummary[10].size() <= 200))
+        && (data.allergiesSummary.size() < 12 || (data.allergiesSummary[11] is string && data.allergiesSummary[11].size() <= 200))
+        && (data.allergiesSummary.size() < 13 || (data.allergiesSummary[12] is string && data.allergiesSummary[12].size() <= 200))
+        && (data.allergiesSummary.size() < 14 || (data.allergiesSummary[13] is string && data.allergiesSummary[13].size() <= 200))
+        && (data.allergiesSummary.size() < 15 || (data.allergiesSummary[14] is string && data.allergiesSummary[14].size() <= 200))
+        && (data.allergiesSummary.size() < 16 || (data.allergiesSummary[15] is string && data.allergiesSummary[15].size() <= 200))
+        && (data.allergiesSummary.size() < 17 || (data.allergiesSummary[16] is string && data.allergiesSummary[16].size() <= 200))
+        && (data.allergiesSummary.size() < 18 || (data.allergiesSummary[17] is string && data.allergiesSummary[17].size() <= 200))
+        && (data.allergiesSummary.size() < 19 || (data.allergiesSummary[18] is string && data.allergiesSummary[18].size() <= 200))
+        && (data.allergiesSummary.size() < 20 || (data.allergiesSummary[19] is string && data.allergiesSummary[19].size() <= 200))
+        && data.publicVisibility is map && data.publicVisibility.keys().size() == 6
+        && data.publicVisibility.showPhoto is bool
+        && data.publicVisibility.showPhysicalTraits is bool
+        && data.publicVisibility.showEmergencyContact is bool
+        && data.publicVisibility.showAllergies is bool
+        && data.publicVisibility.showHabitualClinic is bool
+        && data.publicVisibility.showLostBanner is bool
+        && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
+        && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
+        && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
+        && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
+        && (data.publicVisibility.showEmergencyContact
+          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
+        && data.createdByName is string && data.createdByName.size() <= 80
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == request.auth.uid;
+    }
+
     match /qrAccessTokens/{tokenId} {
-      // Unauthenticated get is limited to live publico_limitado emergency tokens.
-      // cuidador / veterinario documents require a verified signed-in user.
-      allow get: if isValidId(tokenId)
-        && tokenId.size() >= 16
-        && (
-          (isVerifiedUser() && exOwn()) ||
-          (
-            existing().revoked == false
-            && existing().expiresAt > request.time
-            && existing().accessLevel == 'publico_limitado'
-          ) ||
-          (
-            isVerifiedUser()
-            && existing().revoked == false
-            && existing().expiresAt > request.time
-            && existing().accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
-          )
-        );
-      allow list: if isVerifiedUser() && exOwn();
-      // Keep the existing legacy path as-is. The bounded emergency validator
-      // handles the existing minimal payload within Firestore's expression budget.
-      allow create: if qrCanCreateEmergency(tokenId, request.resource.data);
-      allow create: if isVerifiedUser()
+      // Token documents keep internal ownerId/petId. Direct reads are owner-only;
+      // public emergency views use the server projection to avoid leaking identifiers.
+      allow get: if isVerifiedUser()
         && isValidId(tokenId)
         && tokenId.size() >= 16
-        && isValidQrAccessToken(incoming())
-        && incoming().tokenId == tokenId
-        && inOwn()
-        && incoming().revoked == false
-        && incoming().expiresAt > request.time
-        && okCTs()
-        && incPetExists()
-        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == request.auth.uid;
-      // Revocation changes only two fields; do not revalidate immutable summaries.
+        && exOwn();
+      allow list: if isVerifiedUser() && exOwn();
+
+      // Single bounded creation path: the 20-field public/emergency schema.
+      // Public/recipient display is served through the sanitized backend DTO only.
+      allow create: if qrCanCreatePublicToken(tokenId, incoming());
+
+      // Owners may revoke, but never widen or edit an issued token.
       allow update: if isVerifiedUser()
         && isValidId(tokenId) && tokenId.size() >= 16
         && resource.data.tokenId == tokenId
         && resource.data.ownerId == request.auth.uid
         && resource.data.accessLevel == 'publico_limitado'
-        && resource.data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
         && request.resource.data.revoked == true
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'updatedAt']);
-      allow update: if isVerifiedUser()
-        && isValidId(tokenId)
-        && isValidQrAccessToken(incoming())
-        && exOwn()
-        && incoming().tokenId == existing().tokenId
-        && incoming().petId == existing().petId
-        && keepOwn()
-        && okUTs()
-        && incoming().revoked == true
-        && diffOnly(['revoked', 'updatedAt']);
       allow delete: if isVerifiedUser() && isValidId(tokenId) && exOwn();
     }
 
@@ -3855,7 +3894,7 @@ service cloud.firestore {
     function isAdminOrMarketActive() { return existing().active == true || isAdmin(); }
     function isAdminOrBuyer() { return isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid); }
     function isAdminOrProvider() { return isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid); }
-    function isMarketCatalogReadable() { return isAdminOrProvider() || (isVerifiedUser() && existing().publicationStatus == 'publicado'); }
+    function isMarketCatalogReadable() { return isAdminOrProvider(); }
     function mOnly(k) { return incoming().keys().hasOnly(k) && incoming().keys().size() == k.size(); }
     function mInt(v, m) { return v is int && v >= 0 && v <= m; }
 
@@ -3892,7 +3931,8 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /market_inventory/{inventoryId} {
-      allow read: if isVerifiedUser();
+      // Inventory is private operational data: only its provider and admins may read.
+      allow read: if isAdminOrProvider();
       allow create: if mOnly(['id','providerId','productId','stock','reservedStock','updatedAtIso'])
         && incoming().productId == inventoryId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
         && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().reservedStock == 0));
@@ -3936,7 +3976,7 @@ service cloud.firestore {
     }
     match /market_reviews/{reviewId} { allow read, write: if false; }
     match /market_promotions/{promotionId} {
-      allow read: if isAdminOrProvider() || (isVerifiedUser() && existing().active == true);
+      allow read: if isAdminOrProvider();
       allow create, update: if isAdmin() && incoming().active is bool;
       allow delete: if false;
     }
@@ -3979,7 +4019,7 @@ service cloud.firestore {
     match /market_reward_ledger/{entryId} { allow read: if isAdminOrBuyer(); allow write: if isAdmin(); }
     match /market_notifications/{notificationId} { allow read: if isAdminOrBuyer(); allow write: if isAdmin(); }
     match /market_shipping_configs/{providerId} {
-      allow get: if isVerifiedUser();
+      allow get: if isAdminOrProvider();
       allow list: if isAdminOrProvider();
       allow create, update: if incoming().providerId == providerId && mInt(incoming().shippingCop, 1000000) && (isAdmin() || isMarketOwner(providerId));
       allow delete: if false;

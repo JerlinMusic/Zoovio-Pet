@@ -613,6 +613,23 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     rationale: '/market_trust_alerts is restricted to verified Zoovio Admin reviewers.',
   },
+
+  {
+    id: 75,
+    name: 'Public QR Token Rejects Unapproved Extra Field',
+    collection: 'qrAccessTokens/publicTokenWithExtraField',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: 'qrCanCreatePublicToken now enforces an exact 20-key allowlist; unknown fields, including hidden clinical or identity data, are rejected.',
+  },
+  {
+    id: 76,
+    name: 'Public QR Token Rejects Non-String or Oversized Allergy Summary Entry',
+    collection: 'qrAccessTokens/publicTokenWithInvalidAllergy',
+    operation: 'create',
+    expectedResult: 'PERMISSION_DENIED',
+    rationale: 'Every allergy summary entry must be a string of at most 200 characters; array size is capped at 20.',
+  },
 ];
 
 

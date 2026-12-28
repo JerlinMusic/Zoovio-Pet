@@ -4,6 +4,18 @@ import './index.css';
 import './premium-ui.css';
 import './zoovio-visual-refinement.css';
 import './visual-polish-2026.css';
+import './mobile-owner.css';
+import { Capacitor } from '@capacitor/core';
+import { isMobileOwnerPreview, isMobileOwnerShell } from './lib/mobileOwnerShell';
+
+// App móvil solo propietarios: marca el shell nativo para activar la
+// navegación inferior limpia; en web no cambia nada.
+if (isMobileOwnerShell(Capacitor, window.location.search)) {
+  document.documentElement.dataset.zoovioShell = 'native-owner';
+  if (isMobileOwnerPreview(window.location.search)) {
+    document.documentElement.dataset.zoovioPreview = 'movil';
+  }
+}
 import { boundedSample, percentile95 } from './lib/signatureExperience';
 
 // Local, bounded diagnostics only: no identifiers, payloads or transmission.

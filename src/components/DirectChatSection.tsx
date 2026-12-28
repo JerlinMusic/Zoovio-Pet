@@ -1189,7 +1189,14 @@ export function DirectChatSection({
       setPendingTranscriptError('');
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (error) {
-      setFileError(error instanceof Error && error.message.includes('demasiado grande') ? error.message : 'No se pudo enviar el mensaje. Tu borrador sigue disponible; inténtalo de nuevo.');
+      const message = error instanceof Error ? error.message : '';
+      setFileError(
+        message.includes('sin conexión') || message.includes('de forma segura')
+          ? message
+          : message.includes('demasiado grande')
+            ? message
+            : 'No se pudo enviar el mensaje. Tu borrador sigue disponible; inténtalo de nuevo.'
+      );
     } finally {
       sendingRef.current = false;
       setSendingDraftKey(null);

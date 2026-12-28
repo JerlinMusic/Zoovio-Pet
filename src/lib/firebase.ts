@@ -1,11 +1,16 @@
+import { Capacitor } from '@capacitor/core';
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
+  browserLocalPersistence,
+  inMemoryPersistence,
   browserPopupRedirectResolver,
+  browserSessionPersistence,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
   FacebookAuthProvider,
   getAuth,
+  initializeAuth,
   getRedirectResult,
   GoogleAuthProvider,
   OAuthProvider,
@@ -13,9 +18,11 @@ import {
   sendEmailVerification as sendEmailVerificationNative,
   sendPasswordResetEmail as sendPasswordResetEmailNative,
   signInWithEmailAndPassword,
+  signInWithCredential,
   signInWithPhoneNumber,
   signInWithPopup,
   signInWithRedirect,
+  signOut,
   updateProfile,
   type ConfirmationResult,
   type User,
@@ -47,7 +54,10 @@ import {
 import { firestoreErrorDiagnostic, safeFirestoreOperationError, type OperationType } from './firestoreDiagnostics';
 export { OperationType, type FirestoreErrorInfo } from './firestoreDiagnostics';
 
-const useLocalEmulators = import.meta.env?.DEV && import.meta.env.VITE_ZOOVIO_EMULATORS === '1';
+const useLocalEmulators = Boolean(
+  (import.meta.env?.DEV && import.meta.env.VITE_ZOOVIO_EMULATORS === '1') ||
+  import.meta.env?.VITE_ZOOVIO_PREVIEW_SAFE === '1'
+);
 const emulatorProject = 'demo-zoovio-mobile';
 const firebaseConfig = useLocalEmulators
   ? {
@@ -64,6 +74,7 @@ type ResilientFirestoreSettings = FirestoreSettings & {
 
 function createFirestoreInstance(): Firestore {
   const isBrowser = typeof window !== 'undefined';
+  const isNativeShell = Capacitor.isNativePlatform();
   const transportSettings: ResilientFirestoreSettings = {
     ...(isBrowser ? { experimentalForceLongPolling: true } : {}),
     useFetchStreams: false,
@@ -74,9 +85,9 @@ function createFirestoreInstance(): Firestore {
       app,
       {
         ...transportSettings,
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
+        localCache: isNativeShell
+          ? memoryLocalCache()
+          : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
       } as FirestoreSettings,
       firebaseConfig.firestoreDatabaseId
     );
@@ -97,15 +108,42 @@ function createFirestoreInstance(): Firestore {
 }
 
 export const app = initializeApp(firebaseConfig);
+// Auth primero: Firestore/AppCheck pueden inicializar el componente Auth con
+// la persistencia por defecto; si eso ocurre, initializeAuth() lanza
+// auth/already-initialized y la persistencia local/sesión nunca se aplica.
+let authInitMode = 'getAuth';
+function createAuthInstance() {
+  if (typeof window === 'undefined') return getAuth(app);
+  try {
+    const isNativeShell = Capacitor.isNativePlatform();
+    const instance = initializeAuth(app, isNativeShell
+      ? { persistence: inMemoryPersistence }
+      : {
+          persistence: [browserLocalPersistence, browserSessionPersistence],
+          popupRedirectResolver: browserPopupRedirectResolver,
+        });
+    authInitMode = isNativeShell ? 'initializeAuth-native-memory' : 'initializeAuth-local-session';
+    return instance;
+  } catch (err) {
+    if (Capacitor.isNativePlatform()) {
+      // Never fall back to browser-persistent Auth inside the native WebView.
+      authInitMode = `native-auth-init-failed:${(err as { code?: string })?.code || 'error'}`;
+      throw err;
+    }
+    authInitMode = `getAuth-fallback:${(err as { code?: string })?.code || 'error'}`;
+    return getAuth(app);
+  }
+}
+export const auth = createAuthInstance();
+export const AUTH_INIT_MODE = authInitMode;
 const appCheckSiteKey = import.meta.env?.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
-if (typeof window !== 'undefined' && !useLocalEmulators && appCheckSiteKey) {
+if (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && !useLocalEmulators && appCheckSiteKey) {
   initializeAppCheck(app, {
     provider: new ReCaptchaV3Provider(appCheckSiteKey),
     isTokenAutoRefreshEnabled: true,
   });
 }
 export const db: Firestore = createFirestoreInstance();
-export const auth = getAuth(app);
 if (useLocalEmulators) {
   auth.settings.appVerificationDisabledForTesting = true;
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -166,6 +204,33 @@ export const PUBLIC_REGISTRATION_STAGING = {
   pendingItems: [] as readonly string[],
 } as const;
 
+const INVALIDATED_SESSION_CODES = new Set([
+  'auth/user-token-expired',
+  'auth/invalid-user-token',
+  'auth/user-disabled',
+  'auth/user-not-found',
+]);
+
+/**
+ * Refreshes the current Firebase session. A revoked/invalid refresh token
+ * must close the local session; transient network failures must not.
+ */
+export async function getCurrentAuthIdToken(forceRefresh = false): Promise<string | undefined> {
+  const activeUser = auth.currentUser;
+  if (!activeUser) return undefined;
+  try {
+    return await activeUser.getIdToken(forceRefresh);
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null
+      ? (error as { code?: string }).code || ''
+      : '';
+    if (INVALIDATED_SESSION_CODES.has(code) && auth.currentUser?.uid === activeUser.uid) {
+      await signOut(auth).catch(() => {});
+    }
+    return undefined;
+  }
+}
+
 export function isVerifiedAuthUser(user: User | null): boolean {
   return isVerifiedSessionUser(user);
 }
@@ -174,7 +239,7 @@ export function isBootstrapAdminUser(user: User | null): boolean {
   return isBootstrapAdminSessionUser(user, BOOTSTRAP_ADMIN_EMAIL);
 }
 
-export function mapFirebaseAuthError(error: unknown): string {
+function firebaseAuthErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error !== null ? (error as { code?: string }).code || '' : '';
   switch (code) {
     case 'auth/email-already-in-use':
@@ -189,17 +254,22 @@ export function mapFirebaseAuthError(error: unknown): string {
       return 'Correo o contraseña incorrectos. Verifica tus datos o usa «¿Olvidaste tu contraseña?».';
     case 'auth/too-many-requests':
       return 'Demasiados intentos en poco tiempo. Espera unos minutos antes de volver a intentarlo.';
+    case 'SIGN_IN_CANCELED':
     case 'auth/popup-closed-by-user':
       return 'Cerraste la ventana de autenticación antes de completar el proceso.';
     case 'auth/popup-blocked':
     case 'auth/operation-not-supported-in-this-environment':
       return isEmbeddedFrame()
         ? 'Esta vista previa integrada bloquea la ventana emergente de Google. Abre Zoovio Pet en una pestaña nueva para iniciar sesión con Google de forma segura, o continúa con correo o SMS aquí.'
-        : 'Tu navegador bloqueó la ventana emergente de Google. Permite las ventanas emergentes para este sitio o vuelve a intentarlo para continuar en esta misma pestaña.';
+        : 'Tu navegador bloqueó la ventana emergente de acceso. Permite las ventanas emergentes para este sitio y vuelve a intentarlo.';
     case 'auth/cancelled-popup-request':
       return 'Se canceló la solicitud anterior porque se abrió una nueva ventana.';
     case 'auth/account-exists-with-different-credential':
       return 'Ya existe una cuenta registrada con este correo usando otro método de acceso.';
+    case 'CREDENTIAL_NOT_AVAILABLE':
+      return 'No hay una cuenta o credencial disponible en este dispositivo. Prueba otro método de acceso.';
+    case 'auth/native-provider-credential-missing':
+      return 'El proveedor no devolvió una credencial válida. Revisa su configuración en Firebase y vuelve a intentarlo.';
     case 'auth/operation-not-allowed':
       return 'Este proveedor o método de acceso aún está pendiente de habilitación en Firebase Console.';
     case 'auth/unauthorized-domain':
@@ -217,6 +287,8 @@ export function mapFirebaseAuthError(error: unknown): string {
       return 'Este número o método de acceso ya está vinculado a otra cuenta.';
     case 'auth/user-disabled':
       return 'Esta cuenta se encuentra deshabilitada.';
+    case 'auth/session-not-persisted':
+      return 'Google confirmó tu cuenta, pero el navegador no mantuvo la sesión activa. Permite cookies/almacenamiento para este sitio y vuelve a intentarlo.';
     case 'auth/captcha-check-failed':
       return 'No se pudo validar el reCAPTCHA de seguridad. Recarga e intenta de nuevo.';
     case 'auth/network-request-failed':
@@ -228,6 +300,15 @@ export function mapFirebaseAuthError(error: unknown): string {
         ? 'No se pudo completar la autenticación. Verifica la configuración o intenta nuevamente.'
         : 'Ocurrió un error inesperado de autenticación.';
   }
+}
+
+export function mapFirebaseAuthError(error: unknown): string {
+  const message = firebaseAuthErrorMessage(error);
+  const code = typeof error === 'object' && error !== null ? (error as { code?: string }).code || '' : '';
+  const detail = error instanceof Error ? error.message.trim() : '';
+  if (!code && !detail) return message;
+  const diagnostic = [code, detail].filter(Boolean).join(': ');
+  return `${message} (${diagnostic})`;
 }
 
 export function validatePasswordStrength(password: string): string | null {
@@ -314,21 +395,78 @@ function clearOAuthRedirectIntent(): void {
   }
 }
 
+export function isNativeShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  try {
+    return bridge?.isNativePlatform?.() === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function signInWithProviderSafe(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
   options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
 ): Promise<{ credential: UserCredential | null; redirected: boolean }> {
+  if (isNativeShell()) {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    let nativeCredential: { accessToken?: string | null; idToken?: string | null } | null | undefined;
+    let clearNativeSession = false;
+    try {
+      if (options.providerName === 'google') {
+        const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+        nativeCredential = result.credential;
+      } else if (options.providerName === 'facebook') {
+        const result = await FirebaseAuthentication.signInWithFacebook({ skipNativeAuth: true });
+        nativeCredential = result.credential;
+      } else {
+        const result = await FirebaseAuthentication.signInWithMicrosoft({ scopes: [...MICROSOFT_OAUTH_SCOPES] });
+        nativeCredential = result.credential;
+        clearNativeSession = true;
+      }
+
+      let webCredential;
+      if (options.providerName === 'google') {
+        if (!nativeCredential?.idToken) throw Object.assign(new Error('Google no devolvió un ID token.'), { code: 'auth/native-provider-credential-missing' });
+        webCredential = GoogleAuthProvider.credential(nativeCredential.idToken);
+      } else if (options.providerName === 'facebook') {
+        if (!nativeCredential?.accessToken) throw Object.assign(new Error('Facebook no devolvió un token de acceso.'), { code: 'auth/native-provider-credential-missing' });
+        webCredential = FacebookAuthProvider.credential(nativeCredential.accessToken);
+      } else {
+        if (!nativeCredential?.accessToken && !nativeCredential?.idToken) throw Object.assign(new Error('Microsoft no devolvió una credencial OAuth utilizable.'), { code: 'auth/native-provider-credential-missing' });
+        webCredential = microsoftProvider.credential({ accessToken: nativeCredential.accessToken || undefined, idToken: nativeCredential.idToken || undefined });
+      }
+
+      if (clearNativeSession) {
+        await FirebaseAuthentication.signOut();
+        clearNativeSession = false;
+      }
+      const credential = await signInWithCredential(auth, webCredential);
+      if (!credential.user || auth.currentUser?.uid !== credential.user.uid) {
+        throw Object.assign(new Error('La sesión de Firebase no quedó activa en la aplicación.'), { code: 'auth/session-not-persisted' });
+      }
+      await credential.user.getIdToken(true);
+      return { credential, redirected: false };
+    } finally {
+      if (clearNativeSession) await FirebaseAuthentication.signOut().catch(() => {});
+    }
+  }
+
   try {
-    // Always invoke popup synchronously inside the user gesture to avoid popup blockers.
     const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     clearOAuthRedirectIntent();
+    if (!credential.user) throw Object.assign(new Error('La sesión no quedó activa tras el acceso con el proveedor.'), { code: 'auth/session-not-persisted' });
+    for (let attempt = 0; attempt < 20 && auth.currentUser?.uid !== credential.user.uid; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (auth.currentUser?.uid !== credential.user.uid) throw Object.assign(new Error('La sesión no quedó activa tras el acceso con el proveedor.'), { code: 'auth/session-not-persisted' });
+    await credential.user.getIdToken(true);
     return { credential, redirected: false };
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';
-    const shouldFallbackToRedirect =
-      code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
-
-    if (shouldFallbackToRedirect && !isEmbeddedFrame()) {
+    const shouldFallbackToRedirect = code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
+    if (shouldFallbackToRedirect && isNativeShell() && !isEmbeddedFrame()) {
       saveOAuthRedirectIntent(options.providerName, options.role);
       await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return { credential: null, redirected: true };
@@ -337,6 +475,15 @@ export async function signInWithProviderSafe(
   }
 }
 
+export async function signOutNativeOAuthSession(): Promise<void> {
+  if (!isNativeShell()) return;
+  try {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    await FirebaseAuthentication.signOut();
+  } catch {
+    // Native provider state is cleared during sign-in; JS Firebase Auth remains authoritative.
+  }
+}
 /**
  * Correo de autenticación con respaldo nativo: primero el correo
  * transaccional propio; si está apagado o falla, Firebase Auth nativo.
