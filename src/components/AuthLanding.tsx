@@ -325,6 +325,10 @@ export function AuthLanding({
     setPendingMethod('facebook');
     try {
       const outcome = await signInWithProviderSafe(facebookProvider, { providerName: 'facebook', role: selectedProfile });
+      if (outcome.redirected || !outcome.credential) {
+        setLocalInfo('Redirigiendo de forma segura a Facebook para iniciar sesión…');
+        return;
+      }
       if (outcome.credential) {
         const user = outcome.credential.user;
         if (!isVerifiedAuthUser(user) && user.email) {
