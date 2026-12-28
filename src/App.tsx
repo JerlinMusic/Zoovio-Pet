@@ -1847,8 +1847,10 @@ function ZoovioPetApp() {
     setMobileRoleCheckFailed(false);
     void getDoc(doc(db, 'admins', user.uid)).then((snap) => {
       if (!cancelled && isCurrentAccountSession(user.uid)) setIsAdminUser(snap.exists());
-    }).catch(() => {
+    }).catch((error) => {
       if (!cancelled && isCurrentAccountSession(user.uid)) {
+        const code = (error as { code?: string })?.code || 'admin-check-failed';
+        updateAuthDiagnostic({ lastEvent: 'mobile-admin-check-error', errorCode: code });
         setIsAdminUser(false);
         setMobileRoleCheckFailed(true);
       }
@@ -13284,6 +13286,7 @@ function ZoovioPetApp() {
       mobileOwnerDecision.accountType === 'store' ? 'tienda' :
       mobileOwnerDecision.accountType === 'admin' ? 'administración' : '';
     return (
+      <>
       <main className="zoovio-mobile-desktop-notice" id="main-content">
         <h1>Zoovio Pet móvil es exclusivamente para propietarios</h1>
         <p>
@@ -13293,6 +13296,8 @@ function ZoovioPetApp() {
         </p>
         <button type="button" className="pp-btn" onClick={() => void handleSignOut()}>Cerrar sesión</button>
       </main>
+      {authDiagnosticPanel}
+      </>
     );
   }
 
