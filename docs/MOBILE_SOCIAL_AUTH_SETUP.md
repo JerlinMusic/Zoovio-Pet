@@ -42,6 +42,33 @@ La CI valida TypeScript, compilación Android, shell y controles de rol con emul
 
 No activar producción, no publicar en tiendas ni incorporar secretos privados al repositorio. Si falta la configuración nativa, el proveedor debe devolver un error visible y no crear una sesión incompleta.
 
+## App Check nativo (fase de integración)
+
+El proyecto integra `@capacitor-firebase/app-check` 9.x, compatible con Capacitor 9. La inicialización se ejecuta antes de montar React y antes de que la aplicación cree listeners de Firestore/Storage:
+
+- Android: Play Integrity.
+- iOS: App Attest.
+- Web: reCAPTCHA v3 cuando existe `VITE_FIREBASE_APPCHECK_SITE_KEY`.
+- Emuladores: App Check se omite únicamente cuando `VITE_ZOOVIO_EMULATORS=1` o `VITE_ZOOVIO_PREVIEW_SAFE=1`.
+
+La app iOS instala `FirebaseAppCheckPlugin.installProviderFactory()` antes de `FirebaseApp.configure()`, y Capacitor usa Swift Package Manager para el plugin.
+
+**Configuración externa todavía obligatoria antes de validar en un dispositivo:**
+
+- Registrar la app Android `co.zoovio.pet` y la app iOS con el Bundle ID del proyecto Xcode en Firebase.
+- Añadir los archivos oficiales `google-services.json` y `GoogleService-Info.plist` en sus rutas nativas locales/secretas. No crear archivos ficticios ni reutilizar los de otra app.
+- Activar Play Integrity en App Check para Android y App Attest para iOS.
+- Mantener App Check en modo monitorización hasta validar métricas y tráfico; no activar enforcement global sin confirmar que todos los clientes web actuales tienen tokens válidos.
+- Configurar y probar verificación del token App Check en el backend Express antes de exigirlo en endpoints propios.
+
+La inicialización nativa usa el token del plugin como `CustomProvider` del SDK JavaScript. La validación del backend propio sigue siendo una tarea separada: el SDK no protege automáticamente los endpoints Express.
+
+## Persistencia de sesión móvil
+
+El SDK JavaScript de Firebase Auth utiliza `indexedDBLocalPersistence` dentro del contenedor nativo en lugar de `inMemoryPersistence`. Esto permite restaurar la sesión al reabrir la aplicación y evita que el usuario tenga que iniciar sesión de nuevo en cada arranque.
+
+Esta persistencia reside en el almacenamiento privado de la WebView; **no equivale a guardar el refresh token directamente en iOS Keychain o Android Keystore**. La certificación de almacenamiento nativo endurecido y el borrado seguro al cerrar sesión siguen siendo parte del siguiente bloque de seguridad. No almacenar tokens ni datos clínicos en `localStorage` como sustituto.
+
 ## Arquitectura de sesión
 
 - Google y Facebook usan `skipNativeAuth` para obtener el token nativo sin dejar una sesión Firebase nativa paralela.
