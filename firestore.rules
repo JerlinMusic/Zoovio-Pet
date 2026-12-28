@@ -394,6 +394,9 @@ service cloud.firestore {
         ];
     }
 
+    function hasExactKeys(d, k) { return d.keys().hasOnly(k) && d.keys().size() == k.size(); }
+    function diffOnly(k) { return incoming().diff(existing()).affectedKeys().hasOnly(k); }
+
     function isBoundedString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -1806,11 +1809,53 @@ service cloud.firestore {
     }
 
     // ====================
-    // Administrative Reviewers
+    // Administrative Reviewers & Role-Based Admin Team
     // ====================
+    function isSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && (
+          request.auth.token.get('email', '') == 'jerlinmurillomoreno@gmail.com'
+          || (
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'super_admin'
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('status', '') == 'activo'
+          )
+        );
+    }
+    function isVerifiedEmailMatch(emailId) {
+      return isVerifiedIdentity()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() == emailId;
+    }
+    function claimMatchesAdminInvite() {
+      let e = request.auth.token.get('email', '').lower();
+      let inv = get(/databases/$(database)/documents/adminInvites/$(e)).data;
+      return request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/adminInvites/$(e))
+        && inv.status == 'pendiente'
+        && inv.get('boundUid', '') == ''
+        && hasExactKeys(incoming(), ['email', 'displayName', 'role', 'permissions', 'status', 'updatedAtIso'])
+        && incoming().email == e
+        && incoming().role == inv.role
+        && incoming().permissions == inv.permissions
+        && incoming().status == 'activo';
+    }
     match /admins/{adminUid} {
-      allow get: if isVerifiedIdentity() && isValidId(adminUid) && isOwner(adminUid);
-      allow list, create, update, delete: if false;
+      allow get: if isVerifiedIdentity() && isValidId(adminUid) && (isOwner(adminUid) || isSuperAdmin());
+      allow list, update, delete: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (isVerifiedIdentity() && isValidId(adminUid) && isOwner(adminUid) && claimMatchesAdminInvite());
+    }
+    match /adminInvites/{inviteEmail} {
+      allow get: if isSuperAdmin() || isVerifiedEmailMatch(inviteEmail);
+      allow list, create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (isVerifiedEmailMatch(inviteEmail)
+          && existing().status == 'pendiente'
+          && existing().get('boundUid', '') == ''
+          && incoming().status == 'activo'
+          && incoming().boundUid == request.auth.uid
+          && diffOnly(['status', 'boundUid', 'updatedAtIso']));
     }
 
     // ====================
