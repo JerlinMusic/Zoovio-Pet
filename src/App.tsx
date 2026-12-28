@@ -16990,6 +16990,9 @@ function ZoovioPetApp() {
             displayName={cloudUserProfile?.displayName || user.displayName || ''}
             email={user.email || ''}
             phone={user.phoneNumber || ''}
+            emailVerified={isEmailVerified}
+            photoURL={cloudUserProfile?.photoURL || user.photoURL || ''}
+            createdAtLabel={cloudUserProfile?.createdAt?.toDate?.().toLocaleDateString('es-CO', { year: 'numeric', month: 'long' }) || ''}
             saving={savingOwnerProfile}
             onSave={handleSaveOwnerProfile}
             onClose={() => setOwnerProfileOpen(false)}
