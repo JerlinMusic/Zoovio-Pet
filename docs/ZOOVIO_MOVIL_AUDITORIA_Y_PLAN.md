@@ -315,3 +315,10 @@ Referencias técnicas:
 - La primera compilación con SDK estable 36 y Gradle 9.8.2 llegó a `processDebugResources`, pero falló porque el tema de lanzamiento referenciaba `@drawable/splash`, recurso ausente.
 - Se añade `drawable/splash.xml` como layer-list y `drawable-nodpi/zoovio_splash_logo.png`, reutilizando el icono existente `public/icon-512.png` (marca de huella Zoovio) centrado sobre fondo blanco. No se rediseña ni sustituye el logotipo.
 - La siguiente ejecución vuelve a compilar el APK debug; aún no se declara compilación Android exitosa.
+
+
+### Android splash, icono y copia de datos
+
+- Se reutiliza el isotipo existente `public/assets/zoovio-isotipo-transparent.png` como recurso nativo de splash; no se redibuja el logo.
+- Los iconos adaptativos Android deben apuntar al recurso existente `@drawable/zoovio_splash_logo`, no al recurso genérico `@mipmap/ic_launcher_foreground` que no existe en el proyecto.
+- Se desactiva `android:allowBackup` para evitar respaldar datos de la app mientras la persistencia clínica móvil no está certificada.
