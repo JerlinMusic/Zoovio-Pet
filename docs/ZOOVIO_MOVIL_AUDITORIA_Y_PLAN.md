@@ -248,7 +248,7 @@ Referencias técnicas:
 - Hobby cuesta USD 0 e incluye Git previews; si se agotan sus límites, Vercel pausa/bloquea la función hasta que se restablezca el uso, en vez de facturar consumo on-demand en ese plan. Se mantiene la restricción de no habilitar Pro, add-ons, máquinas de build de pago ni recursos extra.
 - La documentación de Vercel también indica que Hobby es para uso personal/no comercial. Mientras Zoovio siga en desarrollo y piloto sin explotación comercial, los previews se mantienen dentro del plan actual; antes de uso comercial habrá que revisar elegibilidad y no cambiar a un plan pago sin autorización.
 - Se desactivó el auto-build de Cloudflare exclusivamente para la rama móvil; no se tocó el Worker ni el entorno de producción.
-- Vercel Preview es únicamente validación visual/técnica. No es despliegue productivo, no cambia dominios de producción ni ejecuta migraciones.
+- Vercel Preview es únicamente validación visual/técnica. El build marca `VERCEL_ENV=preview`, cambia Firebase al proyecto sintético `demo-zoovio-mobile` y apunta Auth/Firestore/Storage a emuladores locales; las rutas `/api` no se reescriben a Render ni a producción. Sin emuladores locales disponibles, las funciones que requieren backend no operan. No cambia dominios de producción ni ejecuta migraciones.
 - Si Vercel muestra una cuota agotada, un recurso de pago, una solicitud de upgrade o un cargo potencial, se detienen los commits/previews y se informa antes de continuar.
 
 ### Verificaciones y límites
