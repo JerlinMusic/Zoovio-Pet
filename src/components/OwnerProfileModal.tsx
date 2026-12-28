@@ -7,6 +7,9 @@ interface OwnerProfileModalProps {
   displayName: string;
   email: string;
   phone: string;
+  emailVerified: boolean;
+  photoURL?: string;
+  createdAtLabel?: string;
   saving?: boolean;
   onSave: (displayName: string) => Promise<void>;
   onClose: () => void;
@@ -17,6 +20,9 @@ export function OwnerProfileModal({
   displayName,
   email,
   phone,
+  emailVerified,
+  photoURL = '',
+  createdAtLabel = '',
   saving = false,
   onSave,
   onClose,
@@ -78,6 +84,20 @@ export function OwnerProfileModal({
           <button type="button" className="header-icon-btn" aria-label="Cerrar perfil" onClick={onClose}>
             <X size={18} aria-hidden="true" />
           </button>
+        </div>
+
+        <div className="owner-profile-summary" aria-label="Resumen de cuenta">
+          <div className="owner-profile-avatar">
+            {photoURL ? <img src={photoURL} alt="" referrerPolicy="no-referrer" /> : <UserRound size={22} aria-hidden="true" />}
+          </div>
+          <div className="owner-profile-summary-copy">
+            <strong>{name.trim() || 'Propietario Zoovio'}</strong>
+            <span>Cuenta de propietario</span>
+            <span className={emailVerified ? 'owner-profile-verified' : 'owner-profile-pending'}>
+              {emailVerified ? 'Correo verificado' : 'Correo pendiente de verificación'}
+            </span>
+            {createdAtLabel ? <span>Miembro desde {createdAtLabel}</span> : null}
+          </div>
         </div>
 
         <form className="pilot-setup-form" onSubmit={(event) => void submit(event)}>
