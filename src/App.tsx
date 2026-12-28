@@ -1400,6 +1400,9 @@ function ZoovioPetApp() {
   useEffect(() => {
     if (redirectCheckedRef.current) return;
     redirectCheckedRef.current = true;
+    // Native owner sign-in intentionally exposes email/password only. Never consume
+    // a stale browser OAuth redirect intent inside the Capacitor WebView.
+    if (MOBILE_OWNER_SHELL_ENABLED) return;
     const intent = consumeOAuthRedirectIntent();
     if (!intent) return;
     selectedLoginProfileRef.current = intent.role;
