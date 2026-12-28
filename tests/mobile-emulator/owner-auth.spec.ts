@@ -174,6 +174,9 @@ test('registro móvil solo admite propietario y completa verificación e invitac
     await openLogin(page);
     await page.locator('#gateCreateAccountBtn').click();
     await expect(page.locator('#regOwnerName')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Selecciona el tipo de cuenta' })).toHaveCount(0);
+    await expect(page.getByText('Continuar con Google', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Microsoft / Outlook', { exact: true })).toHaveCount(0);
     await page.locator('#regOwnerName').fill('Propietario de prueba');
     await page.locator('#regOwnerEmail').fill(email);
     await page.locator('#regOwnerContinueBtn').click();
