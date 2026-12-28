@@ -11,7 +11,7 @@ on:
 # Run draft PRs too: this repository is public and uses only standard ubuntu-latest runners,
 # which GitHub documents as free for public repositories. No paid/larger runners or artifacts.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # CI only needs to read the repository; no write privileges or retained Git credentials.
@@ -19,23 +19,6 @@ permissions:
   contents: read
 
 jobs:
-  cancel-unsafe-e2e:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/movil-propietarios-capacitor'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Cancel superseded runs on this feature branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run list --repo JerlinMusic/Zoovio-Pet --branch feat/movil-propietarios-capacitor --workflow firebase-rules-ci.yml --status in_progress --json databaseId --jq '.[].databaseId' |
-          while read -r run_id; do
-            if [ -n "$run_id" ] && [ "$run_id" != "$GITHUB_RUN_ID" ]; then
-              gh run cancel "$run_id" --repo JerlinMusic/Zoovio-Pet || true
-            fi
-          done
-
   security-and-quality:
     runs-on: ubuntu-latest
     timeout-minutes: 35
