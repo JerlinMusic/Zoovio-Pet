@@ -458,3 +458,15 @@ La suite E2E general heredada continúa omitida por configuración durante itera
 - En la misma ejecución fallida pasaron creación y edición de mascotas, historial clínico de solo lectura, QR limitado y revocación, login, recuperación, logout, registro de propietario y aislamiento de roles. No se certifica aún el bloque completo hasta repetir el test del perfil en la cabeza actual.
 - El panel principal continúa usando la navegación y resumen existentes (inicio, mascotas, citas, Market y PetBot); no se introduce un dashboard duplicado. Siguiente dominio clínico: pasaporte QR, historial, vacunas y documentos, manteniendo permisos de lectura para propietarios y escritura clínica bajo profesionales autorizados.
 - Sin producción, datos reales, previews de Vercel, costos, merge ni publicación.
+
+
+## 18. Integración de autenticación social nativa y paridad clínica documental (28-12-2026)
+
+- Se incorpora `@capacitor-firebase/authentication` 9.x, compatible con Capacitor 9, con proveedores nativos Google, Microsoft y Facebook configurados en `capacitor.config.ts`.
+- Google y Facebook usan `skipNativeAuth` y sus tokens nativos se intercambian por credenciales del Firebase JavaScript SDK mediante `signInWithCredential`. Microsoft usa el flujo nativo Firebase; se extraen los tokens OAuth, se cierra la sesión nativa temporal y se crea la sesión de aplicación en Firebase JS Auth. Firestore y Storage siguen usando la única sesión web de la aplicación.
+- El cierre de sesión limpia la sesión JS y el estado nativo. La app iOS configura Firebase solo si está instalado el archivo nativo correspondiente. Los package traits de iOS incluyen los SDK opcionales Google y Facebook.
+- La pantalla móvil del propietario ya muestra Google, Microsoft y Facebook; Facebook deja de estar deshabilitado. La suite E2E exige que los tres botones sean visibles. Se mantiene la admisión owner-only, verificación de correo y RBAC existentes.
+- Se amplía la prueba de historial con una vacuna clínica y un documento PDF sintético. El propietario debe poder verlos, abrir/descargar el adjunto y no debe poder editar el expediente ni registrar eventos clínicos.
+- Bloqueo externo aún necesario para probar proveedores reales: registrar/descargar `google-services.json` y `GoogleService-Info.plist` desde el proyecto `quantum-house-43rp2`, habilitar Google/Microsoft/Facebook en Firebase Authentication y completar clientes/credenciales de Google, Microsoft Entra ID y Meta. No se crean archivos nativos ficticios ni se publican secretos.
+- Documento operativo: `docs/MOBILE_SOCIAL_AUTH_SETUP.md`.
+- La CI debe volver a validar la cabeza actual tras la integración. La visibilidad de los botones no se considera prueba de autenticación nativa real; esta requiere dispositivos y configuración OAuth de cada proveedor.
