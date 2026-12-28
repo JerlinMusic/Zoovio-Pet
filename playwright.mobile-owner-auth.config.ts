@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/mobile-emulator',
-  testMatch: ['**/owner-auth.spec.ts', '**/owner-shell-role-isolation.spec.ts'],
+  testMatch: ['**/owner-auth.spec.ts', '**/owner-shell-role-isolation.spec.ts', '**/owner.spec.ts'],
   workers: 1,
   globalSetup: './tests/global-warmup.ts',
   retries: 0,
