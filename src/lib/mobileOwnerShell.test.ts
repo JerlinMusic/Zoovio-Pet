@@ -145,6 +145,16 @@ const firebaseSource = readFileSync(new URL('./firebase.ts', import.meta.url), '
 const authLandingSource = readFileSync(new URL('../components/AuthLanding.tsx', import.meta.url), 'utf8');
 const authModalSource = readFileSync(new URL('../components/AuthRegistrationModal.tsx', import.meta.url), 'utf8');
 
+test('los hooks de navegación móvil se declaran antes de los retornos de admisión', () => {
+  const navRef = appSource.indexOf('const mobileOwnerActiveTabRef = useRef');
+  const navCallback = appSource.indexOf('const handleMobileOwnerTabSelect = useCallback');
+  const historyEffect = appSource.indexOf('}, [mobileOwnerShellActive, mobileOwnerDecision.screen, user?.uid, handleMobileOwnerTabSelect]);');
+  const historyPushEffect = appSource.indexOf('}, [mobileOwnerActiveTab, mobileOwnerShellActive, mobileOwnerDecision.screen]);');
+  const firstAdmissionReturn = appSource.indexOf("if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'profile-loading')");
+  assert.ok(navRef >= 0 && navCallback > navRef && historyEffect > navCallback && historyPushEffect > historyEffect);
+  assert.ok(firstAdmissionReturn > historyPushEffect, 'all navigation hooks must run before any owner gate return');
+});
+
 test('App calcula el permiso móvil antes de crear el primer listener de mascotas', () => {
   const policyIndex = appSource.indexOf('const mobileOwnerDataAccessAllowed = canInitializeOwnerData');
   const firstOwnerListenerIndex = appSource.indexOf('const unsubPets = onSnapshot');
