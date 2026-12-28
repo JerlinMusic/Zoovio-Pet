@@ -102,11 +102,11 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run full desktop/mobile E2E suite against isolated Firebase emulators
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
         run: |
           firebase emulators:exec --config firebase.mobile-test.json --project demo-zoovio-mobile --only auth,firestore,storage "npm run test:e2e"
       - name: Defer legacy full E2E suite during feature-branch iteration
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.draft)
+        if: (github.event_name == 'push' && github.ref != 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.draft)
         run: echo "Legacy full E2E suite (418 tests) is deferred on draft feature pushes; targeted owner mobile emulator tests remain enabled."
 
       - name: Run owner-only authentication and role-isolation suites with Firebase emulators
