@@ -177,7 +177,7 @@ test('el propietario actualiza la ficha base de su mascota sin alterar peso ni h
     expect(pet.get('weightKg')).toBe(12);
     const records = await fixture.db.collection('pets').doc(fixture.petId).collection('records').get();
     expect(records.size).toBe(1);
-    await expect(page.getByText('Luna actualizada', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Luna actualizada', exact: true })).toBeVisible();
   } finally {
     await deleteApp(fixture.app);
   }
