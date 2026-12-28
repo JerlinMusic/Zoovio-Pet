@@ -25,7 +25,6 @@ import {
   isPopupBlockedMessage,
   isVerifiedAuthUser,
   mapFirebaseAuthError,
-  facebookProvider,
   microsoftProvider,
   RecaptchaVerifier,
   sendEmailVerification,
