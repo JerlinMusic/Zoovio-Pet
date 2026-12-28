@@ -274,6 +274,13 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     if (!(await drawer.isVisible())) {
       await page.locator('#toggleModuleDrawerBtn').click();
     }
+    // The current owner navigation groups secondary destinations under
+    // "Citas y ayuda"; expand the group before asserting its active destination.
+    const appointmentsGroup = drawer.getByRole('button', { name: 'Citas y ayuda', exact: true });
+    await expect(appointmentsGroup).toBeVisible();
+    if ((await appointmentsGroup.getAttribute('aria-expanded')) !== 'true') {
+      await appointmentsGroup.click();
+    }
     const combinedNav = drawer.getByRole('button', { name: 'Citas y chat veterinario', exact: true });
     await expect(combinedNav).toBeVisible();
     await expect(combinedNav).toHaveAttribute('aria-current', 'page');
