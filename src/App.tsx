@@ -395,6 +395,7 @@ import {
   consumeOAuthRedirectIntent,
   db,
   getRedirectResult,
+  getCurrentAuthIdToken,
   googleProvider,
   handleFirestoreError,
   isBootstrapAdminUser,
@@ -7890,12 +7891,8 @@ function ZoovioPetApp() {
   ]);
 
   const getAuthIdToken = useCallback(async (forceRefresh = false) => {
-    if (!user) return undefined;
-    try {
-      return await user.getIdToken(forceRefresh);
-    } catch {
-      return undefined;
-    }
+    if (!user || auth.currentUser?.uid !== user.uid) return undefined;
+    return getCurrentAuthIdToken(forceRefresh);
   }, [user]);
 
   const handleTranscribeChatAttachment = useCallback(
