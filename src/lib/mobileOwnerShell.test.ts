@@ -204,3 +204,27 @@ test('el registro móvil fuerza accountType owner y oculta roles de clínica/tie
   assert.match(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.google/);
   assert.match(authModalSource, /!mobileOwnerOnly && ENABLED_AUTH_PROVIDERS\.microsoft/);
 });
+
+
+test('ningún efecto de membresía, invitación o vinculación de clínica arranca en shell móvil', () => {
+  assert.match(appSource, /if \(mobileOwnerShellActive \|\| !authReady \|\| !user \|\| !isEmailVerified \|\| !cloudUserProfile\)/);
+  assert.match(appSource, /if \(mobileOwnerShellActive \|\| !authReady \|\| !user \|\| !isEmailVerified \|\| !activeUserStaffMembership\)/);
+  assert.match(appSource, /if \(mobileOwnerShellActive \|\| !authReady \|\| !user \|\| !isEmailVerified \|\| !isOnline\) return;/);
+  assert.match(appSource, /const hasVetAccessListeners = Boolean\(\s*mobileNonOwnerDataAccessAllowed/);
+  assert.match(appSource, /if \(!hasVetAccessListeners \|\| !user \|\| !activeVetClinic\?\.id\)/);
+  assert.match(appSource, /if \(!hasVetAccessListeners \|\| !user \|\| !effectiveClinicOwnerUid\)/);
+  assert.match(appSource, /if \(!hasVetAccessListeners \|\| !user \|\| !activeVetThreadIdForSync\)/);
+});
+
+test('clínicas propias se consultan solo en web; propietario móvil conserva el directorio público', () => {
+  assert.match(appSource, /if \(mobileNonOwnerDataAccessAllowed\) \{\s*setClinicsLoaded\(false\);\s*unsubs\.push\(\s*onSnapshot\(\s*query\(collection\(db, 'clinics'\), where\('ownerId', '==', user\.uid'\)/);
+  assert.match(appSource, /query\(collection\(db, 'clinics'\), where\('isActive', '==', true\)\)/);
+  assert.match(appSource, /query\(collection\(db, 'clinicServices'\), where\('isActive', '==', true\)\)/);
+});
+
+test('la app nativa no procesa intenciones OAuth de navegador', () => {
+  const oauthStart = appSource.indexOf('// Complete any OAuth redirect sign-in fallback');
+  const authStart = appSource.indexOf('// Auth listener & user profile bootstrap');
+  const oauthEffect = appSource.slice(oauthStart, authStart);
+  assert.match(oauthEffect, /if \(MOBILE_OWNER_SHELL_ENABLED\) return;/);
+});
