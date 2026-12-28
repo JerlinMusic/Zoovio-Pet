@@ -274,7 +274,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     if (!(await drawer.isVisible())) {
       await page.locator('#toggleModuleDrawerBtn').click();
     }
-    const combinedNav = drawer.getByRole('button', { name: /Reservas y chat/ });
+    const combinedNav = drawer.getByRole('button', { name: 'Citas y chat veterinario', exact: true });
     await expect(combinedNav).toBeVisible();
     await expect(combinedNav).toHaveAttribute('aria-current', 'page');
     await expect(drawer.getByRole('button', { name: 'Chat Veterinaria', exact: true })).toHaveCount(0);
