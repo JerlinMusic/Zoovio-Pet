@@ -42,13 +42,18 @@ test('RC2 clinical isolation, provenance, addenda and pilot enrollment', { skip:
     const publicDb = env.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(vet2, 'pets/pet1/records/consulta')));
     await assertFails(getDoc(doc(vet2, 'pets/pet1/documents/consulta')));
-    await assertSucceeds(getDoc(doc(publicDb, 'qrAccessTokens/signature_valid_token')));
+    // QR token documents carry internal owner/pet IDs. All direct SDK reads
+    // are owner-only; public/recipient access goes through the sanitized API.
+    await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_valid_token')));
     await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_expired_token')));
     await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_revoked_token')));
     await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_cuidador_token')));
     await assertFails(getDoc(doc(publicDb, 'qrAccessTokens/signature_vet_token_0001')));
-    await assertSucceeds(getDoc(doc(vet, 'qrAccessTokens/signature_cuidador_token')));
-    await assertSucceeds(getDoc(doc(vet, 'qrAccessTokens/signature_vet_token_0001')));
+    await assertFails(getDoc(doc(vet, 'qrAccessTokens/signature_cuidador_token')));
+    await assertFails(getDoc(doc(vet, 'qrAccessTokens/signature_vet_token_0001')));
+    await assertSucceeds(getDoc(doc(owner, 'qrAccessTokens/signature_valid_token')));
+    await assertSucceeds(getDoc(doc(owner, 'qrAccessTokens/signature_cuidador_token')));
+    await assertSucceeds(getDoc(doc(owner, 'qrAccessTokens/signature_vet_token_0001')));
     await assertFails(getDocs(collection(publicDb, 'qrAccessTokens')));
     await assertSucceeds(getDoc(doc(vet, 'pets/pet1/records/consulta')));
     await assertFails(getDoc(doc(vet, 'pets/pet1/records/vacuna')));
