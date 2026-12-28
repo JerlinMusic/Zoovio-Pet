@@ -198,7 +198,9 @@ test('el propietario actualiza su nombre visible y lo sincroniza con Auth y Fire
     await expect(dialog.locator('#ownerProfileEmail')).toHaveAttribute('readonly', '');
     await expect(dialog.locator('#ownerProfilePhone')).toHaveValue('No registrado');
     await expect(dialog.locator('#ownerProfilePhone')).toHaveAttribute('readonly', '');
-    await dialog.locator('#ownerProfileDisplayName').fill('Jerlin de prueba');
+    await expect(dialog.getByText('Cuenta de propietario')).toBeVisible();
+    await expect(dialog.getByText(/Correo verificado|Correo pendiente de verificación/)).toBeVisible();
+    await dialog.locator('#ownerProfileDisplayName').fill('  Jerlin   de prueba  ');
     await dialog.getByRole('button', { name: 'Guardar perfil' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(async () => {
