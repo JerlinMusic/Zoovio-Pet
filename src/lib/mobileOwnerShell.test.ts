@@ -185,9 +185,9 @@ test('deep links públicos y Market no saltan la admisión del propietario en m�
   assert.match(appSource, /mobileOwnerDecision\.screen === 'owner-workspace'\) && \(window\.location\.pathname === '\/market'/);
 });
 
-test('Capacitor restaura la sesión Auth desde IndexedDB y mantiene Firestore sin caché clínica persistente', () => {
-  assert.match(firebaseSource, /persistence: indexedDBLocalPersistence/);
-  assert.match(firebaseSource, /initializeAuth-native-indexeddb/);
+test('Capacitor persiste Auth en Keychain/Keystore y mantiene Firestore sin caché clínica persistente', () => {
+  assert.match(firebaseSource, /getReactNativePersistence\(createFirebaseAuthStorageAdapter\(SecureStoragePlugin\)\)/);
+  assert.match(firebaseSource, /initializeAuth-native-keychain-keystore/);
   assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
   assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
 });
