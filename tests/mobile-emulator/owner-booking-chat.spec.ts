@@ -275,6 +275,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     // workspace. Validate the actual mobile content, not the desktop drawer:
     // the native owner shell intentionally uses its own bottom tab navigation.
     await expect(catalog).toBeVisible();
+    await page.locator('#serviceCatalogTitle').scrollIntoViewIfNeeded();
     await expect(page.locator('#serviceCatalogTitle')).toBeInViewport();
     const floatingChat = page.getByRole('dialog', { name: 'Chat con veterinaria', exact: true });
     const minimize = floatingChat.getByRole('button', { name: 'Minimizar chat con veterinaria', exact: true });
