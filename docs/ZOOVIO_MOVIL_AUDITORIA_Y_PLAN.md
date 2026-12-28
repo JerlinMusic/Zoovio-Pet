@@ -439,3 +439,10 @@ Se encontró además un riesgo distinto: Firestore no puede ocultar campos de un
 La suite E2E general heredada continúa omitida por configuración durante iteración de esta rama; no se confunde con la suite móvil específica que sí pasó. No se ejecutó preview Vercel, no se tocó producción ni `main`, no hubo merge, datos reales ni publicación. El piloto sigue en draft.
 
 **Siguiente bloque:** completar perfil del propietario (contacto, datos de emergencia y completitud), revisar paridad del panel y luego ampliar historial clínico/pasaporte con permisos de destinatarios y pruebas del endpoint público. Mantener la misma rama y PR #39.
+
+
+## 17. Perfil del propietario: campos de identidad protegidos (28-12-2026)
+
+- La prueba de perfil ahora verifica explícitamente que el correo de acceso y el teléfono asociado se muestran como solo lectura, y que el propietario solo puede editar el nombre visible desde este formulario. El teléfono requiere el flujo de verificación de identidad; no se habilitó una edición insegura sin OTP.
+- Validación posterior: [workflow 52239017309](https://github.com/JerlinMusic/Zoovio-Pet/actions/runs/52239017309), commit `18a4d01d0b6bb901a40afb9379ede90b724dccb7`: TypeScript, reglas, 494 unitarias/RBAC, build, sync Capacitor, APK, 36/36 emuladores y **13/13** pruebas móviles aprobadas.
+- El panel del propietario mantiene navegación móvil, accesos rápidos e indicadores; el test de perfil confirma que el nombre visible se sincroniza con Firebase Auth y Firestore. No se habilita cambio de correo/teléfono desde el formulario: el cambio de teléfono requiere un flujo de reautenticación/OTP que se desarrollará por separado.
