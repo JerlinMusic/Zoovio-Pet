@@ -73,9 +73,11 @@ async function expectMobileOwnerWorkspace(page: Page) {
     await expect(nav).toBeVisible({ timeout: 8_000 });
   } catch (error) {
     const diagnostic = await page.getByLabel('Diagnóstico temporal de acceso').innerText({ timeout: 1_000 }).catch(() => 'panel no disponible');
+    const exception = await page.getByLabel('Diagnóstico de error').innerText({ timeout: 1_000 }).catch(() => 'sin excepción capturada');
     const body = await page.locator('body').innerText({ timeout: 1_000 }).catch(() => 'body no disponible');
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n[mobile-owner-auth-diagnostic] ${JSON.stringify({
       diagnostic,
+      exception,
       body: body.slice(0, 1800),
     })}`);
   }
