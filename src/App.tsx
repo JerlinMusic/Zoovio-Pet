@@ -3931,11 +3931,11 @@ function ZoovioPetApp() {
   );
 
   const authDiagnosticPanel = isAuthDiagnosticEnabled(typeof window !== 'undefined' ? window.location.search : '') ? (
-    <aside aria-label="Diagnóstico temporal de acceso" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 9999, background: '#10231a', color: '#eafff2', padding: 12, borderRadius: 12, fontSize: 12, lineHeight: 1.5 }}>
+    <aside aria-label="Diagnóstico temporal de acceso" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 9999, background: '#10231a', color: '#eafff2', padding: 12, borderRadius: 12, fontSize: 12, lineHeight: 1.5, pointerEvents: 'none' }}>
       <strong>Diagnóstico acceso</strong>
-      <div>init={AUTH_INIT_MODE} evento={authDiagnostic.lastEvent} pantalla={accessDecision.screen}</div>
+      <div>init={AUTH_INIT_MODE} evento={authDiagnostic.lastEvent} pantalla={accessDecision.screen} móvil={mobileOwnerDecision.screen}</div>
       <div>authReady={String(authReady)} user={String(Boolean(user))} currentUser={String(Boolean(auth.currentUser))} emailVerified={String(isEmailVerified)} bootstrap={String(isBootstrapAdmin)}</div>
-      <div>userDocLoaded={String(userDocLoaded)} perfil={String(Boolean(cloudUserProfile))} profileResolved={String(profileResolved)} error={authDiagnostic.errorCode || 'ninguno'}</div>
+      <div>userDocLoaded={String(userDocLoaded)} adminChecked={String(adminChecked)} roleCheckFailed={String(mobileRoleCheckFailed)} perfil={String(Boolean(cloudUserProfile))} tipo={cloudUserProfile?.accountType || 'sin perfil'} profileResolved={String(profileResolved)} hydrated={String(Boolean(user && hydratedUidRef.current === user.uid))} error={authDiagnostic.errorCode || 'ninguno'}</div>
     </aside>
   ) : null;
 
@@ -13158,7 +13158,12 @@ function ZoovioPetApp() {
   );
 
   if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'profile-loading') {
-    return <WorkspaceLoading label="Verificando tu perfil de propietario…" />;
+    return (
+      <>
+        <WorkspaceLoading label="Verificando tu perfil de propietario…" />
+        {authDiagnosticPanel}
+      </>
+    );
   }
 
   if (mobileOwnerShellActive && user && isEmailVerified && !mobileOwnerAdmissionPending && mobileOwnerDecision.screen === 'desktop-only-notice') {
@@ -13256,13 +13261,16 @@ function ZoovioPetApp() {
   if (user && isEmailVerified && userDocLoaded && !cloudUserProfile && !isBootstrapAdminUser(user) &&
       (!mobileOwnerShellActive || mobileOwnerAdmissionPending)) {
     return (
-      <PilotAdmissionGate
-        key={user.uid}
-        user={user}
-        initialRole={mobileOwnerShellActive ? 'owner' : selectedLoginProfileRef.current}
-        mobileOwnerOnly={mobileOwnerShellActive}
-        onSignOut={() => void handleSignOut()}
-      />
+      <>
+        <PilotAdmissionGate
+          key={user.uid}
+          user={user}
+          initialRole={mobileOwnerShellActive ? 'owner' : selectedLoginProfileRef.current}
+          mobileOwnerOnly={mobileOwnerShellActive}
+          onSignOut={() => void handleSignOut()}
+        />
+        {authDiagnosticPanel}
+      </>
     );
   }
 
