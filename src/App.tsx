@@ -7917,7 +7917,7 @@ function ZoovioPetApp() {
 
   const handleSaveOwnerProfile = useCallback(async (nextDisplayName: string) => {
     const activeUser = auth.currentUser;
-    const normalizedName = nextDisplayName.trim().replace(/\\s+/g, ' ').slice(0, 80);
+    const normalizedName = nextDisplayName.trim().replace(/\s+/g, ' ').slice(0, 80);
     if (!user || !activeUser || activeUser.uid !== user.uid || cloudUserProfile?.accountType !== 'owner') {
       throw new Error('La sesión no corresponde a un perfil propietario autorizado.');
     }
