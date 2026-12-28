@@ -18,6 +18,7 @@ import {
   sendEmailVerification as sendEmailVerificationNative,
   sendPasswordResetEmail as sendPasswordResetEmailNative,
   signInWithEmailAndPassword,
+  signInWithCredential,
   signInWithPhoneNumber,
   signInWithPopup,
   signInWithRedirect,
@@ -193,7 +194,7 @@ export const PRIVACY_POLICY_VERSION = 'pendiente_publicacion_v0';
 export const ENABLED_AUTH_PROVIDERS = {
   emailPassword: true,
   google: true,
-  facebook: false,
+  facebook: true,
   microsoft: true,
   phoneSms: false, // Phone Auth exige Blaze; en Spark no mostrar un acceso que no puede completarse (PR #16/#18).
 } as const;
@@ -253,6 +254,7 @@ function firebaseAuthErrorMessage(error: unknown): string {
       return 'Correo o contraseña incorrectos. Verifica tus datos o usa «¿Olvidaste tu contraseña?».';
     case 'auth/too-many-requests':
       return 'Demasiados intentos en poco tiempo. Espera unos minutos antes de volver a intentarlo.';
+    case 'SIGN_IN_CANCELED':
     case 'auth/popup-closed-by-user':
       return 'Cerraste la ventana de autenticación antes de completar el proceso.';
     case 'auth/popup-blocked':
@@ -264,6 +266,10 @@ function firebaseAuthErrorMessage(error: unknown): string {
       return 'Se canceló la solicitud anterior porque se abrió una nueva ventana.';
     case 'auth/account-exists-with-different-credential':
       return 'Ya existe una cuenta registrada con este correo usando otro método de acceso.';
+    case 'CREDENTIAL_NOT_AVAILABLE':
+      return 'No hay una cuenta o credencial disponible en este dispositivo. Prueba otro método de acceso.';
+    case 'auth/native-provider-credential-missing':
+      return 'El proveedor no devolvió una credencial válida. Revisa su configuración en Firebase y vuelve a intentarlo.';
     case 'auth/operation-not-allowed':
       return 'Este proveedor o método de acceso aún está pendiente de habilitación en Firebase Console.';
     case 'auth/unauthorized-domain':
@@ -403,46 +409,63 @@ export async function signInWithProviderSafe(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
   options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
 ): Promise<{ credential: UserCredential | null; redirected: boolean }> {
-  if (isNativeShell() && !isEmbeddedFrame()) {
-    const nativeOAuthError = new Error(
-      'El acceso con Google, Microsoft o Facebook aún no está habilitado en la app móvil. Continúa con correo y contraseña.'
-    ) as Error & { code: string };
-    nativeOAuthError.code = 'auth/operation-not-supported-in-this-environment';
-    throw nativeOAuthError;
+  if (isNativeShell()) {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    let nativeCredential: { accessToken?: string | null; idToken?: string | null } | undefined;
+    let clearNativeSession = false;
+    try {
+      if (options.providerName === 'google') {
+        const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+        nativeCredential = result.credential;
+      } else if (options.providerName === 'facebook') {
+        const result = await FirebaseAuthentication.signInWithFacebook({ skipNativeAuth: true });
+        nativeCredential = result.credential;
+      } else {
+        const result = await FirebaseAuthentication.signInWithMicrosoft({ scopes: [...MICROSOFT_OAUTH_SCOPES] });
+        nativeCredential = result.credential;
+        clearNativeSession = true;
+      }
+
+      let webCredential;
+      if (options.providerName === 'google') {
+        if (!nativeCredential?.idToken) throw Object.assign(new Error('Google no devolvió un ID token.'), { code: 'auth/native-provider-credential-missing' });
+        webCredential = GoogleAuthProvider.credential(nativeCredential.idToken);
+      } else if (options.providerName === 'facebook') {
+        if (!nativeCredential?.accessToken) throw Object.assign(new Error('Facebook no devolvió un token de acceso.'), { code: 'auth/native-provider-credential-missing' });
+        webCredential = FacebookAuthProvider.credential(nativeCredential.accessToken);
+      } else {
+        if (!nativeCredential?.accessToken && !nativeCredential?.idToken) throw Object.assign(new Error('Microsoft no devolvió una credencial OAuth utilizable.'), { code: 'auth/native-provider-credential-missing' });
+        webCredential = microsoftProvider.credential({ accessToken: nativeCredential.accessToken || undefined, idToken: nativeCredential.idToken || undefined });
+      }
+
+      if (clearNativeSession) {
+        await FirebaseAuthentication.signOut();
+        clearNativeSession = false;
+      }
+      const credential = await signInWithCredential(auth, webCredential);
+      if (!credential.user || auth.currentUser?.uid !== credential.user.uid) {
+        throw Object.assign(new Error('La sesión de Firebase no quedó activa en la aplicación.'), { code: 'auth/session-not-persisted' });
+      }
+      await credential.user.getIdToken(true);
+      return { credential, redirected: false };
+    } finally {
+      if (clearNativeSession) await FirebaseAuthentication.signOut().catch(() => {});
+    }
   }
+
   try {
-    // Always invoke popup synchronously inside the user gesture to avoid popup blockers.
     const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     clearOAuthRedirectIntent();
-    // No dar por buena una sesión que Auth no mantiene: si el usuario del
-    // popup no queda como currentUser o el token no valida, error visible
-    // con código en vez de volver al login en silencio.
-    if (!credential.user) {
-      const err = new Error('La sesión no quedó activa tras el acceso con el proveedor.') as Error & { code: string };
-      err.code = 'auth/session-not-persisted';
-      throw err;
-    }
-    // auth.currentUser puede ir rezagado unos instantes tras el popup entre
-    // dominios; esperar a que Auth lo aplique antes de declarar la sesión
-    // perdida. El listener onAuthStateChanged sigue siendo la fuente de UI.
+    if (!credential.user) throw Object.assign(new Error('La sesión no quedó activa tras el acceso con el proveedor.'), { code: 'auth/session-not-persisted' });
     for (let attempt = 0; attempt < 20 && auth.currentUser?.uid !== credential.user.uid; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    if (auth.currentUser?.uid !== credential.user.uid) {
-      const err = new Error('La sesión no quedó activa tras el acceso con el proveedor.') as Error & { code: string };
-      err.code = 'auth/session-not-persisted';
-      throw err;
-    }
+    if (auth.currentUser?.uid !== credential.user.uid) throw Object.assign(new Error('La sesión no quedó activa tras el acceso con el proveedor.'), { code: 'auth/session-not-persisted' });
     await credential.user.getIdToken(true);
     return { credential, redirected: false };
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';
-    const shouldFallbackToRedirect =
-      code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
-
-    // En web/vista previa el redirect entre dominios (vercel.app ->
-    // firebaseapp.com) no recupera el resultado: solo popup y error visible.
-    // El fallback redirect se conserva únicamente en el shell nativo.
+    const shouldFallbackToRedirect = code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
     if (shouldFallbackToRedirect && isNativeShell() && !isEmbeddedFrame()) {
       saveOAuthRedirectIntent(options.providerName, options.role);
       await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
@@ -452,6 +475,15 @@ export async function signInWithProviderSafe(
   }
 }
 
+export async function signOutNativeOAuthSession(): Promise<void> {
+  if (!isNativeShell()) return;
+  try {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    await FirebaseAuthentication.signOut();
+  } catch {
+    // Native provider state is cleared during sign-in; JS Firebase Auth remains authoritative.
+  }
+}
 /**
  * Correo de autenticación con respaldo nativo: primero el correo
  * transaccional propio; si está apagado o falla, Firebase Auth nativo.
