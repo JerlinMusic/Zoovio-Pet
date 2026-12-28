@@ -158,7 +158,8 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(catalog.getByRole('status').filter({ hasText: 'Cita solicitada' })).toBeVisible();
 
     // Verify the responsive inline chat and direct entry using the real isolated owner workspace.
-    await page.setViewportSize({ width: 1440, height: 900 });
+    // Keep the full booking + chat journey at the actual 390px mobile viewport.
+    await expect(catalog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true);
     const inlineChat = page.getByRole('region', { name: 'Chat veterinaria', exact: true });
     await expect(inlineChat).toBeVisible();
     await expect.poll(() => inlineChat.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
