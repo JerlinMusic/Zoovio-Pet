@@ -13503,7 +13503,6 @@ function ZoovioPetApp() {
           onOpenPasswordRecovery={(typedEmail) =>
             openAuthModal('recovery', selectedLoginProfileRef.current, typedEmail)
           }
-        onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
         onOpenHelpCenter={() => setPilotHelpOpen(true)}
           signingIn={signingIn}
           authError={authMessage}
@@ -13898,7 +13897,8 @@ function ZoovioPetApp() {
             setPortalMode(nextMode);
           }}
           onSelectModule={handleSelectModule}
-          onOpenHelpCenter={() => setPilotHelpOpen(true)}
+          onOpenProfile={mobileOwnerShellActive && cloudUserProfile?.accountType === 'owner' ? () => setOwnerProfileOpen(true) : undefined}
+        onOpenHelpCenter={() => setPilotHelpOpen(true)}
           onOpenFeedbackModal={() => setPilotFeedbackOpen(true)}
         />
       </React.Suspense>
