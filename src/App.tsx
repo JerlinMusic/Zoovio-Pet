@@ -409,6 +409,7 @@ import {
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithProviderSafe,
+  signOutNativeOAuthSession,
   updateProfile,
 } from './lib/firebase';
 import {
@@ -3801,6 +3802,7 @@ function ZoovioPetApp() {
       latestSnapshotRef.current = null;
       explicitSignOutRef.current = true;
       await signOut(auth);
+      await signOutNativeOAuthSession();
       if (signingOutUid) clearCloudSnapshot(signingOutUid);
       setPortalMode('owner');
       navigateOwnerTab('inicio');
