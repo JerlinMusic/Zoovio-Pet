@@ -201,11 +201,17 @@ test('si Auth nativo no puede garantizar memoria, no cae a persistencia web inse
   assert.match(firebaseSource, /if \(Capacitor\.isNativePlatform\(\)\) \{[\s\S]*?throw err;/);
 });
 
-test('la pantalla de acceso móvil solo ofrece perfil propietario y no muestra OAuth aún no integrado', () => {
+test('la pantalla móvil conserva el rol propietario y expone Google, Microsoft y Facebook', () => {
   assert.match(authLandingSource, /mobileOwnerOnly\?: boolean/);
-  assert.match(authLandingSource, /!mobileOwnerOnly \?/);
-  assert.match(authLandingSource, /const hasExternalProviders = !mobileOwnerOnly/);
   assert.match(authLandingSource, /mobileOwnerOnly \? 'owner' : initialProfile/);
+  assert.match(authLandingSource, /const hasExternalProviders = \(/);
+  assert.match(authLandingSource, /ENABLED_AUTH_PROVIDERS\.facebook/);
+  assert.match(authLandingSource, /gateGoogleSignInBtn/);
+  assert.match(authLandingSource, /gateMicrosoftSignInBtn/);
+  assert.match(authLandingSource, /gateFacebookSignInBtn/);
+  assert.match(firebaseSource, /FirebaseAuthentication\.signInWithGoogle/);
+  assert.match(firebaseSource, /FirebaseAuthentication\.signInWithMicrosoft/);
+  assert.match(firebaseSource, /FirebaseAuthentication\.signInWithFacebook/);
 });
 
 test('el registro móvil fuerza accountType owner y oculta roles de clínica/tienda', () => {
