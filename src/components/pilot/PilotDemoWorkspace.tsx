@@ -250,7 +250,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
     petId: item.petId, target: 'prevencion', priority: item.daysRemaining <= 1 ? 'alta' as const : 'media' as const,
     body: item.petName + ' · ' + formatVaccineCountdownEs(item.daysRemaining), revision: item.nextDueDate,
   })));
-  const { mobileOpen: drawerOpen, setMobileOpen: setDrawerOpen, expanded: drawerExpanded } = useModuleDrawerOpen();
+  const { open: drawerOpen, setOpen: setDrawerOpen, expanded: drawerExpanded } = useModuleDrawerOpen();
 
   useEffect(() => {
     if (ownerCareTarget && (demoRole !== 'owner' || ownerSection !== 'expediente' ||
