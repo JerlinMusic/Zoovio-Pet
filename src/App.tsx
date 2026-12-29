@@ -297,6 +297,7 @@ import {
   sanitizeDocId,
   type ProcessedFileResult,
 } from './lib/files';
+import { uploadClinicalFileMultipart } from './lib/clinicalUploadClient';
 import { evaluateUpcomingVaccines, type UpcomingVaccineAlertItem } from './lib/vaccineAlerts';
 import { isSafeAudioDataUrl, transcribeVoiceNoteAudio } from './lib/voiceNote';
 import { countTotalUnreadForThreads, loadChatReadState, sameChatThreadReceiptHead } from './lib/chatFilters';
@@ -931,6 +932,7 @@ function ZoovioPetApp() {
   const [petBotTriggerNonce, setPetBotTriggerNonce] = useState(0);
   const [petBotModuleOpen, setPetBotModuleOpen] = useState(false);
   const [petBotToolsHost, setPetBotToolsHost] = useState<HTMLDivElement | null>(null);
+  const [vetPetBotActivePatient, setVetPetBotActivePatient] = useState<{ petId: string; petName: string; species: string; clinicId: string; branchId: string } | null>(null);
   const [floatingOwnerChatScope, setFloatingOwnerChatScope] = useState<string | null>(null);
   const [vetChatDock, setVetChatDock] = useState<HTMLDivElement | null>(null);
   const [floatingVetChatOpen, setFloatingVetChatOpen] = useState(false);
@@ -9505,7 +9507,9 @@ function ZoovioPetApp() {
       draft.medicationsOrVaccines.length > 0
         ? `Elementos detectados: ${draft.medicationsOrVaccines.join(', ')}`
         : '',
-      '[Digitalizado con OCR de PetBot · pendiente revisión profesional]',
+      draft.sourceType === 'document_upload'
+        ? '[Adjunto desde conversación PetBot · pendiente revisión profesional]'
+        : '[Digitalizado con OCR de PetBot · pendiente revisión profesional]',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -9555,6 +9559,9 @@ function ZoovioPetApp() {
       sourceType: 'petbot_ocr' as const,
       verificationStatus: 'ocr_pendiente_revision' as const,
     };
+    const saveProvenance = draft.sourceType === 'document_upload'
+      ? { ...ocrProvenance, sourceType: 'document_upload' as const, verificationStatus: 'documento_importado' as const }
+      : ocrProvenance;
 
     const queueOcrOffline = () => {
       if (draft.suggestedSaveType === 'consulta') {
@@ -9568,7 +9575,7 @@ function ZoovioPetApp() {
           nextDueDate: cleanNext,
           status: (cleanNext ? 'vigente' : 'completado') as RecordStatus,
           notes: provenanceLines.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-          ...ocrProvenance,
+          ...saveProvenance,
         };
         const optimisticRec: MedicalRecord = {
           id: recId,
@@ -9617,7 +9624,7 @@ function ZoovioPetApp() {
           mimeType: (draft.mimeType || 'image/jpeg').slice(0, 80),
           fileDataUrl: draft.fileDataUrl.slice(0, FIELD_LIMITS.DOC_DATA_URL_MAX),
           notes: notesWithDue.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-          ...ocrProvenance,
+          ...saveProvenance,
         };
         const optimisticDoc: PetDocument = {
           id: docId,
@@ -9682,7 +9689,7 @@ function ZoovioPetApp() {
             nextDueDate: cleanNext,
             status: cleanNext ? 'vigente' : 'completado',
             notes: provenanceLines.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-            ...ocrProvenance,
+            ...saveProvenance,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -9711,7 +9718,7 @@ function ZoovioPetApp() {
             mimeType: (draft.mimeType || 'image/jpeg').slice(0, 80),
             fileDataUrl: draft.fileDataUrl.slice(0, FIELD_LIMITS.DOC_DATA_URL_MAX),
             notes: notesWithDue.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-            ...ocrProvenance,
+            ...saveProvenance,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -9743,6 +9750,62 @@ function ZoovioPetApp() {
       `Documento OCR digitalizado (${cleanDate}, pendiente revisión profesional).`
     );
     setStatusMessage(`Registro OCR "${cleanTitle}" guardado como pendiente de revisión profesional.`);
+  };
+
+  const handleSavePetBotChatAttachment = async (file: File, targetPetId: string) => {
+    if (!file || !targetPetId) {
+      throw new Error('Selecciona el paciente antes de guardar el archivo.');
+    }
+
+    if (portalMode === 'vet') {
+      const clinic = activeVetClinic;
+      const patientContext = vetPetBotActivePatient;
+      if (!clinic || !patientContext || patientContext.clinicId !== clinic.id || patientContext.petId !== targetPetId) {
+        throw new Error('Selecciona el paciente activo en Zoovio Vet antes de guardar el archivo.');
+      }
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (!token) throw new Error('Tu sesión no está disponible. Inicia sesión nuevamente.');
+      const uploaded = await uploadClinicalFileMultipart({
+        token,
+        clinicId: clinic.id,
+        branchId: patientContext.branchId || 'main',
+        petId: targetPetId,
+        file,
+        accessScope: 'clinic_and_authorized_owner',
+        linkedOpType: 'pet_document',
+      });
+      setStatusMessage(`Archivo “${uploaded.originalFileName}” guardado en el repositorio clínico del paciente. La carga quedó registrada en auditoría.`);
+      return;
+    }
+
+    if (!documentsClinicalPermission.allowed) {
+      throw new Error(documentsClinicalPermission.message);
+    }
+    if (!user || !isCloudMode) {
+      throw new Error('Inicia sesión en una cuenta verificada para guardar archivos en el expediente privado.');
+    }
+    if (!cloudPets.some(pet => pet.id === targetPetId && pet.ownerId === user.uid)) {
+      throw new Error('El archivo solo puede guardarse en una mascota de tu propiedad.');
+    }
+
+    const processed = await processUploadedFile(file);
+    await handleSavePetBotOcrRecord({
+      suggestedSaveType: 'documento',
+      docCategory: 'Historia clínica',
+      title: file.name.slice(0, FIELD_LIMITS.DOC_TITLE_MAX) || 'Documento adjunto',
+      date: new Date().toISOString().slice(0, 10),
+      clinic: '',
+      nextDueDate: '',
+      weightKg: '',
+      summary: 'Adjunto enviado desde la conversación de PetBot IA. Pendiente de revisión por el profesional veterinario.',
+      medicationsOrVaccines: [],
+      warnings: [],
+      petId: targetPetId,
+      fileName: processed.fileName,
+      mimeType: processed.mimeType,
+      fileDataUrl: processed.fileDataUrl,
+      sourceType: 'document_upload',
+    });
   };
 
   const handleAnalyzeDocumentForOcrReview = async (file: File) => {
@@ -12399,7 +12462,10 @@ function ZoovioPetApp() {
         vetClinic: activeClinic
           ? {
               clinicId: activeClinic.id,
-              branchId: 'main',
+              branchId: vetPetBotActivePatient?.clinicId === activeClinic.id ? vetPetBotActivePatient.branchId : 'main',
+              activePatientId: vetPetBotActivePatient?.clinicId === activeClinic.id ? vetPetBotActivePatient.petId : '',
+              activePatientName: vetPetBotActivePatient?.clinicId === activeClinic.id ? vetPetBotActivePatient.petName : '',
+              activePatientSpecies: vetPetBotActivePatient?.clinicId === activeClinic.id ? vetPetBotActivePatient.species : '',
               name: activeClinic.name,
               specialty: activeClinic.specialty,
               city: activeClinic.city,
@@ -12588,6 +12654,7 @@ function ZoovioPetApp() {
     isCloudMode,
     effectiveVetClinics,
     localClinics,
+    vetPetBotActivePatient,
     displayedPets,
     currentPetSummary,
     vaccineAlertsByPetId,
@@ -14134,6 +14201,7 @@ function ZoovioPetApp() {
         open={moduleDrawerOpen}
         onClose={() => setModuleDrawerOpen(false)}
         compactPreference={moduleDrawerCompact}
+        onToggleCompact={() => setModuleDrawerCompact(previous => !previous)}
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         portalMode={portalMode}
@@ -14394,6 +14462,7 @@ function ZoovioPetApp() {
                       signedIn={true}
                       verifiedAccount={isEmailVerified}
                       petBotToolsHost={petBotToolsHost}
+                      onPetBotPatientChange={setVetPetBotActivePatient}
                       onPetBotToolsNavigate={() => setPetBotMinimizeNonce(n => n + 1)}
                       vetChatDock={vetChatDock}
                       vetChatOpen={floatingVetChatOpen && !petBotModuleOpen}
@@ -17062,6 +17131,7 @@ function ZoovioPetApp() {
           activePetId={currentPetSummary?.id || ''}
           getAuthToken={async () => (auth.currentUser ? auth.currentUser.getIdToken() : null)}
           onSaveOcrRecord={handleSavePetBotOcrRecord}
+          onSaveChatAttachment={handleSavePetBotChatAttachment}
           onOpenOcrReview={(draft) => {
             setOcrReviewDraft(draft);
             setOcrReviewError('');

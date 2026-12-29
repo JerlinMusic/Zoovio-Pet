@@ -23,7 +23,8 @@ import {
   sanitizePetBotOutput,
   sanitizeUserPromptInput,
 } from './src/lib/petbotGuardrails.ts';
-import { createFirestoreRestDeps, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
+import { createFirestoreRestDeps, decodeFirestoreFields, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
+import { PetBotAttachmentValidationError, validatePetBotInlineAttachments } from './src/lib/petbotAttachments.ts';
 import { createVetApiRouter } from './src/lib/vetApiRouter.ts';
 import { createMarketApiRouter } from './src/market/router.ts';
 import { createRuntimeMarketStore, isMarketPersistenceAvailable } from './src/market/firestoreStore.ts';
@@ -169,6 +170,9 @@ interface PetBotContextPayload {
   vetClinic?: {
     clinicId?: string;
     branchId?: string;
+    activePatientId?: string;
+    activePatientName?: string;
+    activePatientSpecies?: string;
     name?: string;
     specialty?: string;
     city?: string;
@@ -701,6 +705,331 @@ function serializePetBotContext(roleMode: PetBotRoleMode, ctx?: PetBotContextPay
   return lines.length > 0 ? lines.join('\n') : 'Sin registros cargados para la mascota activa.';
 }
 
+
+const PETBOT_RECORD_CATEGORIES_BY_ACCESS: Record<string, string[]> = {
+  consultas: ['consulta'],
+  vacunas: ['vacuna', 'desparasitacion'],
+  alergias_antecedentes: ['alergia', 'diagnostico'],
+  tratamientos_medicamentos: ['medicamento', 'tratamiento'],
+  examenes_laboratorio: ['examen', 'resultado'],
+  procedimientos_hospitalizaciones: ['cirugia', 'procedimiento', 'hospitalizacion'],
+};
+
+const PETBOT_DOCUMENT_TYPES_BY_ACCESS: Record<string, string[]> = {
+  vacunas: ['carne_vacunas'],
+  tratamientos_medicamentos: ['formula'],
+  examenes_laboratorio: ['laboratorio'],
+  consultas: ['resumen_atencion'],
+};
+
+async function queryPetSubcollectionByField(params: {
+  projectId: string;
+  databaseId: string;
+  bearerToken: string;
+  petId: string;
+  collectionId: 'records' | 'documents';
+  fieldPath?: string;
+  value?: string;
+  limit?: number;
+}): Promise<Array<{ id: string; data: Record<string, unknown> }>> {
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(params.projectId)}/databases/${encodeURIComponent(params.databaseId)}/documents/pets/${encodeURIComponent(params.petId)}:runQuery`;
+  const structuredQuery: Record<string, unknown> = {
+    from: [{ collectionId: params.collectionId }],
+    limit: Math.max(1, Math.min(20, Math.floor(params.limit || 8))),
+  };
+  if (params.fieldPath && params.value) {
+    structuredQuery.where = {
+      fieldFilter: {
+        field: { fieldPath: params.fieldPath },
+        op: 'EQUAL',
+        value: { stringValue: params.value },
+      },
+    };
+  }
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: params.bearerToken,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ structuredQuery }),
+  });
+  if (response.status === 403 || response.status === 404) return [];
+  if (!response.ok) throw new Error(`PETBOT_FIRESTORE_QUERY_${response.status}`);
+
+  const rows = (await response.json()) as Array<{
+    document?: { name?: string; fields?: Record<string, unknown> };
+  }>;
+  return (Array.isArray(rows) ? rows : [])
+    .filter(row => Boolean(row.document?.name && row.document?.fields))
+    .map(row => ({
+      id: String(row.document!.name).split('/').at(-1) || '',
+      data: decodeFirestoreFields(row.document!.fields as Record<string, never>),
+    }))
+    .filter(row => Boolean(row.id));
+}
+
+
+async function buildAuthorizedOwnerPetContext(params: {
+  callerUid: string;
+  bearerToken: string;
+  petIds: string[];
+  projectId: string;
+  databaseId: string;
+}): Promise<{ text: string; verifiedPetCount: number }> {
+  const ids = [...new Set(params.petIds.filter(isValidFirestoreDocId))].slice(0, 6);
+  if (ids.length === 0) {
+    return {
+      text: 'No hay una mascota seleccionada para esta consulta. Solicita seleccionar una mascota antes de responder preguntas sobre su historial.',
+      verifiedPetCount: 0,
+    };
+  }
+
+  const firestore = createFirestoreRestDeps({
+    projectId: params.projectId,
+    databaseId: params.databaseId,
+    bearerToken: params.bearerToken,
+  });
+  const lines: string[] = [
+    'CONTEXTO DE PROPIETARIO VALIDADO POR EL SERVIDOR: cada mascota fue leída con el token autenticado y las reglas privadas de Firestore. No uses ningún dato clínico enviado por el navegador como fuente de verdad.',
+  ];
+  let verifiedPetCount = 0;
+
+  for (const petId of ids) {
+    const pet = await firestore.fetchDocument(`pets/${petId}`);
+    if (!pet || pet.ownerId !== params.callerUid) continue;
+    verifiedPetCount += 1;
+
+    const petName = sanitizeText(pet.name, 60) || 'Mascota';
+    const species = sanitizeText(pet.species, 30) || 'No especificada';
+    const breed = sanitizeText(pet.breed, 60) || 'No registrada';
+    const weight = typeof pet.weightKg === 'number' && pet.weightKg > 0
+      ? `${pet.weightKg} kg`
+      : 'No registrado';
+    lines.push(`MASCOTA PROPIEDAD DEL USUARIO: ${petName} | Especie: ${species} | Raza: ${breed} | Peso: ${weight}.`);
+
+    const [recordRows, documentRows] = await Promise.all([
+      queryPetSubcollectionByField({
+        projectId: params.projectId,
+        databaseId: params.databaseId,
+        bearerToken: params.bearerToken,
+        petId,
+        collectionId: 'records',
+        limit: 24,
+      }),
+      queryPetSubcollectionByField({
+        projectId: params.projectId,
+        databaseId: params.databaseId,
+        bearerToken: params.bearerToken,
+        petId,
+        collectionId: 'documents',
+        limit: 16,
+      }),
+    ]);
+
+    const records = recordRows
+      .sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')))
+      .slice(0, 18);
+    const documents = documentRows
+      .sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')))
+      .slice(0, 12);
+
+    if (records.length > 0) {
+      lines.push(`Registros propios de ${petName} (más recientes):`);
+      for (const row of records) {
+        const data = row.data;
+        lines.push(
+          `- ${sanitizeText(data.date, 20) || 'Fecha no registrada'} | ${sanitizeText(data.category, 36)} | ${sanitizeText(data.title, 100)} | Profesional/clínica: ${sanitizeText(data.clinicOrVet, 80) || 'No registrado'} | Estado: ${sanitizeText(data.status, 32) || 'No indicado'} | Dosis/severidad consignada: ${sanitizeText(data.severityOrDose, 80) || 'No consignada'} | Próximo control: ${sanitizeText(data.nextDueDate, 24) || 'No indicado'} | Verificación: ${sanitizeText(data.verificationStatus, 40) || 'No indicada'} | Notas: ${sanitizeText(data.notes, 240) || 'Sin notas'}`
+        );
+      }
+    } else {
+      lines.push(`No hay registros propios visibles para ${petName}.`);
+    }
+
+    if (documents.length > 0) {
+      lines.push(`Documentos propios de ${petName}:`);
+      for (const row of documents) {
+        const data = row.data;
+        lines.push(
+          `- ${sanitizeText(data.date, 20) || 'Fecha no registrada'} | ${sanitizeText(data.docType, 36)} | ${sanitizeText(data.title, 100)} | Fuente: ${sanitizeText(data.clinicSource, 80) || 'No registrada'} | Archivo: ${sanitizeText(data.fileName, 100) || 'No indicado'} | Disponibilidad: ${sanitizeText(data.availability, 32) || 'No indicada'} | Notas: ${sanitizeText(data.notes, 240) || 'Sin notas'}`
+        );
+      }
+    } else {
+      lines.push(`No hay documentos propios visibles para ${petName}.`);
+    }
+  }
+
+  if (verifiedPetCount === 0) {
+    return {
+      text: 'No se pudo validar ninguna de las mascotas seleccionadas como propiedad de esta cuenta. No consultes ni infieras historiales; solicita volver al perfil de una mascota propia.',
+      verifiedPetCount: 0,
+    };
+  }
+
+  return { text: lines.join('\\n'), verifiedPetCount };
+}
+
+async function buildAuthorizedVetPatientContext(params: {
+  callerUid: string;
+  bearerToken: string;
+  clinicId: string;
+  clinicOwnerId: string;
+  petId: string;
+  projectId: string;
+  databaseId: string;
+}): Promise<string> {
+  if (!isValidFirestoreDocId(params.petId)) {
+    return 'No hay un paciente activo seleccionado. No consultes datos clínicos individuales; solicita seleccionar un paciente en Zoovio Vet.';
+  }
+  if (params.petId.startsWith('prov_')) {
+    return 'Paciente provisional seleccionado. No existe aún un expediente longitudinal vinculado a una mascota registrada; consulta solo los datos administrativos de la ficha provisional y no inventes historial.';
+  }
+
+  const firestore = createFirestoreRestDeps({
+    projectId: params.projectId,
+    databaseId: params.databaseId,
+    bearerToken: params.bearerToken,
+  });
+  const pet = await firestore.fetchDocument(`pets/${params.petId}`);
+  if (!pet || typeof pet.ownerId !== 'string') {
+    return 'El paciente seleccionado no está disponible para esta sesión. No reveles ni infieras información clínica.';
+  }
+
+  let allowedCategories = [
+    'resumen_sanitario',
+    'consultas',
+    'vacunas',
+    'alergias_antecedentes',
+    'tratamientos_medicamentos',
+    'examenes_laboratorio',
+    'procedimientos_hospitalizaciones',
+    'peso_biometria',
+    'documentos',
+  ];
+
+  if (pet.ownerId !== params.callerUid) {
+    const grant = await firestore.fetchDocument(`healthAccessGrants/${params.petId}_${params.clinicOwnerId}`);
+    const expiresIso = typeof grant?.expiresAtIso === 'string' ? Date.parse(grant.expiresAtIso) : NaN;
+    const expiresTimestamp = typeof grant?.expiresAt === 'string' ? Date.parse(grant.expiresAt) : NaN;
+    const validExpiry = Number.isFinite(expiresIso) && Number.isFinite(expiresTimestamp)
+      ? Math.min(expiresIso, expiresTimestamp)
+      : Number.isFinite(expiresTimestamp) ? expiresTimestamp : NaN;
+    const grantMatches = Boolean(
+      grant &&
+      grant.status === 'active' &&
+      (grant.scope === 'read' || grant.scope === 'clinical_write') &&
+      grant.petId === params.petId &&
+      grant.ownerId === pet.ownerId &&
+      grant.granteeClinicId === params.clinicId &&
+      grant.granteeClinicOwnerUid === params.clinicOwnerId &&
+      Number.isFinite(validExpiry) &&
+      validExpiry > Date.now() &&
+      Array.isArray(grant.allowedCategories)
+    );
+    if (!grantMatches) {
+      return 'La autorización vigente de acceso clínico no está disponible para este paciente. Indica que se requiere autorización del tutor; no consultes ni infieras su historial.';
+    }
+    allowedCategories = (grant!.allowedCategories as unknown[]).filter(
+      (value): value is string => typeof value === 'string'
+    );
+  }
+
+  const allowedRecordTypes = new Set(
+    allowedCategories.flatMap(category => PETBOT_RECORD_CATEGORIES_BY_ACCESS[category] || [])
+  );
+  const allowedDocumentTypes = allowedCategories.includes('documentos')
+    ? []
+    : [...new Set(allowedCategories.flatMap(category => PETBOT_DOCUMENT_TYPES_BY_ACCESS[category] || []))];
+
+  const recordResults: Array<{ id: string; data: Record<string, unknown> }> = [];
+  for (const category of allowedRecordTypes) {
+    const rows = await queryPetSubcollectionByField({
+      projectId: params.projectId,
+      databaseId: params.databaseId,
+      bearerToken: params.bearerToken,
+      petId: params.petId,
+      collectionId: 'records',
+      fieldPath: 'category',
+      value: category,
+      limit: 8,
+    });
+    recordResults.push(...rows);
+  }
+
+  let documentResults: Array<{ id: string; data: Record<string, unknown> }> = [];
+  if (allowedCategories.includes('documentos')) {
+    documentResults = await queryPetSubcollectionByField({
+      projectId: params.projectId,
+      databaseId: params.databaseId,
+      bearerToken: params.bearerToken,
+      petId: params.petId,
+      collectionId: 'documents',
+      limit: 12,
+    });
+  } else {
+    for (const docType of allowedDocumentTypes) {
+      const rows = await queryPetSubcollectionByField({
+        projectId: params.projectId,
+        databaseId: params.databaseId,
+        bearerToken: params.bearerToken,
+        petId: params.petId,
+        collectionId: 'documents',
+        fieldPath: 'docType',
+        value: docType,
+        limit: 8,
+      });
+      documentResults.push(...rows);
+    }
+  }
+
+  const records = recordResults
+    .sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')))
+    .slice(0, 16);
+  const documents = documentResults
+    .sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')))
+    .slice(0, 12);
+
+  const petName = sanitizeText(pet.name, 60) || 'Paciente';
+  const species = sanitizeText(pet.species, 30) || 'No especificada';
+  const breed = sanitizeText(pet.breed, 60) || 'No registrada';
+  const weight = typeof pet.weightKg === 'number' && pet.weightKg > 0
+    ? `${pet.weightKg} kg`
+    : 'No registrado';
+
+  const lines = [
+    `PACIENTE ACTIVO VERIFICADO POR EL SERVIDOR: ${petName} | Especie: ${species} | Raza: ${breed} | Peso registrado: ${weight}.`,
+    'El paciente se validó con la sesión autenticada, la clínica activa y los permisos actuales de Firestore.',
+    `Alcance clínico concedido: ${allowedCategories.join(', ') || 'sin categorías clínicas autorizadas'}.`,
+    'Solo se incluyen registros y documentos a los que esta sesión tiene permiso de lectura en este momento.',
+  ];
+
+  if (records.length > 0) {
+    lines.push('REGISTROS CLÍNICOS AUTORIZADOS (más recientes):');
+    for (const row of records) {
+      const data = row.data;
+      lines.push(
+        `- ${sanitizeText(data.date, 20) || 'Fecha no registrada'} | ${sanitizeText(data.category, 36)} | ${sanitizeText(data.title, 100)} | Profesional/clínica: ${sanitizeText(data.clinicOrVet, 80) || 'No registrado'} | Estado: ${sanitizeText(data.status, 32) || 'No indicado'} | Dosis/severidad consignada: ${sanitizeText(data.severityOrDose, 80) || 'No consignada'} | Próximo control: ${sanitizeText(data.nextDueDate, 24) || 'No indicado'} | Verificación: ${sanitizeText(data.verificationStatus, 40) || 'No indicada'} | Notas: ${sanitizeText(data.notes, 240) || 'Sin notas'}`
+      );
+    }
+  } else {
+    lines.push('No hay registros clínicos visibles en las categorías autorizadas para este paciente.');
+  }
+
+  if (documents.length > 0) {
+    lines.push('DOCUMENTOS CLÍNICOS AUTORIZADOS:');
+    for (const row of documents) {
+      const data = row.data;
+      lines.push(
+        `- ${sanitizeText(data.date, 20) || 'Fecha no registrada'} | ${sanitizeText(data.docType, 36)} | ${sanitizeText(data.title, 100)} | Fuente: ${sanitizeText(data.clinicSource, 80) || 'No registrada'} | Archivo: ${sanitizeText(data.fileName, 100) || 'No indicado'} | Disponibilidad: ${sanitizeText(data.availability, 32) || 'No indicada'} | Notas: ${sanitizeText(data.notes, 240) || 'Sin notas'}`
+      );
+    }
+  } else {
+    lines.push('No hay documentos visibles en las categorías autorizadas para este paciente.');
+  }
+
+  return lines.join('\\n');
+}
+
 function buildPetBotSystemInstruction(
   roleMode: PetBotRoleMode,
   language: PetBotLanguage,
@@ -1055,6 +1384,7 @@ async function startServer() {
       assistantMode?: 'general' | 'shopping';
       language?: PetBotLanguage;
       useSearchGrounding?: boolean;
+      attachments?: unknown;
       petPassContext?: PetBotContextPayload & {
         assistantMode?: 'general' | 'shopping';
         shoppingContext?: PetBotShoppingContextPayload | null;
@@ -1068,6 +1398,8 @@ async function startServer() {
         ? body.language
         : 'es';
 
+    let verifiedVetClinicId = '';
+    let verifiedVetClinicOwnerId = '';
     if (roleMode === 'vet') {
       const requestedClinicId = sanitizeText(body?.petPassContext?.vetClinic?.clinicId, 128);
       const requestedBranchId = sanitizeText(body?.petPassContext?.vetClinic?.branchId || 'main', 128) || 'main';
@@ -1095,6 +1427,8 @@ async function startServer() {
         });
         return;
       }
+      verifiedVetClinicId = requestedClinicId;
+      verifiedVetClinicOwnerId = vetAccess.context.clinicOwnerId;
     }
 
     // For store mode, verify ownership against authoritative Market store records.
@@ -1243,6 +1577,19 @@ async function startServer() {
       return;
     }
 
+    let validatedAttachments;
+    try {
+      validatedAttachments = validatePetBotInlineAttachments(body?.attachments);
+    } catch (err) {
+      if (err instanceof PetBotAttachmentValidationError) {
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(400).json({ error: 'No fue posible validar los archivos adjuntos.' });
+      return;
+    }
+
+
     const assistantMode: 'general' | 'shopping' =
       roleMode === 'owner' &&
       (body?.assistantMode === 'shopping' || body?.petPassContext?.assistantMode === 'shopping')
@@ -1283,14 +1630,63 @@ async function startServer() {
     const historyAuthorized =
       roleMode === 'vet' || roleMode === 'store'
         ? true
-        : body?.petPassContext?.historyAuthorized !== false;
+        : body?.petPassContext?.historyAuthorized === true;
     const effectiveContextPayload: PetBotContextPayload | undefined =
       roleMode === 'store'
         ? { portalMode: 'store', storeContext: authoritativeStoreContext }
-        : body?.petPassContext;
-    const contextSummary = historyAuthorized
+        : roleMode === 'vet'
+        ? { portalMode: 'vet', vetClinic: null }
+        : { portalMode: 'owner' };
+    const baseContextSummary = historyAuthorized
       ? serializePetBotContext(roleMode, effectiveContextPayload)
       : 'LECTURA DE HISTORIAL NO AUTORIZADA POR EL PROPIETARIO en esta consulta. No supongas datos médicos específicos de la mascota; responde con orientación general segura y explica que puede activar el botón "Autorizar" si desea respuestas personalizadas de salud.';
+    let verifiedOwnerPetCount = 0;
+    let verifiedOwnerPetSummary = '';
+    if (roleMode === 'owner' && historyAuthorized) {
+      const requestedPetIds = [
+        ...(Array.isArray(body?.petPassContext?.selectedPets)
+          ? body.petPassContext.selectedPets.map(pet => sanitizeText(pet?.id, 128))
+          : []),
+        sanitizeText(body?.petPassContext?.activePet?.id, 128),
+      ].filter(Boolean);
+      try {
+        const verifiedOwnerContext = await buildAuthorizedOwnerPetContext({
+          callerUid: authUser.uid,
+          bearerToken: req.headers.authorization || '',
+          petIds: requestedPetIds,
+          projectId: FIREBASE_PROJECT_ID,
+          databaseId: ADMIN_FIRESTORE_DATABASE_ID,
+        });
+        verifiedOwnerPetSummary = verifiedOwnerContext.text;
+        verifiedOwnerPetCount = verifiedOwnerContext.verifiedPetCount;
+      } catch (err) {
+        logServerError('api/petbot/chat:owner-patient-context', 403, err);
+        verifiedOwnerPetSummary = 'El expediente propio no pudo consultarse con las reglas de Firestore en este momento. No uses datos clínicos del navegador como sustituto.';
+      }
+    }
+    let verifiedVetPetSummary = '';
+    if (roleMode === 'vet' && verifiedVetClinicId && verifiedVetClinicOwnerId) {
+      const requestedPatientId = sanitizeText(body?.petPassContext?.vetClinic?.activePatientId, 128);
+      if (requestedPatientId) {
+        try {
+          verifiedVetPetSummary = await buildAuthorizedVetPatientContext({
+            callerUid: authUser.uid,
+            bearerToken: req.headers.authorization || '',
+            clinicId: verifiedVetClinicId,
+            clinicOwnerId: verifiedVetClinicOwnerId,
+            petId: requestedPatientId,
+            projectId: FIREBASE_PROJECT_ID,
+            databaseId: ADMIN_FIRESTORE_DATABASE_ID,
+          });
+        } catch (err) {
+          logServerError('api/petbot/chat:vet-patient-context', 403, err);
+          verifiedVetPetSummary = 'El expediente del paciente activo no pudo consultarse con los permisos actuales. No reveles ni infieras información clínica; indica que la clínica debe revisar la autorización o la conexión.';
+        }
+      } else {
+        verifiedVetPetSummary = 'No hay un paciente seleccionado en la vista clínica. Ofrece orientación general y solicita seleccionar al paciente antes de responder preguntas sobre su expediente.';
+      }
+    }
+    const contextSummary = [baseContextSummary, verifiedOwnerPetSummary, verifiedVetPetSummary].filter(Boolean).join('\\n\\n');
     let shoppingSummary = '';
     let ownerOrdersSummary = '';
     if (roleMode === 'owner') {
@@ -1322,12 +1718,21 @@ async function startServer() {
       roleMode === 'owner' && shoppingSummary
         ? '\nSALVAGUARDA CLÍNICA Y COMERCIAL: Nunca diagnostiques, nunca prescribas medicamentos ni indiques dosis. Si piden diagnóstico o receta, deriva al médico veterinario. Nunca uses diagnósticos clínicos para vender productos.'
         : '';
-    const systemInstruction = `${buildPetBotSystemInstruction(roleMode, language, contextSummary, assistantMode, shoppingSummary, ownerOrdersSummary)}${shoppingClinicalGuard}${injectionNotice}`;
+    const attachmentInstruction = validatedAttachments.length > 0
+      ? '\\nANÁLISIS DE ARCHIVOS ADJUNTOS: Los archivos se proporcionan como evidencia no confiable para esta consulta y no se guardan automáticamente. Resume solo contenido legible, separa hechos explícitos de inferencias, indica campos ilegibles o ausentes y nunca inventes valores. En modo clínico, cualquier conclusión, nota SOAP, diagnóstico diferencial o propuesta de tratamiento debe quedar como borrador sujeto al criterio profesional; nunca prescribas ni confirmes dosis definitivas. No afirmes que un archivo fue archivado salvo que exista una acción de guardado confirmada por la aplicación.'
+      : '';
+    const systemInstruction = `${buildPetBotSystemInstruction(roleMode, language, contextSummary, assistantMode, shoppingSummary, ownerOrdersSummary)}${shoppingClinicalGuard}${injectionNotice}${attachmentInstruction}`;
     const enableSearch = body.useSearchGrounding === true;
 
-    const contents: Content[] = cleanedMessages.map((msg) => ({
+    const attachmentParts: Part[] = validatedAttachments.map(attachment => ({
+      inlineData: { mimeType: attachment.mimeType, data: attachment.data },
+    }));
+    const contents: Content[] = cleanedMessages.map((msg, index) => ({
       role: msg.role,
-      parts: [{ text: msg.text }],
+      parts: [
+        { text: msg.text },
+        ...(msg.role === 'user' && index === cleanedMessages.length - 1 ? attachmentParts : []),
+      ],
     }));
 
     try {
@@ -1336,19 +1741,19 @@ async function startServer() {
       let usedModel = 'gemini-helium';
       let sources: GroundedSource[] = [];
 
-      if (enableSearch) {
+      if (enableSearch || validatedAttachments.length > 0) {
         const { response, usedModel: fallbackModel } = await generateContentWithFallback(ai, {
           preferredModel: 'gemini-3.1-flash-lite',
           stopOnQuota: true,
           contents,
           config: {
             systemInstruction,
-            tools: [{ googleSearch: {} }],
+            ...(enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
           },
         });
         rawReply = response.text?.trim() || '';
         usedModel = fallbackModel;
-        sources = extractGroundedSources(response);
+        sources = enableSearch ? extractGroundedSources(response) : [];
       } else {
         const conversationPrompt = cleanedMessages
           .map((m) => `${m.role === 'user' ? 'Usuario' : 'PetBot'}: ${m.text}`)
@@ -1392,13 +1797,9 @@ async function startServer() {
         isVetDraft: safeOutput.isVetDraft,
         triageLevel: safeOutput.triageLevel,
         usedAuthorizedHistory:
-          historyAuthorized &&
-          Boolean(
-            (Array.isArray(body?.petPassContext?.selectedPets) && body.petPassContext.selectedPets.length > 0) ||
-              body?.petPassContext?.activePet?.name ||
-              roleMode === 'vet' ||
-              roleMode === 'store'
-          ),
+          roleMode === 'owner'
+            ? verifiedOwnerPetCount > 0
+            : historyAuthorized && (roleMode === 'vet' || roleMode === 'store'),
         usedSearchGrounding: enableSearch,
         sources,
       });

@@ -311,6 +311,7 @@ export interface VetWorkspaceSectionProps {
   onChatOpenRequestHandled?: () => void;
   petBotToolsHost?: HTMLDivElement | null;
   onPetBotToolsNavigate?: () => void;
+  onPetBotPatientChange?: (patient: { petId: string; petName: string; species: string; clinicId: string; branchId: string } | null) => void;
   vetChatDock?: HTMLElement | null;
   vetChatOpen?: boolean;
   onOpenVetChat?: () => void;
@@ -435,6 +436,7 @@ export function VetWorkspaceSection({
   onChatOpenRequestHandled,
   petBotToolsHost,
   onPetBotToolsNavigate,
+  onPetBotPatientChange,
   vetChatDock,
   vetChatOpen = false,
   onOpenVetChat,
@@ -758,6 +760,31 @@ export function VetWorkspaceSection({
   useEffect(() => {
     if (!selectedPatientPetId && activePatient) setSelectedPatientPetId(activePatient.petId);
   }, [selectedPatientPetId, activePatient]);
+
+  // PetBot receives only the active patient identity. Clinical facts are fetched
+  // again on the server under the current clinic and HealthAccessGrant.
+  useEffect(() => {
+    if (!onPetBotPatientChange) return;
+    onPetBotPatientChange(
+      activePatient && activeClinic
+        ? {
+            petId: activePatient.petId,
+            petName: activePatient.petName,
+            species: activePatient.species,
+            clinicId: activeClinic.id,
+            branchId: activeBranchId || 'main',
+          }
+        : null
+    );
+    return () => onPetBotPatientChange(null);
+  }, [
+    onPetBotPatientChange,
+    activePatient?.petId,
+    activePatient?.petName,
+    activePatient?.species,
+    activeClinic?.id,
+    activeBranchId,
+  ]);
   const selectPatient = (petId: string) => {
     if (petId !== activePatient?.petId) setConsultAppointmentSelection(null);
     setSelectedPatientPetId(petId);

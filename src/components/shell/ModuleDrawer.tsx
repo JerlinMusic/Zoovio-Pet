@@ -85,6 +85,7 @@ const normalizeDrawerQuery = (value: string) => value.normalize('NFD').replace(/
 interface ModuleDrawerProps {
   open: boolean;
   compactPreference?: boolean;
+  onToggleCompact?: () => void;
   petBotOpen?: boolean;
   onClose: () => void;
   authorizedModules: ZoovioModuleDefinition[];
@@ -116,6 +117,7 @@ interface ModuleDrawerProps {
 export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   open,
   compactPreference = false,
+  onToggleCompact,
   petBotOpen = false,
   onClose,
   authorizedModules,
@@ -365,6 +367,17 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
               <span className="zoovio-brand-pass">Pet</span>
             </span>
           </div>
+          {desktop ? (
+            <button
+              type="button"
+              className="header-icon-btn module-drawer-compact"
+              aria-label={compact ? "Expandir menú lateral" : "Compactar menú lateral"}
+              title={compact ? "Expandir menú lateral" : "Compactar menú lateral"}
+              onClick={onToggleCompact}
+            >
+              {compact ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
+            </button>
+          ) : null}
           <button
             type="button"
             className="header-icon-btn module-drawer-close" hidden={desktop}
