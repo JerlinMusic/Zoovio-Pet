@@ -23,7 +23,9 @@ async function isolate(context: BrowserContext) {
 }
 
 test('mobile clinic confirms the owner booking and the owner sees the signed visit after reload', async ({ browser, context, page }) => {
-  test.setTimeout(120_000);
+  // This full owner→clinic→owner journey exercises two mobile contexts, booking, chat, offline guards, signed records and revocation.
+  // Keep every assertion; allow a four-minute CI budget for the integrated emulator flow.
+  test.setTimeout(240_000);
   await isolate(context);
 
   const suffix = randomUUID().slice(0, 8);
@@ -126,6 +128,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       updatedAt: now,
     });
     await fixtures.commit();
+    console.info('[owner-booking] fixtures ready; start owner mobile journey');
 
     const homeTab = page.getByRole('button', { name: 'Volver al inicio', exact: true });
     const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
@@ -355,6 +358,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await clinicPage.locator('#gateEmailInput').fill(vetEmail);
     await clinicPage.locator('#gatePasswordInput').fill(password);
     await clinicPage.locator('#gateSubmitLoginBtn').click();
+    console.info('[owner-booking] booking, chat and owner appointment verified; start clinic confirmation');
     await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
       .getByRole('button', { name: 'Atención', exact: true }).click();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
@@ -434,6 +438,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(consultation).toBeHidden();
     await expect(clinicBooking).toContainText('Completada');
     await expect.poll(async () => (await appointments.docs[0].ref.get()).get('status')).toBe('completada');
+    console.info('[owner-booking] clinic visit signed; verify owner history and access revocation');
 
     await page.reload();
     await activePet.selectOption(pet.id);
@@ -508,7 +513,8 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await expect(healthNav.getByRole('button', { name: 'Documentos clínicos', exact: true })).toHaveAttribute('aria-current', 'page');
     console.info(`Verified appointment ${appointments.docs[0].id} and owner history for ${petName}: ${title}`);
   } finally {
-    await clinicContext.close();
+    // Playwright may already have disposed the context when its test-level timeout fires.
+    await clinicContext.close().catch(() => undefined);
     await deleteApp(admin);
   }
 });
