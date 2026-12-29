@@ -766,6 +766,106 @@ async function queryPetSubcollectionByField(params: {
     .filter(row => Boolean(row.id));
 }
 
+
+async function buildAuthorizedOwnerPetContext(params: {
+  callerUid: string;
+  bearerToken: string;
+  petIds: string[];
+  projectId: string;
+  databaseId: string;
+}): Promise<{ text: string; verifiedPetCount: number }> {
+  const ids = [...new Set(params.petIds.filter(isValidFirestoreDocId))].slice(0, 6);
+  if (ids.length === 0) {
+    return {
+      text: 'No hay una mascota seleccionada para esta consulta. Solicita seleccionar una mascota antes de responder preguntas sobre su historial.',
+      verifiedPetCount: 0,
+    };
+  }
+
+  const firestore = createFirestoreRestDeps({
+    projectId: params.projectId,
+    databaseId: params.databaseId,
+    bearerToken: params.bearerToken,
+  });
+  const lines: string[] = [
+    'CONTEXTO DE PROPIETARIO VALIDADO POR EL SERVIDOR: cada mascota fue leída con el token autenticado y las reglas privadas de Firestore. No uses ningún dato clínico enviado por el navegador como fuente de verdad.',
+  ];
+  let verifiedPetCount = 0;
+
+  for (const petId of ids) {
+    const pet = await firestore.fetchDocument(`pets/${petId}`);
+    if (!pet || pet.ownerId !== params.callerUid) continue;
+    verifiedPetCount += 1;
+
+    const petName = sanitizeText(pet.name, 60) || 'Mascota';
+    const species = sanitizeText(pet.species, 30) || 'No especificada';
+    const breed = sanitizeText(pet.breed, 60) || 'No registrada';
+    const weight = typeof pet.weightKg === 'number' && pet.weightKg > 0
+      ? `${pet.weightKg} kg`
+      : 'No registrado';
+    lines.push(`MASCOTA PROPIEDAD DEL USUARIO: ${petName} | Especie: ${species} | Raza: ${breed} | Peso: ${weight}.`);
+
+    const [recordRows, documentRows] = await Promise.all([
+      queryPetSubcollectionByField({
+        projectId: params.projectId,
+        databaseId: params.databaseId,
+        bearerToken: params.bearerToken,
+        petId,
+        collectionId: 'records',
+        limit: 24,
+      }),
+      queryPetSubcollectionByField({
+        projectId: params.projectId,
+        databaseId: params.databaseId,
+        bearerToken: params.bearerToken,
+        petId,
+        collectionId: 'documents',
+        limit: 16,
+      }),
+    ]);
+
+    const records = recordRows
+      .sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')))
+      .slice(0, 18);
+    const documents = documentRows
+      .sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')))
+      .slice(0, 12);
+
+    if (records.length > 0) {
+      lines.push(`Registros propios de ${petName} (más recientes):`);
+      for (const row of records) {
+        const data = row.data;
+        lines.push(
+          `- ${sanitizeText(data.date, 20) || 'Fecha no registrada'} | ${sanitizeText(data.category, 36)} | ${sanitizeText(data.title, 100)} | Profesional/clínica: ${sanitizeText(data.clinicOrVet, 80) || 'No registrado'} | Estado: ${sanitizeText(data.status, 32) || 'No indicado'} | Dosis/severidad consignada: ${sanitizeText(data.severityOrDose, 80) || 'No consignada'} | Próximo control: ${sanitizeText(data.nextDueDate, 24) || 'No indicado'} | Verificación: ${sanitizeText(data.verificationStatus, 40) || 'No indicada'} | Notas: ${sanitizeText(data.notes, 240) || 'Sin notas'}`
+        );
+      }
+    } else {
+      lines.push(`No hay registros propios visibles para ${petName}.`);
+    }
+
+    if (documents.length > 0) {
+      lines.push(`Documentos propios de ${petName}:`);
+      for (const row of documents) {
+        const data = row.data;
+        lines.push(
+          `- ${sanitizeText(data.date, 20) || 'Fecha no registrada'} | ${sanitizeText(data.docType, 36)} | ${sanitizeText(data.title, 100)} | Fuente: ${sanitizeText(data.clinicSource, 80) || 'No registrada'} | Archivo: ${sanitizeText(data.fileName, 100) || 'No indicado'} | Disponibilidad: ${sanitizeText(data.availability, 32) || 'No indicada'} | Notas: ${sanitizeText(data.notes, 240) || 'Sin notas'}`
+        );
+      }
+    } else {
+      lines.push(`No hay documentos propios visibles para ${petName}.`);
+    }
+  }
+
+  if (verifiedPetCount === 0) {
+    return {
+      text: 'No se pudo validar ninguna de las mascotas seleccionadas como propiedad de esta cuenta. No consultes ni infieras historiales; solicita volver al perfil de una mascota propia.',
+      verifiedPetCount: 0,
+    };
+  }
+
+  return { text: lines.join('\\n'), verifiedPetCount };
+}
+
 async function buildAuthorizedVetPatientContext(params: {
   callerUid: string;
   bearerToken: string;
@@ -814,7 +914,7 @@ async function buildAuthorizedVetPatientContext(params: {
     const grantMatches = Boolean(
       grant &&
       grant.status === 'active' &&
-      grant.scope in { read: true, clinical_write: true } &&
+      (grant.scope === 'read' || grant.scope === 'clinical_write') &&
       grant.petId === params.petId &&
       grant.ownerId === pet.ownerId &&
       grant.granteeClinicId === params.clinicId &&
@@ -1527,14 +1627,40 @@ async function startServer() {
     const historyAuthorized =
       roleMode === 'vet' || roleMode === 'store'
         ? true
-        : body?.petPassContext?.historyAuthorized !== false;
+        : body?.petPassContext?.historyAuthorized === true;
     const effectiveContextPayload: PetBotContextPayload | undefined =
       roleMode === 'store'
         ? { portalMode: 'store', storeContext: authoritativeStoreContext }
+        : roleMode === 'owner'
+        ? { portalMode: 'owner' }
         : body?.petPassContext;
     const baseContextSummary = historyAuthorized
       ? serializePetBotContext(roleMode, effectiveContextPayload)
       : 'LECTURA DE HISTORIAL NO AUTORIZADA POR EL PROPIETARIO en esta consulta. No supongas datos médicos específicos de la mascota; responde con orientación general segura y explica que puede activar el botón "Autorizar" si desea respuestas personalizadas de salud.';
+    let verifiedOwnerPetCount = 0;
+    let verifiedOwnerPetSummary = '';
+    if (roleMode === 'owner' && historyAuthorized) {
+      const requestedPetIds = [
+        ...(Array.isArray(body?.petPassContext?.selectedPets)
+          ? body.petPassContext.selectedPets.map(pet => sanitizeText(pet?.id, 128))
+          : []),
+        sanitizeText(body?.petPassContext?.activePet?.id, 128),
+      ].filter(Boolean);
+      try {
+        const verifiedOwnerContext = await buildAuthorizedOwnerPetContext({
+          callerUid: authUser.uid,
+          bearerToken: req.headers.authorization || '',
+          petIds: requestedPetIds,
+          projectId: FIREBASE_PROJECT_ID,
+          databaseId: ADMIN_FIRESTORE_DATABASE_ID,
+        });
+        verifiedOwnerPetSummary = verifiedOwnerContext.text;
+        verifiedOwnerPetCount = verifiedOwnerContext.verifiedPetCount;
+      } catch (err) {
+        logServerError('api/petbot/chat:owner-patient-context', 403, err);
+        verifiedOwnerPetSummary = 'El expediente propio no pudo consultarse con las reglas de Firestore en este momento. No uses datos clínicos del navegador como sustituto.';
+      }
+    }
     let verifiedVetPetSummary = '';
     if (roleMode === 'vet' && verifiedVetClinicId && verifiedVetClinicOwnerId) {
       const requestedPatientId = sanitizeText(body?.petPassContext?.vetClinic?.activePatientId, 128);
@@ -1557,7 +1683,7 @@ async function startServer() {
         verifiedVetPetSummary = 'No hay un paciente seleccionado en la vista clínica. Ofrece orientación general y solicita seleccionar al paciente antes de responder preguntas sobre su expediente.';
       }
     }
-    const contextSummary = [baseContextSummary, verifiedVetPetSummary].filter(Boolean).join('\\n\\n');
+    const contextSummary = [baseContextSummary, verifiedOwnerPetSummary, verifiedVetPetSummary].filter(Boolean).join('\\n\\n');
     let shoppingSummary = '';
     let ownerOrdersSummary = '';
     if (roleMode === 'owner') {
@@ -1668,13 +1794,9 @@ async function startServer() {
         isVetDraft: safeOutput.isVetDraft,
         triageLevel: safeOutput.triageLevel,
         usedAuthorizedHistory:
-          historyAuthorized &&
-          Boolean(
-            (Array.isArray(body?.petPassContext?.selectedPets) && body.petPassContext.selectedPets.length > 0) ||
-              body?.petPassContext?.activePet?.name ||
-              roleMode === 'vet' ||
-              roleMode === 'store'
-          ),
+          roleMode === 'owner'
+            ? verifiedOwnerPetCount > 0
+            : historyAuthorized && (roleMode === 'vet' || roleMode === 'store'),
         usedSearchGrounding: enableSearch,
         sources,
       });
