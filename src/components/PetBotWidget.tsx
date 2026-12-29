@@ -702,7 +702,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
     try {
       const { processUploadedFile } = await import('../lib/files');
       for (const file of files.slice(0, availableSlots)) {
-        if (!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/i.test(file.type)) {
+        if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type)) {
           throw new Error('PetBot admite imágenes JPG, PNG, WEBP y documentos PDF.');
         }
         if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
