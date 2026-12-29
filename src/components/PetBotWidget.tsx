@@ -119,7 +119,7 @@ const UI_TEXT: Record<
     ownerRoleBadge: 'Propietario',
     vetRoleBadge: 'Clínica Veterinaria',
     storeRoleBadge: 'Gestión de Tienda',
-    placeholderOwner: 'Salud, vacunas, citas, Zoovio Market, pedidos o pendientes…',
+    placeholderOwner: 'Preguntar a PetBot IA',
     placeholderVet: 'Resume fichas, redacta nota SOAP o gestiona agenda y reportes…',
     placeholderStore: 'Pedidos pendientes, stock bajo, borradores, clientes o ventas…',
     sendingLabel: 'PetBot IA está analizando tu consulta…',
