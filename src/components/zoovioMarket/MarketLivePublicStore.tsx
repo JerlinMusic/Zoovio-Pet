@@ -58,6 +58,9 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
   const [error, setError] = useState('');
   const [demoItems, setDemoItems] = useState<Array<{ productId: string; quantity: number }>>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [storeQuery, setStoreQuery] = useState('');
+  const [storeCity, setStoreCity] = useState('');
+  const [storeCategory, setStoreCategory] = useState('');
   const toggleCompare = (productId: string) => {
     setCompareIds((current) => {
       if (current.includes(productId)) return current.filter((id) => id !== productId);
@@ -77,6 +80,23 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
   const childCategories = categories.filter((category) => category.parentId === categoryId);
   const providersById = useMemo(() => new Map(providers.map((provider) => [provider.id, provider])), [providers]);
   const categoriesById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
+  const storeCities = useMemo(
+    () => Array.from(new Set(providers.map((p) => (p.city || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es')),
+    [providers],
+  );
+  const filteredProviders = useMemo(() => {
+    const q = storeQuery.trim().toLowerCase();
+    return providers.filter((provider) => {
+      if (storeCity && (provider.city || '').trim() !== storeCity) return false;
+      if (storeCategory && !(provider.categories || []).includes(storeCategory)) return false;
+      if (!q) return true;
+      return [provider.commercialName, provider.specialty, provider.description, provider.city]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [providers, storeQuery, storeCity, storeCategory]);
   const onlyFavorites = section === 'favoritos';
 
   useEffect(() => {
@@ -257,14 +277,63 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                   <h3 id="marketStoresTitle">Tiendas aliadas</h3>
                   <p className="zml-muted">Comercios aprobados con productos publicados en Zoovio Market.</p>
                 </div>
-                <span className="zml-badge is-soft">{providers.length} tiendas</span>
+                <span className="zml-badge is-soft tabular-nums">{filteredProviders.length} tiendas</span>
               </div>
+              {providers.length > 0 ? (
+                <div className="zml-store-filters" role="search" aria-label="Filtrar tiendas aliadas">
+                  <input
+                    className="zml-input"
+                    value={storeQuery}
+                    onChange={(event) => setStoreQuery(event.target.value)}
+                    placeholder="Buscar tienda o especialidad…"
+                    aria-label="Buscar tienda o especialidad"
+                  />
+                  <select
+                    className="zml-select"
+                    value={storeCity}
+                    onChange={(event) => setStoreCity(event.target.value)}
+                    aria-label="Filtrar por ciudad o ubicación"
+                  >
+                    <option value="">Todas las ubicaciones</option>
+                    {storeCities.map((city) => (
+                      <option key={city} value={city}>{city}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="zml-select"
+                    value={storeCategory}
+                    onChange={(event) => setStoreCategory(event.target.value)}
+                    aria-label="Filtrar por categoría"
+                  >
+                    <option value="">Todas las categorías</option>
+                    {parentCategories.map((category) => (
+                      <option key={category.id} value={category.id}>{category.name}</option>
+                    ))}
+                  </select>
+                  {(storeQuery || storeCity || storeCategory) ? (
+                    <button
+                      type="button"
+                      className="pp-btn alt"
+                      onClick={() => { setStoreQuery(''); setStoreCity(''); setStoreCategory(''); }}
+                    >
+                      Limpiar filtros
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
               {loading ? <p className="zml-muted" role="status">Cargando tiendas…</p> : null}
-              {!loading && providers.length === 0 ? (
-                <div className="zml-empty"><Store size={22} aria-hidden="true" /><p>Aún no hay tiendas disponibles. Vuelve a consultar más adelante.</p></div>
+              {!loading && filteredProviders.length === 0 ? (
+                <div className="zml-empty">
+                  <Store size={22} aria-hidden="true" />
+                  <p>
+                    {providers.length === 0
+                      ? 'Aún no hay tiendas disponibles. Vuelve a consultar más adelante.'
+                      : 'No hay tiendas que coincidan con tu búsqueda o ubicación.'}
+                  </p>
+                </div>
               ) : (
                 <div className="zml-store-directory">
-                  {providers.map((provider) => {
+                  {filteredProviders.map((provider) => {
                     const providerProducts = catalogSnapshot.filter((product) => product.providerId === provider.id);
                     return (
                       <article className="zml-store-card" key={provider.id}>
@@ -273,7 +342,7 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                         <h4>{provider.commercialName}</h4>
                         <p className="zml-muted">{provider.specialty || 'Tienda aliada para mascotas'}</p>
                         <p>{provider.description || 'Explora su catálogo de productos para mascotas.'}</p>
-                        <span className="zml-store-card-meta">{providerProducts.length} productos · {(provider.categories || []).map((id) => categoriesById.get(id)?.name || id).slice(0, 3).join(' · ') || 'Varias categorías'}</span>
+                        <span className="zml-store-card-meta tabular-nums">{providerProducts.length} productos · {(provider.categories || []).map((id) => categoriesById.get(id)?.name || id).slice(0, 3).join(' · ') || 'Varias categorías'}</span>
                         <button type="button" className="pp-btn" onClick={() => { setSelectedProviderId(provider.id); setSection('tienda'); setSelectedId(null); }}>Visitar tienda</button>
                       </article>
                     );

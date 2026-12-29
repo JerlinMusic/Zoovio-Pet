@@ -1,5 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, MapPin, Phone, Search, Send, Share2 } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  Eye,
+  HeartHandshake,
+  MapPin,
+  Megaphone,
+  PawPrint,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  Share2,
+  X,
+} from 'lucide-react';
 import {
   addDoc,
   collection,
@@ -84,6 +98,7 @@ export function LostPetNetworkSection({
     return () => { unsubLost(); unsubFound(); };
   }, [demo, userUid]);
 
+  const totalCount = lostCards.length + foundCards.length;
   const cards = useMemo(
     () => filterNetworkCards([...lostCards, ...foundCards] as NetworkCard[], { query: queryText, species, kind }),
     [lostCards, foundCards, queryText, species, kind],
@@ -92,6 +107,13 @@ export function LostPetNetworkSection({
     () => [...lostCards, ...foundCards].filter((c) => isNewNetworkAlert(c.createdAtIso)).length,
     [lostCards, foundCards],
   );
+  const hasActiveFilters = queryText.trim() !== '' || species !== 'todas' || kind !== 'todas';
+
+  const clearFilters = () => {
+    setQueryText('');
+    setSpecies('todas');
+    setKind('todas');
+  };
 
   const submitSighting = async (reportId: string) => {
     const draft = {
@@ -185,126 +207,420 @@ export function LostPetNetworkSection({
   };
 
   return (
-    <section className="card" aria-labelledby="zpLostNetworkTitle">
-      <div className="bar">
-        <div>
-          <h3 id="zpLostNetworkTitle"><Bell size={18} aria-hidden="true" /> Red de mascotas extraviadas</h3>
-          <p className="muted completeness-meta">
-            Alertas activas de la comunidad Zoovio por zona. Solo se muestra lo que cada propietario publicó:
-            foto, señas, zona aproximada y contacto. Sin dirección exacta ni datos clínicos.
-            {newCount > 0 ? ` ${newCount} alerta(s) nueva(s) en las últimas 72 horas.` : ''}
-          </p>
+    <section className="card zln-section" aria-labelledby="zpLostNetworkTitle">
+      <header className="zln-header">
+        <div className="zln-header-main">
+          <span className="zln-header-icon" aria-hidden="true">
+            <Bell size={20} />
+          </span>
+          <div className="zln-header-copy">
+            <h3 id="zpLostNetworkTitle" className="zln-title">Red de mascotas extraviadas</h3>
+            <p className="muted zln-subtitle">
+              Alertas activas de la comunidad Zoovio por zona. Solo se muestra lo que cada propietario publicó:
+              foto, señas, zona aproximada y contacto. Sin dirección exacta ni datos clínicos.
+            </p>
+            <p className="zln-summary-meta tabular-nums">
+              <span>{lostCards.length} extraviadas</span>
+              <span aria-hidden="true">·</span>
+              <span>{foundCards.length} encontradas</span>
+              {newCount > 0 ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="zln-summary-highlight">
+                    {newCount} alerta(s) nueva(s) en las últimas 72 horas
+                  </span>
+                </>
+              ) : null}
+            </p>
+          </div>
         </div>
-        <div className="controls">
-          <button type="button" className="pp-btn" onClick={() => setShowFoundForm((v) => !v)}>
-            Reportar mascota encontrada
-          </button>
+        <button
+          type="button"
+          className="pp-btn zln-cta-btn"
+          aria-expanded={showFoundForm}
+          onClick={() => setShowFoundForm((v) => !v)}
+        >
+          {showFoundForm ? <X size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+          <span>{showFoundForm ? 'Cerrar formulario' : 'Reportar mascota encontrada'}</span>
+        </button>
+      </header>
+
+      {feedback ? (
+        <p className="quick-summary-status zln-feedback" role="status">{feedback}</p>
+      ) : null}
+
+      <div className="zln-toolbar" role="search" aria-label="Filtrar alertas de la comunidad">
+        <div className="zln-search-field">
+          <label htmlFor="zln-search-zone" className="sr-only">Zona, ciudad o barrio</label>
+          <span className="zln-search-wrap">
+            <Search size={17} className="zln-search-icon" aria-hidden="true" />
+            <input
+              id="zln-search-zone"
+              className="pp-input zln-search-input"
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              placeholder="Buscar por zona, ciudad o barrio (Ej. Fontibón, Hayuelos, Bogotá)"
+            />
+            {queryText ? (
+              <button
+                type="button"
+                className="zln-search-clear"
+                aria-label="Limpiar búsqueda"
+                onClick={() => setQueryText('')}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+          </span>
         </div>
-      </div>
 
-      {feedback ? <p className="quick-summary-status" role="status">{feedback}</p> : null}
+        <div className="zln-filters-row">
+          <div className="zln-segmented" role="group" aria-label="Tipo de alerta">
+            <button
+              type="button"
+              className={`zln-seg-btn${kind === 'todas' ? ' is-active' : ''}`}
+              aria-pressed={kind === 'todas'}
+              onClick={() => setKind('todas')}
+            >
+              Todas <span className="zln-seg-count tabular-nums">{totalCount}</span>
+            </button>
+            <button
+              type="button"
+              className={`zln-seg-btn${kind === 'extraviada' ? ' is-active' : ''}`}
+              aria-pressed={kind === 'extraviada'}
+              onClick={() => setKind('extraviada')}
+            >
+              Extraviadas <span className="zln-seg-count tabular-nums">{lostCards.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`zln-seg-btn${kind === 'encontrada' ? ' is-active' : ''}`}
+              aria-pressed={kind === 'encontrada'}
+              onClick={() => setKind('encontrada')}
+            >
+              Encontradas <span className="zln-seg-count tabular-nums">{foundCards.length}</span>
+            </button>
+          </div>
 
-      <div className="controls" role="search">
-        <label>
-          <Search size={16} aria-hidden="true" /> Zona, ciudad o barrio
-          <input value={queryText} onChange={(e) => setQueryText(e.target.value)} placeholder="Ej. Fontibón, Hayuelos, Bogotá" />
-        </label>
-        <label>
-          Especie
-          <select value={species} onChange={(e) => setSpecies(e.target.value as PetSpecies | 'todas')}>
-            <option value="todas">Todas</option>
-            {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label>
-          Tipo
-          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-            <option value="todas">Extraviadas y encontradas</option>
-            <option value="extraviada">Solo extraviadas</option>
-            <option value="encontrada">Solo encontradas</option>
-          </select>
-        </label>
-      </div>
-
-      {showFoundForm ? (
-        <form onSubmit={(e) => { e.preventDefault(); void submitFound(); }}>
-          <h4>Reportar mascota encontrada</h4>
-          <label>Especie
-            <select value={foundDraft.species} onChange={(e) => setFoundDraft({ ...foundDraft, species: e.target.value as PetSpecies })}>
+          <label className="zln-species-field">
+            <span className="zln-species-label">Especie</span>
+            <select
+              className="pp-input zln-species-select"
+              value={species}
+              onChange={(e) => setSpecies(e.target.value as PetSpecies | 'todas')}
+            >
+              <option value="todas">Todas</option>
               {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
-          <label>Raza o tipo <input value={foundDraft.breed} onChange={(e) => setFoundDraft({ ...foundDraft, breed: e.target.value })} /></label>
-          <label>Señas visibles <input value={foundDraft.physicalTraits} onChange={(e) => setFoundDraft({ ...foundDraft, physicalTraits: e.target.value })} placeholder="Color, tamaño, collar, marcas" /></label>
-          <label>Zona donde la encontraste <input value={foundDraft.zone} onChange={(e) => setFoundDraft({ ...foundDraft, zone: e.target.value })} placeholder="Ciudad, barrio o zona aproximada" /></label>
-          <label>Teléfono de contacto <input value={foundDraft.contactPhone} onChange={(e) => setFoundDraft({ ...foundDraft, contactPhone: e.target.value })} /></label>
-          <label>Notas <input value={foundDraft.notes} onChange={(e) => setFoundDraft({ ...foundDraft, notes: e.target.value })} placeholder="Ej. Está resguardada y tranquila" /></label>
+        </div>
+      </div>
+
+      {showFoundForm ? (
+        <form
+          className="zln-composer"
+          onSubmit={(e) => { e.preventDefault(); void submitFound(); }}
+        >
+          <div className="zln-composer-head">
+            <span className="zln-avatar is-found" aria-hidden="true">
+              <HeartHandshake size={18} />
+            </span>
+            <div>
+              <h4 className="zln-composer-title">Reportar mascota encontrada</h4>
+              <p className="muted zln-composer-sub">Comparte los detalles visibles para que su familia pueda reconocerla.</p>
+            </div>
+          </div>
+
+          <div className="zln-composer-grid">
+            <label className="zln-field">
+              <span className="zln-field-label">Especie</span>
+              <select
+                className="pp-input"
+                value={foundDraft.species}
+                onChange={(e) => setFoundDraft({ ...foundDraft, species: e.target.value as PetSpecies })}
+              >
+                {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="zln-field">
+              <span className="zln-field-label">Raza o tipo</span>
+              <input
+                className="pp-input"
+                value={foundDraft.breed}
+                onChange={(e) => setFoundDraft({ ...foundDraft, breed: e.target.value })}
+                placeholder="Ej. Criollo mediano, Labrador"
+              />
+            </label>
+            <label className="zln-field zln-field-full">
+              <span className="zln-field-label">Señas visibles</span>
+              <input
+                className="pp-input"
+                value={foundDraft.physicalTraits}
+                onChange={(e) => setFoundDraft({ ...foundDraft, physicalTraits: e.target.value })}
+                placeholder="Color, tamaño, collar, marcas"
+              />
+            </label>
+            <label className="zln-field">
+              <span className="zln-field-label">Zona donde la encontraste</span>
+              <input
+                className="pp-input"
+                value={foundDraft.zone}
+                onChange={(e) => setFoundDraft({ ...foundDraft, zone: e.target.value })}
+                placeholder="Ciudad, barrio o zona aproximada"
+              />
+            </label>
+            <label className="zln-field">
+              <span className="zln-field-label">Teléfono de contacto</span>
+              <input
+                className="pp-input"
+                value={foundDraft.contactPhone}
+                onChange={(e) => setFoundDraft({ ...foundDraft, contactPhone: e.target.value })}
+                placeholder="Número donde puedan ubicarte"
+              />
+            </label>
+            <label className="zln-field zln-field-full">
+              <span className="zln-field-label">Notas</span>
+              <input
+                className="pp-input"
+                value={foundDraft.notes}
+                onChange={(e) => setFoundDraft({ ...foundDraft, notes: e.target.value })}
+                placeholder="Ej. Está resguardada y tranquila"
+              />
+            </label>
+          </div>
+
           {role === 'vet' && canMarkInClinic ? (
-            <label>
-              <input type="checkbox" checked={foundDraft.inClinic} onChange={(e) => setFoundDraft({ ...foundDraft, inClinic: e.target.checked })} />
-              Está en nuestra clínica{clinicName ? ` (${clinicName})` : ''}
+            <label className="zln-checkbox-row">
+              <input
+                type="checkbox"
+                checked={foundDraft.inClinic}
+                onChange={(e) => setFoundDraft({ ...foundDraft, inClinic: e.target.checked })}
+              />
+              <span>Está en nuestra clínica{clinicName ? ` (${clinicName})` : ''}</span>
             </label>
           ) : null}
-          <button type="submit" className="pp-btn" disabled={submitting}>
-            <Send size={16} aria-hidden="true" /> Publicar en la red
-          </button>
+
+          <div className="zln-composer-actions">
+            <button
+              type="button"
+              className="pp-btn alt"
+              onClick={() => setShowFoundForm(false)}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="pp-btn" disabled={submitting}>
+              <Send size={15} aria-hidden="true" />
+              <span>Publicar en la red</span>
+            </button>
+          </div>
         </form>
       ) : null}
 
       {cards.length === 0 ? (
-        <p className="muted">No hay alertas activas con esos filtros. Cuando un propietario publique una alerta, aparecerá aquí para la comunidad.</p>
+        <div className="zln-empty">
+          <span className="zln-empty-icon" aria-hidden="true">
+            <PawPrint size={26} />
+          </span>
+          <h4 className="zln-empty-title">Sin alertas activas en el muro</h4>
+          <p className="muted zln-empty-text">
+            No hay alertas activas con esos filtros. Cuando un propietario publique una alerta, aparecerá aquí para la comunidad.
+          </p>
+          <div className="zln-empty-actions">
+            {hasActiveFilters ? (
+              <button type="button" className="pp-btn alt" onClick={clearFilters}>
+                Limpiar filtros
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="pp-btn"
+              onClick={() => setShowFoundForm(true)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Reportar mascota encontrada</span>
+            </button>
+          </div>
+        </div>
       ) : (
-        <div className="zp-stack">
-          {cards.map((card) => (
-            <article key={`${card.kind}-${card.id}`} className="card">
-              {card.photoUrl ? (
-                <SafeImage src={card.photoUrl} alt={card.kind === 'extraviada' ? `Foto de ${card.petName}` : 'Foto de mascota encontrada'} fallbackLabel={card.species} className="passport-photo" />
-              ) : null}
-              <h4>
-                {card.kind === 'extraviada' ? `Se busca a ${card.petName}` : 'Mascota encontrada'}
-                {isNewNetworkAlert(card.createdAtIso) ? ' · Nueva' : ''}
-                {card.kind === 'encontrada' && card.inClinic ? ` · En clínica${card.clinicName ? `: ${card.clinicName}` : ''}` : ''}
-              </h4>
-              <p>{card.species}{card.breed ? ` · ${card.breed}` : ''} · {card.physicalTraits}</p>
-              <p><MapPin size={16} aria-hidden="true" /> {card.kind === 'extraviada' ? card.lastSeenZone : card.zone}
-                {card.kind === 'extraviada' && card.lostDate ? ` · Extraviada desde ${card.lostDate}` : ''}</p>
-              {card.kind === 'extraviada' && card.rewardNote ? <p>{card.rewardNote}</p> : null}
-              {card.kind === 'encontrada' && card.notes ? <p>{card.notes}</p> : null}
-              {card.contactPhone ? <p><Phone size={16} aria-hidden="true" /> {card.contactPhone}</p> : null}
+        <div className="zln-feed" role="feed" aria-label="Publicaciones de mascotas extraviadas y encontradas">
+          {cards.map((card) => {
+            const isLost = card.kind === 'extraviada';
+            const isNew = isNewNetworkAlert(card.createdAtIso);
+            const suggestions = !isLost ? suggestLostMatches(card, lostCards) : [];
 
-              {card.kind === 'encontrada' ? (
-                (() => {
-                  const suggestions = suggestLostMatches(card, lostCards);
-                  return suggestions.length > 0 ? (
-                    <p className="muted">
-                      Posible relación con: {suggestions.map((s) => `${s.card.petName} (${s.reasons.join(', ')})`).join(' · ')}.
-                      Es solo una sugerencia; el propietario debe confirmar.
+            return (
+              <article
+                key={`${card.kind}-${card.id}`}
+                className={`zln-post ${isLost ? 'is-lost' : 'is-found'}`}
+              >
+                <div className="zln-post-head">
+                  <span className={`zln-avatar ${isLost ? 'is-lost' : 'is-found'}`} aria-hidden="true">
+                    {isLost ? <Megaphone size={17} /> : <HeartHandshake size={17} />}
+                  </span>
+                  <div className="zln-post-head-copy">
+                    <h4 className="zln-post-title">
+                      {isLost ? `Se busca a ${card.petName}` : 'Mascota encontrada'}
+                    </h4>
+                    <p className="zln-post-meta">
+                      <span>{isLost ? 'Extraviada' : 'Encontrada'}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{card.species}</span>
+                      {card.breed ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{card.breed}</span>
+                        </>
+                      ) : null}
+                      {isNew ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="zln-meta-new">Nueva</span>
+                        </>
+                      ) : null}
                     </p>
-                  ) : null;
-                })()
-              ) : null}
-
-              {card.kind === 'extraviada' ? (
-                <div className="controls">
-                  <button type="button" className="pp-btn alt" onClick={() => setSightingFor(sightingFor === card.id ? null : card.id)}>
-                    Reportar avistamiento
-                  </button>
-                  <button type="button" className="pp-btn alt" onClick={() => void shareCard(card)}>
-                    <Share2 size={16} aria-hidden="true" /> Compartir enlace
-                  </button>
+                  </div>
                 </div>
-              ) : null}
 
-              {card.kind === 'extraviada' && sightingFor === card.id ? (
-                <form onSubmit={(e) => { e.preventDefault(); void submitSighting(card.id); }}>
-                  <label>Zona donde la viste <input value={sighting.zone} onChange={(e) => setSighting({ ...sighting, zone: e.target.value })} /></label>
-                  <label>Descripción <input value={sighting.notes} onChange={(e) => setSighting({ ...sighting, notes: e.target.value })} /></label>
-                  <label>Tu contacto <input value={sighting.contact} onChange={(e) => setSighting({ ...sighting, contact: e.target.value })} /></label>
-                  <button type="submit" className="pp-btn" disabled={submitting}>Enviar avistamiento al propietario</button>
-                </form>
-              ) : null}
-            </article>
-          ))}
+                {card.photoUrl ? (
+                  <div className="zln-media-frame">
+                    <SafeImage
+                      src={card.photoUrl}
+                      alt={isLost ? `Foto de ${card.petName}` : 'Foto de mascota encontrada'}
+                      fallbackLabel={card.species}
+                      className="zln-media-img"
+                    />
+                  </div>
+                ) : (
+                  <div className="zln-media-placeholder" aria-hidden="true">
+                    <PawPrint size={28} />
+                    <span>{card.species}</span>
+                  </div>
+                )}
+
+                <div className="zln-post-body">
+                  {card.physicalTraits ? (
+                    <p className="zln-post-caption">{card.physicalTraits}</p>
+                  ) : null}
+
+                  <div className="zln-post-details">
+                    <p className="zln-detail-row">
+                      <MapPin size={15} aria-hidden="true" />
+                      <span>
+                        {isLost ? card.lastSeenZone : card.zone}
+                        {isLost && card.lostDate ? ` · Extraviada desde ${card.lostDate}` : ''}
+                      </span>
+                    </p>
+
+                    {!isLost && card.inClinic ? (
+                      <p className="zln-detail-row is-clinic">
+                        <Building2 size={15} aria-hidden="true" />
+                        <span>En clínica{card.clinicName ? `: ${card.clinicName}` : ''}</span>
+                      </p>
+                    ) : null}
+
+                    {card.contactPhone ? (
+                      <p className="zln-detail-row">
+                        <Phone size={15} aria-hidden="true" />
+                        <span className="tabular-nums">{card.contactPhone}</span>
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {isLost && card.rewardNote ? (
+                    <p className="zln-note-callout">{card.rewardNote}</p>
+                  ) : null}
+
+                  {!isLost && card.notes ? (
+                    <p className="zln-note-callout">{card.notes}</p>
+                  ) : null}
+
+                  {suggestions.length > 0 ? (
+                    <div className="zln-match-callout">
+                      <p className="zln-match-title">Posibles coincidencias en la red</p>
+                      <p className="muted zln-match-text">
+                        Posible relación con: {suggestions.map((s) => `${s.card.petName} (${s.reasons.join(', ')})`).join(' · ')}.
+                        Es solo una sugerencia; el propietario debe confirmar.
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+
+                {isLost ? (
+                  <>
+                    <div className="zln-post-actions">
+                      <button
+                        type="button"
+                        className={`zln-action-btn${sightingFor === card.id ? ' is-active' : ''}`}
+                        aria-expanded={sightingFor === card.id}
+                        onClick={() => setSightingFor(sightingFor === card.id ? null : card.id)}
+                      >
+                        <Eye size={16} aria-hidden="true" />
+                        <span>Reportar avistamiento</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="zln-action-btn"
+                        onClick={() => void shareCard(card)}
+                      >
+                        <Share2 size={16} aria-hidden="true" />
+                        <span>Compartir enlace</span>
+                      </button>
+                    </div>
+
+                    {sightingFor === card.id ? (
+                      <form
+                        className="zln-sighting-form"
+                        onSubmit={(e) => { e.preventDefault(); void submitSighting(card.id); }}
+                      >
+                        <div className="zln-sighting-grid">
+                          <label className="zln-field">
+                            <span className="zln-field-label">Zona donde la viste</span>
+                            <input
+                              className="pp-input"
+                              value={sighting.zone}
+                              onChange={(e) => setSighting({ ...sighting, zone: e.target.value })}
+                              placeholder="Barrio, parque o cruce aproximado"
+                            />
+                          </label>
+                          <label className="zln-field">
+                            <span className="zln-field-label">Tu contacto</span>
+                            <input
+                              className="pp-input"
+                              value={sighting.contact}
+                              onChange={(e) => setSighting({ ...sighting, contact: e.target.value })}
+                              placeholder="Teléfono o correo"
+                            />
+                          </label>
+                          <label className="zln-field zln-field-full">
+                            <span className="zln-field-label">Descripción</span>
+                            <input
+                              className="pp-input"
+                              value={sighting.notes}
+                              onChange={(e) => setSighting({ ...sighting, notes: e.target.value })}
+                              placeholder="Cómo se veía, dirección hacia donde iba, hora"
+                            />
+                          </label>
+                        </div>
+                        <div className="zln-sighting-actions">
+                          <button
+                            type="button"
+                            className="pp-btn alt"
+                            onClick={() => setSightingFor(null)}
+                          >
+                            Cancelar
+                          </button>
+                          <button type="submit" className="pp-btn" disabled={submitting}>
+                            <Send size={15} aria-hidden="true" />
+                            <span>Enviar avistamiento al propietario</span>
+                          </button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </>
+                ) : null}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

@@ -775,6 +775,45 @@ const ZoovioPetDashboardBase = ({
                         </div>
                       </div>
                     </div>
+                    {(() => {
+                      const allergies = digitalTwinContext?.allergies ?? [];
+                      const noKnown = Boolean(digitalTwinContext?.noKnownAllergies) && allergies.length === 0;
+                      const conditions = digitalTwinContext?.chronicConditions ?? [];
+                      const meds = digitalTwinContext?.permanentMedications ?? [];
+                      if (!allergies.length && !noKnown && !conditions.length && !meds.length) return null;
+                      return (
+                        <button
+                          type="button"
+                          className="zp-hero-clinical-strip"
+                          onClick={() => onNavigateSection('expediente')}
+                          aria-label={`Ver antecedentes clínicos y alergias de ${activePet.name}`}
+                        >
+                          {allergies.length > 0 ? (
+                            <span className="zp-hero-clinical-item is-alert">
+                              <ShieldAlert size={14} aria-hidden="true" />
+                              <span><strong>Alergias:</strong> {allergies.slice(0, 3).join(', ')}{allergies.length > 3 ? ` (+${allergies.length - 3})` : ''}</span>
+                            </span>
+                          ) : noKnown ? (
+                            <span className="zp-hero-clinical-item">
+                              <CheckCircle2 size={14} aria-hidden="true" />
+                              <span>Sin alergias conocidas</span>
+                            </span>
+                          ) : null}
+                          {conditions.length > 0 ? (
+                            <span className="zp-hero-clinical-item">
+                              <HeartPulse size={14} aria-hidden="true" />
+                              <span><strong>Antecedentes:</strong> {conditions.slice(0, 2).join(', ')}{conditions.length > 2 ? ` (+${conditions.length - 2})` : ''}</span>
+                            </span>
+                          ) : null}
+                          {meds.length > 0 ? (
+                            <span className="zp-hero-clinical-item">
+                              <Pill size={14} aria-hidden="true" />
+                              <span><strong>Permanentes:</strong> {meds.slice(0, 2).join(', ')}{meds.length > 2 ? ` (+${meds.length - 2})` : ''}</span>
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
 

@@ -13647,18 +13647,60 @@ dialog.pp-dialog::backdrop {
   min-width: 0;
 }
 .petbot-vet-tools {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.petbot-vet-tools-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  overflow-wrap: anywhere;
+}
+.petbot-vet-intro {
+  display: grid;
+  gap: 6px;
+}
+.petbot-vet-intro-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.petbot-vet-intro-copy {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+.petbot-vet-alert-line {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-hero);
+  border: 1px solid var(--zpw-identity-border, var(--border-card));
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.petbot-vet-patients-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
 }
 .petbot-vet-tools :is(h3, h4, p) { margin: 0; }
 .petbot-vet-tools .petbot-msg { width: 100%; max-width: none; }
 .petbot-vet-tools .care-input-icon-wrap { display: block; }
 .petbot-vet-tools .care-input-with-icon { width: 100%; }
 .petbot-vet-tools .controls { flex-wrap: wrap; }
-.petbot-vet-tools .petbot-tool-btn { min-height: 38px; text-align: start; }
+.petbot-vet-tools .petbot-tool-btn { min-height: 36px; text-align: start; }
 @media (pointer: coarse) {
   .petbot-vet-tools .petbot-tool-btn { min-height: 44px; }
 }

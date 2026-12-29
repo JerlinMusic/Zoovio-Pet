@@ -6,6 +6,7 @@ import { AdminOwnerApprovalPanel } from './AdminOwnerApprovalPanel';
 import { AdminTeamPanel } from './AdminTeamPanel';
 import { AdminPilotConsole } from './pilot/AdminPilotConsole';
 import { AdminAiCoreSummaryCard } from './AdminAiCoreSummaryCard';
+import { AdminAuditHistoryPanel } from './AdminAuditHistoryPanel';
 import { AdminGlobalOverview } from './AdminGlobalOverview';
 import {
   ADMIN_ROLE_LABELS,
@@ -203,7 +204,12 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               adminEmail={adminEmail}
               section={activeTab}
             />
-            {activeTab === 'metrics' ? <AdminAiCoreSummaryCard /> : null}
+            {activeTab === 'metrics' ? (
+              <>
+                <AdminAiCoreSummaryCard />
+                <AdminAuditHistoryPanel adminPermissions={adminPermissions} />
+              </>
+            ) : null}
           </>
         ) : null}
       </div>

@@ -10,6 +10,7 @@ import {
   Compass,
   ExternalLink,
   FileSearch,
+  FileText,
   Globe,
   Loader2,
   Minus,
@@ -505,8 +506,9 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const showVetTools = vetToolsEnabled && (localToolsOnly || vetTab === 'tools');
   // Clinical Q&A has no provider route that preserves the local-only boundary.
   const generalUnavailable = Boolean(portalMode === 'vet' || localToolsOnly);
-  const ocrEnabled = portalMode === 'owner' && canSaveClinicalOcr;
-  const attachmentEnabled = ocrEnabled || (portalMode === 'store' && Boolean(onCreateStoreProductDraft));
+  const ownerUploadEnabled = portalMode === 'owner';
+  const ocrEnabled = ownerUploadEnabled && canSaveClinicalOcr;
+  const attachmentEnabled = ownerUploadEnabled || (portalMode === 'store' && Boolean(onCreateStoreProductDraft));
   const motion = useChatPanelMotion(viewState === 'open');
   const [hasOpened, setHasOpened] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -1111,7 +1113,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
     if (res.openAttachmentPicker) {
       if (portalMode === 'store') {
         setSubPanel('catalog_import');
-      } else if (ocrEnabled) {
+      } else if (ownerUploadEnabled) {
         setSubPanel('ocr');
       }
       setActiveTask(null);
@@ -1177,7 +1179,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         detectedKind === 'owner_request_appointment' ||
         detectedKind === 'owner_create_reminder' ||
         detectedKind === 'owner_pending_audit' ||
-        (detectedKind === 'owner_upload_document' && ocrEnabled) ||
+        (detectedKind === 'owner_upload_document' && ownerUploadEnabled) ||
         (detectedKind === 'store_create_product' && Boolean(onCreateStoreProductDraft)) ||
         (detectedKind === 'store_update_product' && Boolean(onUpdateStoreProduct || onSetStoreProductStatus)) ||
         detectedKind === 'store_catalog_audit' ||
@@ -1623,10 +1625,18 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
       return;
     }
 
-    if (!ocrEnabled) return;
+    if (!ownerUploadEnabled) return;
+    const attachmentCheck = validatePetBotAttachment(
+      { name: file.name, type: file.type, size: file.size },
+      'owner'
+    );
     setSubPanel('ocr');
     setOcrError('');
     setOcrDraft(null);
+    if (!attachmentCheck.ok) {
+      setOcrError(attachmentCheck.error || 'Archivo no compatible.');
+      return;
+    }
     setOcrLoading(true);
 
     try {
@@ -1674,7 +1684,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         mimeType: processed.mimeType,
         fileDataUrl: processed.fileDataUrl,
       };
-      if (onOpenOcrReview) {
+      if (ocrEnabled && onOpenOcrReview) {
         setSubPanel('none');
         setOcrDraft(null);
         onOpenOcrReview(nextDraft);
@@ -2120,7 +2130,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
           ) : <>
           {/* Action Toolbar */}
           {portalMode === 'owner' ? <div className="petbot-toolbar" role="toolbar" aria-label="Herramientas de PetBot">
-            {ocrEnabled ? (
+            {ownerUploadEnabled ? (
               <button
                 type="button"
                 className={`petbot-tool-btn ${subPanel === 'ocr' ? 'active' : ''}`}
@@ -2132,8 +2142,12 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                   }
                 }}
               >
-                <FileSearch size={14} aria-hidden="true" />
-                <span>{labels.ocrBtnLabel}</span>
+                {ocrEnabled ? (
+                  <FileSearch size={14} aria-hidden="true" />
+                ) : (
+                  <Paperclip size={14} aria-hidden="true" />
+                )}
+                <span>{ocrEnabled ? labels.ocrBtnLabel : 'Subir archivo'}</span>
               </button>
             ) : null}
 
@@ -2372,23 +2386,24 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             </div>
           ) : null}
 
-          {/* Sub-panel: OCR Document Digitization + Pre-save Verification */}
-          {subPanel === 'ocr' && ocrEnabled ? (
-            <section className="petbot-subpanel" aria-label="Digitalización de documento veterinario">
+          {/* Sub-panel: Owner File Upload / OCR Analysis + Pre-save Verification */}
+          {subPanel === 'ocr' && ownerUploadEnabled ? (
+            <section className="petbot-subpanel" aria-label={ocrEnabled ? 'Digitalización de documento veterinario' : 'Cargar y analizar archivo con PetBot'}>
               <div className="petbot-subpanel-head">
-                <strong>Digitalizar documento clínico (OCR)</strong>
+                <strong>{ocrEnabled ? 'Digitalizar documento clínico (OCR)' : 'Subir y analizar archivo'}</strong>
                 <button
                   type="button"
                   className="petbot-subpanel-close"
-                  aria-label="Cerrar panel de digitalización"
+                  aria-label="Cerrar panel de carga de archivo"
                   onClick={() => setSubPanel('none')}
                 >
                   <X size={14} aria-hidden="true" />
                 </button>
               </div>
               <p className="petbot-subpanel-hint">
-                Sube una foto (JPG, PNG, WEBP) o PDF (hasta 2 MB) de carné, examen, fórmula o
-                consulta. Revisarás los datos antes de guardar.
+                {ocrEnabled
+                  ? 'Sube una foto (JPG, PNG, WEBP) o PDF (hasta 2 MB) de carné, examen, fórmula o consulta. Revisarás los datos antes de guardar.'
+                  : 'Sube una foto (JPG, PNG, WEBP) o PDF (hasta 2 MB) de carné, examen, fórmula o documento para analizarlo con PetBot en lenguaje sencillo.'}
               </p>
 
               <div className="petbot-subpanel-upload-row">
@@ -2415,7 +2430,62 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 </p>
               ) : null}
 
-              {ocrDraft ? (
+              {ocrDraft && !ocrEnabled ? (
+                <div className="petbot-ocr-form">
+                  {ocrDraft.warnings.length > 0 ? (
+                    <div className="petbot-ocr-warnings" role="status">
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      <span>Verifica: {ocrDraft.warnings.join(' · ')}</span>
+                    </div>
+                  ) : null}
+                  <div className="space-y-1.5 text-xs text-[var(--text-primary)]">
+                    <p className="m-0"><strong>Archivo:</strong> {ocrDraft.fileName}</p>
+                    {ocrDraft.title ? <p className="m-0"><strong>Título detectado:</strong> {ocrDraft.title}</p> : null}
+                    {ocrDraft.date ? <p className="m-0"><strong>Fecha:</strong> {ocrDraft.date}</p> : null}
+                    {ocrDraft.clinic ? <p className="m-0"><strong>Clínica:</strong> {ocrDraft.clinic}</p> : null}
+                    {ocrDraft.weightKg ? <p className="m-0"><strong>Peso detectado:</strong> {ocrDraft.weightKg} kg</p> : null}
+                    {ocrDraft.medicationsOrVaccines.length > 0 ? (
+                      <p className="m-0"><strong>Elementos detectados:</strong> {ocrDraft.medicationsOrVaccines.join(', ')}</p>
+                    ) : null}
+                    {ocrDraft.summary ? <p className="m-0 leading-relaxed"><strong>Resumen:</strong> {ocrDraft.summary}</p> : null}
+                  </div>
+                  <p className="petbot-subpanel-hint m-0">
+                    Análisis informativo de tu archivo. No se guarda automáticamente como registro clínico oficial ni reemplaza valoración veterinaria.
+                  </p>
+                  <div className="petbot-ocr-actions">
+                    <button
+                      type="button"
+                      className="pp-btn petbot-compact-btn"
+                      onClick={() => {
+                        const details = [
+                          `Archivo "${ocrDraft.fileName}"`,
+                          ocrDraft.title ? `título: ${ocrDraft.title}` : '',
+                          ocrDraft.date ? `fecha: ${ocrDraft.date}` : '',
+                          ocrDraft.medicationsOrVaccines.length > 0
+                            ? `elementos: ${ocrDraft.medicationsOrVaccines.join(', ')}`
+                            : '',
+                          ocrDraft.summary ? `resumen: ${ocrDraft.summary}` : '',
+                        ].filter(Boolean).join('. ');
+                        setSubPanel('none');
+                        setOcrDraft(null);
+                        void sendMessageToPetBot(
+                          `Explícame en lenguaje sencillo este documento que acabo de subir y qué preguntas debería hacerle al veterinario (sin emitir diagnóstico). ${details}`
+                        );
+                      }}
+                    >
+                      <Sparkles size={14} aria-hidden="true" />
+                      <span>Explicar con PetBot</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="pp-btn alt petbot-compact-btn"
+                      onClick={() => setOcrDraft(null)}
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                </div>
+              ) : ocrDraft && ocrEnabled ? (
                 <form className="petbot-ocr-form" onSubmit={handleConfirmOcrSave}>
                   {ocrDraft.warnings.length > 0 ? (
                     <div className="petbot-ocr-warnings" role="status">
@@ -3315,6 +3385,19 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                             <span>Ver expediente</span>
                           </button>
                         ) : null}
+                        {(needsCare || mentionsHistory) && selectedPetNamesLabel ? (
+                          <button
+                            type="button"
+                            className="petbot-tool-btn"
+                            onClick={() => {
+                              setInput(`Prepara un resumen breve y ordenado para compartir con la veterinaria de ${selectedPetNamesLabel}, incluyendo motivo, antecedentes autorizados y preguntas clave (sin emitir diagnóstico).`);
+                              inputRef.current?.focus();
+                            }}
+                          >
+                            <FileText size={12} aria-hidden="true" />
+                            <span>Resumen para veterinaria</span>
+                          </button>
+                        ) : null}
                         {mentionsPassport ? (
                           <button
                             type="button"
@@ -3723,12 +3806,12 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 aria-label={
                   portalMode === 'store'
                     ? 'Subir archivo de catálogo (CSV, TSV, TXT, MD, JSON, PDF o foto)'
-                    : 'Subir documento para análisis OCR'
+                    : 'Subir imagen o PDF para analizar con PetBot'
                 }
                 title={
                   portalMode === 'store'
                     ? 'Subir catálogo (CSV, TSV, TXT, MD, JSON, PDF o foto)'
-                    : 'Subir documento o foto clínica (OCR)'
+                    : 'Subir archivo (JPG, PNG, WEBP o PDF ≤ 2 MB)'
                 }
                 disabled={sending || ocrLoading || catalogImportLoading}
                 onClick={() => fileInputRef.current?.click()}

@@ -165,6 +165,15 @@
   font-weight: 700;
 }
 
+.zml-stock.is-low {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.dark .zml-stock.is-low {
+  color: #fcd34d;
+}
+
 .zml-stock.is-out {
   color: var(--zv-danger, #991b1b);
   font-weight: 700;
@@ -192,6 +201,24 @@
   background: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: 18px;
+}
+
+.zml-store-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.zml-store-filters .zml-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.zml-store-filters .zml-select {
+  flex: 0 1 200px;
+  min-width: 150px;
 }
 
 .zml-store-directory {

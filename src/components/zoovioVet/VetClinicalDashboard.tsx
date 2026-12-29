@@ -186,12 +186,24 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
     'active-treatment':{label:'Tratamientos registrados como activos',section:'prescripciones'},
   };
   const [showAllCare,setShowAllCare]=useState(false);
+  const [careFilter,setCareFilter]=useState<'all'|CareKind>('all');
   // Only operational follow-up is contextualized. The clinic-wide triage order remains unchanged.
   const patientCare = activePatient ? careTasks.filter(task => task.petId === activePatient.petId) : [];
   const [clinicWideForPet,setClinicWideForPet]=useState('');
-  useEffect(()=>{setClinicWideForPet('');setShowAllCare(false);},[activePatient?.petId]);
+  useEffect(()=>{setClinicWideForPet('');setShowAllCare(false);setCareFilter('all');},[activePatient?.petId]);
   const clinicWide = !activePatient || clinicWideForPet===activePatient.petId;
   const orderedCare = contextualCareTasks(careTasks,activePatient?.petId || '',clinicWide);
+  const careCountsByKind = useMemo(() => {
+    const counts: Record<CareKind, number> = {
+      'past-appointment': 0,
+      'lab-open': 0,
+      'lab-uninterpreted': 0,
+      'active-treatment': 0,
+    };
+    for (const task of orderedCare) counts[task.kind] = (counts[task.kind] || 0) + 1;
+    return counts;
+  }, [orderedCare]);
+  const filteredCare = careFilter === 'all' ? orderedCare : orderedCare.filter(task => task.kind === careFilter);
   const openPatientSection = (petId: string, section: 'consultas' | 'triaje' | 'hospitalizacion' | 'agenda' | 'laboratorio' | 'prescripciones') => {
     if (!patients.some(patient => patient.petId === petId)) {
       onStatusFeedback('El paciente no está disponible en el directorio de esta clínica. Revisa sus permisos antes de atender.');
@@ -470,13 +482,44 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
           <button type="button" className="pp-btn alt" aria-pressed={clinicWide} onClick={()=>{setClinicWideForPet(activePatient.petId);setShowAllCare(false);}}>Toda la clínica · {careTasks.length}</button>
         </div>}
         {activePatient && !clinicWide && <p className="muted">Seguimiento de {activePatient.petName}. El triaje y la agenda conservan su alcance habitual.</p>}
-        {orderedCare.length === 0 ? <p className="muted">{clinicWide?'No se encontraron acciones de seguimiento en los registros disponibles de esta sede.':'No hay grupos de seguimiento en los registros autorizados de este paciente.'}</p> :
-          <div className="zv-vet-list">{(showAllCare?orderedCare:orderedCare.slice(0,4)).map(task=><button
-            key={JSON.stringify([task.kind,task.petId])} type="button" className="pp-btn alt zaw-care-task" data-current-patient={task.petId === activePatient?.petId ? 'true' : undefined}
-            onClick={()=>openPatientSection(task.petId,careLabels[task.kind].section)}>
-            {patients.find(p=>p.petId===task.petId)?.petName} · {careLabels[task.kind].label} ({task.count}) <ArrowRight size={15} aria-hidden="true"/>
-          </button>)}</div>}
-        {orderedCare.length>4 && <button type="button" className="pp-btn alt" aria-expanded={showAllCare} onClick={()=>setShowAllCare(v=>!v)}>{showAllCare?'Mostrar menos':`Ver los ${orderedCare.length} grupos de seguimiento`}</button>}
+        {orderedCare.length > 0 && (
+          <div className="zaw-queue-filters" role="group" aria-label="Filtrar tipo de seguimiento">
+            <button
+              type="button"
+              className="pp-btn alt"
+              aria-pressed={careFilter === 'all'}
+              onClick={() => { setCareFilter('all'); setShowAllCare(false); }}
+            >
+              Todos <span className="tabular-nums">{orderedCare.length}</span>
+            </button>
+            {(Object.keys(careLabels) as CareKind[])
+              .filter((kind) => careCountsByKind[kind] > 0)
+              .map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="pp-btn alt"
+                  aria-pressed={careFilter === kind}
+                  onClick={() => { setCareFilter(kind); setShowAllCare(false); }}
+                >
+                  {careLabels[kind].label} <span className="tabular-nums">{careCountsByKind[kind]}</span>
+                </button>
+              ))}
+          </div>
+        )}
+        {filteredCare.length === 0 ? <p className="muted">{clinicWide?'No se encontraron acciones de seguimiento en los registros disponibles de esta sede.':'No hay grupos de seguimiento en los registros autorizados de este paciente.'}</p> :
+          <div className="zv-vet-list">{(showAllCare?filteredCare:filteredCare.slice(0,4)).map(task=>{
+            const pat = patients.find(p=>p.petId===task.petId);
+            return (
+              <button
+                key={JSON.stringify([task.kind,task.petId])} type="button" className="pp-btn alt zaw-care-task" data-current-patient={task.petId === activePatient?.petId ? 'true' : undefined}
+                onClick={()=>openPatientSection(task.petId,careLabels[task.kind].section)}>
+                <span>{pat?.petName || 'Paciente'}{pat?.species ? ` (${pat.species})` : ''} · {careLabels[task.kind].label} (<span className="tabular-nums">{task.count}</span>)</span>
+                <ArrowRight size={15} aria-hidden="true"/>
+              </button>
+            );
+          })}</div>}
+        {filteredCare.length>4 && <button type="button" className="pp-btn alt" aria-expanded={showAllCare} onClick={()=>setShowAllCare(v=>!v)}>{showAllCare?'Mostrar menos':`Ver los ${filteredCare.length} grupos de seguimiento`}</button>}
       </section>
 
       <details open className="card zws-disclosure">

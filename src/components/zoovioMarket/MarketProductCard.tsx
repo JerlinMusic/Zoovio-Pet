@@ -30,6 +30,7 @@ export const MarketProductCard: React.FC<MarketProductCardProps> = ({
   onToggleCompare,
 }) => {
   const available = product.stock > 0;
+  const lowStock = available && product.stock <= 5;
   return (
     <article className="zml-card">
       <button type="button" className="zml-card-media" onClick={onOpen} aria-label={`Ver ficha de ${product.name}`}>
@@ -44,8 +45,12 @@ export const MarketProductCard: React.FC<MarketProductCardProps> = ({
         <strong className="zml-card-title">{product.name}</strong>
         <span className="zml-muted">{providerName || 'Proveedor aliado'}</span>
         <span className="zml-price">{formatMarketCop(product.priceCop)}</span>
-        <span className={`zml-stock ${available ? 'is-ok' : 'is-out'}`}>
-          {available ? `${product.stock} disponibles` : 'Sin existencias'}
+        <span className={`zml-stock tabular-nums ${!available ? 'is-out' : lowStock ? 'is-low' : 'is-ok'}`}>
+          {!available
+            ? 'Agotado · Sin existencias'
+            : lowStock
+              ? `Pocas unidades · ${product.stock}`
+              : `Disponible · ${product.stock} unidades`}
         </span>
         <div className="zml-actions">
           <button type="button" className="pp-btn" onClick={onOpen}>Ver ficha</button>

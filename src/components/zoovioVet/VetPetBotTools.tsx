@@ -374,256 +374,295 @@ export function VetPetBotTools({
   const proactiveInsights = buildProactiveInsights(buildVetAgentContext());
 
   return (
-    <section className="petbot-thread petbot-vet-tools" aria-labelledby={titleId}>
-      <div className="petbot-msg petbot-msg-model">
-        <h3 id={titleId}>Herramientas de clínica</h3>
-        <p className="muted">Consulta pacientes autorizados, prepara borradores de consulta y abre el formulario adecuado. Todo se procesa localmente sin enviar expedientes a IA externa ni guardar cambios definitivos por ti.</p>
-        <div className="controls">
-          {access.canPerform('manage_schedule').allowed ? (
-            <button type="button" className="petbot-tool-btn" onClick={() => onOpen('agenda')}><CalendarDays size={15} aria-hidden="true" /> Abrir agenda</button>
-          ) : null}
-          <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('preparar consulta')}>
-            <Stethoscope size={14} aria-hidden="true" /> Borrador consulta
+    <section className="petbot-vet-tools" aria-labelledby={titleId}>
+      {/* Top action toolbar matching Store PetBot visual structure */}
+      <div className="petbot-toolbar" role="toolbar" aria-label="Herramientas de clínica en PetBot">
+        {access.canPerform('manage_schedule').allowed ? (
+          <button type="button" className="petbot-tool-btn" onClick={() => onOpen('agenda')}>
+            <CalendarDays size={14} aria-hidden="true" />
+            <span>Abrir agenda</span>
           </button>
-          <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('revisar pendientes')}>
-            <ClipboardList size={14} aria-hidden="true" /> Pendientes
+        ) : null}
+        <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('preparar consulta')}>
+          <Stethoscope size={14} aria-hidden="true" />
+          <span>Borrador consulta</span>
+        </button>
+        <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('revisar pendientes')}>
+          <ClipboardList size={14} aria-hidden="true" />
+          <span>Pendientes</span>
+        </button>
+        {canManageClinicServices ? (
+          <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('crear servicio')}>
+            <span>Crear servicio</span>
           </button>
-          {canManageClinicServices ? (
-            <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('crear servicio')}>
-              Crear servicio
-            </button>
-          ) : null}
-          <button type="button" className="petbot-tool-btn" onClick={handleGenerateLocalReport}>
-            <Download size={14} aria-hidden="true" /> Informe
-          </button>
-          <button
-            type="button"
-            className={`petbot-tool-btn${showTasks ? ' active' : ''}`}
-            onClick={() => setShowTasks((prev) => !prev)}
-          >
-            <ListTodo size={14} aria-hidden="true" /> Tareas
+        ) : null}
+        <button type="button" className="petbot-tool-btn" onClick={handleGenerateLocalReport}>
+          <Download size={14} aria-hidden="true" />
+          <span>Informe</span>
+        </button>
+        <button
+          type="button"
+          className={`petbot-tool-btn${showTasks ? ' active' : ''}`}
+          aria-pressed={showTasks}
+          onClick={() => setShowTasks((prev) => !prev)}
+        >
+          <ListTodo size={14} aria-hidden="true" />
+          <span>
+            Tareas
             {trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length > 0
               ? ` (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length})`
               : ''}
-          </button>
-        </div>
-        {proactiveInsights.length > 0 ? (
-          <small className="muted block mt-1.5" role="status">
-            Alerta local: {proactiveInsights[0].title} — {proactiveInsights[0].detail}
-          </small>
-        ) : null}
+          </span>
+        </button>
       </div>
 
-      {/* Local conversational operational bar (zero external AI) */}
+      {/* Scrollable workspace thread matching Store PetBot */}
+      <div className="petbot-thread petbot-vet-tools-body">
+        <div className="petbot-msg petbot-msg-model petbot-vet-intro">
+          <h3 id={titleId} className="petbot-vet-intro-title">Herramientas de clínica</h3>
+          <p className="muted petbot-vet-intro-copy">
+            Consulta pacientes autorizados, prepara borradores de consulta y abre el formulario adecuado. Todo se procesa localmente sin enviar expedientes a IA externa ni guardar cambios definitivos por ti.
+          </p>
+          {proactiveInsights.length > 0 ? (
+            <small className="petbot-vet-alert-line" role="status">
+              <strong>Alerta local:</strong> {proactiveInsights[0].title} — {proactiveInsights[0].detail}
+            </small>
+          ) : null}
+        </div>
+
+        {showTasks ? (
+          <article className="petbot-msg petbot-msg-model" role="region" aria-label="Tareas locales de clínica">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <strong>Tareas de clínica (local)</strong>
+              <button type="button" className="petbot-subpanel-close" aria-label="Cerrar tareas" onClick={() => setShowTasks(false)}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </div>
+            {trackedTasks.length === 0 ? (
+              <small className="muted">Sin tareas registradas. Escribe: «crea una tarea para revisar controles hoy».</small>
+            ) : (
+              <ul className="zv-vet-compact-list">
+                {trackedTasks.slice(0, 12).map((t) => (
+                  <li key={t.id}>
+                    <strong>{t.title}</strong> · {PETBOT_TRACKED_TASK_STATUS_LABELS[t.status]}
+                    {t.dueDate ? ` · ${t.dueDate}` : ''}
+                    {isActiveTrackedTaskStatus(t.status) ? (
+                      <span className="inline-flex gap-1 ml-2">
+                        <button
+                          type="button"
+                          className="petbot-tool-btn"
+                          onClick={() => persistTrackedTasks((prev) => updatePetBotTrackedTaskStatus(prev, t.id, 'completada'))}
+                        >
+                          <Check size={11} aria-hidden="true" /> Hecha
+                        </button>
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        ) : null}
+
+        {latestReport ? (
+          <article className="petbot-msg petbot-msg-model" role="region" aria-label={latestReport.title}>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <strong>{latestReport.title}</strong>
+              <button type="button" className="petbot-subpanel-close" aria-label="Cerrar informe" onClick={() => setLatestReport(null)}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </div>
+            <small className="muted block mb-1">{latestReport.periodLabel} · {latestReport.sourceLabel}</small>
+            <ul className="zv-vet-compact-list">
+              {latestReport.rows.map((r, i) => (
+                <li key={`${r.label}_${i}`}><strong>{r.label}:</strong> {r.value}</li>
+              ))}
+            </ul>
+            <div className="controls mt-1.5">
+              <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'csv')}>
+                <Download size={12} aria-hidden="true" /> CSV
+              </button>
+              <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'markdown')}>
+                <Download size={12} aria-hidden="true" /> Markdown
+              </button>
+              <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'json')}>
+                <Download size={12} aria-hidden="true" /> JSON
+              </button>
+            </div>
+          </article>
+        ) : null}
+
+        {activeTask && activeTask.phase !== 'completado' && activeTask.phase !== 'cancelado' ? (
+          <article className="petbot-msg petbot-msg-model" role="region" aria-label={`Flujo clínico guiado: ${activeTask.title}`}>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <strong>{activeTask.title}</strong>
+              <small className="muted">Paso: {PETBOT_PHASE_LABELS[activeTask.phase]}</small>
+            </div>
+            <small className="muted block mb-1">
+              {PETBOT_AUTONOMY_LABELS[getToolAutonomyLevel(activeTask.kind)]}
+            </small>
+            {activeTask.requiresClinicalReview ? (
+              <small className="muted block mb-1">Borrador sujeto a revisión y confirmación del veterinario.</small>
+            ) : null}
+            <div className="controls">
+              {activeTask.phase === 'validar' ? (
+                <>
+                  <button type="button" className="petbot-tool-btn active" disabled={taskBusy} onClick={() => void handleAssistantCommand('confirmar')}>
+                    <CheckCircle2 size={13} aria-hidden="true" /> Confirmar
+                  </button>
+                  <button type="button" className="petbot-tool-btn" disabled={taskBusy} onClick={() => void handleAssistantCommand('editar')}>
+                    Editar
+                  </button>
+                </>
+              ) : (
+                <>
+                  {activeTask.fields.find((f) => f.key === activeTask.currentFieldKey)?.options?.slice(0, 4).map((opt) => (
+                    <button key={opt.value} type="button" className="petbot-tool-btn" disabled={taskBusy}
+                      onClick={() => void handleAssistantCommand(opt.label)}>
+                      {opt.label}
+                    </button>
+                  ))}
+                  {activeTask.fields.find((f) => f.key === activeTask.currentFieldKey)?.required === false ? (
+                    <button type="button" className="petbot-tool-btn" disabled={taskBusy} onClick={() => void handleAssistantCommand('omitir')}>
+                      Omitir
+                    </button>
+                  ) : null}
+                </>
+              )}
+              <button type="button" className="petbot-tool-btn" disabled={taskBusy} onClick={() => void handleAssistantCommand('cancelar')}>
+                <X size={13} aria-hidden="true" /> Cancelar
+              </button>
+            </div>
+          </article>
+        ) : null}
+
+        {assistantNotes.length > 0 ? (
+          <div className="space-y-1.5" aria-live="polite">
+            {assistantNotes.slice(-2).map((note) => (
+              <article key={note.id} className="petbot-msg petbot-msg-model">
+                <p className="petbot-msg-para">{note.text}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="petbot-vet-patients-card">
+          <label className="pp-label">
+            Buscar pacientes autorizados
+            <span className="care-input-icon-wrap">
+              <Search className="care-input-icon" size={15} aria-hidden="true" />
+              <input className="pp-input care-input-with-icon" type="search" value={search} placeholder="Nombre, especie o identificación"
+                onChange={event => setSearch(event.target.value)} />
+            </span>
+          </label>
+          {!allowed.length ? <p className="muted">No hay pacientes con permisos de expediente para este perfil y sede.</p> : (
+            <>
+              <div className="controls">
+                {active && !selected.some(patient => patient.petId === active.petId) && selected.length < 4 ? (
+                  <button type="button" className="petbot-tool-btn" onClick={() => toggle(active.petId)}>Añadir paciente activo</button>
+                ) : null}
+                {selected.length ? <button type="button" className="petbot-tool-btn" onClick={() => setSelectedIds([])}>Limpiar selección</button> : null}
+              </div>
+              <p className="muted tabular-nums" aria-live="polite">{selected.length} de 4 pacientes seleccionados</p>
+              {!visible.length ? <p className="muted">No encontramos pacientes autorizados con esa búsqueda.</p> : (
+                <div className="controls" role="group" aria-label="Seleccionar pacientes para revisar">
+                  {visible.slice(0, 8).map(patient => {
+                    const isSelected = selected.some(item => item.petId === patient.petId);
+                    return <button key={patient.petId} type="button" className={`petbot-tool-btn${isSelected ? ' active' : ''}`}
+                      aria-pressed={isSelected} disabled={selected.length >= 4 && !isSelected} onClick={() => toggle(patient.petId)}>
+                      <span>{patient.petName} · {patient.species}{patient.zoovioId ? ` · ${patient.zoovioId}` : ''}</span>
+                    </button>;
+                  })}
+                </div>
+              )}
+              {visible.length > 8 ? <small className="muted">Mostrando 8 de {visible.length}. Escribe un nombre o identificación para acotar la búsqueda.</small> : null}
+            </>
+          )}
+        </div>
+
+        {selected.map(patient => {
+          const canUpload = access.canPerform('manage_lab_orders', patient, { requiredCategory: 'examenes_laboratorio', requiresClinicalWrite: true }).allowed;
+          const canRegister = access.canPerform('edit_consultation_draft', patient, { requiredCategory: 'consultas', requiresClinicalWrite: true }).allowed;
+          return (
+            <article className="petbot-msg petbot-msg-model" key={patient.petId}>
+              <h4>{patient.petName} · {patient.species}</h4>
+              <ul className="zv-vet-compact-list">
+                {summaries.filter(({ permission }) => canRead(patient, permission)).map(({ label, categories }) => {
+                  const records = (timeline[patient.petId] || []).filter(event => !event.sample && categories.includes(event.category));
+                  const last = records.reduce<string>((latest, event) => event.date > latest ? event.date : latest, '');
+                  return <li key={label}><strong>{label}:</strong> {last ? `${records.length} visibles · último ${formatClinicalDate(last)}` : 'Sin registros visibles'}</li>;
+                })}
+              </ul>
+              <div className="controls">
+                <button type="button" className="petbot-tool-btn" onClick={() => onOpen('historia', patient.petId)}><ClipboardList size={14} aria-hidden="true" /> Abrir historial</button>
+                {canUpload ? <button type="button" className="petbot-tool-btn" onClick={() => onOpen('laboratorio', patient.petId)}><FileUp size={14} aria-hidden="true" /> Cargar informe</button> : null}
+                {canRegister ? <button type="button" className="petbot-tool-btn" onClick={() => onOpen('consultas', patient.petId)}><Stethoscope size={14} aria-hidden="true" /> Registrar consulta</button> : null}
+              </div>
+            </article>
+          );
+        })}
+        {selected.length ? <small className="muted">El resumen muestra solo registros visibles. No confirma que el expediente esté completo.</small> : null}
+      </div>
+
+      {/* Bottom-pinned composer matching Store PetBot visual style */}
       <form
-        className="flex items-center gap-1.5"
+        className="petbot-composer"
         onSubmit={(e) => {
           e.preventDefault();
           void handleAssistantCommand(commandInput);
         }}
       >
-        <input
-          type="text"
-          className="pp-input flex-1"
-          aria-label="Instrucción local para PetBot clínico"
-          placeholder="Ej. Preparar consulta de control hoy…"
-          value={commandInput}
-          disabled={taskBusy}
-          onChange={(e) => setCommandInput(e.target.value)}
-        />
-        {voice.canDictate ? (
-          <button
-            type="button"
-            className={`petbot-tool-btn${voice.listening ? ' active' : ''}`}
-            disabled={taskBusy}
-            aria-label={voice.listening ? 'Detener dictado local' : 'Dictado de voz local'}
-            title="Dictado de voz local del navegador (sin enviar audio externo)"
-            onClick={voice.toggleListening}
-          >
-            {voice.listening ? <MicOff size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
-          </button>
-        ) : null}
-        <button
-          type="submit"
-          className="petbot-tool-btn"
-          disabled={taskBusy || !commandInput.trim()}
-          aria-label="Ejecutar instrucción local"
-        >
-          <Send size={14} aria-hidden="true" />
-        </button>
-      </form>
-      {voice.voiceError ? <small className="muted" role="alert">{voice.voiceError}</small> : null}
-
-      {showTasks ? (
-        <article className="petbot-msg petbot-msg-model" role="region" aria-label="Tareas locales de clínica">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <strong>Tareas de clínica (local)</strong>
-            <button type="button" className="petbot-subpanel-close" aria-label="Cerrar tareas" onClick={() => setShowTasks(false)}>
-              <X size={12} aria-hidden="true" />
-            </button>
-          </div>
-          {trackedTasks.length === 0 ? (
-            <small className="muted">Sin tareas registradas. Escribe: «crea una tarea para revisar controles hoy».</small>
-          ) : (
-            <ul className="zv-vet-compact-list">
-              {trackedTasks.slice(0, 12).map((t) => (
-                <li key={t.id}>
-                  <strong>{t.title}</strong> · {PETBOT_TRACKED_TASK_STATUS_LABELS[t.status]}
-                  {t.dueDate ? ` · ${t.dueDate}` : ''}
-                  {isActiveTrackedTaskStatus(t.status) ? (
-                    <span className="inline-flex gap-1 ml-2">
-                      <button
-                        type="button"
-                        className="petbot-tool-btn"
-                        onClick={() => persistTrackedTasks((prev) => updatePetBotTrackedTaskStatus(prev, t.id, 'completada'))}
-                      >
-                        <Check size={11} aria-hidden="true" /> Hecha
-                      </button>
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </article>
-      ) : null}
-
-      {latestReport ? (
-        <article className="petbot-msg petbot-msg-model" role="region" aria-label={latestReport.title}>
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <strong>{latestReport.title}</strong>
-            <button type="button" className="petbot-subpanel-close" aria-label="Cerrar informe" onClick={() => setLatestReport(null)}>
-              <X size={12} aria-hidden="true" />
-            </button>
-          </div>
-          <small className="muted block mb-1">{latestReport.periodLabel} · {latestReport.sourceLabel}</small>
-          <ul className="zv-vet-compact-list">
-            {latestReport.rows.map((r, i) => (
-              <li key={`${r.label}_${i}`}><strong>{r.label}:</strong> {r.value}</li>
-            ))}
-          </ul>
-          <div className="controls mt-1.5">
-            <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'csv')}>
-              <Download size={12} aria-hidden="true" /> CSV
-            </button>
-            <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'markdown')}>
-              <Download size={12} aria-hidden="true" /> Markdown
-            </button>
-            <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'json')}>
-              <Download size={12} aria-hidden="true" /> JSON
-            </button>
-          </div>
-        </article>
-      ) : null}
-
-      {activeTask && activeTask.phase !== 'completado' && activeTask.phase !== 'cancelado' ? (
-        <article className="petbot-msg petbot-msg-model" role="region" aria-label={`Flujo clínico guiado: ${activeTask.title}`}>
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <strong>{activeTask.title}</strong>
-            <small className="muted">Paso: {PETBOT_PHASE_LABELS[activeTask.phase]}</small>
-          </div>
-          <small className="muted block mb-1">
-            {PETBOT_AUTONOMY_LABELS[getToolAutonomyLevel(activeTask.kind)]}
-          </small>
-          {activeTask.requiresClinicalReview ? (
-            <small className="muted block mb-1">Borrador sujeto a revisión y confirmación del veterinario.</small>
-          ) : null}
-          <div className="controls">
-            {activeTask.phase === 'validar' ? (
-              <>
-                <button type="button" className="petbot-tool-btn active" disabled={taskBusy} onClick={() => void handleAssistantCommand('confirmar')}>
-                  <CheckCircle2 size={13} aria-hidden="true" /> Confirmar
-                </button>
-                <button type="button" className="petbot-tool-btn" disabled={taskBusy} onClick={() => void handleAssistantCommand('editar')}>
-                  Editar
-                </button>
-              </>
-            ) : (
-              <>
-                {activeTask.fields.find((f) => f.key === activeTask.currentFieldKey)?.options?.slice(0, 4).map((opt) => (
-                  <button key={opt.value} type="button" className="petbot-tool-btn" disabled={taskBusy}
-                    onClick={() => void handleAssistantCommand(opt.label)}>
-                    {opt.label}
-                  </button>
-                ))}
-                {activeTask.fields.find((f) => f.key === activeTask.currentFieldKey)?.required === false ? (
-                  <button type="button" className="petbot-tool-btn" disabled={taskBusy} onClick={() => void handleAssistantCommand('omitir')}>
-                    Omitir
-                  </button>
-                ) : null}
-              </>
-            )}
-            <button type="button" className="petbot-tool-btn" disabled={taskBusy} onClick={() => void handleAssistantCommand('cancelar')}>
-              <X size={13} aria-hidden="true" /> Cancelar
-            </button>
-          </div>
-        </article>
-      ) : null}
-
-      {assistantNotes.length > 0 ? (
-        <div className="space-y-1.5" aria-live="polite">
-          {assistantNotes.slice(-2).map((note) => (
-            <article key={note.id} className="petbot-msg petbot-msg-model">
-              <p className="petbot-msg-para">{note.text}</p>
-            </article>
-          ))}
+        <div className="petbot-composer-meta">
+          <span className="petbot-clinical-micro">
+            Procesamiento local · sin enviar expedientes a IA externa ni guardar cambios definitivos.
+          </span>
         </div>
-      ) : null}
-
-      <label className="pp-label">
-        Buscar pacientes autorizados
-        <span className="care-input-icon-wrap">
-          <Search className="care-input-icon" size={15} aria-hidden="true" />
-          <input className="pp-input care-input-with-icon" type="search" value={search} placeholder="Nombre, especie o identificación"
-            onChange={event => setSearch(event.target.value)} />
-        </span>
-      </label>
-      {!allowed.length ? <p className="muted">No hay pacientes con permisos de expediente para este perfil y sede.</p> : (
-        <>
-          <div className="controls">
-            {active && !selected.some(patient => patient.petId === active.petId) && selected.length < 4 ? (
-              <button type="button" className="petbot-tool-btn" onClick={() => toggle(active.petId)}>Añadir paciente activo</button>
-            ) : null}
-            {selected.length ? <button type="button" className="petbot-tool-btn" onClick={() => setSelectedIds([])}>Limpiar selección</button> : null}
-          </div>
-          <p className="muted" aria-live="polite">{selected.length} de 4 pacientes seleccionados</p>
-          {!visible.length ? <p className="muted">No encontramos pacientes autorizados con esa búsqueda.</p> : (
-            <div className="controls" role="group" aria-label="Seleccionar pacientes para revisar">
-              {visible.slice(0, 8).map(patient => {
-                const isSelected = selected.some(item => item.petId === patient.petId);
-                return <button key={patient.petId} type="button" className={`petbot-tool-btn${isSelected ? ' active' : ''}`}
-                  aria-pressed={isSelected} disabled={selected.length >= 4 && !isSelected} onClick={() => toggle(patient.petId)}>
-                  <span>{patient.petName} · {patient.species}{patient.zoovioId ? ` · ${patient.zoovioId}` : ''}</span>
-                </button>;
-              })}
-            </div>
-          )}
-          {visible.length > 8 ? <small className="muted">Mostrando 8 de {visible.length}. Escribe un nombre o identificación para acotar la búsqueda.</small> : null}
-        </>
-      )}
-
-      {selected.map(patient => {
-        const canUpload = access.canPerform('manage_lab_orders', patient, { requiredCategory: 'examenes_laboratorio', requiresClinicalWrite: true }).allowed;
-        const canRegister = access.canPerform('edit_consultation_draft', patient, { requiredCategory: 'consultas', requiresClinicalWrite: true }).allowed;
-        return (
-          <article className="petbot-msg petbot-msg-model" key={patient.petId}>
-            <h4>{patient.petName} · {patient.species}</h4>
-            <ul className="zv-vet-compact-list">
-              {summaries.filter(({ permission }) => canRead(patient, permission)).map(({ label, categories }) => {
-                const records = (timeline[patient.petId] || []).filter(event => !event.sample && categories.includes(event.category));
-                const last = records.reduce<string>((latest, event) => event.date > latest ? event.date : latest, '');
-                return <li key={label}><strong>{label}:</strong> {last ? `${records.length} visibles · último ${formatClinicalDate(last)}` : 'Sin registros visibles'}</li>;
-              })}
-            </ul>
-            <div className="controls">
-              <button type="button" className="petbot-tool-btn" onClick={() => onOpen('historia', patient.petId)}><ClipboardList size={14} aria-hidden="true" /> Abrir historial</button>
-              {canUpload ? <button type="button" className="petbot-tool-btn" onClick={() => onOpen('laboratorio', patient.petId)}><FileUp size={14} aria-hidden="true" /> Cargar informe</button> : null}
-              {canRegister ? <button type="button" className="petbot-tool-btn" onClick={() => onOpen('consultas', patient.petId)}><Stethoscope size={14} aria-hidden="true" /> Registrar consulta</button> : null}
-            </div>
-          </article>
-        );
-      })}
-      {selected.length ? <small className="muted">El resumen muestra solo registros visibles. No confirma que el expediente esté completo.</small> : null}
+        {voice.voiceError ? (
+          <p role="alert" className="petbot-error-text mb-1">
+            {voice.voiceError}
+          </p>
+        ) : null}
+        <div className="petbot-input-row">
+          {voice.canDictate ? (
+            <button
+              type="button"
+              className={`petbot-attach-btn ${voice.listening ? 'text-rose-600 dark:text-rose-400' : ''}`}
+              disabled={taskBusy}
+              aria-label={voice.listening ? 'Detener dictado local' : 'Dictado de voz local'}
+              title="Dictado de voz local del navegador (sin enviar audio externo)"
+              onClick={voice.toggleListening}
+            >
+              {voice.listening ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+            </button>
+          ) : null}
+          <textarea
+            rows={1}
+            className="petbot-textarea"
+            aria-label="Instrucción local para PetBot clínico"
+            placeholder="Ej. Preparar consulta de control hoy…"
+            value={commandInput}
+            disabled={taskBusy}
+            onChange={(e) => setCommandInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (commandInput.trim() && !taskBusy) {
+                  void handleAssistantCommand(commandInput);
+                }
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="petbot-send-btn"
+            disabled={taskBusy || !commandInput.trim()}
+            aria-label="Ejecutar instrucción local"
+            title="Ejecutar instrucción local"
+          >
+            <Send size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </form>
     </section>
   );
 }
