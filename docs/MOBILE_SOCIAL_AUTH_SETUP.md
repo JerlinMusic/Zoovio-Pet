@@ -42,6 +42,33 @@ La CI valida TypeScript, compilación Android, shell y controles de rol con emul
 
 No activar producción, no publicar en tiendas ni incorporar secretos privados al repositorio. Si falta la configuración nativa, el proveedor debe devolver un error visible y no crear una sesión incompleta.
 
+## App Check nativo (fase de integración)
+
+El proyecto integra `@capacitor-firebase/app-check` 9.x, compatible con Capacitor 9. La inicialización se ejecuta antes de montar React y antes de que la aplicación cree listeners de Firestore/Storage:
+
+- Android: Play Integrity.
+- iOS: App Attest.
+- Web: reCAPTCHA v3 cuando existe `VITE_FIREBASE_APPCHECK_SITE_KEY`.
+- Emuladores: App Check se omite únicamente cuando `VITE_ZOOVIO_EMULATORS=1` o `VITE_ZOOVIO_PREVIEW_SAFE=1`.
+
+La app iOS instala `FirebaseAppCheckPlugin.installProviderFactory()` antes de `FirebaseApp.configure()`, y Capacitor usa Swift Package Manager para el plugin.
+
+**Configuración externa todavía obligatoria antes de validar en un dispositivo:**
+
+- Registrar la app Android `co.zoovio.pet` y la app iOS con el Bundle ID del proyecto Xcode en Firebase.
+- Añadir los archivos oficiales `google-services.json` y `GoogleService-Info.plist` en sus rutas nativas locales/secretas. No crear archivos ficticios ni reutilizar los de otra app.
+- Activar Play Integrity en App Check para Android y App Attest para iOS.
+- Mantener App Check en modo monitorización hasta validar métricas y tráfico; no activar enforcement global sin confirmar que todos los clientes web actuales tienen tokens válidos.
+- Configurar y probar verificación del token App Check en el backend Express antes de exigirlo en endpoints propios.
+
+La inicialización nativa usa el token del plugin como `CustomProvider` del SDK JavaScript. La validación del backend propio sigue siendo una tarea separada: el SDK no protege automáticamente los endpoints Express.
+
+## Persistencia de sesión móvil
+
+El SDK JavaScript de Firebase Auth utiliza un adaptador de persistencia nativo compatible con el contrato interno de Firebase Auth y respaldado por `capacitor-secure-storage-plugin` 0.15.x. La sesión se guarda mediante iOS Keychain y Android Keystore; no se usa `inMemoryPersistence` ni `localStorage` como almacén de credenciales. La app comprueba el almacén seguro antes de importar Firebase Auth y falla de forma cerrada si no puede escribir, leer y eliminar la clave de prueba. El cierre de sesión de Firebase debe eliminar el estado persistido. La app web conserva la persistencia de navegador existente.
+
+El plugin usa almacenamiento seguro nativo; su fallback web no es seguro y no se utiliza en producción web. Android mantiene `allowBackup=false` para evitar restaurar ciphertext sin la clave del Keystore.
+
 ## Arquitectura de sesión
 
 - Google y Facebook usan `skipNativeAuth` para obtener el token nativo sin dejar una sesión Firebase nativa paralela.

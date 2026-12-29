@@ -8,9 +8,9 @@ test('Signature surfaces, bento hierarchy and responsive controls',async({page})
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);
  await page.locator('#openPushAlertsBtn').click();
  const modal=page.getByRole('dialog',{name:'Centro de notificaciones'});
- await expect(modal.locator('.zsig-modal-surface')).toBeVisible();
+ await expect(modal).toBeVisible();
  await page.emulateMedia({reducedMotion:'reduce'});
- expect(await modal.locator('.zsig-modal-surface').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ expect(await modal.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
  await modal.getByRole('button',{name:'Cerrar panel de notificaciones'}).click();
  await page.locator('#demoSwitchVetBtn').click();
  await expect(page.locator('.zsig-bento-clinic')).toBeVisible();

@@ -185,10 +185,28 @@ test('deep links públicos y Market no saltan la admisión del propietario en m�
   assert.match(appSource, /mobileOwnerDecision\.screen === 'owner-workspace'\) && \(window\.location\.pathname === '\/market'/);
 });
 
-test('Capacitor usa Auth en memoria y Firestore sin caché persistente del navegador', () => {
-  assert.match(firebaseSource, /persistence: inMemoryPersistence/);
+test('Capacitor persiste Auth en Keychain/Keystore y mantiene Firestore sin caché clínica persistente', () => {
+  assert.match(firebaseSource, /createFirebaseAuthPersistence\(\)/);
+  assert.match(firebaseSource, /isNativeSecureStorageReady\(\)/);
+  assert.match(firebaseSource, /initializeAuth-native-keychain-keystore/);
   assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
-  assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
+  assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)\s*:\s*persistentLocalCache\(/);
+});
+
+const mainSource = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
+
+test('App Check nativo se inicializa antes de montar React y activar listeners de la aplicación', () => {
+  const storageImport = mainSource.indexOf("import('./lib/nativeAuthPersistence')");
+  const storageReady = mainSource.indexOf('await initializeNativeSecureStorage()', storageImport);
+  const nativeCheckImport = mainSource.indexOf("import('@capacitor-firebase/app-check')", storageReady);
+  const nativeCheckReady = mainSource.indexOf('await FirebaseAppCheck.initialize(', nativeCheckImport);
+  const firebaseImport = mainSource.indexOf("return import('./lib/firebase')", nativeCheckReady);
+  const securityReady = mainSource.indexOf('await initializeFirebaseAppCheck()', firebaseImport);
+  const appImport = mainSource.indexOf("return import('./App.tsx')", securityReady);
+  assert.ok(storageImport >= 0 && storageReady > storageImport && nativeCheckImport > storageReady && nativeCheckReady > nativeCheckImport && firebaseImport > nativeCheckReady && securityReady > firebaseImport && appImport > securityReady);
+  assert.match(mainSource, /FirebaseAppCheck\.initialize\(\{\s*isTokenAutoRefreshEnabled:\s*true\s*\}\)/);
+  assert.match(firebaseSource, /new CustomProvider\(/);
+  assert.match(firebaseSource, /initializeAppCheck\(app, \{ provider, isTokenAutoRefreshEnabled: true \}\)/);
 });
 
 test('el shell móvil no hidrata datos de invitado desde localStorage', () => {
@@ -299,4 +317,3 @@ test('popstate móvil evita empujar una entrada duplicada al restaurar una pesta
     /if \(candidate !== mobileOwnerActiveTabRef\.current\) \{\s*suppressMobileOwnerHistoryPushRef\.current = true;\s*handleMobileOwnerTabSelect\(candidate\);\s*\}/
   );
 });
-

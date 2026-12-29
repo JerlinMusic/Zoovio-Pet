@@ -101,7 +101,20 @@ if (container) {
     window.clearTimeout(slowTimer);
     window.clearTimeout(deadlineTimer);
   };
-  void import('./App.tsx').then(({default: App}) => {
+  void import('./lib/nativeAuthPersistence').then(async ({initializeNativeSecureStorage}) => {
+    // Validate Keychain/Keystore before Firebase Auth is initialized.
+    if (Capacitor.isNativePlatform()) {
+      await initializeNativeSecureStorage();
+      // Native App Check must be initialized before importing the Firebase JS SDK.
+      const {FirebaseAppCheck} = await import('@capacitor-firebase/app-check');
+      await FirebaseAppCheck.initialize({isTokenAutoRefreshEnabled: true});
+    }
+    return import('./lib/firebase');
+  }).then(async ({initializeFirebaseAppCheck}) => {
+    // Bridge the native attestation token (or initialize web reCAPTCHA) before React mounts.
+    await initializeFirebaseAppCheck();
+    return import('./App.tsx');
+  }).then(({default: App}) => {
     clearTimers();
     // Disable any retry before mounting a session or permitting interactions.
     startupRecovery?.finish();
