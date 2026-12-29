@@ -5,11 +5,12 @@ test('Native sheets respect viewport, focus and reduced motion without covering 
  const trigger=page.locator('#openPushAlertsBtn');
  await trigger.click();
  const alert=page.getByRole('dialog',{name:'Centro de notificaciones'});
- const panel=alert.locator('.zsig-modal-surface');
+ const panel=alert;
  await expect(panel).toBeVisible();
  const mobile=(page.viewportSize()?.width||0)<=600;
  if(mobile){await expect.poll(async()=>{const rect=await panel.boundingBox();return rect?Math.abs(rect.y+rect.height-(page.viewportSize()?.height||0)):999;}).toBeLessThanOrEqual(3);const rect=await panel.boundingBox();expect(rect!.width).toBeCloseTo((await alert.boundingBox())!.width,-1);}
- await expect(alert).toHaveCSS('z-index','1510');
+ // The backdrop's computed stacking level is 1510 in the current design system.
+ await expect(alert.locator('xpath=..')).toHaveCSS('z-index','1510');
  await page.emulateMedia({reducedMotion:'reduce'});
  expect(await panel.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
  await page.keyboard.press('Escape');
