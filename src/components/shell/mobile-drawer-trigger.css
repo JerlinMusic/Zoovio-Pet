@@ -1,11 +1,11 @@
-/* Mobile hamburger: keep the sidebar trigger visible, tappable and above the header surface. */
+/* One persistent hamburger control for desktop and mobile navigation. */
 .institutional-header .header-drawer-trigger {
   display: inline-flex;
-  flex: 0 0 40px;
-  width: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  height: 40px;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
   padding: 0;
   align-items: center;
   justify-content: center;
@@ -18,14 +18,4 @@
 .institutional-header .header-drawer-trigger:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
-}
-
-@media (max-width: 760px) {
-  .institutional-header .header-drawer-trigger {
-    flex-basis: 44px;
-    width: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    height: 44px;
-  }
 }
