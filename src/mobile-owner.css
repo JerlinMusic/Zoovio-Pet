@@ -163,3 +163,59 @@ html[data-zoovio-preview="movil"] .zoovio-mobile-tabbar {
     min-height: 44px;
   }
 }
+
+/* Modo oscuro exclusivamente para el shell móvil y sus superficies propias */
+html.dark .zoovio-mobile-tabbar {
+  background: color-mix(in srgb, #101d19 92%, transparent);
+  border-top-color: rgb(255 255 255 / 0.12);
+}
+
+html.dark .zoovio-mobile-tabbar button {
+  color: #a6bdb3;
+}
+
+html.dark .zoovio-mobile-tabbar button[aria-current="page"] {
+  color: #ffffff;
+}
+
+html.dark .zoovio-mobile-desktop-notice {
+  background: #13231e;
+  color: #edf5f1;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.42);
+}
+
+html.dark[data-zoovio-preview="movil"] {
+  background: #0b1411;
+}
+
+html.dark[data-zoovio-preview="movil"] body {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 60px rgb(0 0 0 / 0.52);
+}
+
+html.dark .owner-profile-summary {
+  background: rgb(255 255 255 / 0.05);
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+html.dark .owner-profile-avatar {
+  background: rgb(67 118 93 / 0.28);
+  color: #d7eee2;
+}
+
+html.dark .owner-profile-summary-copy strong {
+  color: #ffffff;
+}
+
+html.dark .owner-profile-summary-copy span {
+  color: #b2c5bc;
+}
+
+html.dark .owner-profile-summary-copy .owner-profile-verified {
+  color: #6ee7b7;
+}
+
+html.dark .owner-profile-summary-copy .owner-profile-pending {
+  color: #fcd34d;
+}
+

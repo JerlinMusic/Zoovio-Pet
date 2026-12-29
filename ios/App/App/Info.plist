@@ -46,6 +46,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Zoovio Pet usa la cámara para adjuntar fotos de tu mascota o documentos en el chat con tu veterinaria y escanear códigos QR.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Zoovio Pet accede a tu fototeca únicamente cuando seleccionas una foto de perfil o un adjunto clínico para compartir.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Zoovio Pet usa el micrófono únicamente cuando grabas una nota de voz para enviarla en el chat con tu veterinaria.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>

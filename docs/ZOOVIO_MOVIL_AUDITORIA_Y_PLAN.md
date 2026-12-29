@@ -495,3 +495,30 @@ La suite E2E general heredada continúa omitida por configuración durante itera
 - Retenido por solapamiento: cambios en App/Auth/Bookings y CSS; integrar por bloques pequeños con diff y pruebas, no reemplazo de archivos.
 - No se hizo merge, no se modificó `main`, no se publicó, no se ejecutó preview de Vercel y no se usaron datos reales.
 - Siguiente paso: corregir en la fuente principal los cuatro casos de reglas Market, luego comparar y portar únicamente los cambios compatibles a esta rama, ejecutar Auth/Firestore/Storage Emulator y Playwright móvil, y actualizar PR #39 con resultados.
+
+
+## 20. Auditoría de continuidad y endurecimiento móvil aislado (28-12-2026)
+
+### Estado real del entorno de ejecución
+- Este entorno de AI Studio **no contiene `.git` ni `java`**, por lo que no puede crear ramas, abrir Pull Requests, ejecutar Gradle ni levantar Firebase Emulators localmente. Esas verificaciones continúan delegadas a GitHub Actions (`ubuntu-latest` con Java 21, Node 24 y Gradle 9.8.2).
+- `node_modules/@capacitor-firebase/authentication` sí está instalado; el proyecto Firebase sigue siendo `quantum-house-43rp2`.
+- `vercel.json` mantiene desactivado únicamente el deployment automático de `feat/movil-propietarios-capacitor` para proteger la cuota Hobby.
+
+### Hallazgos de seguridad y compatibilidad
+1. **Reglas de Zoovio Market (`firestore.rules`, líneas 3884–4042):** en el árbol actual las lecturas crudas de `market_products`, `market_services`, `market_inventory`, `market_promotions`, `market_providers` y `market_audit_logs` ya están restringidas a `isAdminOrProvider()` / `isAdmin()` / `isMarketOwner()`, alineadas con `tests/emulator/market.rules.emulator.test.ts` (`npm run lint:rules` pasa sin errores).
+2. **Desajuste pendiente en Market cliente:** `src/market/clientFirestoreStore.ts` consulta `market_products` directamente como comprador (`clientFetchMarketProducts`), lo que las reglas actuales deniegan a compradores (`isMarketCatalogReadable()`). Además, en `firestore.rules` línea 3942 la regla de actualización de `reservedStock` en `market_inventory` permite a cualquier usuario verificado modificar `reservedStock` sin validar pedido/propiedad. Ambos puntos deben corregirse y probarse junto con Firebase Emulators antes de certificar el flujo de compra en vivo (manteniendo intacto escritorio).
+3. **Permisos nativos faltantes en iOS:** `ios/App/App/Info.plist` carecía de `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` y `NSMicrophoneUsageDescription` pese a que el chat propietario móvil adjunta fotos, usa cámara y graba notas de voz.
+4. **Modo oscuro incompleto en shell móvil:** `src/mobile-owner.css` no tenía estilos `html.dark` para `.zoovio-mobile-tabbar`, `.zoovio-mobile-desktop-notice`, el marco `?vista=movil` ni `.owner-profile-summary`.
+5. **Carrera en historial atrás móvil:** `handlePopState` en `src/App.tsx` no marcaba `suppressMobileOwnerHistoryPushRef.current = true` al restaurar una pestaña válida diferente a `inicio`.
+
+### Cambios aplicados (estrictamente aislados a móvil; escritorio protegido)
+- `src/mobile-owner.css`: estilos `html.dark` exclusivamente para `.zoovio-mobile-tabbar`, `.zoovio-mobile-desktop-notice`, `html.dark[data-zoovio-preview="movil"]` y `.owner-profile-summary`, sin afectar estilos de escritorio.
+- `ios/App/App/Info.plist`: añadidas descripciones mínimas en español para cámara, fototeca y micrófono.
+- `src/App.tsx`: protección de 1 línea dentro de `handlePopState` (solo activo cuando `mobileOwnerShellActive === true`) para evitar entradas duplicadas en el historial al regresar de pestaña.
+- `src/lib/mobileOwnerShell.test.ts`: 3 nuevas pruebas de regresión que verifican el modo oscuro móvil, las claves de privacidad de iOS y la supresión de push en `popstate`.
+
+### Distinción de estado
+- **Implementado y probado localmente:** compilación Vite + verificación de bundle, `tsc --noEmit`, `eslint firestore.rules` y suite unitaria/RBAC/móvil (`npm test`).
+- **Pendiente de ejecutar en GitHub Actions / entorno nativo:** `npx cap sync`, APK Android Debug con Gradle, Auth/Firestore/Storage Emulators (`tests/emulator/*.emulator.test.ts`), Playwright móvil (`npm run test:mobile-owner`) y suite E2E completa de regresión de escritorio.
+- **No modificado ni desplegado:** `main`, Firebase Console, reglas de producción, Render, Vercel ni tiendas.
+
