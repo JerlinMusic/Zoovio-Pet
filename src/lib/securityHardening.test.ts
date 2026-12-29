@@ -483,7 +483,7 @@ test('Vercel & Render deployment configs and Express server enforce CSSLP/CSSD h
   assert.match(firebaseClient, /export async function signInWithProviderSafe/);
   assert.match(firebaseClient, /signInWithRedirect\(auth, provider, browserPopupRedirectResolver\)/);
   assert.match(firebaseClient, /signInWithPopup\(auth, provider, browserPopupRedirectResolver\)/);
-  assert.match(firebaseClient, /isNativeShell\(\) && !isEmbeddedFrame\(\)/);
+  assert.match(firebaseClient, /shouldFallbackToRedirect && !isEmbeddedFrame\(\)/);
   assert.match(firebaseClient, /persistence: \[browserLocalPersistence, browserSessionPersistence\]/);
   assert.match(firebaseClient, /auth\/session-not-persisted/);
   assert.match(appSource, /auth\/session-lost/);
