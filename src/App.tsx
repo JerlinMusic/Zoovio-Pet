@@ -12,6 +12,7 @@ import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
 import { queueWorkspaceReveal } from './lib/workspaceViewport';
 import { useModuleDrawerOpen } from './hooks/useModuleDrawerOpen';
+import { useCompactNavigation } from './hooks/useCompactNavigation';
 import { WorkspaceMotion } from './components/shell/WorkspaceMotion';
 import { WorkspaceLoading, WorkspaceSuccess, type WorkspaceLoadingVariant } from './components/shell/WorkspaceLoading';
 import { OwnerFloatingChat } from './components/OwnerFloatingChat';
@@ -913,14 +914,7 @@ function ZoovioPetApp() {
   const lastTrackedModuleRef = useRef<string | null>(null);
   const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
   const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
-  const [moduleDrawerCompact, setModuleDrawerCompact] = useState(() => {
-    try { return typeof window !== 'undefined' && window.localStorage.getItem('zoovio.navigation.compact') === 'true'; }
-    catch { return false; }
-  });
-  useEffect(() => {
-    try { window.localStorage.setItem('zoovio.navigation.compact', String(moduleDrawerCompact)); }
-    catch { /* optional navigation preference */ }
-  }, [moduleDrawerCompact]);
+  const [moduleDrawerCompact, setModuleDrawerCompact] = useCompactNavigation();
   const [adminConsoleOpen, setAdminConsoleOpen] = useState(false);
   const [adminConsoleSection, setAdminConsoleSection] = useState<'clinics' | 'owners' | 'participants' | 'metrics' | 'legal' | 'market' | 'team'>('clinics');
   const [tiendasOpen, setTiendasOpen] = useState(false);
