@@ -360,7 +360,9 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await clinicPage.locator('#gateSubmitLoginBtn').click();
     console.info('[owner-booking] booking, chat and owner appointment verified; start clinic confirmation');
     await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
-      .getByRole('button', { name: 'Atención', exact: true }).click();
+      .getByRole('button', { name: 'Hoy', exact: true }).click();
+    await clinicPage.getByRole('navigation', { name: 'Secciones de Hoy' })
+      .getByRole('button', { name: 'Agenda', exact: true }).click();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
     const clinicBooking = clinicPage.getByRole('article').filter({ hasText: petName }).filter({ hasText: reason });
     await clinicBooking.getByRole('button', { name: 'Confirmar', exact: true }).click();
