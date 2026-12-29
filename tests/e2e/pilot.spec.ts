@@ -198,7 +198,7 @@ test('Navegación modular permanece en escritorio y se cierra en móvil', async 
   await page.goto('/'); await page.goto('/?demo=owner');
   const drawer=page.locator('#zoovioModuleDrawer'); const toggle=page.locator('#toggleModuleDrawerBtn');
   const desktop=(page.viewportSize()?.width || 0)>=1100;
-  if(desktop){await expect(toggle).toBeHidden();await expect(drawer).toBeVisible();await drawer.getByRole('button',{name:'Compactar menú lateral'}).click();await expect(drawer).toBeVisible();await drawer.getByRole('button',{name:'Expandir menú lateral'}).click();}
+  if(desktop){await expect(toggle).toBeVisible();await expect(drawer).toBeVisible();await toggle.click();await expect(drawer).toBeVisible();await toggle.click();}
   else {await expect(toggle).toBeVisible();await toggle.click();await expect(drawer).toBeVisible();await page.keyboard.press('Escape');await expect(drawer).toHaveCount(0);}
   await page.locator('#demoSwitchVetBtn').click();await expect(page.locator('#vetOverviewTitle')).toBeVisible();
   if(!desktop) await toggle.click();await expect(drawer).toBeVisible();await assertNoHorizontalOverflow(page);
@@ -210,14 +210,16 @@ test('Navegación compacta conserva accesos y preferencia en escritorio', async 
   await page.goto('/?demo=owner');
   const drawer = page.locator('#zoovioModuleDrawer');
   await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
-  await drawer.getByRole('button', { name: 'Compactar menú lateral' }).click();
+  const toggle = page.locator('#toggleModuleDrawerBtn');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
   await expect(page.locator('.module-drawer-docked')).toHaveClass(/is-compact/);
   await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toBeVisible();
   await assertNoHorizontalOverflow(page);
   await page.reload();
   await page.goto('/?demo=owner');
   await expect(page.locator('.module-drawer-docked')).toHaveClass(/is-compact/);
-  await drawer.getByRole('button', { name: 'Expandir menú lateral' }).click();
+  await toggle.click();
   await expect(page.locator('.module-drawer-docked')).not.toHaveClass(/is-compact/);
   await assertNoHorizontalOverflow(page);
 });
