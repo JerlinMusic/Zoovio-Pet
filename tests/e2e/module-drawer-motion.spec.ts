@@ -88,12 +88,12 @@ test('desktop drawer animates without continuously resizing the workspace', asyn
   const drawer = dock.locator('#zoovioModuleDrawer');
   const main = page.locator('.module-drawer-docked + .zoovio-main');
 
-  for (const [name, width, animation] of [
-    ['Compactar menú lateral', 72, 'zv-drawer-compact'],
-    ['Expandir menú lateral', 256, 'zv-drawer-expand'],
+  for (const [width, animation] of [
+    [72, 'zv-drawer-compact'],
+    [256, 'zv-drawer-expand'],
   ] as const) {
-    const result = await dock.evaluate(async (shell, buttonName) => {
-      const control = shell.querySelector<HTMLButtonElement>(`button[aria-label="${buttonName}"]`)!;
+    const result = await dock.evaluate(async (shell) => {
+      const control = shell.ownerDocument.querySelector<HTMLButtonElement>('#toggleModuleDrawerBtn')!;
       const workspace = shell.nextElementSibling!;
       const widths = new Set<number>();
       const names = new Set<string>();
