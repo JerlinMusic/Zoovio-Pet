@@ -243,6 +243,8 @@ body { font-family: var(--zp-font); font-size: 15px; line-height: 1.55; }
   .institutional-header #toggleModuleDrawerBtn { display: inline-flex; }
   .zoovio-workspace-main { margin-left: auto; margin-right: auto; }
   .module-drawer-docked + .zoovio-main { margin-left: 256px; margin-right: auto; max-width: none; }
+  .module-drawer-docked + .zoovio-main { transition: margin-left 220ms ease; }
+  .module-drawer-docked.is-closed + .zoovio-main { margin-left: 0; }
 }
 
 /* Experience phase II: progressive disclosure, compact navigation and clear clinical workflows. */
@@ -1557,9 +1559,6 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 .zvi-optional-fields legend { font-size: .8rem; font-weight: 600; color: var(--text-muted); padding-inline: 5px; }
 
 
-@media (min-width: 1100px) {
-  .institutional-header #toggleModuleDrawerBtn { display: none; }
-}
 
 /* Zoovio Smart Experience — lightweight motion, calm feed and stable placeholders. */
 .zse-inbox { display:grid; gap:12px; }
