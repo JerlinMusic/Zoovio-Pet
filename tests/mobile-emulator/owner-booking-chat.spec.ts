@@ -128,6 +128,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await fixtures.commit();
 
     const homeTab = page.getByRole('button', { name: 'Volver al inicio', exact: true });
+    const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
     const mobileNavigation = page.getByRole('navigation', {
       name: 'Navegación principal de Zoovio Pet',
       exact: true,
