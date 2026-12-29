@@ -123,6 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - name: Checkout the validated PR branch without retaining credentials
         uses: actions/checkout@v4
@@ -137,6 +138,7 @@ jobs:
           path: lockfile-artifact
 
       - name: Commit the regenerated lockfile when it differs
+        id: commit-lockfile
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BRANCH: ${{ github.head_ref }}
@@ -145,6 +147,7 @@ jobs:
           test -s lockfile-artifact/bun.lock
           if cmp -s bun.lock lockfile-artifact/bun.lock; then
             echo "bun.lock is already synchronized."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           cp lockfile-artifact/bun.lock bun.lock
@@ -154,3 +157,29 @@ jobs:
           git commit -m "chore: synchronize Bun lockfile for frozen installs"
           auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -c http.extraheader="AUTHORIZATION: basic $auth_header" push origin "HEAD:$PR_BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch validation against the committed lockfile
+        if: steps.commit-lockfile.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ github.head_ref }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = `https://api.github.com/repos/${process.env.REPOSITORY}/actions/workflows/firebase-rules-ci.yml/dispatches`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${process.env.GH_TOKEN}`,
+              accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'content-type': 'application/json'
+            },
+            body: JSON.stringify({ ref: process.env.PR_BRANCH })
+          });
+          if (!response.ok) {
+            throw new Error(`workflow_dispatch failed: ${response.status} ${await response.text()}`);
+          }
+          console.log('Final validation dispatched for the committed lockfile.');
+          NODE
