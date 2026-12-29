@@ -9560,7 +9560,7 @@ function ZoovioPetApp() {
       verificationStatus: 'ocr_pendiente_revision' as const,
     };
     const saveProvenance = draft.sourceType === 'document_upload'
-      ? { ...saveProvenance, sourceType: 'document_upload' as const, verificationStatus: 'documento_importado' as const }
+      ? { ...ocrProvenance, sourceType: 'document_upload' as const, verificationStatus: 'documento_importado' as const }
       : ocrProvenance;
 
     const queueOcrOffline = () => {
