@@ -152,7 +152,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   }, [compactPreference]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups(prev => ({...prev, [key]: expanded}));
-  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection]);
+  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection, activeAdminSection]);
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches);
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1100px)');
@@ -314,7 +314,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
     hasModule('petbot_ia') && matchesFilter('PetBot IA Asistente Abrir PetBot');
 
   const showAdminGroup =
-    hasModule('zoovio_admin') && matchesFilter('Zoovio Admin Gobierno Validación veterinarias');
+    hasModule('zoovio_admin') && matchesFilter('Zoovio Admin Gobierno Validación veterinarias Propietarios Participantes métricas feedback textos legales consentimientos Zoovio Market equipo permisos');
 
   const filteredAdminGroups = ADMIN_DRAWER_GROUPS.map((group) => ({
     ...group,
