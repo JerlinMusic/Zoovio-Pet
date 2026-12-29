@@ -91,7 +91,7 @@ test.describe('Zoovio PET — Piloto Controlado: Demo Aislada, Onboarding, Ayuda
     await page.locator('#openHelpFromLandingBtn').click();
     await expect(page.locator('#pilotHelpCenterModal')).toBeVisible();
     await page.locator('#helpCenterSearchInput').fill('pasaporte');
-    await expect(page.locator('.pilot-faq-item')).toHaveCount(1);
+    await expect(page.locator('.zhelp-answer-card')).toHaveCount(1);
     await page.locator('#helpTabLegalBtn').click();
     await expect(page.locator('#pilotHelpCenterModal')).toBeVisible();
     await page.getByRole('button', { name: 'Cerrar centro de ayuda' }).click();
