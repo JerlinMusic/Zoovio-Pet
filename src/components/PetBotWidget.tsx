@@ -2664,6 +2664,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 ))}
               </div>
             ) : null}
+            {chatAttachmentBusy ? <p className="petbot-inline-status px-1" role="status" aria-live="polite">Preparando archivos para el análisis…</p> : null}
             {chatAttachmentError ? <p role="alert" className="petbot-error-text px-1">{chatAttachmentError}</p> : null}
 
             <div className="petbot-input-row">
