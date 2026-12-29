@@ -56,11 +56,6 @@ const DRAWER_EXIT_FALLBACK_MS = 450;
 
 const normalizeDrawerQuery = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
 
-function readDrawerPreference() {
-  try { return window.localStorage.getItem('zoovio.navigation.compact') === 'true'; }
-  catch { return false; }
-}
-
 interface ModuleDrawerProps {
   open: boolean;
   petBotOpen?: boolean;
@@ -115,14 +110,10 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   userRoleLabel,
 }) => {
   const [drawerQuery, setDrawerQuery] = useState('');
-  const [compactPreference, setCompactPreference] = useState(readDrawerPreference);
   const [animateDock, setAnimateDock] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups(prev => ({...prev, [key]: expanded}));
   useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection]);
-  useEffect(() => {
-    try { window.localStorage.setItem('zoovio.navigation.compact', String(compactPreference)); } catch { /* optional preference */ }
-  }, [compactPreference]);
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches);
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1100px)');
@@ -335,14 +326,6 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
           </button>
         </div>
 
-        {desktop ? (
-          <div className="module-drawer-mode">
-            <button type="button" className="module-drawer-mode-btn" aria-label={compact ? 'Expandir menú lateral' : 'Compactar menú lateral'} title={compact ? 'Expandir menú lateral' : 'Compactar menú lateral'} aria-pressed={compact} onClick={() => { setAnimateDock(true); setDrawerQuery(''); setCompactPreference(v => !v); }}>
-              {compact ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
-              {!compact && <span>Compactar menú</span>}
-            </button>
-          </div>
-        ) : null}
         <div className="module-drawer-search-wrap" hidden={compact}>
           <div className="module-drawer-search-box">
             <Search size={15} className="module-drawer-search-icon" aria-hidden="true" />
