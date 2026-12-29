@@ -471,7 +471,10 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
       ownerId: owner.uid, petId: pet.id, clinicId, creatorUid: clinicOwnerId,
       verifiedByUid: clinicOwnerId, verificationStatus: 'registro_clinico_verificado', category: 'consulta',
     });
-    await clinicPage.getByRole('button', { name: 'HCE y vitales', exact: true }).click();
+    await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
+      .getByRole('button', { name: 'Atención', exact: true }).click();
+    await clinicPage.getByRole('navigation', { name: 'Secciones de Atención' })
+      .getByRole('button', { name: 'Historia', exact: true }).click();
     const clinicalEntry = clinicPage.getByText(title, { exact: true }).first();
     await expect(clinicalEntry).toBeVisible();
     await page.getByRole('button', { name: 'Núcleo Zoovio Health' }).click();
@@ -481,7 +484,10 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await clinicGrant.getByRole('button', { name: 'Revocar acceso ahora' }).click();
     await expect(clinicGrant).toHaveCount(0);
     await expect(clinicalEntry).toHaveCount(0);
-    await clinicPage.getByRole('button', { name: 'Agenda', exact: true }).click();
+    await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
+      .getByRole('button', { name: 'Hoy', exact: true }).click();
+    await clinicPage.getByRole('navigation', { name: 'Secciones de Hoy' })
+      .getByRole('button', { name: 'Agenda', exact: true }).click();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
     await clinicBooking.getByRole('button', { name: 'Consulta', exact: true }).click();
     await expect(consultation.getByRole('button', { name: 'Guardar en historial' })).toBeDisabled();
