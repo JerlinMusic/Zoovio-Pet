@@ -58,7 +58,7 @@ const normalizeDrawerQuery = (value: string) => value.normalize('NFD').replace(/
 
 interface ModuleDrawerProps {
   open: boolean;
-  compactPreference: boolean;
+  compactPreference?: boolean;
   petBotOpen?: boolean;
   onClose: () => void;
   authorizedModules: ZoovioModuleDefinition[];
@@ -86,7 +86,7 @@ interface ModuleDrawerProps {
 
 export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   open,
-  compactPreference,
+  compactPreference = false,
   petBotOpen = false,
   onClose,
   authorizedModules,
