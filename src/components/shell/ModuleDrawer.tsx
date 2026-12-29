@@ -58,6 +58,7 @@ const normalizeDrawerQuery = (value: string) => value.normalize('NFD').replace(/
 
 interface ModuleDrawerProps {
   open: boolean;
+  compactPreference: boolean;
   petBotOpen?: boolean;
   onClose: () => void;
   authorizedModules: ZoovioModuleDefinition[];
@@ -85,6 +86,7 @@ interface ModuleDrawerProps {
 
 export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   open,
+  compactPreference,
   petBotOpen = false,
   onClose,
   authorizedModules,
@@ -111,6 +113,11 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
 }) => {
   const [drawerQuery, setDrawerQuery] = useState('');
   const [animateDock, setAnimateDock] = useState(false);
+  useEffect(() => {
+    setAnimateDock(true);
+    const timer = window.setTimeout(() => setAnimateDock(false), DRAWER_EXIT_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [compactPreference]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups(prev => ({...prev, [key]: expanded}));
   useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection]);
