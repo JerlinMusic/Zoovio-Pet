@@ -1,0 +1,21 @@
+/* One persistent hamburger control for desktop and mobile navigation. */
+.institutional-header .header-drawer-trigger {
+  display: inline-flex;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 41;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.institutional-header .header-drawer-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}

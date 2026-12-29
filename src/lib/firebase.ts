@@ -500,7 +500,12 @@ export async function signInWithProviderSafe(
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';
     const shouldFallbackToRedirect = code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
-    if (shouldFallbackToRedirect && isNativeShell() && !isEmbeddedFrame()) {
+    // Browser popups can be blocked by user settings or browser policy. In a top-level
+    // web page, fall back to the full-page OAuth redirect; this is supported on web
+    // as well as native shells and avoids requiring the user to enable popups.
+    // Embedded previews must stay on the explicit standalone-tab path because
+    // Firebase redirect auth is unreliable inside cross-origin frames.
+    if (shouldFallbackToRedirect && !isEmbeddedFrame()) {
       saveOAuthRedirectIntent(options.providerName, options.role);
       await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return { credential: null, redirected: true };
