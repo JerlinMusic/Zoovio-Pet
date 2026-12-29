@@ -1558,7 +1558,7 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 
 
 @media (min-width: 1100px) {
-  .institutional-header #toggleModuleDrawerBtn { display: none; }
+  .institutional-header #toggleModuleDrawerBtn { display: inline-flex; }
 }
 
 /* Zoovio Smart Experience — lightweight motion, calm feed and stable placeholders. */
