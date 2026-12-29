@@ -45,7 +45,7 @@ type AdminPermissionId = keyof AdminPermissions;
 const ADMIN_DRAWER_GROUPS: ReadonlyArray<{
   id: string;
   label: string;
-  items: ReadonlyArray<{ id: AdminSectionId; label: string; permission: AdminPermissionId; Icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }> }>;
+  items: ReadonlyArray<{ id: AdminSectionId; label: string; permission: AdminPermissionId; Icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }> }>;
 }> = [
   { id: 'governance', label: 'Gobierno', items: [
     { id: 'clinics', label: 'Clínicas y tiendas', permission: 'approvals', Icon: ShieldCheck },
