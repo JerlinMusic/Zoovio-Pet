@@ -190,7 +190,7 @@ test('Capacitor persiste Auth en Keychain/Keystore y mantiene Firestore sin cach
   assert.match(firebaseSource, /isNativeSecureStorageReady\(\)/);
   assert.match(firebaseSource, /initializeAuth-native-keychain-keystore/);
   assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)/);
-  assert.match(firebaseSource, /!Capacitor\.isNativePlatform\(\)/);
+  assert.match(firebaseSource, /localCache: isNativeShell\s*\? memoryLocalCache\(\)\s*:\s*persistentLocalCache\(/);
 });
 
 const mainSource = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
