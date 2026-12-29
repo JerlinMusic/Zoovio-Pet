@@ -14069,7 +14069,7 @@ function ZoovioPetApp() {
             setModuleDrawerOpen((prev) => !prev);
           }
         }}
-        drawerOpen={moduleDrawerExpanded && !moduleDrawerCompact}
+        drawerOpen={typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches ? !moduleDrawerCompact : moduleDrawerExpanded}
         onOpenContextualSearch={
           accessDecision.screen === 'owner_workspace' || accessDecision.screen === 'vet_workspace'
             ? handleContextualUniversalSearch
@@ -14133,7 +14133,6 @@ function ZoovioPetApp() {
         open={moduleDrawerOpen}
         onClose={() => setModuleDrawerOpen(false)}
         compactPreference={moduleDrawerCompact}
-        onToggleCompact={() => setModuleDrawerCompact((prev) => !prev)}
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         portalMode={portalMode}
