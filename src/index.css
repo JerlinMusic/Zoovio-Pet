@@ -13419,7 +13419,7 @@ dialog.pp-dialog::backdrop {
 .petbot-textarea { min-height: 52px; line-height: 1.5; }
 @media (min-width: 1100px) {
   .institutional-header-inner { max-width: none; }
-  .institutional-header #toggleModuleDrawerBtn { display: none; }
+  .institutional-header #toggleModuleDrawerBtn { display: inline-flex; }
   .module-drawer-docked { position: fixed; top: 64px; bottom: 0; left: 0; width: 256px; z-index: 30; }
   .module-drawer-docked .module-drawer { width: 100%; box-shadow: none; }
   .module-drawer-docked .module-drawer-head { display: none; }
