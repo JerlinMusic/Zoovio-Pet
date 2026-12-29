@@ -77,5 +77,8 @@
     "esbuild": "0.28.2",
     "minimatch": "11.0.10",
     "websocket-driver": "0.8.3"
+  },
+  "engines": {
+    "node": ">=24.12.0"
   }
 }
