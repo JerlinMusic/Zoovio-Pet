@@ -37,6 +37,32 @@ import {
   type ZoovioVetSectionId,
 } from '../../lib/workspaceNavigation';
 import type { PortalMode } from '../../types/zoovioPet';
+import type { AdminPermissions } from '../../lib/adminTeam';
+
+type AdminSectionId = 'clinics' | 'owners' | 'participants' | 'metrics' | 'legal' | 'market' | 'team';
+type AdminPermissionId = keyof AdminPermissions;
+
+const ADMIN_DRAWER_GROUPS: ReadonlyArray<{
+  id: string;
+  label: string;
+  items: ReadonlyArray<{ id: AdminSectionId; label: string; permission: AdminPermissionId; Icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }> }>;
+}> = [
+  { id: 'governance', label: 'Gobierno', items: [
+    { id: 'clinics', label: 'Clínicas y tiendas', permission: 'approvals', Icon: ShieldCheck },
+    { id: 'owners', label: 'Propietarios', permission: 'approvals', Icon: Users },
+    { id: 'participants', label: 'Participantes y accesos', permission: 'participants', Icon: Users },
+  ]},
+  { id: 'oversight', label: 'Control y cumplimiento', items: [
+    { id: 'metrics', label: 'Métricas y feedback', permission: 'metrics', Icon: ChartNoAxesColumn },
+    { id: 'legal', label: 'Textos legales y consentimientos', permission: 'legal', Icon: FileText },
+  ]},
+  { id: 'commerce', label: 'Comercio', items: [
+    { id: 'market', label: 'Zoovio Market', permission: 'market', Icon: ShoppingBag },
+  ]},
+  { id: 'team', label: 'Equipo', items: [
+    { id: 'team', label: 'Equipo y permisos', permission: 'team', Icon: Users },
+  ]},
+];
 
 const sectionIcons = {
   resumen: LayoutDashboard, mascotas: PawPrint, expediente: FileText, prevencion: Syringe,
@@ -73,6 +99,9 @@ interface ModuleDrawerProps {
   onSelectZoovioVetSection?: (section: ZoovioVetSectionId) => void;
   activeZoovioStoreSection?: ZoovioStoreSectionId;
   onSelectZoovioStoreSection?: (section: ZoovioStoreSectionId) => void;
+  adminPermissions?: AdminPermissions;
+  activeAdminSection?: AdminSectionId;
+  onSelectAdminSection?: (section: AdminSectionId) => void;
   unreadChatCount: number;
   onNavigateOwnerView: (target: OwnerWorkspaceTab | 'timeline' | 'records' | 'catalogo') => void;
   onSelectModule: (moduleId: ZoovioModuleId) => void;
@@ -101,6 +130,9 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   onSelectZoovioVetSection,
   activeZoovioStoreSection,
   onSelectZoovioStoreSection,
+  adminPermissions,
+  activeAdminSection = 'clinics',
+  onSelectAdminSection,
   unreadChatCount,
   onNavigateOwnerView,
   onSelectModule,
@@ -120,7 +152,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   }, [compactPreference]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups(prev => ({...prev, [key]: expanded}));
-  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection]);
+  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection, activeAdminSection]);
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches);
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1100px)');
@@ -282,7 +314,17 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
     hasModule('petbot_ia') && matchesFilter('PetBot IA Asistente Abrir PetBot');
 
   const showAdminGroup =
-    hasModule('zoovio_admin') && matchesFilter('Zoovio Admin Gobierno Validación veterinarias');
+    hasModule('zoovio_admin') && matchesFilter('Zoovio Admin Gobierno Validación veterinarias Propietarios Participantes métricas feedback textos legales consentimientos Zoovio Market equipo permisos');
+
+  const filteredAdminGroups = ADMIN_DRAWER_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      Boolean(adminPermissions?.[item.permission]) &&
+      matchesFilter(`${group.label} ${item.label} ${item.id}`)
+    ),
+  })).filter((group) => group.items.length > 0);
+  const showAdminSections = showAdminGroup && Boolean(onSelectAdminSection) &&
+    (compact || !!deferredQuery || activeModuleId === 'zoovio_admin') && filteredAdminGroups.length > 0;
 
   const matchingModules = authorizedModules.filter(mod => mod.id !== 'zoovio_health' && mod.id !== 'zoovio_connect' && matchesFilter(`${mod.name} ${mod.shortLabel} ${mod.tagline}`));
   const hasAnyMatches = matchingModules.length > 0 ||
@@ -633,21 +675,52 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
             </div>
           ) : null}
 
-          {showAdminGroup && (compact || !!deferredQuery) ? (
+          {showAdminSections && onSelectAdminSection ? (
             <div className="module-drawer-group">
-              <p className="module-drawer-group-title">Zoovio Admin · Gobierno</p>
-              <button
-                type="button"
-                aria-current={activeModuleId === 'zoovio_admin' ? 'page' : undefined}
-                className={`module-drawer-link ${activeModuleId === 'zoovio_admin' ? 'is-active' : ''}`}
-                onClick={() => {
-                  onSelectModule('zoovio_admin');
-                  if (!desktop) onClose();
-                }}
-              >
-                <ShieldCheck size={16} aria-hidden="true" />
-                <span>Validación de veterinarias</span>
-              </button>
+              <p className="module-drawer-group-title">Zoovio Admin · Plataforma</p>
+              {filteredAdminGroups.map((group) => {
+                const expanded = groupExpanded('admin:' + group.id, group.items.some(item => item.id === activeAdminSection));
+                const panelId = `drawer-admin-${group.id}`;
+                return (
+                  <div key={group.id} className="module-drawer-subgroup">
+                    <button
+                      type="button"
+                      className="module-drawer-subgroup-toggle"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      disabled={!!deferredQuery}
+                      onClick={() => toggleGroup('admin:' + group.id, expanded)}
+                    >
+                      {group.label} <ChevronRight className="zvi-drawer-chevron" size={14} aria-hidden="true" />
+                    </button>
+                    <div className="zvi-drawer-panel" id={panelId} data-expanded={expanded} inert={!expanded} aria-hidden={!expanded}>
+                      <div className="zvi-drawer-panel-inner">
+                        {group.items.map((item) => {
+                          const isActive = activeModuleId === 'zoovio_admin' && activeAdminSection === item.id;
+                          const SectionIcon = item.Icon;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              title={item.label}
+                              aria-label={item.label}
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`module-drawer-link ${isActive ? 'is-active' : ''}`}
+                              onClick={() => {
+                                onSelectAdminSection(item.id);
+                                if (!desktop) onClose();
+                              }}
+                            >
+                              <SectionIcon size={17} aria-hidden="true" />
+                              <span>{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : null}
 

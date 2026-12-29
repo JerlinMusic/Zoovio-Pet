@@ -20,11 +20,15 @@ const AdminMarketPanel = React.lazy(() =>
   import('./zoovioMarket/AdminMarketPanel').then((m) => ({ default: m.AdminMarketPanel }))
 );
 
+export type AdminConsoleSectionId = 'clinics' | 'owners' | 'participants' | 'metrics' | 'legal' | 'market' | 'team';
+
 interface AdminConsoleViewProps {
   adminUid: string;
   adminEmail: string;
   adminRole?: AdminTeamRole;
   adminPermissions?: AdminPermissions;
+  activeSection?: AdminConsoleSectionId;
+  onSelectSection?: (section: AdminConsoleSectionId) => void;
   getIdToken?: () => Promise<string | undefined | null>;
 }
 
@@ -51,6 +55,8 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   adminEmail,
   adminRole = 'super_admin',
   adminPermissions = FULL_ADMIN_PERMISSIONS,
+  activeSection,
+  onSelectSection,
   getIdToken,
 }) => {
   const visibleTabs = useMemo(
@@ -58,12 +64,21 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
     [adminPermissions]
   );
 
-  const [activeTab, setActiveTab] = useState<AdminTab>(() => visibleTabs[0]?.key ?? 'clinics');
+  const [activeTab, setActiveTab] = useState<AdminTab>(() =>
+    activeSection && visibleTabs.some((tab) => tab.key === activeSection)
+      ? activeSection
+      : visibleTabs[0]?.key ?? 'clinics'
+  );
   const [focusTab, setFocusTab] = useState<AdminTab>(() => visibleTabs[0]?.key ?? 'clinics');
   const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelId = useId();
 
   useEffect(() => {
+    if (activeSection && visibleTabs.some((tab) => tab.key === activeSection) && activeTab !== activeSection) {
+      setActiveTab(activeSection);
+      setFocusTab(activeSection);
+      return;
+    }
     if (visibleTabs.length > 0 && !visibleTabs.some((t) => t.key === activeTab)) {
       setActiveTab(visibleTabs[0].key);
       setFocusTab(visibleTabs[0].key);
@@ -136,6 +151,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               onClick={() => {
                 setActiveTab(key);
                 setFocusTab(key);
+                onSelectSection?.(key);
               }}
             >
               <Icon size={15} aria-hidden={true} />

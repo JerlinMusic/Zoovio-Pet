@@ -922,6 +922,7 @@ function ZoovioPetApp() {
     catch { /* optional navigation preference */ }
   }, [moduleDrawerCompact]);
   const [adminConsoleOpen, setAdminConsoleOpen] = useState(false);
+  const [adminConsoleSection, setAdminConsoleSection] = useState<'clinics' | 'owners' | 'participants' | 'metrics' | 'legal' | 'market' | 'team'>('clinics');
   const [tiendasOpen, setTiendasOpen] = useState(false);
   const [marketShoppingContext, setMarketShoppingContext] = useState<PetBotShoppingContextPayload | null>(null);
   const [ownerIntentModule, setOwnerIntentModule] = useState<'zoovio_pet' | 'zoovio_health' | null>(
@@ -14142,6 +14143,14 @@ function ZoovioPetApp() {
         activeZoovioPetSection={zoovioPetSection}
         onSelectZoovioPetSection={handleSelectZoovioPetSection}
         activeZoovioVetSection={zoovioVetSection}
+        adminPermissions={adminPermissions}
+        activeAdminSection={adminConsoleSection}
+        onSelectAdminSection={(section) => {
+          if (!isAdminUser) return;
+          setTiendasOpen(false);
+          setAdminConsoleOpen(true);
+          setAdminConsoleSection(section);
+        }}
         onSelectZoovioVetSection={(sec) => {
           setPetBotTriggerNonce(0);
           if (petBotModuleOpen) {
@@ -14334,6 +14343,8 @@ function ZoovioPetApp() {
                     adminEmail={user.email || user.phoneNumber || user.uid}
                     adminRole={adminRole}
                     adminPermissions={adminPermissions}
+                    activeSection={adminConsoleSection}
+                    onSelectSection={setAdminConsoleSection}
                     getIdToken={getAuthIdToken}
                   />
                   </React.Suspense>
