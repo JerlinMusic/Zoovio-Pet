@@ -1634,9 +1634,9 @@ async function startServer() {
     const effectiveContextPayload: PetBotContextPayload | undefined =
       roleMode === 'store'
         ? { portalMode: 'store', storeContext: authoritativeStoreContext }
-        : roleMode === 'owner'
-        ? { portalMode: 'owner' }
-        : body?.petPassContext;
+        : roleMode === 'vet'
+        ? { portalMode: 'vet', vetClinic: null }
+        : { portalMode: 'owner' };
     const baseContextSummary = historyAuthorized
       ? serializePetBotContext(roleMode, effectiveContextPayload)
       : 'LECTURA DE HISTORIAL NO AUTORIZADA POR EL PROPIETARIO en esta consulta. No supongas datos médicos específicos de la mascota; responde con orientación general segura y explica que puede activar el botón "Autorizar" si desea respuestas personalizadas de salud.';
