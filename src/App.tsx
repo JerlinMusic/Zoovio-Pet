@@ -14198,6 +14198,7 @@ function ZoovioPetApp() {
         open={moduleDrawerOpen}
         onClose={() => setModuleDrawerOpen(false)}
         compactPreference={moduleDrawerCompact}
+        onToggleCompact={() => setModuleDrawerCompact(previous => !previous)}
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         portalMode={portalMode}
