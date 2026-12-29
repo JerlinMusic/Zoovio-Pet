@@ -128,10 +128,15 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await fixtures.commit();
 
     const homeTab = page.getByRole('button', { name: 'Volver al inicio', exact: true });
-    const quick = page.getByRole('region', { name: 'Accesos rápidos', exact: true });
+    const mobileNavigation = page.getByRole('navigation', {
+      name: 'Navegación principal de Zoovio Pet',
+      exact: true,
+    });
     const openAppointments = async () => {
-      if (await homeTab.isVisible()) await homeTab.click();
-      await quick.getByRole('button', { name: /^Citas y chat con la clínica/ }).click();
+      const appointmentsTab = mobileNavigation.getByRole('button', { name: 'Citas', exact: true });
+      await expect(appointmentsTab).toBeVisible();
+      await appointmentsTab.click();
+      await expect(appointmentsTab).toHaveAttribute('aria-current', 'page');
     };
     await activePet.selectOption(pet.id);
     await expect(activePet).toHaveValue(pet.id);
