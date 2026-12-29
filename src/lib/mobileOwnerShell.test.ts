@@ -296,3 +296,24 @@ test('mobile owner auth bootstrap gates private writes, SQL sync and admission b
   assert.match(admissionSource, /if \(mobileOwnerOnly && institutional\) return;/);
   assert.match(admissionSource, /const admissionRole: AccountType = mobileOwnerOnly \? 'owner' : role;/);
 });
+
+test('mobile-owner.css incluye estilos de modo oscuro aislados para la app móvil', () => {
+  const mobileCss = readFileSync(new URL('../mobile-owner.css', import.meta.url), 'utf8');
+  assert.match(mobileCss, /html\.dark \.zoovio-mobile-tabbar/);
+  assert.match(mobileCss, /html\.dark \.zoovio-mobile-desktop-notice/);
+  assert.match(mobileCss, /html\.dark \.owner-profile-summary/);
+});
+
+test('Info.plist declara permisos mínimos de cámara, fototeca y micrófono para iOS', () => {
+  const plist = readFileSync(new URL('../../ios/App/App/Info.plist', import.meta.url), 'utf8');
+  assert.match(plist, /<key>NSCameraUsageDescription<\/key>/);
+  assert.match(plist, /<key>NSPhotoLibraryUsageDescription<\/key>/);
+  assert.match(plist, /<key>NSMicrophoneUsageDescription<\/key>/);
+});
+
+test('popstate móvil evita empujar una entrada duplicada al restaurar una pestaña', () => {
+  assert.match(
+    appSource,
+    /if \(candidate !== mobileOwnerActiveTabRef\.current\) \{\s*suppressMobileOwnerHistoryPushRef\.current = true;\s*handleMobileOwnerTabSelect\(candidate\);\s*\}/
+  );
+});

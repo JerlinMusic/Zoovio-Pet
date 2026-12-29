@@ -429,9 +429,11 @@ test('registro móvil solo admite propietario y completa verificación e invitac
     );
     expect(verify.ok()).toBe(true);
     await page.reload();
-    if (!(await page.locator('#pilotAdmissionTitle').isVisible().catch(() => false))) {
-      const refreshVerification = page.getByRole('button', { name: 'Ya verifiqué mi correo' });
-      if (await refreshVerification.isVisible().catch(() => false)) await refreshVerification.click();
+    const pilotAdmission = page.locator('#pilotAdmissionTitle');
+    const refreshVerification = page.getByRole('button', { name: 'Ya verifiqué mi correo' });
+    await expect(pilotAdmission.or(refreshVerification).first()).toBeVisible({ timeout: 20_000 });
+    if (!(await pilotAdmission.isVisible().catch(() => false)) && (await refreshVerification.isVisible().catch(() => false))) {
+      await refreshVerification.click();
     }
     try {
       await expect(page.locator('#pilotAdmissionTitle')).toBeVisible({ timeout: 30_000 });

@@ -13366,7 +13366,10 @@ function ZoovioPetApp() {
         ? nextState.__zoovioOwnerTab
         : '';
       if (isMobileOwnerTabId(candidate)) {
-        if (candidate !== mobileOwnerActiveTabRef.current) handleMobileOwnerTabSelect(candidate);
+        if (candidate !== mobileOwnerActiveTabRef.current) {
+          suppressMobileOwnerHistoryPushRef.current = true;
+          handleMobileOwnerTabSelect(candidate);
+        }
         return;
       }
 

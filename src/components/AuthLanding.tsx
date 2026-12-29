@@ -160,7 +160,6 @@ export function AuthLanding({
     ENABLED_AUTH_PROVIDERS.google ||
     ENABLED_AUTH_PROVIDERS.microsoft ||
     ENABLED_AUTH_PROVIDERS.facebook ||
-    ENABLED_AUTH_PROVIDERS.facebook ||
     ENABLED_AUTH_PROVIDERS.phoneSms
   );
 

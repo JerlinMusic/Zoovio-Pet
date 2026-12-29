@@ -74,6 +74,7 @@ import {
 import type { MarketSuggestion } from './predictiveSearch.ts';
 
 export const MARKET_PUBLIC_STORES_COLLECTION = 'market_public_stores';
+export const MARKET_PUBLIC_PRODUCTS_COLLECTION = 'market_public_products';
 
 export interface ClientOrderBundle {
   order: MarketOrderRecord;
@@ -238,6 +239,28 @@ function mapProduct(id: string, data: Record<string, unknown>): MarketProductRec
     featured: asBoolean(data.featured),
     reviewedByUid: asString(data.reviewedByUid),
     reviewNotes: asString(data.reviewNotes),
+    createdAtIso: asString(data.createdAtIso),
+    updatedAtIso: asString(data.updatedAtIso),
+  };
+}
+
+function mapPublicProduct(id: string, data: Record<string, unknown>): MarketProductRecord {
+  return {
+    id,
+    providerId: asString(data.publicStoreId),
+    name: asString(data.name),
+    description: asString(data.description),
+    photoUrls: asStringArray(data.photoUrls),
+    categoryId: asString(data.categoryId),
+    subcategory: asString(data.subcategory),
+    brand: asString(data.brand),
+    priceCop: asNumber(data.priceCop),
+    stock: asNumber(data.availableStock),
+    species: asStringArray(data.species) as MarketProductRecord['species'],
+    publicationStatus: asString(data.publicationStatus, 'borrador') as MarketProductRecord['publicationStatus'],
+    featured: asBoolean(data.featured),
+    reviewedByUid: '',
+    reviewNotes: '',
     createdAtIso: asString(data.createdAtIso),
     updatedAtIso: asString(data.updatedAtIso),
   };
@@ -433,6 +456,31 @@ async function syncPublicStoreDoc(provider: MarketProviderRecord): Promise<void>
     updatedAtIso: pub.updatedAtIso,
   };
   await setDoc(doc(db, MARKET_PUBLIC_STORES_COLLECTION, provider.publicStoreId), payload, { merge: true });
+}
+
+function buildPublicProductPayload(
+  product: MarketProductRecord,
+  publicStoreId: string,
+  reservedStock = 0
+): Record<string, unknown> {
+  const safeAvailable = Math.min(999999, Math.max(0, availableStock(product.stock, reservedStock)));
+  return {
+    id: product.id,
+    publicStoreId,
+    name: product.name,
+    description: product.description,
+    photoUrls: [...product.photoUrls],
+    categoryId: product.categoryId,
+    subcategory: product.subcategory,
+    brand: product.brand,
+    priceCop: Math.round(product.priceCop),
+    availableStock: safeAvailable,
+    species: [...product.species],
+    publicationStatus: product.publicationStatus,
+    featured: Boolean(product.featured),
+    createdAtIso: product.createdAtIso,
+    updatedAtIso: product.updatedAtIso,
+  };
 }
 
 function defaultCategoriesRecords(): MarketCategoryRecord[] {
@@ -651,7 +699,7 @@ export async function clientFetchMarketProducts(
   if (!auth.currentUser) return { products: [], providers: [], brands: [] };
   try {
     const prodQ = query(
-      collection(db, MARKET_COLLECTIONS.products),
+      collection(db, MARKET_PUBLIC_PRODUCTS_COLLECTION),
       where('publicationStatus', '==', 'publicado'),
       limit(200)
     );
@@ -664,7 +712,7 @@ export async function clientFetchMarketProducts(
       getDocs(prodQ),
       getDocs(storesQ).catch(() => null),
     ]);
-    const rawProducts = prodSnap.docs.map((d) => mapProduct(d.id, d.data() as Record<string, unknown>));
+    const rawProducts = prodSnap.docs.map((d) => mapPublicProduct(d.id, d.data() as Record<string, unknown>));
     const publicStores = storesSnap
       ? storesSnap.docs.map((d) => mapPublicStore(d.id, d.data() as Record<string, unknown>))
       : [];
@@ -731,7 +779,7 @@ export async function clientFetchMarketProducts(
       brands,
     };
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, MARKET_COLLECTIONS.products);
+    handleFirestoreError(err, OperationType.LIST, MARKET_PUBLIC_PRODUCTS_COLLECTION);
   }
 }
 
@@ -742,9 +790,10 @@ export async function clientFetchMarketProductDetail(productId: string): Promise
 }> {
   if (!isMarketId(productId)) throw new Error('Producto no encontrado.');
   try {
-    const snap = await getDoc(doc(db, MARKET_COLLECTIONS.products, productId));
+    const snap = await getDoc(doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId));
     if (!snap.exists()) throw new Error('Producto no encontrado.');
-    const product = mapProduct(snap.id, snap.data() as Record<string, unknown>);
+    const product = mapPublicProduct(snap.id, snap.data() as Record<string, unknown>);
+    if (product.publicationStatus !== 'publicado') throw new Error('Producto no encontrado.');
     const catalog = await clientFetchMarketProducts({});
     const provider = catalog.providers.find((p) => p.id === product.providerId) || null;
     const fakeProducts: MarketProductRecord[] = catalog.products.map((p) => ({
@@ -766,7 +815,7 @@ export async function clientFetchMarketProductDetail(productId: string): Promise
     const related = getRelatedProducts(product, fakeProducts, 4).map(toPublicProductDto);
     return { product: toPublicProductDto(product), provider, related };
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, MARKET_COLLECTIONS.products);
+    handleFirestoreError(err, OperationType.GET, MARKET_PUBLIC_PRODUCTS_COLLECTION);
   }
 }
 
@@ -944,6 +993,12 @@ export async function clientCreateProviderProduct(payload: Record<string, unknow
     const batch = writeBatch(db);
     batch.set(doc(db, MARKET_COLLECTIONS.products, id), product);
     batch.set(doc(db, MARKET_COLLECTIONS.inventory, id), inventory);
+    if (provider.publicStoreId) {
+      batch.set(
+        doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, id),
+        buildPublicProductPayload(product, provider.publicStoreId, 0)
+      );
+    }
     await batch.commit();
     return product;
   } catch (err) {
@@ -1002,6 +1057,12 @@ export async function clientUpdateProviderProduct(
         },
         { merge: true }
       );
+      if (provider.publicStoreId) {
+        tx.set(
+          doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+          buildPublicProductPayload(next, provider.publicStoreId, reserved)
+        );
+      }
       return next;
     });
     return updated;
@@ -1045,7 +1106,14 @@ export async function clientUpdateProviderStock(productId: string, stock: number
         },
         { merge: true }
       );
-      return { ...current, stock: checkedStock, updatedAtIso: ts };
+      const nextProduct = { ...current, stock: checkedStock, updatedAtIso: ts };
+      if (provider.publicStoreId) {
+        tx.set(
+          doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+          buildPublicProductPayload(nextProduct, provider.publicStoreId, reserved)
+        );
+      }
+      return nextProduct;
     });
     return updated;
   } catch (err) {
@@ -1060,14 +1128,25 @@ export async function clientUploadProviderProductPhoto(productId: string, file: 
   const dataUrl = await compressPhotoFile(file);
   const ref = doc(db, MARKET_COLLECTIONS.products, productId);
   try {
-    const snap = await getDoc(ref);
+    const invRef = doc(db, MARKET_COLLECTIONS.inventory, productId);
+    const [snap, invSnap] = await Promise.all([getDoc(ref), getDoc(invRef).catch(() => null)]);
     if (!snap.exists()) throw new Error('Producto no encontrado.');
     const current = mapProduct(snap.id, snap.data() as Record<string, unknown>);
     if (current.providerId !== provider.ownerUid) throw new Error('No tienes permiso para editar este producto.');
+    const reserved = invSnap && invSnap.exists() ? asNumber((invSnap.data() as Record<string, unknown>).reservedStock) : 0;
     const nextPhotos = [...current.photoUrls, dataUrl].slice(-3);
     const ts = nowIso();
-    await updateDoc(ref, { photoUrls: nextPhotos, updatedAtIso: ts });
-    return { ...current, photoUrls: nextPhotos, updatedAtIso: ts };
+    const nextProduct = { ...current, photoUrls: nextPhotos, updatedAtIso: ts };
+    const batch = writeBatch(db);
+    batch.update(ref, { photoUrls: nextPhotos, updatedAtIso: ts });
+    if (provider.publicStoreId) {
+      batch.set(
+        doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+        buildPublicProductPayload(nextProduct, provider.publicStoreId, reserved)
+      );
+    }
+    await batch.commit();
+    return nextProduct;
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, MARKET_COLLECTIONS.products);
   }
@@ -1087,13 +1166,24 @@ export async function clientSetProviderProductPublication(
   } as const;
   const nextStatus = statusMap[action];
   try {
-    const snap = await getDoc(ref);
+    const invRef = doc(db, MARKET_COLLECTIONS.inventory, productId);
+    const [snap, invSnap] = await Promise.all([getDoc(ref), getDoc(invRef).catch(() => null)]);
     if (!snap.exists()) throw new Error('Producto no encontrado.');
     const current = mapProduct(snap.id, snap.data() as Record<string, unknown>);
     if (current.providerId !== provider.ownerUid) throw new Error('No tienes permiso para cambiar este producto.');
+    const reserved = invSnap && invSnap.exists() ? asNumber((invSnap.data() as Record<string, unknown>).reservedStock) : 0;
     const ts = nowIso();
-    await updateDoc(ref, { publicationStatus: nextStatus, updatedAtIso: ts });
-    return { ...current, publicationStatus: nextStatus, updatedAtIso: ts };
+    const nextProduct = { ...current, publicationStatus: nextStatus, updatedAtIso: ts };
+    const batch = writeBatch(db);
+    batch.update(ref, { publicationStatus: nextStatus, updatedAtIso: ts });
+    if (provider.publicStoreId) {
+      batch.set(
+        doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+        buildPublicProductPayload(nextProduct, provider.publicStoreId, reserved)
+      );
+    }
+    await batch.commit();
+    return nextProduct;
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, MARKET_COLLECTIONS.products);
   }
@@ -1227,12 +1317,12 @@ async function buildQuoteForCart(cart: MarketCartRecord): Promise<{ quote: Marke
 
   const uniqueProductIds = [...new Set(cart.items.map((i) => i.productId))];
   const prodSnaps = await Promise.all(
-    uniqueProductIds.map((pid) => getDoc(doc(db, MARKET_COLLECTIONS.products, pid)))
+    uniqueProductIds.map((pid) => getDoc(doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, pid)))
   );
   const providerIds = new Set<string>();
   for (const snap of prodSnaps) {
     if (!snap.exists()) continue;
-    const p = mapProduct(snap.id, snap.data() as Record<string, unknown>);
+    const p = mapPublicProduct(snap.id, snap.data() as Record<string, unknown>);
     productsById.set(p.id, p);
     providerIds.add(p.providerId);
   }
@@ -1352,16 +1442,14 @@ export async function clientAddMarketCartItem(
   if (!isMarketId(productId)) throw new Error('Producto no válido.');
   const qty = Math.max(1, Math.min(99, Math.round(quantity)));
   try {
-    const [prodSnap, invSnap, cart] = await Promise.all([
-      getDoc(doc(db, MARKET_COLLECTIONS.products, productId)),
-      getDoc(doc(db, MARKET_COLLECTIONS.inventory, productId)).catch(() => null),
+    const [prodSnap, cart] = await Promise.all([
+      getDoc(doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId)),
       getOrCreateClientCart(user.uid),
     ]);
     if (!prodSnap.exists()) throw new Error('El producto no existe.');
-    const product = mapProduct(prodSnap.id, prodSnap.data() as Record<string, unknown>);
+    const product = mapPublicProduct(prodSnap.id, prodSnap.data() as Record<string, unknown>);
     if (product.publicationStatus !== 'publicado') throw new Error('Este producto no está publicado.');
-    const reserved = invSnap && invSnap.exists() ? asNumber((invSnap.data() as Record<string, unknown>).reservedStock) : 0;
-    const avail = availableStock(product.stock, reserved);
+    const avail = availableStock(product.stock, 0);
     const existing = cart.items.find((i) => i.productId === productId);
     const nextQty = (existing?.quantity || 0) + qty;
     if (nextQty > avail) {
@@ -1441,31 +1529,25 @@ export async function clientCheckoutMarketCart(
     }
 
     const result = await runTransaction(db, async (tx) => {
-      const invRefs = cart.items.map((item) => ({
-        item,
-        invRef: doc(db, MARKET_COLLECTIONS.inventory, item.productId),
-      }));
-      const invSnaps = await Promise.all(invRefs.map((x) => tx.get(x.invRef)));
-      const inventoryUpdates: Array<{ ref: ReturnType<typeof doc>; stock: number; reservedStock: number; providerId: string; productId: string }> = [];
-
-      for (let i = 0; i < invRefs.length; i += 1) {
-        const { item, invRef } = invRefs[i];
-        const snap = invSnaps[i];
-        if (!snap.exists()) continue;
+      // Validate against public available stock projection; private market_inventory
+      // reservations are strictly restricted to owning approved providers and admins.
+      const pubSnaps = await Promise.all(
+        cart.items.map((item) => tx.get(doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, item.productId)))
+      );
+      for (let i = 0; i < cart.items.length; i += 1) {
+        const item = cart.items[i];
+        const snap = pubSnaps[i];
+        if (!snap.exists()) {
+          throw new Error('Uno de los productos del carrito ya no está disponible.');
+        }
         const data = snap.data() as Record<string, unknown>;
-        const stock = asNumber(data.stock);
-        const reserved = asNumber(data.reservedStock);
-        const avail = availableStock(stock, reserved);
+        if (asString(data.publicationStatus) !== 'publicado') {
+          throw new Error('Uno de los productos del carrito no está publicado.');
+        }
+        const avail = availableStock(asNumber(data.availableStock), 0);
         if (item.quantity > avail) {
           throw new Error(`No hay stock suficiente para completar la compra (${avail} und disponibles).`);
         }
-        inventoryUpdates.push({
-          ref: invRef,
-          stock,
-          reservedStock: reserved + item.quantity,
-          providerId: asString(data.providerId, item.providerId),
-          productId: item.productId,
-        });
       }
 
       const ts = nowIso();
@@ -1561,9 +1643,6 @@ export async function clientCheckoutMarketCart(
       };
 
       tx.set(doc(db, MARKET_COLLECTIONS.orders, parentOrderId), parentOrder);
-      for (const upd of inventoryUpdates) {
-        tx.update(upd.ref, { reservedStock: upd.reservedStock, updatedAtIso: ts });
-      }
       tx.set(doc(db, MARKET_COLLECTIONS.carts, user.uid), {
         id: user.uid,
         buyerUid: user.uid,
@@ -1676,23 +1755,9 @@ export async function clientCancelBuyerMarketOrder(orderId: string): Promise<voi
       if (order.buyerUid !== user.uid) throw new Error('No tienes permiso para cancelar este pedido.');
       if (order.status !== 'pendiente_pago') throw new Error('Solo puedes cancelar pedidos pendientes de pago.');
       const ts = nowIso();
-
-      const invRefs = order.items.map((item) => ({
-        item,
-        ref: doc(db, MARKET_COLLECTIONS.inventory, item.productId),
-      }));
-      const invSnaps = await Promise.all(invRefs.map((x) => tx.get(x.ref)));
-
       tx.update(parentRef, { status: 'cancelado', updatedAtIso: ts });
       for (const sid of order.suborderIds) {
         tx.update(doc(db, MARKET_COLLECTIONS.orders, sid), { status: 'cancelado', updatedAtIso: ts });
-      }
-      for (let i = 0; i < invRefs.length; i += 1) {
-        const snap = invSnaps[i];
-        if (!snap.exists()) continue;
-        const data = snap.data() as Record<string, unknown>;
-        const nextReserved = Math.max(0, asNumber(data.reservedStock) - invRefs[i].item.quantity);
-        tx.update(invRefs[i].ref, { reservedStock: nextReserved, updatedAtIso: ts });
       }
     });
   } catch (err) {
@@ -2255,13 +2320,36 @@ export async function clientDecideAdminMarketProduct(
   const user = requireUser();
   if (!isMarketId(productId) || !isPublicationStatus(publicationStatus)) throw new Error('Decisión no válida.');
   try {
-    await updateDoc(doc(db, MARKET_COLLECTIONS.products, productId), {
+    const prodRef = doc(db, MARKET_COLLECTIONS.products, productId);
+    const invRef = doc(db, MARKET_COLLECTIONS.inventory, productId);
+    const [prodSnap, invSnap] = await Promise.all([getDoc(prodRef), getDoc(invRef).catch(() => null)]);
+    const ts = nowIso();
+    const notes = sanitizeMarketText(reviewNotes, 400);
+    const batch = writeBatch(db);
+    batch.update(prodRef, {
       publicationStatus,
       featured: Boolean(featured),
       reviewedByUid: user.uid,
-      reviewNotes: sanitizeMarketText(reviewNotes, 400),
-      updatedAtIso: nowIso(),
+      reviewNotes: notes,
+      updatedAtIso: ts,
     });
+    if (prodSnap.exists()) {
+      const current = mapProduct(prodSnap.id, prodSnap.data() as Record<string, unknown>);
+      const provSnap = await getDoc(doc(db, MARKET_COLLECTIONS.providers, current.providerId)).catch(() => null);
+      const publicStoreId = provSnap && provSnap.exists() ? asString((provSnap.data() as Record<string, unknown>).publicStoreId) : '';
+      if (publicStoreId) {
+        const reserved = invSnap && invSnap.exists() ? asNumber((invSnap.data() as Record<string, unknown>).reservedStock) : 0;
+        batch.set(
+          doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+          buildPublicProductPayload(
+            { ...current, publicationStatus, featured: Boolean(featured), reviewedByUid: user.uid, reviewNotes: notes, updatedAtIso: ts },
+            publicStoreId,
+            reserved
+          )
+        );
+      }
+    }
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, MARKET_COLLECTIONS.products);
   }
@@ -2273,14 +2361,39 @@ export async function clientModerateAdminMarketProduct(
 ): Promise<void> {
   const user = requireUser();
   if (!isMarketId(productId)) throw new Error('Producto no válido.');
-  const patch: Record<string, unknown> = { reviewedByUid: user.uid, updatedAtIso: nowIso() };
+  const ts = nowIso();
+  const patch: Record<string, unknown> = { reviewedByUid: user.uid, updatedAtIso: ts };
   if (typeof payload.publicationStatus === 'string' && isPublicationStatus(payload.publicationStatus)) {
     patch.publicationStatus = payload.publicationStatus;
   }
   if (typeof payload.featured === 'boolean') patch.featured = payload.featured;
   if (typeof payload.reviewNotes === 'string') patch.reviewNotes = sanitizeMarketText(payload.reviewNotes, 400);
   if (typeof payload.categoryId === 'string') patch.categoryId = sanitizeMarketText(payload.categoryId, 80);
-  await updateDoc(doc(db, MARKET_COLLECTIONS.products, productId), patch);
+  const prodRef = doc(db, MARKET_COLLECTIONS.products, productId);
+  const invRef = doc(db, MARKET_COLLECTIONS.inventory, productId);
+  const [prodSnap, invSnap] = await Promise.all([getDoc(prodRef), getDoc(invRef).catch(() => null)]);
+  const batch = writeBatch(db);
+  batch.update(prodRef, patch);
+  if (prodSnap.exists()) {
+    const current = mapProduct(prodSnap.id, prodSnap.data() as Record<string, unknown>);
+    const provSnap = await getDoc(doc(db, MARKET_COLLECTIONS.providers, current.providerId)).catch(() => null);
+    const publicStoreId = provSnap && provSnap.exists() ? asString((provSnap.data() as Record<string, unknown>).publicStoreId) : '';
+    if (publicStoreId) {
+      const reserved = invSnap && invSnap.exists() ? asNumber((invSnap.data() as Record<string, unknown>).reservedStock) : 0;
+      const merged: MarketProductRecord = {
+        ...current,
+        publicationStatus: (patch.publicationStatus as MarketProductRecord['publicationStatus']) || current.publicationStatus,
+        featured: typeof patch.featured === 'boolean' ? patch.featured : current.featured,
+        categoryId: typeof patch.categoryId === 'string' ? patch.categoryId : current.categoryId,
+        updatedAtIso: ts,
+      };
+      batch.set(
+        doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+        buildPublicProductPayload(merged, publicStoreId, reserved)
+      );
+    }
+  }
+  await batch.commit();
 }
 
 export async function clientFetchAdminMarketCategories(): Promise<MarketCategoryRecord[]> {
@@ -2433,10 +2546,25 @@ export async function clientAdjustAdminMarketInventory(productId: string, stock:
   if (!isMarketId(productId)) throw new Error('Producto no válido.');
   const checkedStock = validateStock(stock);
   if (checkedStock === null) throw new Error('Cantidad inválida.');
+  const prodRef = doc(db, MARKET_COLLECTIONS.products, productId);
+  const invRef = doc(db, MARKET_COLLECTIONS.inventory, productId);
+  const [prodSnap, invSnap] = await Promise.all([getDoc(prodRef), getDoc(invRef).catch(() => null)]);
   const ts = nowIso();
   const batch = writeBatch(db);
-  batch.update(doc(db, MARKET_COLLECTIONS.products, productId), { stock: checkedStock, updatedAtIso: ts });
-  batch.set(doc(db, MARKET_COLLECTIONS.inventory, productId), { stock: checkedStock, updatedAtIso: ts }, { merge: true });
+  batch.update(prodRef, { stock: checkedStock, updatedAtIso: ts });
+  batch.set(invRef, { stock: checkedStock, updatedAtIso: ts }, { merge: true });
+  if (prodSnap.exists()) {
+    const current = mapProduct(prodSnap.id, prodSnap.data() as Record<string, unknown>);
+    const provSnap = await getDoc(doc(db, MARKET_COLLECTIONS.providers, current.providerId)).catch(() => null);
+    const publicStoreId = provSnap && provSnap.exists() ? asString((provSnap.data() as Record<string, unknown>).publicStoreId) : '';
+    if (publicStoreId) {
+      const reserved = invSnap && invSnap.exists() ? asNumber((invSnap.data() as Record<string, unknown>).reservedStock) : 0;
+      batch.set(
+        doc(db, MARKET_PUBLIC_PRODUCTS_COLLECTION, productId),
+        buildPublicProductPayload({ ...current, stock: checkedStock, updatedAtIso: ts }, publicStoreId, reserved)
+      );
+    }
+  }
   await batch.commit();
 }
 
