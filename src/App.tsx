@@ -9556,9 +9556,12 @@ function ZoovioPetApp() {
 
     const ocrProvenance = {
       creatorUid: user.uid,
-      sourceType: draft.sourceType === 'document_upload' ? 'document_upload' as const : 'petbot_ocr' as const,
-      verificationStatus: draft.sourceType === 'document_upload' ? 'documento_importado' as const : 'ocr_pendiente_revision' as const,
+      sourceType: 'petbot_ocr' as const,
+      verificationStatus: 'ocr_pendiente_revision' as const,
     };
+    const saveProvenance = draft.sourceType === 'document_upload'
+      ? { ...saveProvenance, sourceType: 'document_upload' as const, verificationStatus: 'documento_importado' as const }
+      : ocrProvenance;
 
     const queueOcrOffline = () => {
       if (draft.suggestedSaveType === 'consulta') {
@@ -9572,7 +9575,7 @@ function ZoovioPetApp() {
           nextDueDate: cleanNext,
           status: (cleanNext ? 'vigente' : 'completado') as RecordStatus,
           notes: provenanceLines.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-          ...ocrProvenance,
+          ...saveProvenance,
         };
         const optimisticRec: MedicalRecord = {
           id: recId,
@@ -9621,7 +9624,7 @@ function ZoovioPetApp() {
           mimeType: (draft.mimeType || 'image/jpeg').slice(0, 80),
           fileDataUrl: draft.fileDataUrl.slice(0, FIELD_LIMITS.DOC_DATA_URL_MAX),
           notes: notesWithDue.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-          ...ocrProvenance,
+          ...saveProvenance,
         };
         const optimisticDoc: PetDocument = {
           id: docId,
@@ -9686,7 +9689,7 @@ function ZoovioPetApp() {
             nextDueDate: cleanNext,
             status: cleanNext ? 'vigente' : 'completado',
             notes: provenanceLines.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-            ...ocrProvenance,
+            ...saveProvenance,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -9715,7 +9718,7 @@ function ZoovioPetApp() {
             mimeType: (draft.mimeType || 'image/jpeg').slice(0, 80),
             fileDataUrl: draft.fileDataUrl.slice(0, FIELD_LIMITS.DOC_DATA_URL_MAX),
             notes: notesWithDue.slice(0, FIELD_LIMITS.RECORD_NOTES_MAX),
-            ...ocrProvenance,
+            ...saveProvenance,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
