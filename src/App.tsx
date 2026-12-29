@@ -912,7 +912,7 @@ function ZoovioPetApp() {
   const sessionTrackedUidRef = useRef<string | null>(null);
   const lastTrackedModuleRef = useRef<string | null>(null);
   const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
-  const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
+  const { open: moduleDrawerOpen, setOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
   const [adminConsoleOpen, setAdminConsoleOpen] = useState(false);
   const [tiendasOpen, setTiendasOpen] = useState(false);
   const [marketShoppingContext, setMarketShoppingContext] = useState<PetBotShoppingContextPayload | null>(null);
