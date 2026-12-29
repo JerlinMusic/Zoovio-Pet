@@ -12,6 +12,15 @@ export interface PetBotSourceLink {
 
 export type PetBotTriageLevel = 'orientacion_general' | 'senal_alarma' | 'atencion_inmediata';
 
+export interface PetBotChatAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl: string;
+  savedToRecord?: boolean;
+}
+
 export interface PetBotChatMessage {
   id: string;
   role: 'user' | 'model';
@@ -22,6 +31,7 @@ export interface PetBotChatMessage {
   usedSearchGrounding?: boolean;
   usedAuthorizedHistory?: boolean;
   sources?: PetBotSourceLink[];
+  attachments?: PetBotChatAttachment[];
   createdAtIso?: string;
 }
 
@@ -43,6 +53,7 @@ export interface PetBotOcrSaveDraft extends PetBotOcrExtraction {
   fileName: string;
   mimeType: string;
   fileDataUrl: string;
+  sourceType?: 'document_upload' | 'petbot_ocr';
 }
 
 export interface PetBotReminderDraft {
@@ -129,6 +140,9 @@ export interface PetBotContextPayload {
   vetClinic?: {
     clinicId?: string;
     branchId?: string;
+    activePatientId?: string;
+    activePatientName?: string;
+    activePatientSpecies?: string;
     name: string;
     specialty: string;
     city: string;
