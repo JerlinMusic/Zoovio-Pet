@@ -7,7 +7,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { getMetadata, ref, uploadBytes } from 'firebase/storage';
 
 const PROJECT_ID = 'zoovio-vet-rules-ci-test';
@@ -38,12 +38,14 @@ test.beforeEach(async () => {
     await setDoc(doc(db, 'admins', 'admin_emu'), { uid: 'admin_emu' });
     await setDoc(doc(db, 'market_providers', 'providerA'), {
       ownerUid: 'providerA',
+      publicStoreId: 'store-pub-a',
       commercialName: 'Tienda A',
       status: 'aprobado',
       nit: '900111',
     });
     await setDoc(doc(db, 'market_providers', 'providerB'), {
       ownerUid: 'providerB',
+      publicStoreId: 'store-pub-b',
       commercialName: 'Tienda B',
       status: 'pendiente_revision',
       nit: '900222',
@@ -52,18 +54,57 @@ test.beforeEach(async () => {
       providerId: 'providerA',
       name: 'Croquetas',
       publicationStatus: 'publicado',
+      featured: false,
       priceCop: 10000,
     });
     await setDoc(doc(db, 'market_products', 'prodDraft'), {
       providerId: 'providerA',
       name: 'Borrador',
       publicationStatus: 'borrador',
+      featured: false,
       priceCop: 10000,
     });
+    await setDoc(doc(db, 'market_public_products', 'prodA'), {
+      id: 'prodA',
+      publicStoreId: 'store-pub-a',
+      name: 'Croquetas',
+      description: 'Alimento seco',
+      photoUrls: [],
+      categoryId: 'alimento',
+      subcategory: '',
+      brand: 'NutriPatas',
+      priceCop: 10000,
+      availableStock: 4,
+      species: ['perro'],
+      publicationStatus: 'publicado',
+      featured: false,
+      createdAtIso: '2026-01-01T00:00:00.000Z',
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+    });
+    await setDoc(doc(db, 'market_public_products', 'prodDraft'), {
+      id: 'prodDraft',
+      publicStoreId: 'store-pub-a',
+      name: 'Borrador',
+      description: 'Borrador',
+      photoUrls: [],
+      categoryId: 'alimento',
+      subcategory: '',
+      brand: 'NutriPatas',
+      priceCop: 10000,
+      availableStock: 2,
+      species: ['perro'],
+      publicationStatus: 'borrador',
+      featured: false,
+      createdAtIso: '2026-01-01T00:00:00.000Z',
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+    });
     await setDoc(doc(db, 'market_inventory', 'prodA'), {
+      id: 'prodA',
       providerId: 'providerA',
       productId: 'prodA',
       stock: 4,
+      reservedStock: 0,
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
     });
     await setDoc(doc(db, 'market_audit_logs', 'log1'), {
       actorUid: 'admin_emu',
@@ -281,3 +322,90 @@ test('invoices stay isolated between issuer, buyer and third parties', async () 
   await assertFails(setDoc(doc(providerA, 'invoices', 'invA'), { totalCop: 1 }));
   await assertFails(setDoc(doc(owner, 'invoices', 'invFake'), { issuerUid: 'providerA', buyerUid: 'owner1' }));
 });
+
+test('market_public_products exposes only published sanitized projections to verified buyers', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const providerB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext('admin_emu', { email_verified: true }).firestore();
+  const anon = testEnv.unauthenticatedContext().firestore();
+
+  await assertSucceeds(getDoc(doc(owner, 'market_public_products', 'prodA')));
+  await assertFails(getDoc(doc(owner, 'market_public_products', 'prodDraft')));
+  await assertFails(getDoc(doc(anon, 'market_public_products', 'prodA')));
+  await assertSucceeds(getDoc(doc(admin, 'market_public_products', 'prodDraft')));
+
+  // Buyers and unauthorized providers cannot publish or alter projections.
+  await assertFails(updateDoc(doc(owner, 'market_public_products', 'prodA'), { availableStock: 99 }));
+  await assertFails(updateDoc(doc(providerB, 'market_public_products', 'prodA'), { availableStock: 99 }));
+
+  // Private moderation/ownership fields are strictly rejected on public projection.
+  await assertFails(setDoc(doc(providerA, 'market_public_products', 'prodA'), {
+    id: 'prodA',
+    publicStoreId: 'store-pub-a',
+    name: 'Croquetas',
+    description: 'Alimento seco',
+    photoUrls: [],
+    categoryId: 'alimento',
+    subcategory: '',
+    brand: 'NutriPatas',
+    priceCop: 10000,
+    availableStock: 4,
+    species: ['perro'],
+    publicationStatus: 'publicado',
+    featured: false,
+    reviewedByUid: 'admin_emu',
+    reviewNotes: 'secreto',
+    createdAtIso: '2026-01-01T00:00:00.000Z',
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+
+  // Owning approved provider cannot self-feature or change status beyond source market_products.
+  await assertFails(updateDoc(doc(providerA, 'market_public_products', 'prodA'), {
+    featured: true,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+
+  // Valid projection update by owning approved provider succeeds.
+  await assertSucceeds(updateDoc(doc(providerA, 'market_public_products', 'prodA'), {
+    availableStock: 3,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+});
+
+test('market_inventory reservedStock can only be modified by the owning approved provider or admin', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const providerA = testEnv.authenticatedContext('providerA', { email_verified: true }).firestore();
+  const providerB = testEnv.authenticatedContext('providerB', { email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext('admin_emu', { email_verified: true }).firestore();
+
+  // Negative cases: buyers and non-owning providers cannot alter reservedStock or stock.
+  await assertFails(updateDoc(doc(owner, 'market_inventory', 'prodA'), {
+    reservedStock: 4,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+  await assertFails(updateDoc(doc(providerB, 'market_inventory', 'prodA'), {
+    reservedStock: 2,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+  await assertFails(updateDoc(doc(owner, 'market_inventory', 'prodA'), {
+    stock: 0,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+
+  // Positive cases: owning approved provider and admin can update within bounds (reservedStock <= stock).
+  await assertSucceeds(updateDoc(doc(providerA, 'market_inventory', 'prodA'), {
+    reservedStock: 1,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+  await assertFails(updateDoc(doc(providerA, 'market_inventory', 'prodA'), {
+    reservedStock: 5,
+    updatedAtIso: '2026-01-02T00:00:00.000Z',
+  }));
+  await assertSucceeds(updateDoc(doc(admin, 'market_inventory', 'prodA'), {
+    stock: 10,
+    reservedStock: 2,
+    updatedAtIso: '2026-01-03T00:00:00.000Z',
+  }));
+});
+

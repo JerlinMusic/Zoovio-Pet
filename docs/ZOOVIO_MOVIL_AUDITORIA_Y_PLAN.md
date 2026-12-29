@@ -522,3 +522,46 @@ La suite E2E general heredada continúa omitida por configuración durante itera
 - **Pendiente de ejecutar en GitHub Actions / entorno nativo:** `npx cap sync`, APK Android Debug con Gradle, Auth/Firestore/Storage Emulators (`tests/emulator/*.emulator.test.ts`), Playwright móvil (`npm run test:mobile-owner`) y suite E2E completa de regresión de escritorio.
 - **No modificado ni desplegado:** `main`, Firebase Console, reglas de producción, Render, Vercel ni tiendas.
 
+
+## 21. Reconciliación PR #39, carrera de autenticación y endurecimiento de Zoovio Market (28-12-2026)
+
+### Fase 1 — Estado de reconciliación frente a `main` (`0baa703e3eb6db393c4878bff816e16b7e304a04`)
+- Este contenedor de AI Studio **no tiene `.git`**, por lo que no puede ejecutar `git diff`, `git log`, ni confirmar en línea si los 5 archivos modificados en la iteración anterior ya están fusionados en `main` (`JerlinMusic/Zoovio-Pet`, PR #39, CI #363 `52406606322`).
+- Los 5 archivos locales preservados intactos son:
+  1. `src/mobile-owner.css` — estilos `html.dark` aislados al shell móvil.
+  2. `ios/App/App/Info.plist` — `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription` en español.
+  3. `src/App.tsx` — `suppressMobileOwnerHistoryPushRef.current = true` en `handlePopState` (solo activo en móvil).
+  4. `src/lib/mobileOwnerShell.test.ts` — 3 pruebas de regresión de shell móvil.
+  5. `docs/ZOOVIO_MOVIL_AUDITORIA_Y_PLAN.md` — Sección 20 y esta Sección 21.
+- Para integrarlos de forma segura **en la rama `feat/movil-propietarios-capacitor`** (nunca directo en `main`):
+  ```bash
+  git fetch origin
+  git checkout feat/movil-propietarios-capacitor
+  git pull --ff-only origin feat/movil-propietarios-capacitor
+  git diff --stat origin/main..HEAD
+  # Copiar/aplicar los archivos listados arriba, revisar diff antes de confirmar
+  git add src/mobile-owner.css ios/App/App/Info.plist src/App.tsx src/lib/mobileOwnerShell.test.ts docs/ZOOVIO_MOVIL_AUDITORIA_Y_PLAN.md tests/mobile-emulator/owner-auth.spec.ts src/components/AuthLanding.tsx firestore.rules src/market/clientFirestoreStore.ts tests/emulator/market.rules.emulator.test.ts src/market/publicCatalogRules.test.ts
+  git commit -m "fix(mobile,market): estabiliza carrera auth, proyección pública y reglas reservedStock"
+  git push origin feat/movil-propietarios-capacitor
+  ```
+
+### Fase 2 — Bloqueo de `owner-only authentication and role isolation`
+- **Defecto real verificado en `tests/mobile-emulator/owner-auth.spec.ts` (líneas 431–437):** tras verificar el correo vía emulador y ejecutar `page.reload()`, la prueba consultaba `isVisible()` una sola vez para `#pilotAdmissionTitle` y `'Ya verifiqué mi correo'` mientras Firebase aún restauraba la sesión (`loading`). Ambos devolvían `false`, la pantalla caía en verificación pendiente y nunca pulsaba `'Ya verifiqué mi correo'`. Se corrigió esperando `pilotAdmission.or(refreshVerification).first()` antes de evaluar el clic, sin relajar ninguna puerta de admisión ni verificación.
+- **Limpieza puntual en `src/components/AuthLanding.tsx` (líneas 162–163):** se eliminó la condición duplicada `ENABLED_AUTH_PROVIDERS.facebook ||`.
+- **Nota honesta:** los logs remotos de GitHub Actions #363 (`52406606322`) no son accesibles desde este entorno; es necesario volver a ejecutar la CI en GitHub para confirmar que no exista otro fallo adicional en emulador.
+
+### Fase 3 — Corrección de los dos hallazgos de Zoovio Market (sin debilitar reglas)
+1. **Proyección pública de catálogo (`market_public_products`):**
+   - `firestore.rules` añade `match /market_public_products/{productId}` con lectura solo para `isAdmin() || (isVerifiedUser() && existing().publicationStatus == 'publicado')`, lista blanca estricta `mOnly([...])` sin `providerId`, `ownerUid`, `reviewedByUid` ni `reviewNotes`, validación con `isOwnPubStore` + `getAfter(/market_products/{productId})` y `allow delete: if false`.
+   - `src/market/clientFirestoreStore.ts` exporta `MARKET_PUBLIC_PRODUCTS_COLLECTION = 'market_public_products'`, sincroniza la proyección desde las escrituras de proveedor y administrador (`create`, `update`, `stock`, `photo`, `publication`, `decide`, `moderate`, `adjustInventory`) y enruta `clientFetchMarketProducts`, `clientFetchMarketProductDetail`, `buildQuoteForCart`, `clientAddMarketCartItem` y validación de `clientCheckoutMarketCart` por `market_public_products` (`publicStoreId` y `availableStock`).
+   - Nota de arquitectura: en el flujo de checkout directo por Client SDK (`clientCheckoutMarketCart`), el comprador no lee ni escribe `market_inventory` privado. El enrutamiento de subpedidos que requiera resolver `publicStoreId -> providerUid` debe realizarse mediante el backend con Admin SDK para no exponer UIDs de vendedores al cliente.
+2. **Endurecimiento de `reservedStock` en `market_inventory`:**
+   - Se eliminó la rama abierta `|| (isVerifiedUser() && incoming().stock == existing().stock && diffOnly(['reservedStock','updatedAtIso']))` en `firestore.rules`. Ahora solo `isAdmin()` o el proveedor aprobado dueño (`existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid)`) pueden leer o modificar `market_inventory`.
+   - `clientCheckoutMarketCart` y `clientCancelBuyerMarketOrder` ya no leen ni mutan `market_inventory` privado como comprador.
+3. **Pruebas añadidas:**
+   - `tests/emulator/market.rules.emulator.test.ts`: pruebas positivas y negativas para `market_public_products` (lectura pública publicada vs borrador/anónimo, rechazo de `reviewedByUid`/`reviewNotes`, bloqueo de auto-destacado) y para `market_inventory` (rechazo de `reservedStock`/`stock` por comprador o proveedor tercero; aceptación para dueño aprobado y admin dentro de `reservedStock <= stock`).
+   - `src/market/publicCatalogRules.test.ts`: pruebas estáticas ejecutables en `npm test` para el contrato de reglas, rutas del cliente y espera en `owner-auth.spec.ts`.
+
+### Estado y límites de verificación
+- **No se desplegó ni modificó** `main`, Firebase real (`quantum-house-43rp2`), Vercel (`feat/movil-propietarios-capacitor` sigue pausado) ni Render.
+- **Recordatorio:** revisar y ejecutar `tests/emulator/market.rules.emulator.test.ts` y `tests/mobile-emulator/owner-auth.spec.ts` en Firebase Emulators (GitHub Actions) antes de cualquier despliegue de reglas.

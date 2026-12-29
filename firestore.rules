@@ -3909,6 +3909,21 @@ service cloud.firestore {
         && incoming().id == storeId && (isAdmin() || (isVerifiedUser() && isOwnPubStore(storeId) && incoming().status == 'aprobado'));
       allow delete: if false;
     }
+    match /market_public_products/{productId} {
+      allow read: if isAdmin() || (isVerifiedUser() && existing().publicationStatus == 'publicado');
+      allow create, update: if mOnly(['id','publicStoreId','name','description','photoUrls','categoryId','subcategory','brand','priceCop','availableStock','species','publicationStatus','featured','createdAtIso','updatedAtIso'])
+        && incoming().id == productId
+        && isStrMax(incoming().publicStoreId, 120) && incoming().publicStoreId.size() > 0
+        && incoming().priceCop is int && incoming().priceCop >= 100 && incoming().priceCop <= 50000000
+        && mInt(incoming().availableStock, 999999)
+        && incoming().publicationStatus in ['borrador','publicado','pausado']
+        && incoming().featured is bool
+        && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && isOwnPubStore(incoming().publicStoreId)
+          && getAfter(/databases/$(database)/documents/market_products/$(productId)).data.providerId == request.auth.uid
+          && incoming().featured == getAfter(/databases/$(database)/documents/market_products/$(productId)).data.featured
+          && incoming().publicationStatus == getAfter(/databases/$(database)/documents/market_products/$(productId)).data.publicationStatus));
+      allow delete: if false;
+    }
     match /market_providers/{providerId} {
       allow get: if isAdmin() || isMarketOwner(providerId);
       allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
@@ -3931,15 +3946,14 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /market_inventory/{inventoryId} {
-      // Inventory is private operational data: only its provider and admins may read.
+      // Inventory is private operational data: only its owning approved provider and admins may read or update.
       allow read: if isAdminOrProvider();
       allow create: if mOnly(['id','providerId','productId','stock','reservedStock','updatedAtIso'])
         && incoming().productId == inventoryId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
         && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().reservedStock == 0));
       allow update: if incoming().providerId == existing().providerId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
         && ((isAdmin() && diffOnly(['stock','reservedStock','updatedAtIso']))
-          || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && diffOnly(['stock','reservedStock','updatedAtIso']))
-          || (isVerifiedUser() && incoming().stock == existing().stock && diffOnly(['reservedStock','updatedAtIso'])));
+          || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && diffOnly(['stock','reservedStock','updatedAtIso'])));
       allow delete: if false;
     }
     match /market_audit_logs/{logId} {
