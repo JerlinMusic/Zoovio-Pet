@@ -170,6 +170,9 @@ interface PetBotContextPayload {
   vetClinic?: {
     clinicId?: string;
     branchId?: string;
+    activePatientId?: string;
+    activePatientName?: string;
+    activePatientSpecies?: string;
     name?: string;
     specialty?: string;
     city?: string;
@@ -1424,7 +1427,7 @@ async function startServer() {
         });
         return;
       }
-      verifiedVetClinicId = vetAccess.context.clinicId;
+      verifiedVetClinicId = requestedClinicId;
       verifiedVetClinicOwnerId = vetAccess.context.clinicOwnerId;
     }
 
