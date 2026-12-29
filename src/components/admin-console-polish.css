@@ -253,3 +253,142 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.zoovio-admin-console .zoovio-admin-overview {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.625rem;
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-card {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  padding: 0.875rem 0.95rem;
+  border: 1px solid var(--border-card);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-card:hover {
+  border-color: var(--focus-ring);
+  background: var(--bg-hero);
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-card.is-attention {
+  border-color: var(--zpw-identity-border, var(--focus-ring));
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 750;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.zoovio-admin-console .zoovio-admin-kpi-detail {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.zoovio-admin-console .zoovio-admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.zoovio-admin-console .zoovio-admin-search-input {
+  flex: 1 1 240px;
+  max-inline-size: 360px;
+}
+
+.zoovio-admin-console .zoovio-admin-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.zoovio-admin-console .zoovio-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.zoovio-admin-console .zoovio-admin-badge.is-active {
+  color: var(--accent-text);
+  border-color: var(--zpw-identity-border, var(--border-card));
+  background: var(--bg-hero);
+}
+
+.zoovio-admin-console .zoovio-admin-badge.is-warn {
+  border-color: currentColor;
+  color: #b45309;
+}
+
+.zoovio-admin-console .zoovio-admin-badge.is-danger {
+  border-color: currentColor;
+  color: #b91c1c;
+}
+
+.zoovio-admin-console .zoovio-admin-confirm-box {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--zpw-identity-border, var(--focus-ring));
+  border-radius: 12px;
+  background: var(--bg-subtle);
+}
+
+.zoovio-admin-console .zoovio-admin-confirm-box p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.zoovio-admin-console .zoovio-admin-privacy-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoovio-admin-console .zoovio-admin-kpi-card {
+    transition: none;
+  }
+}
+

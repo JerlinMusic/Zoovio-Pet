@@ -30,7 +30,13 @@ import {
   Truck,
   X,
   BarChart3,
+  Download,
+  ListTodo,
+  Mic,
+  MicOff,
   Package,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   buildPersonalizedPetBotGreeting,
@@ -52,9 +58,53 @@ import {
   type PetBotStoreProductDraft,
   type PetBotTriageLevel,
 } from '../lib/petbot';
+import {
+  advancePetBotTask,
+  detectPetBotTaskIntent,
+  formatTaskSummaryLines,
+  PETBOT_PHASE_LABELS,
+  startPetBotTask,
+  type PetBotActiveTask,
+  type PetBotAgentContext,
+  type PetBotAuditItem,
+  type PetBotTaskKind,
+} from '../lib/petbotAgent';
+import {
+  getAcceptedMimeString,
+  parseStoreCatalogText,
+  validatePetBotAttachment,
+  type PetBotCatalogImportItem,
+} from '../lib/petbotAttachments';
 import type { PetBotShoppingContextPayload } from '../lib/zoovioMarketAi';
 import { detectShoppingTopic } from '../market/intelligence.ts';
 import type { TreatmentReminderCategory } from '../types/zoovioPet';
+import { usePetBotVoice } from '../hooks/usePetBotVoice';
+import {
+  appendPetBotAuditEntry,
+  buildOperationIdempotencyKey,
+  buildProactiveInsights,
+  getToolAutonomyLevel,
+  PETBOT_AUTONOMY_LABELS,
+  PetBotIdempotencyGuard,
+} from '../lib/petbotCore';
+import {
+  createPetBotTrackedTask,
+  getPetBotTasksStorageKey,
+  isActiveTrackedTaskStatus,
+  loadPetBotTrackedTasks,
+  parseCreateTaskIntent,
+  PETBOT_TRACKED_TASK_STATUS_LABELS,
+  savePetBotTrackedTasks,
+  updatePetBotTrackedTaskStatus,
+  type PetBotTrackedTask,
+} from '../lib/petbotTasks';
+import {
+  buildRealPetBotReport,
+  detectReportIntent,
+  triggerReportDownload,
+  type PetBotGeneratedReport,
+} from '../lib/petbotReports';
+import { retrievePetBotKnowledge } from '../lib/petbotKnowledge';
 
 interface PetBotWidgetProps {
   portalMode: PetBotRoleMode;
@@ -67,8 +117,43 @@ interface PetBotWidgetProps {
   onOpenOcrReview?: (draft: PetBotOcrSaveDraft) => void;
   onSaveReminder: (draft: PetBotReminderDraft) => Promise<void>;
   onNavigateOwnerTab: (tab: PetBotNavigationTarget) => void;
+  onUpdatePetProfile?: (patch: {
+    petId: string;
+    size?: 'pequeno' | 'mediano' | 'grande' | 'gigante';
+    color?: string;
+    habitualClinicName?: string;
+  }) => Promise<void>;
+  onRequestAppointment?: (draft: {
+    petId: string;
+    clinicName: string;
+    reason: string;
+    date: string;
+    time?: string;
+  }) => Promise<void>;
+  knownClinics?: string[];
   onNavigateStoreSection?: (section: PetBotStoreNavigationTarget) => void;
   onCreateStoreProductDraft?: (draft: PetBotStoreProductDraft) => Promise<void>;
+  onUpdateStoreProduct?: (
+    productId: string,
+    patch: { priceCop?: number; stock?: number; description?: string }
+  ) => Promise<void>;
+  onSetStoreProductStatus?: (
+    productId: string,
+    action: 'borrador' | 'publicar' | 'pausar'
+  ) => Promise<void>;
+  onCreateStoreService?: (draft: {
+    name: string;
+    priceCop: number;
+    durationLabel: string;
+    description: string;
+    publicationIntent: 'borrador' | 'publicar';
+  }) => Promise<void>;
+  onUpdateStoreProfile?: (patch: {
+    commercialName?: string;
+    city?: string;
+    phone?: string;
+    description?: string;
+  }) => Promise<void>;
   storeCategories?: Array<{ id: string; name: string }>;
   demoStoreLocalReply?: (query: string) => string | null;
   canSaveClinicalOcr?: boolean;
@@ -83,7 +168,7 @@ interface PetBotWidgetProps {
 }
 
 type WidgetViewState = 'closed' | 'minimized' | 'open';
-type ActiveSubPanel = 'none' | 'ocr' | 'reminder' | 'cart' | 'store_draft';
+type ActiveSubPanel = 'none' | 'ocr' | 'reminder' | 'cart' | 'store_draft' | 'catalog_import' | 'tasks';
 
 const UI_TEXT: Record<
   PetBotLanguage,
@@ -320,8 +405,15 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   onOpenOcrReview,
   onSaveReminder,
   onNavigateOwnerTab,
+  onUpdatePetProfile,
+  onRequestAppointment,
+  knownClinics,
   onNavigateStoreSection,
   onCreateStoreProductDraft,
+  onUpdateStoreProduct,
+  onSetStoreProductStatus,
+  onCreateStoreService,
+  onUpdateStoreProfile,
   storeCategories = [
     { id: 'alimentacion', name: 'Alimentación' },
     { id: 'higiene', name: 'Higiene y cuidado' },
@@ -365,6 +457,42 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   });
   const [storeDraftSaving, setStoreDraftSaving] = useState(false);
   const [storeDraftError, setStoreDraftError] = useState('');
+  const [activeTask, setActiveTask] = useState<PetBotActiveTask | null>(null);
+  const [taskBusy, setTaskBusy] = useState(false);
+  const [lastAuditItems, setLastAuditItems] = useState<PetBotAuditItem[]>([]);
+  const [catalogImportItems, setCatalogImportItems] = useState<PetBotCatalogImportItem[]>([]);
+  const [catalogImportWarnings, setCatalogImportWarnings] = useState<string[]>([]);
+  const [catalogImportFileName, setCatalogImportFileName] = useState('');
+  const [catalogImportLoading, setCatalogImportLoading] = useState(false);
+  const [catalogImportSaving, setCatalogImportSaving] = useState(false);
+  const [catalogImportError, setCatalogImportError] = useState('');
+  const idempotencyGuardRef = useRef(new PetBotIdempotencyGuard(120_000));
+  const [dismissedInsightIds, setDismissedInsightIds] = useState<string[]>([]);
+  const [latestReport, setLatestReport] = useState<PetBotGeneratedReport | null>(null);
+  const storageUserKey =
+    (portalMode === 'store' && petPassContext.storeContext?.providerId) ||
+    (userDisplayName ? userDisplayName.trim().toLowerCase().slice(0, 40) : 'anon');
+  const [trackedTasks, setTrackedTasks] = useState<PetBotTrackedTask[]>(() =>
+    loadPetBotTrackedTasks(storageUserKey, portalMode)
+  );
+  useEffect(() => {
+    setTrackedTasks(loadPetBotTrackedTasks(storageUserKey, portalMode));
+    const expectedKey = getPetBotTasksStorageKey(storageUserKey, portalMode);
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === expectedKey) {
+        setTrackedTasks(loadPetBotTrackedTasks(storageUserKey, portalMode));
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [storageUserKey, portalMode]);
+  const persistTrackedTasks = (updater: (prev: PetBotTrackedTask[]) => PetBotTrackedTask[]) => {
+    setTrackedTasks((prev) => {
+      const next = updater(prev);
+      savePetBotTrackedTasks(storageUserKey, portalMode, next);
+      return next;
+    });
+  };
   const [liveMarketSummary, setLiveMarketSummary] = useState<{ storesCount: number; availableProductsCount: number } | null>(null);
   const [hasCustomPetSelection, setHasCustomPetSelection] = useState(false);
   const [selectedPetIds, setSelectedPetIds] = useState<string[]>(() => {
@@ -378,6 +506,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   // Clinical Q&A has no provider route that preserves the local-only boundary.
   const generalUnavailable = Boolean(portalMode === 'vet' || localToolsOnly);
   const ocrEnabled = portalMode === 'owner' && canSaveClinicalOcr;
+  const attachmentEnabled = ocrEnabled || (portalMode === 'store' && Boolean(onCreateStoreProductDraft));
   const motion = useChatPanelMotion(viewState === 'open');
   const [hasOpened, setHasOpened] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -417,6 +546,13 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
     }
   }, [minimizeTriggerNonce]);
   const [language, setLanguage] = useState<PetBotLanguage>('es');
+  const voice = usePetBotVoice({
+    language,
+    getAuthToken,
+    allowRemoteTranscription: portalMode !== 'vet',
+    onTranscriptReady: (text) =>
+      setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text)),
+  });
   const [messages, setMessages] = useState<PetBotChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -678,10 +814,325 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
     }
   };
 
+  const buildAgentContext = (): PetBotAgentContext => {
+    if (portalMode === 'store') {
+      const store = petPassContext.storeContext;
+      return {
+        roleMode: 'store',
+        store: {
+          providerId: store?.providerId,
+          commercialName: store?.commercialName,
+          city: store?.city,
+          categories: storeCategories,
+          products: store?.products || [],
+          services: store?.services || [],
+          pendingOrdersCount: store?.pendingOrdersCount || 0,
+          unshippedOrdersCount: store?.unshippedOrdersCount || 0,
+        },
+      };
+    }
+    return {
+      roleMode: 'owner',
+      owner: {
+        activePetId: primarySelectedPetId,
+        activePetName: primarySelectedPet?.name,
+        pets: ownerPets.map((opt) => {
+          const ctx = petContextsById?.[opt.id] || (petPassContext.activePet?.id === opt.id ? petPassContext.activePet : undefined);
+          return {
+            id: opt.id,
+            name: opt.name,
+            species: opt.species,
+            breed: ctx?.breed,
+            weight: ctx?.weight,
+            microchip: ctx?.microchip,
+            neutered: ctx?.neutered,
+            habitualClinic: ctx?.habitualClinic,
+            missingFields: ctx?.missingFields,
+            vaccineAlerts: ctx?.vaccineAlerts,
+            allergies: ctx?.allergies,
+            completenessPercent: ctx?.completenessPercent,
+          };
+        }),
+        knownClinics: knownClinics || [],
+        upcomingAppointmentsCount: petPassContext.upcomingAppointments?.length || 0,
+        activeMedicationsCount: petPassContext.activeMedications?.length || 0,
+        pendingTasks: petPassContext.pendingTasks?.map((t) => ({
+          title: t.title,
+          category: t.category,
+          dueDate: t.dueDate,
+        })),
+      },
+    };
+  };
+
+  const executeActiveTask = async (task: PetBotActiveTask) => {
+    const autonomyLevel = getToolAutonomyLevel(task.kind);
+    const idempotencyKey = buildOperationIdempotencyKey(portalMode, task.kind, task.values);
+    if (idempotencyGuardRef.current.hasExecuted(idempotencyKey)) {
+      appendPetBotAuditEntry({
+        userId: storageUserKey,
+        roleMode: portalMode,
+        toolId: task.kind,
+        autonomyLevel,
+        idempotencyKey,
+        outcome: 'blocked',
+        summary: `Ejecución duplicada evitada: ${task.title}`,
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `pb_idem_${Date.now()}`,
+          role: 'model',
+          text: `Ya ejecutaste **${task.title}** hace un momento con los mismos datos. Bloqueé el duplicado por seguridad.`,
+          createdAtIso: new Date().toISOString(),
+        },
+      ]);
+      setActiveTask(null);
+      return;
+    }
+
+    setTaskBusy(true);
+    try {
+      const v = task.values;
+      if (task.kind === 'owner_update_pet') {
+        const targetPetId = v.petId || primarySelectedPetId || ownerPets[0]?.id || '';
+        if (!targetPetId) throw new Error('Selecciona una mascota para actualizar.');
+        if (!onUpdatePetProfile) throw new Error('La actualización rápida de ficha no está disponible en esta vista.');
+        await onUpdatePetProfile({
+          petId: targetPetId,
+          size: (v.size || undefined) as 'pequeno' | 'mediano' | 'grande' | 'gigante' | undefined,
+          color: v.color || undefined,
+          habitualClinicName: v.habitualClinicName || undefined,
+        });
+        const okText = `Listo: actualicé la ficha en Zoovio Pet.\n${formatTaskSummaryLines(task).join('\n')}`;
+        setMessages((prev) => [
+          ...prev,
+          { id: `pb_ok_${Date.now()}`, role: 'model', text: okText, createdAtIso: new Date().toISOString() },
+        ]);
+        voice.speakText('Listo, actualicé la ficha de tu mascota.');
+      } else if (task.kind === 'owner_create_reminder') {
+        const targetPetId = v.petId || primarySelectedPetId || ownerPets[0]?.id || '';
+        if (!targetPetId) throw new Error('Selecciona una mascota para el recordatorio.');
+        await onSaveReminder({
+          petId: targetPetId,
+          category: (v.category || 'control') as TreatmentReminderCategory,
+          title: (v.title || 'Recordatorio de cuidado').trim(),
+          date: v.date,
+          clinic: '',
+          notes: (v.notes || '').trim(),
+          exportIcs: true,
+        });
+        const okText = `Recordatorio creado para **${v.title}** (${v.date})${canSaveClinicalOcr ? ' en Zoovio Pet.' : ' y archivo .ics descargado.'}`;
+        setMessages((prev) => [
+          ...prev,
+          { id: `pb_ok_${Date.now()}`, role: 'model', text: okText, createdAtIso: new Date().toISOString() },
+        ]);
+        voice.speakText(`Recordatorio creado para ${v.title}.`);
+      } else if (task.kind === 'owner_request_appointment') {
+        const targetPetId = v.petId || primarySelectedPetId || ownerPets[0]?.id || '';
+        if (onRequestAppointment) {
+          await onRequestAppointment({
+            petId: targetPetId,
+            clinicName: v.clinicName || '',
+            reason: v.reason || 'Control veterinario',
+            date: v.date,
+            time: v.time || undefined,
+          });
+        } else {
+          onNavigateOwnerTab('reservas');
+        }
+        const okText = `Listo: abrí **Reservas y Citas** con los datos preparados para tu solicitud (**${v.clinicName}** · ${v.date}${v.time ? ` ${v.time}` : ''}). Revisa y confirma el envío allí.`;
+        setMessages((prev) => [
+          ...prev,
+          { id: `pb_ok_${Date.now()}`, role: 'model', text: okText, createdAtIso: new Date().toISOString() },
+        ]);
+        voice.speakText('Listo, abrí Reservas y Citas con los datos preparados.');
+      } else if (task.kind === 'store_create_product') {
+        if (!onCreateStoreProductDraft) throw new Error('La creación de productos no está disponible.');
+        const speciesVal = (v.species || 'perro') as 'perro' | 'gato' | 'aves' | 'pequenos' | 'todos';
+        const intentVal = v.publicationIntent === 'publicar' ? 'publicar' : 'borrador';
+        await onCreateStoreProductDraft({
+          name: (v.name || '').trim(),
+          description: (v.description || '').trim() || `${(v.name || '').trim()} disponible en Zoovio Market.`,
+          categoryId: v.categoryId || storeCategories[0]?.id || 'alimentacion',
+          brand: '',
+          priceCop: Math.max(1, Math.round(Number(v.priceCop) || 0)),
+          stock: Math.max(0, Math.round(Number(v.stock) || 0)),
+          species: [speciesVal],
+          publicationIntent: intentVal,
+        });
+        const okText = `Producto creado: **${v.name}** ($${Number(v.priceCop).toLocaleString('es-CO')} COP · stock ${v.stock}) como **${intentVal === 'borrador' ? 'borrador' : 'pendiente de revisión'}**.`;
+        setMessages((prev) => [
+          ...prev,
+          { id: `pb_ok_${Date.now()}`, role: 'model', text: okText, createdAtIso: new Date().toISOString() },
+        ]);
+        voice.speakText(`Producto ${v.name} creado.`);
+      } else if (task.kind === 'store_update_product') {
+        const productId = v.productId;
+        if (!productId) throw new Error('No se identificó el producto a actualizar.');
+        const patch: { priceCop?: number; stock?: number; description?: string } = {};
+        if (v.priceCop) patch.priceCop = Math.max(1, Math.round(Number(v.priceCop)));
+        if (v.stock !== undefined && v.stock !== '') patch.stock = Math.max(0, Math.round(Number(v.stock)));
+        if (v.description) patch.description = v.description.trim();
+        if (Object.keys(patch).length > 0 && onUpdateStoreProduct) {
+          await onUpdateStoreProduct(productId, patch);
+        }
+        if ((v.action === 'borrador' || v.action === 'publicar' || v.action === 'pausar') && onSetStoreProductStatus) {
+          await onSetStoreProductStatus(productId, v.action);
+        }
+        const prodName =
+          petPassContext.storeContext?.products.find((p) => p.id === productId)?.name || 'producto';
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `pb_ok_${Date.now()}`,
+            role: 'model',
+            text: `Actualización aplicada a **${prodName}** en tu catálogo de Zoovio Market.\n${formatTaskSummaryLines(task).join('\n')}`,
+            createdAtIso: new Date().toISOString(),
+          },
+        ]);
+        voice.speakText(`Actualización aplicada a ${prodName}.`);
+      } else if (task.kind === 'store_create_service') {
+        if (!onCreateStoreService) throw new Error('La creación de servicios no está disponible.');
+        const intentVal = v.publicationIntent === 'publicar' ? 'publicar' : 'borrador';
+        await onCreateStoreService({
+          name: (v.name || '').trim(),
+          priceCop: Math.max(1, Math.round(Number(v.priceCop) || 0)),
+          durationLabel: (v.durationLabel || '45 min').trim(),
+          description: (v.description || '').trim() || `${(v.name || '').trim()} en Zoovio Market.`,
+          publicationIntent: intentVal,
+        });
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `pb_ok_${Date.now()}`,
+            role: 'model',
+            text: `Servicio creado: **${v.name}** ($${Number(v.priceCop).toLocaleString('es-CO')} COP · ${v.durationLabel}) como **${intentVal === 'borrador' ? 'borrador' : 'pendiente de revisión'}**.`,
+            createdAtIso: new Date().toISOString(),
+          },
+        ]);
+        voice.speakText(`Servicio ${v.name} creado.`);
+      } else if (task.kind === 'store_update_profile') {
+        if (!onUpdateStoreProfile) throw new Error('La actualización de perfil no está disponible.');
+        await onUpdateStoreProfile({
+          commercialName: v.commercialName || undefined,
+          city: v.city || undefined,
+          phone: v.phone || undefined,
+          description: v.description || undefined,
+        });
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `pb_ok_${Date.now()}`,
+            role: 'model',
+            text: `Perfil comercial de tu tienda actualizado en Zoovio Market.\n${formatTaskSummaryLines(task).join('\n')}`,
+            createdAtIso: new Date().toISOString(),
+          },
+        ]);
+        voice.speakText('Perfil comercial actualizado.');
+      }
+
+      idempotencyGuardRef.current.markExecuted(idempotencyKey);
+      appendPetBotAuditEntry({
+        userId: storageUserKey,
+        roleMode: portalMode,
+        toolId: task.kind,
+        autonomyLevel,
+        idempotencyKey,
+        outcome: 'ok',
+        summary: `Ejecutado: ${task.title}`,
+      });
+      persistTrackedTasks((prev) => [
+        createPetBotTrackedTask({
+          userId: storageUserKey,
+          roleMode: portalMode,
+          title: task.title,
+          detail: formatTaskSummaryLines(task).map((l) => l.replace(/\*\*/g, '')).join(' · '),
+          status: 'completada',
+          linkedKind: task.kind,
+        }),
+        ...prev,
+      ]);
+      setActiveTask(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo completar la operación.';
+      appendPetBotAuditEntry({
+        userId: storageUserKey,
+        roleMode: portalMode,
+        toolId: task.kind,
+        autonomyLevel,
+        idempotencyKey,
+        outcome: 'error',
+        summary: `${task.title}: ${msg}`,
+      });
+      persistTrackedTasks((prev) => [
+        createPetBotTrackedTask({
+          userId: storageUserKey,
+          roleMode: portalMode,
+          title: task.title,
+          detail: msg,
+          status: 'fallida',
+          linkedKind: task.kind,
+        }),
+        ...prev,
+      ]);
+      setActiveTask((prev) =>
+        prev ? { ...prev, phase: 'validar', validationErrors: [msg] } : null
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `pb_err_${Date.now()}`,
+          role: 'model',
+          text: `No se pudo ejecutar **${task.title}**: ${msg}`,
+          createdAtIso: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setTaskBusy(false);
+    }
+  };
+
+  const launchOperationalTask = (
+    kind: PetBotTaskKind,
+    inputText: string,
+    seedValues?: Record<string, string>
+  ) => {
+    const res = startPetBotTask(kind, inputText, buildAgentContext(), seedValues);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `pb_task_${Date.now()}`,
+        role: 'model',
+        text: res.reply,
+        createdAtIso: new Date().toISOString(),
+      },
+    ]);
+    if (res.openAttachmentPicker) {
+      if (portalMode === 'store') {
+        setSubPanel('catalog_import');
+      } else if (ocrEnabled) {
+        setSubPanel('ocr');
+      }
+      setActiveTask(null);
+      return;
+    }
+    if (res.task.phase === 'completado') {
+      setLastAuditItems(res.task.auditItems || []);
+      setActiveTask(null);
+      return;
+    }
+    if (res.cancelled) {
+      setActiveTask(null);
+      return;
+    }
+    setLastAuditItems([]);
+    setActiveTask(res.task);
+  };
+
   const sendMessageToPetBot = async (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed || sending || requestInFlight.current || quotaPaused || showVetTools || generalUnavailable) return;
-    requestInFlight.current = true;
+    if (!trimmed || sending || taskBusy || requestInFlight.current || showVetTools || generalUnavailable) return;
 
     const userMsg: PetBotChatMessage = {
       id: `pb_u_${Date.now()}`,
@@ -689,6 +1140,131 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
       text: trimmed,
       createdAtIso: new Date().toISOString(),
     };
+
+    // 1. Continue an active guided workflow locally (works even under quota pause / offline).
+    if (activeTask && activeTask.phase !== 'completado' && activeTask.phase !== 'cancelado') {
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+      setErrorMsg('');
+      const step = advancePetBotTask(activeTask, trimmed);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `pb_step_${Date.now()}`,
+          role: 'model',
+          text: step.reply,
+          createdAtIso: new Date().toISOString(),
+        },
+      ]);
+      if (step.cancelled) {
+        setActiveTask(null);
+        return;
+      }
+      if (step.readyToExecute) {
+        setActiveTask(step.task);
+        await executeActiveTask(step.task);
+        return;
+      }
+      setActiveTask(step.task);
+      return;
+    }
+
+    // 2. Detect new operational workflow intent locally (works even under quota pause / offline).
+    const detectedKind = detectPetBotTaskIntent(trimmed, portalMode, buildAgentContext());
+    if (detectedKind) {
+      const canRun =
+        (detectedKind === 'owner_update_pet' && Boolean(onUpdatePetProfile)) ||
+        detectedKind === 'owner_request_appointment' ||
+        detectedKind === 'owner_create_reminder' ||
+        detectedKind === 'owner_pending_audit' ||
+        (detectedKind === 'owner_upload_document' && ocrEnabled) ||
+        (detectedKind === 'store_create_product' && Boolean(onCreateStoreProductDraft)) ||
+        (detectedKind === 'store_update_product' && Boolean(onUpdateStoreProduct || onSetStoreProductStatus)) ||
+        detectedKind === 'store_catalog_audit' ||
+        (detectedKind === 'store_create_service' && Boolean(onCreateStoreService)) ||
+        (detectedKind === 'store_update_profile' && Boolean(onUpdateStoreProfile)) ||
+        (detectedKind === 'store_upload_catalog' && Boolean(onCreateStoreProductDraft));
+
+      if (canRun) {
+        setMessages((prev) => [...prev, userMsg]);
+        setInput('');
+        setErrorMsg('');
+        launchOperationalTask(detectedKind, trimmed);
+        return;
+      }
+    }
+
+    // 3. Create tracked task locally from natural language.
+    const parsedTask = parseCreateTaskIntent(trimmed);
+    if (parsedTask) {
+      const created = createPetBotTrackedTask({
+        userId: storageUserKey,
+        roleMode: portalMode,
+        title: parsedTask.title,
+        dueDate: parsedTask.dueDate,
+        status: 'pendiente',
+      });
+      persistTrackedTasks((prev) => [created, ...prev]);
+      const replyText = `Tarea guardada en tu lista: **${created.title}**${created.dueDate ? ` (fecha: ${created.dueDate})` : ''} · Estado: **Pendiente**.`;
+      setMessages((prev) => [
+        ...prev,
+        userMsg,
+        { id: `pb_tk_${Date.now()}`, role: 'model', text: replyText, createdAtIso: new Date().toISOString() },
+      ]);
+      setInput('');
+      setErrorMsg('');
+      voice.speakText(`Tarea guardada: ${created.title}`);
+      return;
+    }
+
+    // 4. Generate real-data downloadable report locally (no hallucinated stats).
+    if (detectReportIntent(trimmed)) {
+      const report = buildRealPetBotReport(portalMode, effectiveContextForUi, buildAgentContext());
+      setLatestReport(report);
+      appendPetBotAuditEntry({
+        userId: storageUserKey,
+        roleMode: portalMode,
+        toolId: 'report_export',
+        autonomyLevel: 'nivel_1_directo',
+        outcome: 'ok',
+        summary: `Informe generado: ${report.title}`,
+      });
+      setMessages((prev) => [
+        ...prev,
+        userMsg,
+        {
+          id: `pb_rep_${Date.now()}`,
+          role: 'model',
+          text: `${report.summaryText}\n\nPuedes descargarlo en **CSV**, **JSON** o **Markdown** desde la tarjeta inferior.`,
+          createdAtIso: new Date().toISOString(),
+        },
+      ]);
+      setInput('');
+      setErrorMsg('');
+      voice.speakText(report.summaryText);
+      return;
+    }
+
+    // 5. Specialized Zoovio knowledge base (role-scoped, instant, clearly sourced).
+    const kbEntry = retrievePetBotKnowledge(trimmed, portalMode);
+    if (kbEntry) {
+      setMessages((prev) => [
+        ...prev,
+        userMsg,
+        {
+          id: `pb_kb_${Date.now()}`,
+          role: 'model',
+          text: `${kbEntry.answer}\n\n*Fuente: ${kbEntry.sourceLabel}*`,
+          createdAtIso: new Date().toISOString(),
+        },
+      ]);
+      setInput('');
+      setErrorMsg('');
+      return;
+    }
+
+    if (quotaPaused) return;
+    requestInFlight.current = true;
 
     const nextMessages = [...messages, userMsg];
     setMessages(nextMessages);
@@ -892,11 +1468,162 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
     }
   };
 
+  const handleStoreCatalogFileChange = async (file: File) => {
+    const check = validatePetBotAttachment(file, 'store');
+    if (!check.ok) {
+      setSubPanel('catalog_import');
+      setCatalogImportError(check.error);
+      return;
+    }
+    setSubPanel('catalog_import');
+    setCatalogImportError('');
+    setCatalogImportWarnings([]);
+    setCatalogImportItems([]);
+    setCatalogImportFileName(check.preview.fileName);
+    setCatalogImportLoading(true);
+
+    try {
+      const existingNames = (petPassContext.storeContext?.products || []).map((p) => p.name);
+      if (check.preview.isStructuredLocalCatalog) {
+        const text = await file.text();
+        const parsed = parseStoreCatalogText(text, check.preview.mimeType, existingNames, storeCategories);
+        if (parsed.items.length === 0) {
+          throw new Error(parsed.warnings[0] || 'No se encontraron filas válidas de productos en el archivo.');
+        }
+        setCatalogImportItems(parsed.items);
+        setCatalogImportWarnings(parsed.warnings);
+        return;
+      }
+
+      const token = await getAuthToken();
+      if (!token) {
+        throw new Error('Inicia sesión verificada para analizar imágenes o PDF de catálogo. Para vista previa instantánea sin IA usa CSV, TXT o JSON.');
+      }
+      const { processUploadedFile } = await import('../lib/files');
+      const processed = await processUploadedFile(file);
+      const resp = await fetch('/api/petbot/analyze-document', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          portalMode: 'store',
+          docPurpose: 'catalog',
+          providerId: petPassContext.storeContext?.providerId || '',
+          fileDataUrl: processed.fileDataUrl,
+          mimeType: processed.mimeType,
+          fileName: processed.fileName,
+          language,
+        }),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as {
+        catalogItems?: Array<{
+          name: string;
+          description?: string;
+          categoryId?: string;
+          brand?: string;
+          priceCop?: number;
+          stock?: number;
+          species?: Array<'perro' | 'gato' | 'aves' | 'pequenos' | 'todos'>;
+        }>;
+        warnings?: string[];
+        error?: string;
+      };
+      if (!resp.ok || !Array.isArray(payload.catalogItems)) {
+        throw new Error(payload.error || 'No se pudo analizar el catálogo.');
+      }
+      const existingSet = new Set(existingNames.map((n) => n.toLowerCase().trim()));
+      const mapped: PetBotCatalogImportItem[] = payload.catalogItems.map((it, idx) => {
+        const isDuplicate = existingSet.has(it.name.toLowerCase().trim());
+        const warnings: string[] = [];
+        const priceCop = Math.max(0, Math.round(Number(it.priceCop) || 0));
+        if (isDuplicate) warnings.push('Posible duplicado en tu catálogo');
+        if (priceCop <= 0) warnings.push('Falta precio válido');
+        return {
+          id: `rem_cat_${idx}_${Date.now()}`,
+          name: it.name,
+          description: it.description || `${it.name} disponible en Zoovio Market.`,
+          categoryId: it.categoryId || storeCategories[0]?.id || 'alimentacion',
+          brand: it.brand || '',
+          priceCop,
+          stock: Math.max(0, Math.round(Number(it.stock) || 0)),
+          species: Array.isArray(it.species) && it.species.length > 0 ? it.species : ['perro'],
+          selected: !isDuplicate && priceCop > 0,
+          warnings,
+          isDuplicate,
+        };
+      });
+      setCatalogImportItems(mapped);
+      setCatalogImportWarnings(Array.isArray(payload.warnings) ? payload.warnings : []);
+    } catch (err) {
+      setCatalogImportError(
+        err instanceof Error ? err.message : 'No pudimos procesar el archivo de catálogo.'
+      );
+    } finally {
+      setCatalogImportLoading(false);
+    }
+  };
+
+  const handleConfirmCatalogImport = async () => {
+    if (!onCreateStoreProductDraft || catalogImportSaving) return;
+    const selected = catalogImportItems.filter((it) => it.selected && it.priceCop > 0);
+    if (selected.length === 0) {
+      setCatalogImportError('Selecciona al menos un producto con precio válido mayor a 0 COP.');
+      return;
+    }
+    setCatalogImportSaving(true);
+    setCatalogImportError('');
+    let createdCount = 0;
+    try {
+      for (const item of selected) {
+        await onCreateStoreProductDraft({
+          name: item.name,
+          description: item.description,
+          categoryId: item.categoryId,
+          brand: item.brand,
+          priceCop: item.priceCop,
+          stock: item.stock,
+          species: item.species,
+          publicationIntent: 'borrador',
+        });
+        createdCount += 1;
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `pb_cat_${Date.now()}`,
+          role: 'model',
+          text: `Listo: importé **${createdCount}** producto(s) desde **${catalogImportFileName}** como **borradores** en tu catálogo real de Zoovio Market. Revísalos en Catálogo antes de publicar.`,
+          createdAtIso: new Date().toISOString(),
+        },
+      ]);
+      setCatalogImportItems([]);
+      setCatalogImportWarnings([]);
+      setCatalogImportFileName('');
+      setSubPanel('none');
+    } catch (err) {
+      setCatalogImportError(
+        err instanceof Error
+          ? `Se crearon ${createdCount} de ${selected.length}. Error: ${err.message}`
+          : 'No se pudo completar la importación.'
+      );
+    } finally {
+      setCatalogImportSaving(false);
+    }
+  };
+
   const handleOcrFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !ocrEnabled || viewState !== 'open') return;
+    if (!file || !attachmentEnabled || viewState !== 'open') return;
 
+    if (portalMode === 'store') {
+      await handleStoreCatalogFileChange(file);
+      return;
+    }
+
+    if (!ocrEnabled) return;
     setSubPanel('ocr');
     setOcrError('');
     setOcrDraft(null);
@@ -917,6 +1644,8 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         method: 'POST',
         headers,
         body: JSON.stringify({
+          portalMode: 'owner',
+          docPurpose: 'clinical',
           fileDataUrl: processed.fileDataUrl,
           mimeType: processed.mimeType,
           fileName: processed.fileName,
@@ -1223,7 +1952,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,application/pdf"
+        accept={getAcceptedMimeString(portalMode)}
         className="petbot-sr-only"
         aria-hidden="true"
         tabIndex={-1}
@@ -1309,6 +2038,18 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             <div className="petbot-header-controls">
               <button type="button" className="petbot-icon-btn" aria-label={presentation==='side'?'Ventana flotante':'Acoplar panel lateral'} title={presentation==='side'?'Ventana flotante':'Acoplar panel lateral'} onClick={()=>setPresentation(p=>p==='side'?'floating':'side')}><PanelRight size={16}/></button>
               <button type="button" className="petbot-icon-btn" aria-label={presentation==='expanded'?'Reducir ventana':'Ampliar ventana'} title={presentation==='expanded'?'Reducir ventana':'Ampliar ventana'} onClick={()=>setPresentation(p=>p==='expanded'?'floating':'expanded')}>{presentation==='expanded'?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
+              {voice.ttsSupported ? (
+                <button
+                  type="button"
+                  className={`petbot-icon-btn ${voice.ttsEnabled ? 'text-[#007a6e] dark:text-teal-300' : ''}`}
+                  aria-label={voice.ttsEnabled ? 'Silenciar lectura de voz' : 'Activar lectura de voz'}
+                  title={voice.ttsEnabled ? 'Silenciar lectura de voz' : 'Activar lectura de voz'}
+                  aria-pressed={voice.ttsEnabled}
+                  onClick={voice.toggleTts}
+                >
+                  {voice.ttsEnabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+                </button>
+              ) : null}
               <select
                 className="petbot-lang-select"
                 aria-label="Idioma de PetBot"
@@ -1451,20 +2192,61 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                   <ShoppingBag size={14} aria-hidden="true" />
                   <span>Market</span>
                 </button>
+                <button
+                  type="button"
+                  className={`petbot-tool-btn ${subPanel === 'tasks' ? 'active' : ''}`}
+                  onClick={() => setSubPanel((prev) => (prev === 'tasks' ? 'none' : 'tasks'))}
+                  title="Seguimiento de tareas guardadas en este dispositivo"
+                >
+                  <ListTodo size={14} aria-hidden="true" />
+                  <span>
+                    Tareas
+                    {trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length > 0
+                      ? ` (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length})`
+                      : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="petbot-tool-btn"
+                  onClick={() => void sendMessageToPetBot('generar informe')}
+                  title="Generar informe descargable con datos reales"
+                >
+                  <BarChart3 size={14} aria-hidden="true" />
+                  <span>Informe</span>
+                </button>
               </>
             ) : null}
           </div> : portalMode === 'store' ? (
             <div className="petbot-toolbar" role="toolbar" aria-label="Herramientas de tienda en PetBot">
               {onCreateStoreProductDraft ? (
-                <button
-                  type="button"
-                  className={`petbot-tool-btn ${subPanel === 'store_draft' ? 'active' : ''}`}
-                  onClick={() => setSubPanel((prev) => (prev === 'store_draft' ? 'none' : 'store_draft'))}
-                >
-                  <Plus size={14} aria-hidden="true" />
-                  <span>Crear borrador</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className={`petbot-tool-btn ${subPanel === 'store_draft' ? 'active' : ''}`}
+                    onClick={() => setSubPanel((prev) => (prev === 'store_draft' ? 'none' : 'store_draft'))}
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                    <span>Crear borrador</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`petbot-tool-btn ${subPanel === 'catalog_import' ? 'active' : ''}`}
+                    onClick={() => setSubPanel((prev) => (prev === 'catalog_import' ? 'none' : 'catalog_import'))}
+                  >
+                    <Paperclip size={14} aria-hidden="true" />
+                    <span>Importar archivo</span>
+                  </button>
+                </>
               ) : null}
+              <button
+                type="button"
+                className="petbot-tool-btn"
+                onClick={() => launchOperationalTask('store_catalog_audit', 'auditar catalogo')}
+              >
+                <FileSearch size={14} aria-hidden="true" />
+                <span>Auditar</span>
+              </button>
               {onNavigateStoreSection ? (
                 <>
                   <button type="button" className="petbot-tool-btn" onClick={() => onNavigateStoreSection('catalogo')}>
@@ -1485,6 +2267,29 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                   </button>
                 </>
               ) : null}
+              <button
+                type="button"
+                className={`petbot-tool-btn ${subPanel === 'tasks' ? 'active' : ''}`}
+                onClick={() => setSubPanel((prev) => (prev === 'tasks' ? 'none' : 'tasks'))}
+                title="Seguimiento de tareas guardadas en este dispositivo"
+              >
+                <ListTodo size={14} aria-hidden="true" />
+                <span>
+                  Tareas
+                  {trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length > 0
+                    ? ` (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length})`
+                    : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="petbot-tool-btn"
+                onClick={() => void sendMessageToPetBot('generar informe')}
+                title="Generar informe descargable de la tienda"
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Informe</span>
+              </button>
             </div>
           ) : null}
 
@@ -2146,6 +2951,184 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             </section>
           ) : null}
 
+          {/* Sub-panel: Store Catalog File Import (CSV/TXT/JSON local + PDF/Image AI) */}
+          {subPanel === 'catalog_import' && portalMode === 'store' && onCreateStoreProductDraft ? (
+            <section className="petbot-subpanel" aria-label="Importar catálogo desde archivo">
+              <div className="petbot-subpanel-head">
+                <strong>Importar catálogo desde archivo</strong>
+                <button
+                  type="button"
+                  className="petbot-subpanel-close"
+                  aria-label="Cerrar importador de catálogo"
+                  onClick={() => setSubPanel('none')}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <p className="petbot-subpanel-hint">
+                Sube CSV, TXT, JSON (vista previa instantánea), o PDF/foto de tu lista. Detectamos duplicados y datos faltantes antes de crear borradores.
+              </p>
+              <div className="petbot-subpanel-upload-row">
+                <button
+                  type="button"
+                  className="pp-btn alt petbot-compact-btn"
+                  disabled={catalogImportLoading || catalogImportSaving}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Paperclip size={14} aria-hidden="true" />
+                  <span>{catalogImportItems.length > 0 ? 'Cambiar archivo' : 'Seleccionar archivo'}</span>
+                </button>
+                {catalogImportLoading ? (
+                  <span className="petbot-inline-status">
+                    <Loader2 size={14} className="petbot-spin" aria-hidden="true" />
+                    Analizando catálogo…
+                  </span>
+                ) : null}
+              </div>
+              {catalogImportError ? (
+                <p role="alert" className="petbot-error-text">{catalogImportError}</p>
+              ) : null}
+              {catalogImportWarnings.length > 0 ? (
+                <div className="petbot-ocr-warnings" role="status">
+                  <AlertTriangle size={14} aria-hidden="true" />
+                  <span>{catalogImportWarnings.join(' · ')}</span>
+                </div>
+              ) : null}
+              {catalogImportItems.length > 0 ? (
+                <div className="space-y-2 mt-2">
+                  <ul className="list-none p-0 m-0 space-y-1.5 max-h-48 overflow-y-auto">
+                    {catalogImportItems.map((item) => (
+                      <li
+                        key={item.id}
+                        className="rounded-xl border border-[var(--border-row)] bg-white/85 dark:bg-slate-900/60 p-2 text-xs flex items-start gap-2"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={item.selected}
+                          disabled={item.priceCop <= 0 || catalogImportSaving}
+                          onChange={(e) =>
+                            setCatalogImportItems((prev) =>
+                              prev.map((row) =>
+                                row.id === item.id ? { ...row, selected: e.target.checked } : row
+                              )
+                            )
+                          }
+                        />
+                        <div className="min-w-0 flex-1">
+                          <strong className="block text-[var(--text-primary)] truncate">{item.name}</strong>
+                          <span className="text-[11px] text-[var(--text-muted)] block">
+                            ${item.priceCop.toLocaleString('es-CO')} COP · Stock: {item.stock} · {item.categoryId}
+                          </span>
+                          {item.warnings.length > 0 ? (
+                            <span className="text-[10px] text-amber-700 dark:text-amber-300 block">
+                              {item.warnings.join(' · ')}
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="petbot-ocr-actions">
+                    <button
+                      type="button"
+                      className="pp-btn petbot-compact-btn"
+                      disabled={catalogImportSaving || catalogImportItems.every((i) => !i.selected)}
+                      onClick={() => void handleConfirmCatalogImport()}
+                    >
+                      <CheckCircle2 size={14} aria-hidden="true" />
+                      <span>
+                        {catalogImportSaving
+                          ? 'Importando…'
+                          : `Importar ${catalogImportItems.filter((i) => i.selected).length} borrador(es)`}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="pp-btn alt petbot-compact-btn"
+                      onClick={() => {
+                        setCatalogImportItems([]);
+                        setCatalogImportWarnings([]);
+                        setCatalogImportFileName('');
+                      }}
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* Sub-panel: Persistent Task Tracking (local scoped per user:role) */}
+          {subPanel === 'tasks' ? (
+            <section className="petbot-subpanel" aria-label="Seguimiento de tareas de PetBot">
+              <div className="petbot-subpanel-head">
+                <strong>Tareas y seguimiento</strong>
+                <button
+                  type="button"
+                  className="petbot-subpanel-close"
+                  aria-label="Cerrar panel de tareas"
+                  onClick={() => setSubPanel('none')}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <p className="petbot-subpanel-hint">
+                Guardado local en este navegador para tu perfil ({trackedTasks.length}). La sincronización en la nube entre dispositivos está pendiente de habilitación en reglas.
+              </p>
+              {trackedTasks.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Aún no hay tareas. Escribe por ejemplo: «crea una tarea para revisar vacunas mañana».
+                </p>
+              ) : (
+                <ul className="list-none p-0 m-0 space-y-1.5 max-h-52 overflow-y-auto">
+                  {trackedTasks.slice(0, 20).map((t) => (
+                    <li
+                      key={t.id}
+                      className="rounded-xl border border-[var(--border-row)] bg-white/85 dark:bg-slate-900/60 p-2 text-xs space-y-1"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <strong className="text-[var(--text-primary)]">{t.title}</strong>
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#e9f7f5] dark:bg-teal-950/60 text-[#006e65] dark:text-teal-300 shrink-0">
+                          {PETBOT_TRACKED_TASK_STATUS_LABELS[t.status]}
+                        </span>
+                      </div>
+                      {t.detail ? <p className="text-[11px] text-[var(--text-muted)] m-0">{t.detail}</p> : null}
+                      {t.dueDate ? <p className="text-[10px] text-[var(--text-muted)] m-0">Fecha: {t.dueDate}</p> : null}
+                      {isActiveTrackedTaskStatus(t.status) ? (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          <button
+                            type="button"
+                            className="petbot-tool-btn"
+                            onClick={() =>
+                              persistTrackedTasks((prev) =>
+                                updatePetBotTrackedTaskStatus(prev, t.id, 'completada')
+                              )
+                            }
+                          >
+                            <Check size={11} aria-hidden="true" /> Completar
+                          </button>
+                          <button
+                            type="button"
+                            className="petbot-tool-btn"
+                            onClick={() =>
+                              persistTrackedTasks((prev) =>
+                                updatePetBotTrackedTaskStatus(prev, t.id, 'cancelada')
+                              )
+                            }
+                          >
+                            <X size={11} aria-hidden="true" /> Cancelar
+                          </button>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
           {/* Messages Stream */}
           <div
             ref={threadRef}
@@ -2162,6 +3145,55 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 <p className="petbot-msg-para">{welcomeText}</p>
               </div>
             </article>
+
+            {/* Proactive Insight Banner (anti-noise: shows top active insight only) */}
+            {!activeTask && (() => {
+              const insights = buildProactiveInsights(buildAgentContext(), dismissedInsightIds);
+              const top = insights[0];
+              if (!top) return null;
+              return (
+                <article
+                  className="petbot-msg petbot-msg-model border border-[#d6cef2] dark:border-violet-800/70"
+                  role="status"
+                  aria-label={`Sugerencia proactiva: ${top.title}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <strong className="text-xs text-[#3a2366] dark:text-violet-200 block">
+                        {top.title}
+                      </strong>
+                      <p className="text-[11px] text-[var(--text-muted)] m-0 mt-0.5">{top.detail}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="petbot-subpanel-close shrink-0"
+                      aria-label="Descartar sugerencia"
+                      onClick={() => setDismissedInsightIds((prev) => [...prev, top.id])}
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {top.suggestedTaskKind ? (
+                    <div className="mt-1.5">
+                      <button
+                        type="button"
+                        className="petbot-tool-btn"
+                        onClick={() =>
+                          launchOperationalTask(
+                            top.suggestedTaskKind!,
+                            top.title,
+                            top.suggestedSeedValues
+                          )
+                        }
+                      >
+                        <Sparkles size={12} aria-hidden="true" />
+                        <span>{top.actionLabel || 'Atender'}</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })()}
 
             {/* Quick Suggestion Prompts */}
             {(portalMode === 'owner' || portalMode === 'store') && messages.length === 0 ? (
@@ -2409,6 +3441,171 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               </article>
             ))}
 
+            {/* Guided Operational Task Card */}
+            {activeTask && activeTask.phase !== 'completado' && activeTask.phase !== 'cancelado' ? (
+              <article
+                className="petbot-msg petbot-msg-model border border-[#b9e5de] dark:border-teal-800/70"
+                role="region"
+                aria-label={`Flujo guiado: ${activeTask.title}`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <strong className="text-xs text-[#005f56] dark:text-teal-300">
+                    {activeTask.title}
+                  </strong>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#e9f7f5] dark:bg-teal-950/60 text-[#006e65] dark:text-teal-300">
+                    Paso: {PETBOT_PHASE_LABELS[activeTask.phase]}
+                  </span>
+                </div>
+                <span className="block text-[10px] text-[var(--text-muted)] mb-1.5">
+                  {PETBOT_AUTONOMY_LABELS[getToolAutonomyLevel(activeTask.kind)]}
+                </span>
+                {formatTaskSummaryLines(activeTask).length > 0 ? (
+                  <div className="text-[11px] text-[var(--text-primary)] mb-2">
+                    {renderSafeFormattedLines(formatTaskSummaryLines(activeTask).join('\n'))}
+                  </div>
+                ) : null}
+                {activeTask.validationErrors.length > 0 ? (
+                  <div role="alert" className="text-[11px] text-rose-700 dark:text-rose-300 mb-2">
+                    {activeTask.validationErrors.join(' · ')}
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap gap-1.5">
+                  {activeTask.phase === 'validar' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="petbot-tool-btn active"
+                        disabled={taskBusy}
+                        onClick={() => void sendMessageToPetBot('confirmar')}
+                      >
+                        <CheckCircle2 size={12} aria-hidden="true" />
+                        <span>{taskBusy ? 'Ejecutando…' : 'Confirmar y ejecutar'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="petbot-tool-btn"
+                        disabled={taskBusy}
+                        onClick={() => void sendMessageToPetBot('editar')}
+                      >
+                        <span>Editar</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {activeTask.fields
+                        .find((f) => f.key === activeTask.currentFieldKey)
+                        ?.options?.slice(0, 4)
+                        .map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className="petbot-tool-btn"
+                            disabled={taskBusy}
+                            onClick={() => void sendMessageToPetBot(opt.label)}
+                          >
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      {activeTask.fields.find((f) => f.key === activeTask.currentFieldKey)?.required === false ? (
+                        <button
+                          type="button"
+                          className="petbot-tool-btn"
+                          disabled={taskBusy}
+                          onClick={() => void sendMessageToPetBot('omitir')}
+                        >
+                          <span>Omitir</span>
+                        </button>
+                      ) : null}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="petbot-tool-btn"
+                    disabled={taskBusy}
+                    onClick={() => void sendMessageToPetBot('cancelar')}
+                  >
+                    <X size={12} aria-hidden="true" />
+                    <span>Cancelar</span>
+                  </button>
+                </div>
+              </article>
+            ) : null}
+
+            {/* Audit Actionable Items */}
+            {lastAuditItems.length > 0 && !activeTask ? (
+              <article className="petbot-msg petbot-msg-model" role="region" aria-label="Elementos por corregir">
+                <span className="petbot-action-card-label">Corregir paso a paso</span>
+                <ul className="list-none p-0 m-0 space-y-1.5 mt-1">
+                  {lastAuditItems.slice(0, 5).map((item) => (
+                    <li
+                      key={item.id}
+                      className="rounded-xl border border-[var(--border-row)] bg-white/85 dark:bg-slate-900/60 p-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <strong className="block text-[var(--text-primary)] truncate">{item.title}</strong>
+                        <span className="text-[11px] text-[var(--text-muted)] block truncate">{item.detail}</span>
+                      </div>
+                      {item.actionKind ? (
+                        <button
+                          type="button"
+                          className="petbot-tool-btn shrink-0"
+                          onClick={() =>
+                            launchOperationalTask(item.actionKind!, item.title, item.actionSeedValues)
+                          }
+                        >
+                          <span>{item.actionLabel || 'Corregir'}</span>
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ) : null}
+
+            {/* Downloadable Real-Data Report Card */}
+            {latestReport ? (
+              <article
+                className="petbot-msg petbot-msg-model border border-[#b9e5de] dark:border-teal-800/70"
+                role="region"
+                aria-label={latestReport.title}
+              >
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <strong className="text-xs text-[#005f56] dark:text-teal-300">{latestReport.title}</strong>
+                  <button
+                    type="button"
+                    className="petbot-subpanel-close shrink-0"
+                    aria-label="Cerrar informe"
+                    onClick={() => setLatestReport(null)}
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="text-[10px] text-[var(--text-muted)] m-0 mb-1.5">
+                  {latestReport.periodLabel} · {latestReport.sourceLabel}
+                </p>
+                <ul className="list-none p-0 m-0 space-y-1 text-[11px] mb-2">
+                  {latestReport.rows.map((r, idx) => (
+                    <li key={`${r.label}_${idx}`} className="flex items-center justify-between gap-2 border-b border-[var(--border-row)] pb-0.5">
+                      <span className="text-[var(--text-muted)]">{r.label}</span>
+                      <strong className="text-[var(--text-primary)] text-right">{r.value}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[10px] text-[var(--text-muted)] m-0 mb-2">{latestReport.limitations}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'csv')}>
+                    <Download size={11} aria-hidden="true" /> CSV
+                  </button>
+                  <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'markdown')}>
+                    <Download size={11} aria-hidden="true" /> Markdown
+                  </button>
+                  <button type="button" className="petbot-tool-btn" onClick={() => triggerReportDownload(latestReport, 'json')}>
+                    <Download size={11} aria-hidden="true" /> JSON
+                  </button>
+                </div>
+              </article>
+            ) : null}
+
             {marketSuggestions.length > 0 ? (
               <article className="petbot-msg petbot-msg-model">
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -2513,17 +3710,56 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               </span>
             </div>
 
+            {voice.voiceError ? (
+              <p role="alert" className="petbot-error-text mb-1">
+                {voice.voiceError}
+              </p>
+            ) : null}
+
             <div className="petbot-input-row">
-              {ocrEnabled ? <button
+              {attachmentEnabled ? <button
                 type="button"
                 className="petbot-attach-btn"
-                aria-label="Subir documento para análisis OCR"
-                title="Subir documento o foto clínica (OCR)"
-                disabled={sending || ocrLoading}
+                aria-label={
+                  portalMode === 'store'
+                    ? 'Subir archivo de catálogo (CSV, TSV, TXT, MD, JSON, PDF o foto)'
+                    : 'Subir documento para análisis OCR'
+                }
+                title={
+                  portalMode === 'store'
+                    ? 'Subir catálogo (CSV, TSV, TXT, MD, JSON, PDF o foto)'
+                    : 'Subir documento o foto clínica (OCR)'
+                }
+                disabled={sending || ocrLoading || catalogImportLoading}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Paperclip size={17} aria-hidden="true" />
               </button> : null}
+
+              {voice.canDictate ? (
+                <button
+                  type="button"
+                  className={`petbot-attach-btn ${voice.listening ? 'text-rose-600 dark:text-rose-400' : ''}`}
+                  aria-label={voice.listening ? 'Detener dictado de voz' : 'Dictar mensaje por voz'}
+                  title={
+                    voice.transcribing
+                      ? 'Transcribiendo audio…'
+                      : voice.listening
+                      ? 'Detener dictado'
+                      : 'Dictar por voz (editable antes de enviar)'
+                  }
+                  disabled={sending || taskBusy || voice.transcribing}
+                  onClick={voice.toggleListening}
+                >
+                  {voice.transcribing ? (
+                    <Loader2 size={16} className="petbot-spin" aria-hidden="true" />
+                  ) : voice.listening ? (
+                    <MicOff size={16} aria-hidden="true" />
+                  ) : (
+                    <Mic size={16} aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
 
               <textarea
                 ref={inputRef}
@@ -2541,7 +3777,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleComposerKeyDown}
-                disabled={sending}
+                disabled={sending || taskBusy}
               />
 
               <button
@@ -2549,7 +3785,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 className="petbot-send-btn"
                 aria-label={labels.sendLabel}
                 title={labels.sendLabel}
-                disabled={sending || quotaPaused || !input.trim()}
+                disabled={sending || taskBusy || !input.trim()}
               >
                 <Send size={17} aria-hidden="true" />
               </button>

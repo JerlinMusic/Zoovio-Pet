@@ -321,3 +321,53 @@ export function validateAdminTeamInviteInput(input: {
     data: { email, displayName, role, permissions, notes },
   };
 }
+
+export const ADMIN_REASON_REQUIRED_STATUSES = [
+  'observado',
+  'rechazado',
+  'suspendido',
+  'pausado',
+  'revocado',
+] as const;
+
+export function requiresAdminDecisionReason(nextStatus: string): boolean {
+  return (ADMIN_REASON_REQUIRED_STATUSES as readonly string[]).includes(nextStatus);
+}
+
+export function validateAdminDecisionReason(
+  nextStatus: string,
+  rawReason: string
+): { ok: true; reason: string } | { ok: false; error: string } {
+  const reason = rawReason.trim().slice(0, 400);
+  if (requiresAdminDecisionReason(nextStatus) && reason.length < 5) {
+    return {
+      ok: false,
+      error: 'Escribe un motivo breve (mínimo 5 caracteres) antes de aplicar esta acción.',
+    };
+  }
+  return { ok: true, reason };
+}
+
+export function canModifyAdminMember(params: {
+  actorIsSuperAdmin: boolean;
+  targetEmail: string;
+  bootstrapEmail: string;
+}): boolean {
+  if (!params.actorIsSuperAdmin) return false;
+  return normalizeAdminEmail(params.targetEmail) !== normalizeAdminEmail(params.bootstrapEmail);
+}
+
+export function formatBoundedAdminOwnerNote(
+  existingNotes: string | undefined,
+  actionLabel: string,
+  reason: string,
+  nowIso: string = new Date().toISOString()
+): string {
+  const dateTag = nowIso.slice(0, 10);
+  const cleanReason = reason.trim().replace(/\s+/g, ' ');
+  const entry = `[${dateTag} · ${actionLabel}] ${cleanReason}`;
+  const prev = (existingNotes || '').trim();
+  const combined = prev ? `${prev} | ${entry}` : entry;
+  return combined.length <= 300 ? combined : combined.slice(combined.length - 300);
+}
+

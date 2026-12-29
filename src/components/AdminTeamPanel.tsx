@@ -26,6 +26,7 @@ import {
   ADMIN_PERMISSION_LABELS,
   ADMIN_ROLE_LABELS,
   ADMIN_ROLE_PRESETS,
+  canModifyAdminMember,
   getRoleDefaultPermissions,
   isAdminMemberStatus,
   isAdminTeamRole,
@@ -88,9 +89,13 @@ export const AdminTeamPanel: React.FC<AdminTeamPanelProps> = ({ adminUid, adminE
   );
   const [notes, setNotes] = useState('');
 
-  // Per-member edit drafts
+  // Per-member edit drafts & inline confirmation
   const [drafts, setDrafts] = useState<Record<string, MemberDraft>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    memberId: string;
+    action: 'suspend' | 'remove';
+  } | null>(null);
 
   const loadMembers = async () => {
     setLoading(true);
@@ -286,6 +291,16 @@ export const AdminTeamPanel: React.FC<AdminTeamPanelProps> = ({ adminUid, adminE
   const handleToggleStatus = async (member: AdminTeamMemberRecord, nextStatus: 'activo' | 'suspendido') => {
     setFeedback('');
     setError('');
+    if (
+      !canModifyAdminMember({
+        actorIsSuperAdmin: true,
+        targetEmail: member.email,
+        bootstrapEmail: BOOTSTRAP_ADMIN_EMAIL,
+      })
+    ) {
+      setError('No es posible modificar la cuenta principal de administración.');
+      return;
+    }
     setBusyId(member.id);
     try {
       const nowIso = new Date().toISOString();
@@ -311,6 +326,7 @@ export const AdminTeamPanel: React.FC<AdminTeamPanelProps> = ({ adminUid, adminE
         }
       }
       await batch.commit();
+      setPendingConfirm(null);
       setFeedback(
         nextStatus === 'suspendido'
           ? `Acceso administrativo suspendido para ${member.displayName}.`
@@ -326,6 +342,16 @@ export const AdminTeamPanel: React.FC<AdminTeamPanelProps> = ({ adminUid, adminE
   const handleRemoveMember = async (member: AdminTeamMemberRecord) => {
     setFeedback('');
     setError('');
+    if (
+      !canModifyAdminMember({
+        actorIsSuperAdmin: true,
+        targetEmail: member.email,
+        bootstrapEmail: BOOTSTRAP_ADMIN_EMAIL,
+      })
+    ) {
+      setError('No es posible eliminar la cuenta principal de administración.');
+      return;
+    }
     setBusyId(member.id);
     try {
       const batch = writeBatch(db);
@@ -334,6 +360,7 @@ export const AdminTeamPanel: React.FC<AdminTeamPanelProps> = ({ adminUid, adminE
         batch.delete(doc(db, 'admins', member.boundUid));
       }
       await batch.commit();
+      setPendingConfirm(null);
       setFeedback(`Se eliminó el acceso administrativo de ${member.displayName}.`);
     } catch {
       setError('No se pudo eliminar al integrante del equipo.');
@@ -599,47 +626,83 @@ export const AdminTeamPanel: React.FC<AdminTeamPanelProps> = ({ adminUid, adminE
                     ) : null}
 
                     {!isEditing ? (
-                      <div className="controls">
-                        <button
-                          type="button"
-                          className="pp-btn alt"
-                          disabled={busyId === member.id}
-                          onClick={() => startEditing(member)}
-                        >
-                          <UserCog size={14} aria-hidden="true" />
-                          <span>Editar rol y permisos</span>
-                        </button>
-                        {member.status === 'suspendido' ? (
+                      pendingConfirm?.memberId === member.id ? (
+                        <div className="zoovio-admin-confirm-box" role="alertdialog" aria-label="Confirmar acción sobre integrante del equipo">
+                          <p>
+                            {pendingConfirm.action === 'remove'
+                              ? `¿Confirmas eliminar el acceso administrativo de ${member.displayName} (${member.email})?`
+                              : `¿Confirmas suspender temporalmente el acceso administrativo de ${member.displayName}?`}
+                          </p>
+                          <div className="controls">
+                            <button
+                              type="button"
+                              className="pp-btn is-danger"
+                              disabled={busyId === member.id}
+                              onClick={() =>
+                                pendingConfirm.action === 'remove'
+                                  ? void handleRemoveMember(member)
+                                  : void handleToggleStatus(member, 'suspendido')
+                              }
+                            >
+                              {pendingConfirm.action === 'remove' ? <Trash2 size={14} aria-hidden="true" /> : <PauseCircle size={14} aria-hidden="true" />}
+                              <span>
+                                {pendingConfirm.action === 'remove'
+                                  ? 'Confirmar eliminación'
+                                  : 'Confirmar suspensión'}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="pp-btn alt"
+                              onClick={() => setPendingConfirm(null)}
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="controls">
                           <button
                             type="button"
                             className="pp-btn alt"
                             disabled={busyId === member.id}
-                            onClick={() => void handleToggleStatus(member, 'activo')}
+                            onClick={() => startEditing(member)}
                           >
-                            <PlayCircle size={14} aria-hidden="true" />
-                            <span>Reactivar</span>
+                            <UserCog size={14} aria-hidden="true" />
+                            <span>Editar rol y permisos</span>
                           </button>
-                        ) : (
+                          {member.status === 'suspendido' ? (
+                            <button
+                              type="button"
+                              className="pp-btn alt"
+                              disabled={busyId === member.id}
+                              onClick={() => void handleToggleStatus(member, 'activo')}
+                            >
+                              <PlayCircle size={14} aria-hidden="true" />
+                              <span>Reactivar</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="pp-btn alt"
+                              disabled={busyId === member.id}
+                              onClick={() => setPendingConfirm({ memberId: member.id, action: 'suspend' })}
+                            >
+                              <PauseCircle size={14} aria-hidden="true" />
+                              <span>Suspender</span>
+                            </button>
+                          )}
                           <button
                             type="button"
-                            className="pp-btn alt"
+                            className="pp-btn alt is-danger"
                             disabled={busyId === member.id}
-                            onClick={() => void handleToggleStatus(member, 'suspendido')}
+                            onClick={() => setPendingConfirm({ memberId: member.id, action: 'remove' })}
                           >
-                            <PauseCircle size={14} aria-hidden="true" />
-                            <span>Suspender</span>
+                            <Trash2 size={14} aria-hidden="true" />
+                            <span>Eliminar acceso</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="pp-btn alt is-danger"
-                          disabled={busyId === member.id}
-                          onClick={() => void handleRemoveMember(member)}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                          <span>Eliminar acceso</span>
-                        </button>
-                      </div>
+                        </div>
+                      )
                     ) : null}
                   </div>
                 </article>

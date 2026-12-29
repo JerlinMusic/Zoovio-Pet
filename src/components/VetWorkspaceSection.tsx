@@ -1612,8 +1612,13 @@ export function VetWorkspaceSection({
 
       {petBotToolsHost && activeClinic && createPortal(
         <VetPetBotTools key={JSON.stringify([userUid, activeClinic.id, activeBranchId, activeRole])}
-          patients={clinicPatients} activePatientId={activePatient?.petId} access={accessHelpers}
-          timeline={timelineEventsByPet} onOpen={openFromPetBot} />,
+          patients={clinicPatients} activePatientId={activePatient?.petId}
+          clinicId={activeClinic.id} clinicName={activeClinic.name}
+          access={accessHelpers}
+          timeline={timelineEventsByPet} onOpen={openFromPetBot}
+          onCreateClinicService={async (draft) => {
+            await onCreateService({ clinic: activeClinic, ...draft });
+          }} />,
         petBotToolsHost,
       )}
       {vetChatDock && onOpenVetChat && onMinimizeVetChat && createPortal(

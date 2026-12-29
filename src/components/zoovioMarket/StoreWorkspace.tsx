@@ -670,6 +670,118 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
     await reload();
   };
 
+  const handlePetBotUpdateProduct = async (
+    productId: string,
+    patch: { priceCop?: number; stock?: number; description?: string }
+  ) => {
+    if (demo) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId
+            ? {
+                ...p,
+                ...(patch.priceCop !== undefined ? { priceCop: patch.priceCop } : {}),
+                ...(patch.stock !== undefined ? { stock: patch.stock } : {}),
+                ...(patch.description !== undefined ? { description: patch.description } : {}),
+                updatedAtIso: new Date().toISOString(),
+              }
+            : p
+        )
+      );
+      setNotice('Producto actualizado desde PetBot IA.');
+      return;
+    }
+    await updateProviderProduct(getIdToken, productId, patch);
+    setNotice('Producto actualizado desde PetBot IA.');
+    await reload();
+  };
+
+  const handlePetBotSetProductStatus = async (
+    productId: string,
+    action: 'borrador' | 'publicar' | 'pausar'
+  ) => {
+    if (demo) {
+      const nextStatus =
+        action === 'borrador' ? 'borrador' : action === 'pausar' ? 'pausado' : 'pendiente_revision';
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, publicationStatus: nextStatus } : p))
+      );
+      setNotice(`Estado del producto actualizado a "${action}".`);
+      return;
+    }
+    await setProviderProductPublication(getIdToken, productId, action);
+    setNotice(`Estado del producto actualizado a "${action}".`);
+    await reload();
+  };
+
+  const handlePetBotCreateService = async (draft: {
+    name: string;
+    priceCop: number;
+    durationLabel: string;
+    description: string;
+    publicationIntent: 'borrador' | 'publicar';
+  }) => {
+    if (demo) {
+      const nowIso = new Date().toISOString();
+      const newService: MarketServiceRecord = {
+        id: `demo-srv-${Date.now()}`,
+        providerId: provider?.id || 'demo-store',
+        name: draft.name,
+        description: draft.description,
+        categoryId: categories[0]?.id || 'bienestar',
+        priceCop: draft.priceCop,
+        durationLabel: draft.durationLabel,
+        species: ['perro'],
+        publicationStatus: draft.publicationIntent === 'borrador' ? 'borrador' : 'pendiente_revision',
+        reviewedByUid: '',
+        reviewNotes: '',
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+      };
+      setServices((prev) => [newService, ...prev]);
+      setNotice(`Servicio "${draft.name}" creado desde PetBot IA.`);
+      return;
+    }
+    await createProviderService(getIdToken, {
+      name: draft.name,
+      description: draft.description,
+      categoryId: categories[0]?.id || 'bienestar',
+      priceCop: draft.priceCop,
+      durationLabel: draft.durationLabel,
+      species: ['perro'],
+      coverageCity: provider?.city || 'Bogotá',
+      publicationIntent: draft.publicationIntent,
+    });
+    setNotice(`Servicio "${draft.name}" creado desde PetBot IA.`);
+    await reload();
+  };
+
+  const handlePetBotUpdateStoreProfile = async (patch: {
+    commercialName?: string;
+    city?: string;
+    phone?: string;
+    description?: string;
+  }) => {
+    if (demo) {
+      setProvider((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(patch.commercialName ? { commercialName: patch.commercialName } : {}),
+              ...(patch.city ? { city: patch.city } : {}),
+              ...(patch.phone ? { phone: patch.phone } : {}),
+              ...(patch.description ? { description: patch.description } : {}),
+            }
+          : prev
+      );
+      setNotice('Perfil de tienda actualizado desde PetBot IA.');
+      return;
+    }
+    await updateMyMarketProvider(getIdToken, patch);
+    setNotice('Perfil de tienda actualizado desde PetBot IA.');
+    await reload();
+  };
+
   const handleDemoStoreLocalReply = (query: string): string | null => {
     if (!demo) return null;
     const q = query.toLowerCase();
@@ -1602,6 +1714,10 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
           selectSection(target === 'verificacion' ? 'tienda' : target)
         }
         onCreateStoreProductDraft={handlePetBotCreateDraft}
+        onUpdateStoreProduct={handlePetBotUpdateProduct}
+        onSetStoreProductStatus={handlePetBotSetProductStatus}
+        onCreateStoreService={handlePetBotCreateService}
+        onUpdateStoreProfile={handlePetBotUpdateStoreProfile}
         storeCategories={categories.length > 0 ? categories.map((c) => ({ id: c.id, name: c.name })) : undefined}
         demoStoreLocalReply={handleDemoStoreLocalReply}
         canSaveClinicalOcr={false}

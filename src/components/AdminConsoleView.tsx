@@ -6,6 +6,7 @@ import { AdminOwnerApprovalPanel } from './AdminOwnerApprovalPanel';
 import { AdminTeamPanel } from './AdminTeamPanel';
 import { AdminPilotConsole } from './pilot/AdminPilotConsole';
 import { AdminAiCoreSummaryCard } from './AdminAiCoreSummaryCard';
+import { AdminGlobalOverview } from './AdminGlobalOverview';
 import {
   ADMIN_ROLE_LABELS,
   FULL_ADMIN_PERMISSIONS,
@@ -42,9 +43,9 @@ const ADMIN_TABS: ReadonlyArray<{
   { key: 'clinics', id: 'adminTabClinicsBtn', label: 'Clínicas y tiendas', permission: 'approvals', Icon: ShieldCheck },
   { key: 'owners', id: 'adminTabOwnersBtn', label: 'Propietarios', permission: 'approvals', Icon: UserCheck },
   { key: 'participants', id: 'adminTabParticipantsBtn', label: 'Participantes', permission: 'participants', Icon: Users },
+  { key: 'market', id: 'adminTabMarketBtn', label: 'Zoovio Market', permission: 'market', Icon: ShoppingBag },
   { key: 'metrics', id: 'adminTabMetricsBtn', label: 'Métricas y feedback', permission: 'metrics', Icon: BarChart3 },
   { key: 'legal', id: 'adminTabLegalBtn', label: 'Textos legales y consentimientos', permission: 'legal', Icon: FileCheck2 },
-  { key: 'market', id: 'adminTabMarketBtn', label: 'Zoovio Market', permission: 'market', Icon: ShoppingBag },
   { key: 'team', id: 'adminTabTeamBtn', label: 'Equipo Zoovio Pet y permisos', permission: 'team', Icon: UserCog },
 ];
 
@@ -74,16 +75,20 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   const panelId = useId();
 
   useEffect(() => {
-    if (activeSection && visibleTabs.some((tab) => tab.key === activeSection) && activeTab !== activeSection) {
-      setActiveTab(activeSection);
-      setFocusTab(activeSection);
+    if (activeSection && visibleTabs.some((tab) => tab.key === activeSection)) {
+      if (activeTab !== activeSection) {
+        setActiveTab(activeSection);
+        setFocusTab(activeSection);
+      }
       return;
     }
     if (visibleTabs.length > 0 && !visibleTabs.some((t) => t.key === activeTab)) {
-      setActiveTab(visibleTabs[0].key);
-      setFocusTab(visibleTabs[0].key);
+      const fallback = visibleTabs[0].key;
+      setActiveTab(fallback);
+      setFocusTab(fallback);
+      onSelectSection?.(fallback);
     }
-  }, [visibleTabs, activeTab]);
+  }, [activeSection, visibleTabs, activeTab, onSelectSection]);
 
   const activeTabId = visibleTabs.find(({ key }) => key === activeTab)?.id;
   const canManageTeam = hasAdminPermission(adminPermissions, 'team');
@@ -160,6 +165,18 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
           ))}
         </nav>
       </section>
+
+      {visibleTabs.length > 0 ? (
+        <AdminGlobalOverview
+          adminPermissions={adminPermissions}
+          onNavigate={(section) => {
+            if (!visibleTabs.some((tab) => tab.key === section)) return;
+            setActiveTab(section);
+            setFocusTab(section);
+            onSelectSection?.(section);
+          }}
+        />
+      ) : null}
 
       <div className="zoovio-admin-content" id={panelId} role="tabpanel" aria-labelledby={activeTabId} tabIndex={0}>
         {activeTab === 'clinics' && hasAdminPermission(adminPermissions, 'approvals') ? (

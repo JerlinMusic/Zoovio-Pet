@@ -51,13 +51,11 @@ const ADMIN_DRAWER_GROUPS: ReadonlyArray<{
     { id: 'clinics', label: 'Clínicas y tiendas', permission: 'approvals', Icon: ShieldCheck },
     { id: 'owners', label: 'Propietarios', permission: 'approvals', Icon: Users },
     { id: 'participants', label: 'Participantes y accesos', permission: 'participants', Icon: Users },
+    { id: 'market', label: 'Zoovio Market', permission: 'market', Icon: ShoppingBag },
   ]},
   { id: 'oversight', label: 'Control y cumplimiento', items: [
     { id: 'metrics', label: 'Métricas y feedback', permission: 'metrics', Icon: ChartNoAxesColumn },
     { id: 'legal', label: 'Textos legales y consentimientos', permission: 'legal', Icon: FileText },
-  ]},
-  { id: 'commerce', label: 'Comercio', items: [
-    { id: 'market', label: 'Zoovio Market', permission: 'market', Icon: ShoppingBag },
   ]},
   { id: 'team', label: 'Equipo', items: [
     { id: 'team', label: 'Equipo y permisos', permission: 'team', Icon: Users },
@@ -151,8 +149,36 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
     return () => window.clearTimeout(timer);
   }, [compactPreference]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-  const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups(prev => ({...prev, [key]: expanded}));
-  useEffect(() => { setCollapsedGroups({}); }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection, activeAdminSection]);
+  const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups((prev) => ({ ...prev, [key]: expanded }));
+  // Keep user-toggled collapse state intact; only force-expand the group containing the newly active item.
+  useEffect(() => {
+    const activeGroupKeys: string[] = [];
+    if (activeModuleId === 'zoovio_admin' && activeAdminSection) {
+      const adminGroup = ADMIN_DRAWER_GROUPS.find((g) => g.items.some((item) => item.id === activeAdminSection));
+      if (adminGroup) activeGroupKeys.push(`admin:${adminGroup.id}`);
+    } else if (activeModuleId === 'zoovio_pet' && activeZoovioPetSection) {
+      const petGroup = ZOOVIO_PET_NAV_GROUPS.find((g) => g.items.some((item) => item.id === activeZoovioPetSection));
+      if (petGroup) activeGroupKeys.push(`owner:${petGroup.id}`);
+    } else if (activeModuleId === 'zoovio_vet' && activeZoovioVetSection) {
+      const vetGroup = ZOOVIO_VET_NAV_GROUPS.find((g) => g.items.some((item) => item.id === activeZoovioVetSection));
+      if (vetGroup) activeGroupKeys.push(`vet:${vetGroup.id}`);
+    } else if (activeModuleId === 'zoovio_tiendas' && activeZoovioStoreSection) {
+      const storeGroup = ZOOVIO_STORE_NAV_GROUPS.find((g) => g.items.some((item) => item.id === activeZoovioStoreSection));
+      if (storeGroup) activeGroupKeys.push(`store:${storeGroup.id}`);
+    }
+    if (activeGroupKeys.length === 0) return;
+    setCollapsedGroups((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of activeGroupKeys) {
+        if (next[key] === true) {
+          delete next[key];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [activeModuleId, activeZoovioPetSection, activeZoovioVetSection, activeZoovioStoreSection, activeAdminSection]);
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches);
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1100px)');
@@ -706,7 +732,8 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
                               aria-label={item.label}
                               aria-current={isActive ? 'page' : undefined}
                               className={`module-drawer-link ${isActive ? 'is-active' : ''}`}
-                              onClick={() => {
+                              onClick={(event) => {
+                                event.stopPropagation();
                                 onSelectAdminSection(item.id);
                                 if (!desktop) onClose();
                               }}

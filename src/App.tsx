@@ -14147,9 +14147,14 @@ function ZoovioPetApp() {
         activeAdminSection={adminConsoleSection}
         onSelectAdminSection={(section) => {
           if (!isAdminUser) return;
+          setPetBotTriggerNonce(0);
+          if (petBotModuleOpen) {
+            setPetBotMinimizeNonce((prev) => prev + 1);
+          }
           setTiendasOpen(false);
           setAdminConsoleOpen(true);
           setAdminConsoleSection(section);
+          scrollElementIntoViewCleanly('zoovioAdminTitle');
         }}
         onSelectZoovioVetSection={(sec) => {
           setPetBotTriggerNonce(0);
@@ -17069,6 +17074,20 @@ function ZoovioPetApp() {
           }}
           onSaveReminder={handleSavePetBotReminder}
           onNavigateOwnerTab={handlePetBotNavigate}
+          onUpdatePetProfile={async (patch) => {
+            await handleUpdatePetExtendedMeta(patch.petId, {
+              size: patch.size,
+              color: patch.color,
+              habitualClinicName: patch.habitualClinicName,
+            });
+          }}
+          onRequestAppointment={async (draft) => {
+            handlePetBotNavigate('reservas');
+            setStatusMessage(
+              `Solicitud preparada para ${draft.clinicName || 'tu clínica'} (${draft.date}${draft.time ? ` · ${draft.time}` : ''}): ${draft.reason}. Revisa y confirma el envío en Reservas.`
+            );
+          }}
+          knownClinics={effectiveVetClinics.map((c) => c.name).filter(Boolean)}
           canSaveClinicalOcr={documentsClinicalPermission.allowed}
           openTriggerNonce={petBotTriggerNonce}
           minimizeTriggerNonce={petBotMinimizeNonce}
