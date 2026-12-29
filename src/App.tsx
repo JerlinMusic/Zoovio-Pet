@@ -913,6 +913,14 @@ function ZoovioPetApp() {
   const lastTrackedModuleRef = useRef<string | null>(null);
   const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
   const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
+  const [moduleDrawerCompact, setModuleDrawerCompact] = useState(() => {
+    try { return typeof window !== 'undefined' && window.localStorage.getItem('zoovio.navigation.compact') === 'true'; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem('zoovio.navigation.compact', String(moduleDrawerCompact)); }
+    catch { /* optional navigation preference */ }
+  }, [moduleDrawerCompact]);
   const [adminConsoleOpen, setAdminConsoleOpen] = useState(false);
   const [tiendasOpen, setTiendasOpen] = useState(false);
   const [marketShoppingContext, setMarketShoppingContext] = useState<PetBotShoppingContextPayload | null>(null);
@@ -14054,8 +14062,14 @@ function ZoovioPetApp() {
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         onSelectModule={handleSelectModule}
-        onToggleDrawer={() => setModuleDrawerOpen((prev) => !prev)}
-        drawerOpen={moduleDrawerExpanded}
+        onToggleDrawer={() => {
+          if (window.matchMedia('(min-width: 1100px)').matches) {
+            setModuleDrawerCompact((prev) => !prev);
+          } else {
+            setModuleDrawerOpen((prev) => !prev);
+          }
+        }}
+        drawerOpen={typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches ? !moduleDrawerCompact : moduleDrawerExpanded}
         onOpenContextualSearch={
           accessDecision.screen === 'owner_workspace' || accessDecision.screen === 'vet_workspace'
             ? handleContextualUniversalSearch
@@ -14118,6 +14132,7 @@ function ZoovioPetApp() {
         petBotOpen={petBotModuleOpen}
         open={moduleDrawerOpen}
         onClose={() => setModuleDrawerOpen(false)}
+        compactPreference={moduleDrawerCompact}
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         portalMode={portalMode}
