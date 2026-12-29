@@ -230,7 +230,6 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
             type="button"
             id="toggleModuleDrawerBtn"
             className="header-icon-btn header-square-btn header-drawer-trigger"
-            aria-haspopup="dialog"
             aria-label={drawerOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={drawerOpen}
             aria-controls="zoovioModuleDrawer"
