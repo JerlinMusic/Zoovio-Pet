@@ -852,6 +852,235 @@ html:has(.institutional-header) { scroll-behavior: auto; }
 .zws-agenda-filterbar { display:grid; grid-template-columns: minmax(160px,220px) minmax(0,1fr); gap:12px; align-items:start; margin-top:16px; }
 .zws-agenda-time { display:inline-block; font-weight:650; color:var(--accent-text); font-size:1.15rem; margin-bottom:6px; }
 .zws-vault-upload .zp-form-panel { margin-top:12px; }
+.zws-vault-upload-open {
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  display: grid;
+  gap: 14px;
+}
+.zws-vault-upload-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zws-vault-upload-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  border: 1px solid var(--zpw-identity-border, var(--border-card));
+  flex: none;
+}
+.zws-vault-upload-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+.zws-vault-upload-open .zws-vault-upload-form {
+  margin-top: 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  display: grid;
+  gap: 14px;
+}
+.zws-vault-optional {
+  border-top: 1px dashed var(--border-row);
+  padding-top: 10px;
+}
+.zws-vault-optional-grid {
+  margin-top: 10px;
+}
+.zws-vault-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.zws-vault-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-style: dashed;
+}
+.zws-vault-submit-btn {
+  margin-inline-start: auto;
+}
+@media (max-width: 640px) {
+  .zws-vault-submit-btn {
+    margin-inline-start: 0;
+    width: 100%;
+    justify-content: center;
+  }
+  .zws-vault-file-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Modern owner & provider invoices presentation (preserving existing copy) */
+.zinv-card {
+  display: grid;
+  gap: 16px;
+}
+.zinv-header {
+  display: grid;
+  gap: 6px;
+}
+.zinv-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zinv-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--bg-hero);
+  color: var(--accent-text);
+  border: 1px solid var(--zpw-identity-border, var(--border-card));
+  flex: none;
+}
+.zinv-title {
+  margin: 0 !important;
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--text-primary);
+}
+.zinv-description {
+  margin: 0;
+  line-height: 1.5;
+  max-inline-size: 76ch;
+}
+.zinv-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.zinv-summary-tile {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+.zinv-summary-tile.is-paid {
+  border-color: color-mix(in srgb, var(--accent-text) 30%, var(--border-card));
+}
+.zinv-summary-tile.is-pending {
+  border-color: color-mix(in srgb, #b45309 28%, var(--border-card));
+}
+.zinv-summary-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.zinv-summary-value {
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--text-primary);
+}
+.zinv-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+.zinv-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.zinv-field-search {
+  flex: 1 1 260px;
+}
+.zinv-field-month {
+  flex: 0 1 210px;
+}
+.zinv-field-label {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.zinv-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.zinv-search-icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.zinv-search-wrap .zinv-search-input {
+  width: 100%;
+  min-height: 44px;
+  padding-inline-start: 38px;
+}
+.zinv-month-input {
+  width: 100%;
+  min-height: 44px;
+}
+.zinv-clear-month {
+  min-height: 44px;
+}
+.zinv-empty-state {
+  padding: 18px 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-card);
+  background: var(--bg-subtle);
+  text-align: center;
+}
+.zinv-empty-state p {
+  margin: 0;
+}
+.zinv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.zinv-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+.zinv-row-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  line-height: 1.45;
+}
+@media (max-width: 560px) {
+  .zinv-field-month {
+    flex: 1 1 100%;
+  }
+}
 @media(max-width:760px) {
  .zws-agenda-filterbar { grid-template-columns:1fr; }
  .zws-health-nav .zh-subnav-btn { flex:1 1 140px; }
@@ -923,7 +1152,7 @@ html:has(.institutional-header) { scroll-behavior: auto; }
 #activePetProfileSection .active-pet-title-col h1 { font-size:clamp(1.35rem,2.3vw,1.8rem); line-height:1.2; color:var(--text-primary); font-weight:650; margin:5px 0; }
 #activePetProfileSection .pilot-demo-nav-row { border-top:1px solid var(--border-row); padding-top:10px; gap:6px; }
 #activePetProfileSection .pilot-demo-nav-row .pp-btn { font-size:.86rem; min-height:44px; }
-.zoovio-main .zrf-section-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 4px; }
+.zoovio-main .zrf-section-shortcuts { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 8px; }
 .zrf-section-shortcuts .pp-btn { min-height:44px; white-space:normal; }
 .zrf-privacy-center { scroll-margin-top:88px; }
 .zrf-privacy-heading:focus { outline:2px solid var(--focus-ring); outline-offset:4px; border-radius:5px; }
@@ -1541,10 +1770,10 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 }
 
 /* Zoovio Visual Intelligence: lightweight, accessible navigation disclosure. */
-.zvi-drawer-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 180ms ease, opacity 140ms ease; }
+.zvi-drawer-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--zv-motion-quick) var(--zv-motion-ease), opacity var(--zv-motion-quick) var(--zv-motion-soft-ease); }
 .zvi-drawer-panel[data-expanded="true"] { grid-template-rows: 1fr; opacity: 1; }
 .zvi-drawer-panel-inner { min-height: 0; overflow: hidden; display: grid; gap: 4px; padding-inline: 2px; }
-.zvi-drawer-chevron { flex-shrink: 0; transition: transform 180ms ease; }
+.zvi-drawer-chevron { flex-shrink: 0; transition: transform var(--zv-motion-quick) var(--zv-motion-ease); }
 .module-drawer-subgroup-toggle[aria-expanded="true"] .zvi-drawer-chevron { transform: rotate(90deg); }
 .module-drawer-subgroup-toggle[aria-expanded="true"] { color: var(--accent-text); }
 .module-drawer-subgroup-toggle:disabled { cursor: default; opacity: 1; }
@@ -3228,8 +3457,33 @@ dialog.pp-dialog .zv-save-error {
   }
 
   /* Smooth focus/view reveal when switching major cards/status notices */
-  .zoovio-main :is(.quick-summary-status, .care-location-notice, .zp-inline-note, .zrf-privacy-status):not(:empty) {
-    animation: zv-card-soft-in 220ms var(--zv-motion-ease) both;
+  .zoovio-main :is(.quick-summary-status, .care-location-notice, .zp-inline-note, .zrf-privacy-status):not(:empty),
+  .zoovio-admin-confirm-box {
+    animation: zv-card-soft-in var(--zv-motion-quick) var(--zv-motion-ease) both;
+  }
+
+  /* Calm, compositor-only PetBot conversation and action feedback */
+  .petbot-window .petbot-msg,
+  .petbot-window .petbot-error-bar {
+    animation: zv-card-soft-in var(--zv-motion-quick) var(--zv-motion-ease) both;
+  }
+  .petbot-window :is(.petbot-attach-btn, .petbot-send-btn, .petbot-tool-btn, .petbot-icon-btn) {
+    transition:
+      background-color var(--zv-motion-quick) var(--zv-motion-ease),
+      border-color var(--zv-motion-quick) var(--zv-motion-ease),
+      color var(--zv-motion-quick) var(--zv-motion-ease),
+      transform var(--zv-motion-quick) var(--zv-motion-ease),
+      opacity var(--zv-motion-quick) var(--zv-motion-ease);
+  }
+  .petbot-window :is(.petbot-attach-btn, .petbot-send-btn, .petbot-tool-btn, .petbot-icon-btn):not(:disabled):active {
+    transform: scale(0.96);
+  }
+  .petbot-window .petbot-msg-loading .petbot-loading-row {
+    animation: zv-petbot-pulse 1.6s var(--zv-motion-soft-ease) infinite;
+  }
+  @keyframes zv-petbot-pulse {
+    0%, 100% { opacity: 0.72; }
+    50% { opacity: 1; }
   }
 
   /* Smooth color transitions when toggling light/dark theme or surfaces */
@@ -3253,6 +3507,10 @@ dialog.pp-dialog .zv-save-error {
   .znative-alert-backdrop,
   .znative-search-backdrop,
   .header-user-dropdown,
+  .zoovio-admin-confirm-box,
+  .petbot-window .petbot-msg,
+  .petbot-window .petbot-error-bar,
+  .petbot-window .petbot-msg-loading .petbot-loading-row,
   .zoovio-main :is(.quick-summary-status, .care-location-notice, .zp-inline-note, .zrf-privacy-status):not(:empty) {
     animation: none !important;
   }

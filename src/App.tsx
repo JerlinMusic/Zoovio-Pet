@@ -13564,7 +13564,7 @@ function ZoovioPetApp() {
         </div>
         <div className="auth-loading-pill">
           <Loader2 size={20} className="petbot-spin" aria-hidden="true" />
-          <span>Verificando sesión y permisos de acceso…</span>
+          <span>Cargando sesión.</span>
         </div>
         {authMessage ? <p role="alert">{authMessage}</p> : null}
         {authDiagnosticPanel}
@@ -14182,7 +14182,7 @@ function ZoovioPetApp() {
       />
 
       <main className="zoovio-main zoovio-workspace-main" id="main-content" tabIndex={-1}>
-        <WorkspaceMotion route={[activeModuleId, portalMode, portalMode === "vet" ? zoovioVetSection : zoovioPetSection, ownerTab, expedienteViewMode, adminConsoleOpen, tiendasOpen].join(":")} />
+        <WorkspaceMotion route={[activeModuleId, portalMode, portalMode === "vet" ? zoovioVetSection : zoovioPetSection, ownerTab, expedienteViewMode, adminConsoleOpen, adminConsoleSection, tiendasOpen].join(":")} />
         {user && userClinicInvites.some((inv) => inv.status === 'pendiente') ? (
           <section className="card zv-vet-invite-inbox" role="region" aria-label="Invitaciones clínicas pendientes">
             {userClinicInvites

@@ -419,87 +419,100 @@ export function DocumentsInsurancePrivacySection({
           </div>
         </div>
 
-        <details className="zws-disclosure zws-vault-upload"><summary><Upload size={16} aria-hidden="true" /> Subir documento personal a la bóveda</summary>
-        <form onSubmit={(e) => void handleUploadVaultDocument(e)} className="zp-form-panel">
-          <input
-            ref={fileInputRef}
-            type="file"
-            className="pet-photo-input-hidden"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
-            onChange={handleSelectVaultFile}
-          />
-          <div className="wizard-two-col">
-            <label className="pp-label">
-              Nombre del documento *
-              <input
-                type="text"
-                className="pp-input"
-                required
-                maxLength={100}
-                placeholder="Ej. Certificado de exportación ICA / Póliza anual"
-                value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
-              />
-            </label>
-            <label className="pp-label">
-              Categoría
-              <select
-                className="pp-select"
-                value={docCategory}
-                onChange={(e) =>
-                  setDocCategory(e.target.value as OwnerDocumentPayload['category'])
-                }
+        <div className="zws-vault-upload zws-vault-upload-open">
+          <div className="zws-vault-upload-head">
+            <span className="zws-vault-upload-icon" aria-hidden="true">
+              <Upload size={17} />
+            </span>
+            <h3 className="zws-vault-upload-title">Subir documento personal a la bóveda</h3>
+          </div>
+          <form onSubmit={(e) => void handleUploadVaultDocument(e)} className="zp-form-panel zws-vault-upload-form">
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="pet-photo-input-hidden"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={handleSelectVaultFile}
+            />
+            <div className="wizard-two-col">
+              <label className="pp-label">
+                Nombre del documento *
+                <input
+                  type="text"
+                  className="pp-input"
+                  required
+                  maxLength={100}
+                  placeholder="Ej. Certificado de exportación ICA / Póliza anual"
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                />
+              </label>
+              <label className="pp-label">
+                Categoría
+                <select
+                  className="pp-select"
+                  value={docCategory}
+                  onChange={(e) =>
+                    setDocCategory(e.target.value as OwnerDocumentPayload['category'])
+                  }
+                >
+                  {(Object.keys(DOC_CATEGORY_LABELS) as OwnerDocumentPayload['category'][]).map(
+                    (cat) => (
+                      <option key={cat} value={cat}>
+                        {DOC_CATEGORY_LABELS[cat]}
+                      </option>
+                    )
+                  )}
+                </select>
+              </label>
+            </div>
+
+            <details className="zvc-optional zws-vault-optional">
+              <summary>Datos opcionales{docExpires || docNotes ? ' · completados' : ''}</summary>
+              <div className="wizard-two-col zws-vault-optional-grid">
+                <label className="pp-label">
+                  Fecha de vencimiento (opcional)
+                  <input
+                    type="date"
+                    className="pp-input"
+                    value={docExpires}
+                    onChange={(e) => setDocExpires(e.target.value)}
+                  />
+                </label>
+                <label className="pp-label">
+                  Nota breve (opcional)
+                  <input
+                    type="text"
+                    className="pp-input"
+                    maxLength={180}
+                    placeholder="Ej. Válido para viaje internacional"
+                    value={docNotes}
+                    onChange={(e) => setDocNotes(e.target.value)}
+                  />
+                </label>
+              </div>
+            </details>
+
+            <div className="zws-vault-upload-actions">
+              <button
+                type="button"
+                className="pp-btn alt zws-vault-file-btn"
+                onClick={() => fileInputRef.current?.click()}
               >
-                {(Object.keys(DOC_CATEGORY_LABELS) as OwnerDocumentPayload['category'][]).map(
-                  (cat) => (
-                    <option key={cat} value={cat}>
-                      {DOC_CATEGORY_LABELS[cat]}
-                    </option>
-                  )
-                )}
-              </select>
-            </label>
-          </div>
-
-          <details className="zvc-optional"><summary>Datos opcionales{docExpires || docNotes ? " · completados" : ""}</summary><div className="wizard-two-col">
-            <label className="pp-label">
-              Fecha de vencimiento (opcional)
-              <input
-                type="date"
-                className="pp-input"
-                value={docExpires}
-                onChange={(e) => setDocExpires(e.target.value)}
-              />
-            </label>
-            <label className="pp-label">
-              Nota breve (opcional)
-              <input
-                type="text"
-                className="pp-input"
-                maxLength={180}
-                placeholder="Ej. Válido para viaje internacional"
-                value={docNotes}
-                onChange={(e) => setDocNotes(e.target.value)}
-              />
-            </label>
-          </div></details>
-
-          <div className="controls">
-            <button
-              type="button"
-              className="pp-btn alt"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {selectedFile
-                ? `Archivo: ${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`
-                : 'Elegir archivo (JPG, PNG, WEBP, PDF ≤ 5 MB)'}
-            </button>
-            {selectedFile ? <DocumentPreviewAction source={{ file: selectedFile }} /> : null}
-            <button type="submit" className="pp-btn" disabled={uploadingDoc || !selectedFile}>
-              {uploadingDoc ? 'Subiendo…' : 'Guardar en bóveda privada'}
-            </button>
-          </div>
-        </form></details>
+                <Upload size={15} aria-hidden="true" />
+                <span>
+                  {selectedFile
+                    ? `Archivo: ${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`
+                    : 'Elegir archivo (JPG, PNG, WEBP, PDF ≤ 5 MB)'}
+                </span>
+              </button>
+              {selectedFile ? <DocumentPreviewAction source={{ file: selectedFile }} /> : null}
+              <button type="submit" className="pp-btn zws-vault-submit-btn" disabled={uploadingDoc || !selectedFile}>
+                {uploadingDoc ? 'Subiendo…' : 'Guardar en bóveda privada'}
+              </button>
+            </div>
+          </form>
+        </div>
 
         <div className="zp-vault-filters">
           <label className="pp-label zp-vault-search">

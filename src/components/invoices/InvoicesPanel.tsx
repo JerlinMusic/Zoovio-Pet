@@ -141,40 +141,75 @@ export const InvoicesPanel: React.FC<InvoicesPanelProps> = ({ variant, getIdToke
   const summary = result?.summary;
 
   return (
-    <section className="card" aria-label={title}>
-      <div className="bar">
-        <h2><Receipt size={18} aria-hidden="true" /> {title}</h2>
+    <section className="card zinv-card" aria-label={title}>
+      <div className="zinv-header">
+        <div className="zinv-heading-row">
+          <span className="zinv-icon-badge" aria-hidden="true">
+            <Receipt size={18} />
+          </span>
+          <h2 className="zinv-title">{title}</h2>
+        </div>
+        <p className="muted zinv-description">
+          {variant === 'owner'
+            ? 'Comprobantes de tus compras y servicios, guardados en Zoovio para tu control.'
+            : 'Emite comprobantes a los propietarios y lleva el control de estados y totales.'}{' '}
+          Es un comprobante interno de la plataforma; no reemplaza la factura electrónica DIAN del emisor.
+        </p>
       </div>
-      <p className="muted">
-        {variant === 'owner'
-          ? 'Comprobantes de tus compras y servicios, guardados en Zoovio para tu control.'
-          : 'Emite comprobantes a los propietarios y lleva el control de estados y totales.'}{' '}
-        Es un comprobante interno de la plataforma; no reemplaza la factura electrónica DIAN del emisor.
-      </p>
 
       {summary ? (
-        <div className="controls" aria-label="Totales del periodo">
-          <span>Total emitido: <strong className="tabular-nums">{cop(summary.issuedCop)}</strong></span>
-          <span>Pagado: <strong className="tabular-nums">{cop(summary.paidCop)}</strong></span>
-          <span>Pendiente: <strong className="tabular-nums">{cop(summary.pendingCop)}</strong></span>
-          <span>Anulado: <strong className="tabular-nums">{cop(summary.annulledCop)}</strong></span>
+        <div className="zinv-summary-grid" aria-label="Totales del periodo">
+          <div className="zinv-summary-tile">
+            <span className="zinv-summary-label">Total emitido:</span>
+            <strong className="zinv-summary-value tabular-nums">{cop(summary.issuedCop)}</strong>
+          </div>
+          <div className="zinv-summary-tile is-paid">
+            <span className="zinv-summary-label">Pagado:</span>
+            <strong className="zinv-summary-value tabular-nums">{cop(summary.paidCop)}</strong>
+          </div>
+          <div className="zinv-summary-tile is-pending">
+            <span className="zinv-summary-label">Pendiente:</span>
+            <strong className="zinv-summary-value tabular-nums">{cop(summary.pendingCop)}</strong>
+          </div>
+          <div className="zinv-summary-tile">
+            <span className="zinv-summary-label">Anulado:</span>
+            <strong className="zinv-summary-value tabular-nums">{cop(summary.annulledCop)}</strong>
+          </div>
         </div>
       ) : null}
 
-      <div className="controls">
-        <label>
-          <Search size={14} aria-hidden="true" /> Buscar
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Número, emisor, mascota…" />
+      <div className="zinv-filter-bar">
+        <label className="zinv-field zinv-field-search">
+          <span className="zinv-field-label">Buscar</span>
+          <span className="zinv-search-wrap">
+            <Search size={16} className="zinv-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="pp-input zinv-search-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Número, emisor, mascota…"
+            />
+          </span>
         </label>
-        <label>
-          Mes
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        <label className="zinv-field zinv-field-month">
+          <span className="zinv-field-label">Mes</span>
+          <input
+            type="month"
+            className="pp-input zinv-month-input"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+          />
         </label>
-        {month ? <button type="button" className="pp-btn alt" onClick={() => setMonth('')}>Ver todo</button> : null}
+        {month ? (
+          <button type="button" className="pp-btn alt zinv-clear-month" onClick={() => setMonth('')}>
+            Ver todo
+          </button>
+        ) : null}
       </div>
 
-      {error ? <p role="alert">{error}</p> : null}
-      {notice ? <p role="status">{notice}</p> : null}
+      {error ? <p role="alert" className="quick-summary-status">{error}</p> : null}
+      {notice ? <p role="status" className="quick-summary-status">{notice}</p> : null}
       {loading ? <p className="muted">Cargando facturas…</p> : null}
 
       {variant === 'store' && billableSuborders.length > 0 ? (
@@ -243,20 +278,24 @@ export const InvoicesPanel: React.FC<InvoicesPanelProps> = ({ variant, getIdToke
       ) : null}
 
       {!loading && invoices.length === 0 ? (
-        <p className="muted">
-          {variant === 'owner'
-            ? 'Todavía no tienes facturas guardadas. Cuando una tienda o clínica te emita una, aparecerá aquí.'
-            : 'Todavía no has emitido facturas en este periodo.'}
-        </p>
+        <div className="zinv-empty-state">
+          <p className="muted">
+            {variant === 'owner'
+              ? 'Todavía no tienes facturas guardadas. Cuando una tienda o clínica te emita una, aparecerá aquí.'
+              : 'Todavía no has emitido facturas en este periodo.'}
+          </p>
+        </div>
       ) : (
-        <ul>
+        <ul className="zinv-list">
           {invoices.map((invoice) => (
-            <li key={invoice.id}>
-              <strong>{invoice.number}</strong> · {variant === 'owner' ? invoice.issuerName : invoice.buyerName || 'Propietario'}
-              {invoice.petName ? ` · ${invoice.petName}` : ''} · {bogotaDate(invoice.issuedAtIso)} ·{' '}
-              {STATUS_LABEL[invoice.status]} · <strong className="tabular-nums">{cop(invoice.totalCop)}</strong>
-              {invoice.status === 'anulada' && invoice.annulReason ? ` · Motivo: ${invoice.annulReason}` : ''}
-              <div className="muted">{invoice.lines.map((line) => `${line.quantity}× ${line.description}`).join(' · ')}</div>
+            <li key={invoice.id} className="zinv-row">
+              <div className="zinv-row-main">
+                <strong>{invoice.number}</strong> · {variant === 'owner' ? invoice.issuerName : invoice.buyerName || 'Propietario'}
+                {invoice.petName ? ` · ${invoice.petName}` : ''} · {bogotaDate(invoice.issuedAtIso)} ·{' '}
+                {STATUS_LABEL[invoice.status]} · <strong className="tabular-nums">{cop(invoice.totalCop)}</strong>
+                {invoice.status === 'anulada' && invoice.annulReason ? ` · Motivo: ${invoice.annulReason}` : ''}
+                <div className="muted">{invoice.lines.map((line) => `${line.quantity}× ${line.description}`).join(' · ')}</div>
+              </div>
               <div className="controls">
                 <button type="button" className="pp-btn alt" onClick={() => downloadInvoiceHtml(invoice)}>
                   <Download size={14} aria-hidden="true" /> Descargar

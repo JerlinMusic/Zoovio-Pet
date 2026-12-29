@@ -5094,6 +5094,22 @@ dialog.pp-dialog::backdrop {
   font-weight: 600;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .auth-loading-pill {
+    animation: zv-auth-pill-in 240ms var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+  @keyframes zv-auth-pill-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+}
+
 .auth-gate-shell {
   min-height: 100dvh;
   display: flex;

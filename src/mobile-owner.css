@@ -38,7 +38,9 @@ html[data-zoovio-shell="native-owner"] body {
   background: transparent;
   color: #5b7267;
   font: 500 11px/1.2 "Plus Jakarta Sans", system-ui, sans-serif;
-  transition: color 160ms ease, transform 160ms ease;
+  transition:
+    color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .zoovio-mobile-tabbar button:active { transform: scale(0.96); }

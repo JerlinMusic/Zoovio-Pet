@@ -62,10 +62,10 @@
   --zv-radius-control: 12px;
   --zv-radius-sm: 9px;
 
-  /* Unified Motion Curves (compositor-only, <= 200ms) */
-  --zv-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --zv-dur-fast: 140ms;
-  --zv-dur-base: 190ms;
+  /* Unified Motion Curves (aligned with canonical --zv-motion-* scale) */
+  --zv-ease: var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+  --zv-dur-fast: var(--zv-motion-quick, 180ms);
+  --zv-dur-base: var(--zv-motion-workspace, 280ms);
 }
 
 .dark {

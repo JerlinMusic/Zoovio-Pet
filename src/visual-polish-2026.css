@@ -268,30 +268,30 @@ img, video, canvas, svg { max-width: 100%; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* C. Transiciones suaves y cortas entre pantallas y menús */
-  :is(.portal-transition-panel, .workspace-tab-panel):not([hidden]),
+  /* C. Transiciones suaves y coherentes (evita doble animación junto a WorkspaceMotion) */
+  :is(.portal-transition-panel, .workspace-tab-panel):not([hidden]):not([data-workspace-content]),
   .auth-gate-layout {
-    animation: zv-apple-screen-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: zv-apple-screen-in var(--zv-motion-workspace, 280ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
   }
   .header-user-dropdown {
     transform-origin: top right;
-    animation: zv-apple-menu-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: zv-apple-menu-in var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
   }
 
   /* D. Microanimaciones discretas en botones y tarjetas */
   :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card, .zm-card, .pet-overview-card, .zml-quick-tile) {
     transition:
-      transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+      background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+      border-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+      box-shadow var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
   }
   :is(.pp-btn, .zm-btn-teal, .header-icon-btn, .account-type-card):active:not(:disabled) {
-    transform: scale(0.985);
+    transform: scale(0.982);
   }
   @media (hover: hover) and (pointer: fine) {
     :is(.zm-card, .pet-overview-card, .zml-quick-tile):hover {
-      transform: translateY(-1px);
+      transform: translate3d(0, -1px, 0);
       border-color: color-mix(in srgb, var(--accent-text) 28%, var(--zv-line-soft));
       box-shadow: var(--zv-shadow-hover);
     }
@@ -310,7 +310,7 @@ img, video, canvas, svg { max-width: 100%; }
       var(--bg-subtle) 78%
     );
     background-size: 200% 100%;
-    animation: zv-apple-shimmer 1.5s ease-in-out infinite;
+    animation: zv-apple-shimmer 1.5s var(--zv-motion-soft-ease, ease-in-out) infinite;
   }
 }
 
