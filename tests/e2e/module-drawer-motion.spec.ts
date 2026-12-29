@@ -110,7 +110,7 @@ test('desktop drawer animates without continuously resizing the workspace', asyn
         requestAnimationFrame(sample);
       });
       return { widths: [...widths], names: [...names] };
-    }, name);
+    });
     expect(result.widths).toHaveLength(1);
     expect(result.names).toContain(animation);
     await expect(dock).toHaveCSS('width', `${width}px`);
