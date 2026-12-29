@@ -1,4 +1,5 @@
 import { AvatarInitial } from '../AvatarInitial';
+import './mobile-drawer-trigger.css';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -228,7 +229,8 @@ const InstitutionalHeaderBase: React.FC<InstitutionalHeaderProps> = ({
           <button
             type="button"
             id="toggleModuleDrawerBtn"
-            className="header-icon-btn header-square-btn"
+            className="header-icon-btn header-square-btn header-drawer-trigger"
+            aria-haspopup="dialog"
             aria-label={drawerOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={drawerOpen}
             aria-controls="zoovioModuleDrawer"
