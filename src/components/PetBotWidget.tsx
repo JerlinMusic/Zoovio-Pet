@@ -39,6 +39,7 @@ import {
   isSafeHttpUrl,
   PETBOT_LANGUAGE_OPTIONS,
   type PetBotChatMessage,
+  type PetBotChatAttachment,
   type PetBotContextPayload,
   type PetBotLanguage,
   type PetBotNavigationTarget,
@@ -64,6 +65,7 @@ interface PetBotWidgetProps {
   activePetId: string;
   getAuthToken: () => Promise<string | null>;
   onSaveOcrRecord: (draft: PetBotOcrSaveDraft) => Promise<void>;
+  onSaveChatAttachment?: (file: File, petId: string) => Promise<void>;
   onOpenOcrReview?: (draft: PetBotOcrSaveDraft) => void;
   onSaveReminder: (draft: PetBotReminderDraft) => Promise<void>;
   onNavigateOwnerTab: (tab: PetBotNavigationTarget) => void;
@@ -317,6 +319,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   activePetId,
   getAuthToken,
   onSaveOcrRecord,
+  onSaveChatAttachment,
   onOpenOcrReview,
   onSaveReminder,
   onNavigateOwnerTab,
@@ -376,7 +379,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const vetToolsEnabled = portalMode === 'vet' && Boolean(onVetToolsHostChange);
   const showVetTools = vetToolsEnabled && (localToolsOnly || vetTab === 'tools');
   // Clinical Q&A has no provider route that preserves the local-only boundary.
-  const generalUnavailable = Boolean(portalMode === 'vet' || localToolsOnly);
+  const generalUnavailable = Boolean(localToolsOnly);
   const ocrEnabled = portalMode === 'owner' && canSaveClinicalOcr;
   const motion = useChatPanelMotion(viewState === 'open');
   const [hasOpened, setHasOpened] = useState(false);
@@ -418,6 +421,11 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   }, [minimizeTriggerNonce]);
   const [language, setLanguage] = useState<PetBotLanguage>('es');
   const [messages, setMessages] = useState<PetBotChatMessage[]>([]);
+  const [pendingChatAttachments, setPendingChatAttachments] = useState<PetBotChatAttachment[]>([]);
+  const [chatAttachmentBusy, setChatAttachmentBusy] = useState(false);
+  const [chatAttachmentError, setChatAttachmentError] = useState('');
+  const [savingChatAttachmentId, setSavingChatAttachmentId] = useState('');
+  const chatFilesRef = useRef<Map<string, File>>(new Map());
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -478,6 +486,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const chatFileInputRef = useRef<HTMLInputElement | null>(null);
   const titleId = useId();
   const subtitleId = useId();
   const panelId = useId();
@@ -678,20 +687,109 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
     }
   };
 
+  const handleChatFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length || viewState !== 'open') return;
+    const availableSlots = Math.max(0, 2 - pendingChatAttachments.length);
+    if (availableSlots === 0) {
+      setChatAttachmentError('Puedes adjuntar hasta dos archivos por mensaje.');
+      return;
+    }
+
+    setChatAttachmentBusy(true);
+    setChatAttachmentError('');
+    try {
+      const { processUploadedFile } = await import('../lib/files');
+      for (const file of files.slice(0, availableSlots)) {
+        if (!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/i.test(file.type)) {
+          throw new Error('PetBot admite imágenes JPG, PNG, WEBP y documentos PDF.');
+        }
+        if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+          throw new Error('Cada archivo original debe ocupar como máximo 10 MB.');
+        }
+        const processed = await processUploadedFile(file);
+        const id = crypto.randomUUID();
+        const attachment: PetBotChatAttachment = {
+          id,
+          fileName: processed.fileName,
+          mimeType: processed.mimeType,
+          sizeBytes: file.size,
+          dataUrl: processed.fileDataUrl,
+        };
+        chatFilesRef.current.set(id, file);
+        setPendingChatAttachments(previous => [...previous, attachment]);
+      }
+      if (files.length > availableSlots) {
+        setChatAttachmentError('Se añadieron los primeros archivos permitidos. El límite es dos por mensaje.');
+      }
+    } catch (err) {
+      setChatAttachmentError(err instanceof Error ? err.message : 'No se pudo preparar el archivo para PetBot.');
+    } finally {
+      setChatAttachmentBusy(false);
+    }
+  };
+
+  const removePendingChatAttachment = (attachmentId: string) => {
+    chatFilesRef.current.delete(attachmentId);
+    setPendingChatAttachments(previous => previous.filter(item => item.id !== attachmentId));
+    setChatAttachmentError('');
+  };
+
+  const saveChatAttachmentToRecord = async (attachment: PetBotChatAttachment) => {
+    if (!onSaveChatAttachment || savingChatAttachmentId) return;
+    const file = chatFilesRef.current.get(attachment.id);
+    const targetPetId = portalMode === 'vet'
+      ? petPassContext.vetClinic?.activePatientId || ''
+      : primarySelectedPetId || activePetId || petPassContext.activePet?.id || '';
+    if (!file) {
+      setChatAttachmentError('El archivo ya no está disponible en esta sesión. Adjunta el documento nuevamente.');
+      return;
+    }
+    if (!targetPetId) {
+      setChatAttachmentError(portalMode === 'vet'
+        ? 'Selecciona primero el paciente activo en Zoovio Vet.'
+        : 'Selecciona primero la mascota a cuyo expediente privado deseas guardar el archivo.');
+      return;
+    }
+
+    setSavingChatAttachmentId(attachment.id);
+    setChatAttachmentError('');
+    try {
+      await onSaveChatAttachment(file, targetPetId);
+      setMessages(previous => previous.map(message => ({
+        ...message,
+        attachments: message.attachments?.map(item =>
+          item.id === attachment.id ? { ...item, savedToRecord: true } : item
+        ),
+      })));
+    } catch (err) {
+      setChatAttachmentError(err instanceof Error ? err.message : 'No se pudo guardar el archivo en el expediente.');
+    } finally {
+      setSavingChatAttachmentId('');
+    }
+  };
+
   const sendMessageToPetBot = async (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed || sending || requestInFlight.current || quotaPaused || showVetTools || generalUnavailable) return;
+    const finalText = trimmed || (pendingChatAttachments.length > 0
+      ? 'Analiza los archivos adjuntos. Resume únicamente la información legible, identifica los datos que faltan y señala qué requiere revisión profesional.'
+      : '');
+    if (!finalText || sending || requestInFlight.current || quotaPaused || showVetTools || generalUnavailable) return;
     requestInFlight.current = true;
 
     const userMsg: PetBotChatMessage = {
       id: `pb_u_${Date.now()}`,
       role: 'user',
-      text: trimmed,
+      text: finalText,
+      ...(pendingChatAttachments.length > 0 ? { attachments: pendingChatAttachments } : {}),
       createdAtIso: new Date().toISOString(),
     };
 
     const nextMessages = [...messages, userMsg];
     setMessages(nextMessages);
+    setPendingChatAttachments([]);
+    setChatAttachmentError('');
     setInput('');
     setErrorMsg('');
     setServiceUnavailable(false);
@@ -709,7 +807,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
       const selectedNameSet = new Set(selectedPetNames.map((n) => n.toLowerCase()));
 
       // In demo store mode, answer immediately using real local store data without failing network/auth calls.
-      if (portalMode === 'store' && demoStoreLocalReply) {
+      if (portalMode === 'store' && demoStoreLocalReply && !(userMsg.attachments?.length)) {
         const localReply = demoStoreLocalReply(trimmed);
         if (localReply) {
           setMessages((prev) => [
@@ -733,7 +831,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
 
       const outboundContext: PetBotContextPayload =
         portalMode === 'vet'
-          ? { portalMode: 'vet', vetClinic: null, historyAuthorized: true }
+          ? { ...petPassContext, portalMode: 'vet', historyAuthorized: true }
           : portalMode === 'store'
           ? {
               portalMode: 'store',
@@ -781,6 +879,9 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
           useSearchGrounding,
           petPassContext: outboundContext,
           messages: nextMessages.map((m) => ({ role: m.role, text: m.text })),
+          attachments: (userMsg.attachments || []).map(({ fileName, mimeType, dataUrl }) => ({
+            fileName, mimeType, dataUrl,
+          })),
         }),
       });
 
@@ -808,6 +909,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         // append a failed prompt to the next requests' conversation history.
         setMessages(prev => prev.filter(message => message.id !== userMsg.id));
         setInput(previous => previous || rawText);
+        setPendingChatAttachments(userMsg.attachments || []);
         setServiceUnavailable(true);
         setErrorMsg('No se pudo conectar con la IA. Tu pregunta sigue en el editor. Puedes abrir el expediente o las citas sin usar IA.');
         return;
@@ -1229,6 +1331,16 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         tabIndex={-1}
         onChange={(e) => void handleOcrFileChange(e)}
       />
+      <input
+        ref={chatFileInputRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png,image/webp,application/pdf"
+        className="petbot-sr-only"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(e) => void handleChatFileChange(e)}
+      />
 
       <div ref={slotRef} className="petbot-launcher-slot">
         <button
@@ -1330,6 +1442,9 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                   disabled={sending}
                   onClick={() => {
                     setMessages([]);
+                    chatFilesRef.current.clear();
+                    setPendingChatAttachments([]);
+                    setChatAttachmentError('');
                     setMarketSuggestions([]);
                     setCartFeedback({});
                     setCartError('');
@@ -2239,6 +2354,29 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 ) : null}
 
                 <div className="petbot-msg-body">{renderSafeFormattedLines(msg.text)}</div>
+                {msg.role === 'user' && msg.attachments?.length ? (
+                  <div className="mt-2 flex flex-col gap-1.5" aria-label="Archivos adjuntos al mensaje">
+                    {msg.attachments.map(attachment => (
+                      <div key={attachment.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-row)] px-2.5 py-2 text-[11px]">
+                        <Paperclip size={13} aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{attachment.fileName}</span>
+                        <span className="text-[var(--text-muted)]">{Math.max(1, Math.round(attachment.sizeBytes / 1024))} KB</span>
+                        {attachment.savedToRecord ? (
+                          <span className="font-semibold text-[var(--text-muted)]">Guardado en expediente</span>
+                        ) : onSaveChatAttachment && portalMode !== 'store' ? (
+                          <button
+                            type="button"
+                            className="petbot-tool-btn"
+                            disabled={Boolean(savingChatAttachmentId)}
+                            onClick={() => void saveChatAttachmentToRecord(attachment)}
+                          >
+                            {savingChatAttachmentId === attachment.id ? 'Guardando…' : 'Guardar en expediente'}
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
 
                 {msg.role === 'model' && portalMode === 'owner' && (() => {
                   const needsCare =
@@ -2513,17 +2651,32 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               </span>
             </div>
 
+            {pendingChatAttachments.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 px-1" aria-label="Archivos listos para enviar">
+                {pendingChatAttachments.map(attachment => (
+                  <span key={attachment.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border-row)] px-2.5 py-1 text-[11px]">
+                    <Paperclip size={12} aria-hidden="true" />
+                    <span className="max-w-[170px] truncate">{attachment.fileName}</span>
+                    <button type="button" className="petbot-icon-btn" aria-label={`Quitar ${attachment.fileName}`} onClick={() => removePendingChatAttachment(attachment.id)}>
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {chatAttachmentError ? <p role="alert" className="petbot-error-text px-1">{chatAttachmentError}</p> : null}
+
             <div className="petbot-input-row">
-              {ocrEnabled ? <button
+              <button
                 type="button"
                 className="petbot-attach-btn"
-                aria-label="Subir documento para análisis OCR"
-                title="Subir documento o foto clínica (OCR)"
-                disabled={sending || ocrLoading}
-                onClick={() => fileInputRef.current?.click()}
+                aria-label="Adjuntar archivos a PetBot"
+                title="Adjuntar imagen o PDF a esta conversación"
+                disabled={sending || chatAttachmentBusy}
+                onClick={() => chatFileInputRef.current?.click()}
               >
                 <Paperclip size={17} aria-hidden="true" />
-              </button> : null}
+              </button>
 
               <textarea
                 ref={inputRef}
@@ -2549,7 +2702,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 className="petbot-send-btn"
                 aria-label={labels.sendLabel}
                 title={labels.sendLabel}
-                disabled={sending || quotaPaused || !input.trim()}
+                disabled={sending || quotaPaused || chatAttachmentBusy || (!input.trim() && pendingChatAttachments.length === 0)}
               >
                 <Send size={17} aria-hidden="true" />
               </button>
