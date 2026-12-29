@@ -79,44 +79,48 @@ test('reduced-motion drawer closes immediately and never animates', async ({ pag
   expect(await page.evaluate(() => window.drawerTransitions)).toEqual([]);
 });
 
-test('desktop drawer animates without continuously resizing the workspace', async ({ page }) => {
+test('desktop hamburger consistently shows the docked navigation', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => localStorage.removeItem('zoovio.navigation.docked-open'));
   await page.goto('/');
   await page.goto('/?demo=owner');
+
+  const toggle = page.locator('#toggleModuleDrawerBtn');
   const dock = page.locator('.module-drawer-docked');
   const drawer = dock.locator('#zoovioModuleDrawer');
   const main = page.locator('.module-drawer-docked + .zoovio-main');
+  const transitions = () => page.evaluate(() => window.drawerTransitions);
 
-  for (const [name, width, animation] of [
-    ['Compactar menú lateral', 72, 'zv-drawer-compact'],
-    ['Expandir menú lateral', 256, 'zv-drawer-expand'],
-  ] as const) {
-    const result = await dock.evaluate(async (shell, buttonName) => {
-      const control = shell.querySelector<HTMLButtonElement>(`button[aria-label="${buttonName}"]`)!;
-      const workspace = shell.nextElementSibling!;
-      const widths = new Set<number>();
-      const names = new Set<string>();
-      await new Promise<void>(resolve => {
-        control.click();
-        let frames = 0;
-        const sample = () => {
-          widths.add(Math.round(workspace.getBoundingClientRect().width));
-          const drawer = shell.querySelector('aside')!;
-          names.add(getComputedStyle(drawer).animationName);
-          if (++frames < 15) requestAnimationFrame(sample);
-          else resolve();
-        };
-        requestAnimationFrame(sample);
-      });
-      return { widths: [...widths], names: [...names] };
-    }, name);
-    expect(result.widths).toHaveLength(1);
-    expect(result.names).toContain(animation);
-    await expect(dock).toHaveCSS('width', `${width}px`);
-    await expect(main).toHaveCSS('margin-left', `${width}px`);
-  }
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(dock).not.toHaveClass(/is-closed/);
+  await expect(dock.getByRole('button', { name: 'Compactar menú lateral' })).toHaveCount(0);
+  await expect(dock.getByText('Compactar menú', { exact: true })).toHaveCount(0);
+  await expect(main).toHaveCSS('margin-left', '256px');
+
+  await page.evaluate(() => { window.drawerTransitions = []; });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(dock).toHaveClass(/is-closed/);
+  await expect(main).toHaveCSS('margin-left', '0px');
+  await expect.poll(transitions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'transform', phase: 'transitionend' }),
+    expect.objectContaining({ name: 'margin-left', phase: 'transitionend' }),
+  ]));
+
+  await page.evaluate(() => { window.drawerTransitions = []; });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(dock).not.toHaveClass(/is-closed/);
+  await expect(main).toHaveCSS('margin-left', '256px');
+  await expect(drawer).toBeVisible();
+  await expect.poll(transitions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'transform', phase: 'transitionend' }),
+  ]));
+
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await dock.getByRole('button', { name: 'Compactar menú lateral' }).click();
-  await expect(drawer).toHaveCSS('animation-name', 'none');
+  await toggle.click();
+  await expect(dock).toHaveClass(/is-closed/);
+  await expect(dock).toHaveCSS('transition-duration', '0s');
 });
