@@ -9781,7 +9781,7 @@ function ZoovioPetApp() {
     if (!user || !isCloudMode) {
       throw new Error('Inicia sesión en una cuenta verificada para guardar archivos en el expediente privado.');
     }
-    if (!displayedPets.some(pet => pet.id === targetPetId && pet.ownerId === user.uid)) {
+    if (!cloudPets.some(pet => pet.id === targetPetId && pet.ownerId === user.uid)) {
       throw new Error('El archivo solo puede guardarse en una mascota de tu propiedad.');
     }
 
