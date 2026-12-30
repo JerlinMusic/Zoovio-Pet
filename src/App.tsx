@@ -917,6 +917,8 @@ function ZoovioPetApp() {
     try { return typeof window !== 'undefined' && window.localStorage.getItem('zoovio.navigation.compact') === 'true'; }
     catch { return false; }
   });
+  const moduleDrawerCompactRef = useRef(moduleDrawerCompact);
+  moduleDrawerCompactRef.current = moduleDrawerCompact;
   useEffect(() => {
     try { window.localStorage.setItem('zoovio.navigation.compact', String(moduleDrawerCompact)); }
     catch { /* optional navigation preference */ }
@@ -14065,7 +14067,8 @@ function ZoovioPetApp() {
         onSelectModule={handleSelectModule}
         onToggleDrawer={() => {
           if (window.matchMedia('(min-width: 1100px)').matches) {
-            const nextCompact = !moduleDrawerCompact;
+            const nextCompact = !moduleDrawerCompactRef.current;
+            moduleDrawerCompactRef.current = nextCompact;
             try { window.localStorage.setItem('zoovio.navigation.compact', String(nextCompact)); }
             catch { /* optional navigation preference */ }
             setModuleDrawerCompact(nextCompact);
