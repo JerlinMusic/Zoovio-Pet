@@ -3388,6 +3388,114 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/foundPetReports/$(foundId)).data.reporterId == request.auth.uid));
     }
 
+    // Zoovio Adopta: authenticated owner/approved-clinic adoption directory.
+    function isAdoptionAudience() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return isVerifiedUser()
+        && (profile.get('accountType', '') == 'owner' || isApprovedClinic());
+    }
+
+    function isAdoptionPublisher(data) {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return isVerifiedUser()
+        && data.publisherUid == request.auth.uid
+        && (
+          (data.publisherType == 'owner'
+            && profile.get('accountType', '') == 'owner'
+            && data.clinicId == ''
+            && data.clinicOwnerUid == '')
+          || (data.publisherType == 'clinic'
+            && hasClinicMemberRole(data.clinicId, data.clinicOwnerUid, rOps()))
+        );
+    }
+
+    function isValidAdoptionListing(data) {
+      return hasExactKeys(data, [
+        'publisherType', 'publisherUid', 'clinicId', 'clinicOwnerUid',
+        'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
+        'size', 'city', 'department', 'description', 'healthSummary',
+        'photoUrls', 'contactConsent', 'contactPhone', 'contactMethod',
+        'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.publisherType in ['owner', 'clinic']
+        && isValidId(data.publisherUid)
+        && isStrMax(data.clinicId, 128)
+        && isStrMax(data.clinicOwnerUid, 128)
+        && isBoundedString(data.publisherName, 1, 120)
+        && isBoundedString(data.petName, 1, 80)
+        && data.species in sList()
+        && isStrMax(data.breed, 80)
+        && isStrMax(data.ageText, 40)
+        && data.sex in ['Hembra', 'Macho', 'No especificado']
+        && data.size in ['Pequeño', 'Mediano', 'Grande', 'No especificado']
+        && isBoundedString(data.city, 2, 100)
+        && isStrMax(data.department, 100)
+        && isBoundedString(data.description, 20, 1200)
+        && isStrMax(data.healthSummary, 500)
+        && data.photoUrls is list
+        && data.photoUrls.size() <= 5
+        && data.contactConsent is bool
+        && isStrMax(data.contactPhone, 40)
+        && data.contactMethod in ['none', 'phone', 'whatsapp', 'both']
+        && (
+          (data.contactConsent == true
+            && data.contactPhone.size() >= 7
+            && data.contactMethod in ['phone', 'whatsapp', 'both'])
+          || (data.contactConsent == false
+            && data.contactPhone == ''
+            && data.contactMethod == 'none')
+        )
+        && data.status in ['disponible', 'en_proceso', 'adoptada', 'retirada']
+        && isIso(data.createdAtIso)
+        && isIso(data.updatedAtIso)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /adoptionListings/{listingId} {
+      // Directory reads are restricted to verified owner accounts and approved clinics.
+      // Owners may still read their own archived listing for management/history.
+      allow get: if isVerifiedUser()
+        && isValidId(listingId)
+        && (
+          (isAdoptionAudience() && existing().status in ['disponible', 'en_proceso'])
+          || isAdoptionPublisher(existing())
+          || isAdmin()
+        );
+      allow list: if isAdoptionAudience()
+        && existing().status in ['disponible', 'en_proceso'];
+      allow create: if isAdoptionPublisher(incoming())
+        && isValidId(listingId)
+        && listingId.size() >= 12
+        && isValidAdoptionListing(incoming())
+        && incoming().status == 'disponible'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().createdAtIso == incoming().updatedAtIso;
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidAdoptionListing(incoming())
+        && (
+          isAdoptionPublisher(existing())
+          || isAdmin()
+        )
+        && incoming().publisherUid == existing().publisherUid
+        && incoming().publisherType == existing().publisherType
+        && incoming().clinicId == existing().clinicId
+        && incoming().clinicOwnerUid == existing().clinicOwnerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtIso == existing().createdAtIso
+        && incoming().updatedAt == request.time
+        && diffOnly([
+          'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
+          'size', 'city', 'department', 'description', 'healthSummary',
+          'photoUrls', 'contactConsent', 'contactPhone', 'contactMethod',
+          'status', 'updatedAtIso', 'updatedAt'
+        ]);
+      // Adoption records are soft-closed (adoptada/retirada) for traceability.
+      allow delete: if false;
+    }
+
     // ====================
     // Zoovio Vet: Multi-Account Institutional Memberships, Invites & Locks
     // ====================
