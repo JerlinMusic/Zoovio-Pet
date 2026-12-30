@@ -143,7 +143,10 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
 }) => {
   const [drawerQuery, setDrawerQuery] = useState('');
   const [animateDock, setAnimateDock] = useState(false);
-  useEffect(() => {
+  // Apply the motion marker in the same commit as the dock-size change.
+  // A passive effect can run after the browser's first animation-frame sample,
+  // making the compact/expand animation appear to be missing in fast UI updates.
+  useLayoutEffect(() => {
     setAnimateDock(true);
     const timer = window.setTimeout(() => setAnimateDock(false), DRAWER_EXIT_FALLBACK_MS);
     return () => window.clearTimeout(timer);
