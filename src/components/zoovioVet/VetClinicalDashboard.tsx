@@ -283,9 +283,9 @@ const VetClinicalDashboardBase: React.FC<VetWorkspaceSharedProps> = ({
         )}
 
         <div className="zws-day-summary" aria-label="Resumen operativo">
-          <div><span>Citas de hoy</span><strong>{activeQueue.filter(a => a.requestedDate === todayIso).length}</strong></div>
-          <div><span>Triaje activo</span><strong>{sortedTriage.length}</strong></div>
-          <div><span>Hospitalizados</span><strong>{activeHosp.length}</strong></div>
+          <div><span>Citas de hoy</span><strong className="tabular-nums">{activeQueue.filter(a => a.requestedDate === todayIso).length}</strong></div>
+          <div><span>Triaje activo</span><strong className="tabular-nums">{sortedTriage.length}</strong></div>
+          <div><span>Hospitalizados</span><strong className="tabular-nums">{activeHosp.length}</strong></div>
         </div>
       </section>
 

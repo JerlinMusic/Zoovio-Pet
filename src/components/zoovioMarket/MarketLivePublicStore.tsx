@@ -174,6 +174,16 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
     .filter((product) => section !== 'tienda' || !selectedProviderId || product.providerId === selectedProviderId);
   const featured = products.filter((product) => product.featured && (!selectedProviderId || product.providerId === selectedProviderId)).slice(0, 4);
   const showCatalog = section === 'tienda' || section === 'favoritos' || section === 'categorias';
+  const hasCatalogFilters = Boolean(query || categoryId || subcategory || species || brand || minPrice || maxPrice);
+  const resetCatalogFilters = () => {
+    setQuery('');
+    setCategoryId('');
+    setSubcategory('');
+    setSpecies('');
+    setBrand('');
+    setMinPrice('');
+    setMaxPrice('');
+  };
 
   const addProduct = async (product: MarketProductRecord) => {
     if (publicMode && !isAuthenticatedBuyer) {
@@ -408,6 +418,11 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                 </select>
                 <input className="zml-input" inputMode="numeric" placeholder="Precio mín." aria-label="Precio mínimo" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} />
                 <input className="zml-input" inputMode="numeric" placeholder="Precio máx." aria-label="Precio máximo" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} />
+                {hasCatalogFilters ? (
+                  <button type="button" className="pp-btn alt" onClick={resetCatalogFilters}>
+                    Limpiar filtros
+                  </button>
+                ) : null}
               </div>
             </section>
           ) : null}
@@ -459,10 +474,15 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
           {showCatalog ? (
             <section className="zml-panel">
               <div className="zml-toolbar">
-                <h3>{onlyFavorites ? 'Favoritos' : selectedProviderId ? providersById.get(selectedProviderId)?.commercialName || 'Catálogo de tienda' : 'Catálogo'}</h3>
-                {selectedProviderId ? <button type="button" className="pp-btn alt" onClick={() => { setSelectedProviderId(null); setSection('tiendas'); }}>Volver a tiendas</button> : null}
+                <h3>
+                  {onlyFavorites ? 'Favoritos' : selectedProviderId ? providersById.get(selectedProviderId)?.commercialName || 'Catálogo de tienda' : 'Catálogo'}
+                </h3>
+                <div className="zml-actions">
+                  <span className="zml-badge is-soft tabular-nums">{visibleProducts.length} {visibleProducts.length === 1 ? 'producto' : 'productos'}</span>
+                  {selectedProviderId ? <button type="button" className="pp-btn alt" onClick={() => { setSelectedProviderId(null); setSection('tiendas'); }}>Volver a tiendas</button> : null}
+                </div>
               </div>
-              {loading ? <p className="zml-muted">Cargando catálogo oficial…</p> : null}
+              {loading ? <p className="zml-muted" role="status">Cargando catálogo oficial…</p> : null}
               {error ? <p className="zml-status" role="alert">{error}</p> : null}
               {!loading && visibleProducts.length === 0 ? (
                 <div className="zml-empty">
@@ -472,6 +492,11 @@ export const MarketLivePublicStore: React.FC<MarketLivePublicStoreProps> = ({ us
                       ? 'Aún no tienes productos guardados en favoritos.'
                       : 'Aún no hay productos publicados con estos filtros. Prueba con otra búsqueda o categoría.'}
                   </p>
+                  {!onlyFavorites && hasCatalogFilters ? (
+                    <button type="button" className="pp-btn alt" onClick={resetCatalogFilters}>
+                      Limpiar filtros
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <div className="zml-grid">{visibleProducts.map((product) => renderCard(product))}</div>

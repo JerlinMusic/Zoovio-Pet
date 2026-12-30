@@ -27,6 +27,7 @@ import {
   runTransaction,
 } from 'firebase/firestore';
 import { normalizePilotEmail, canReplaceEnrollment, canChangeEnrollment } from '../../lib/controlledPilotRc3';
+import { formatBoundedAdminOwnerNote, validateAdminDecisionReason } from '../../lib/adminTeam';
 import { auth, db } from '../../lib/firebase';
 import { sanitizeDocId } from '../../lib/files';
 import { computePilotMetricsSummary, generatePilotInviteCode } from '../../lib/pilotMetrics';
@@ -99,10 +100,18 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
   const [feedbackNotice, setFeedbackNotice] = useState('');
   const [serverReadNotice, setServerReadNotice] = useState('');
   const [cohortFeedback, setCohortFeedback] = useState('');
+  const [participantReasonById, setParticipantReasonById] = useState<Record<string, string>>({});
+  const [pendingParticipantConfirm, setPendingParticipantConfirm] = useState<{
+    participantId: string;
+    status: 'pausado' | 'revocado';
+  } | null>(null);
 
   // Feedback triage state
   const [adminNotesByFeedback, setAdminNotesByFeedback] = useState<Record<string, string>>({});
   const [feedbackBusyId, setFeedbackBusyId] = useState('');
+  const [feedbackSearch, setFeedbackSearch] = useState('');
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | PilotFeedbackStatus>('all');
+  const [pendingFeedbackDiscardId, setPendingFeedbackDiscardId] = useState<string | null>(null);
 
   // Legal docs draft/review/publish state
   const [legalDocType, setLegalDocType] = useState<LegalDocumentType>('consentimiento_piloto');
@@ -114,6 +123,10 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
   const [reviewNotesByDoc, setReviewNotesByDoc] = useState<Record<string, string>>({});
   const [legalBusyId, setLegalBusyId] = useState('');
   const [legalFeedback, setLegalFeedback] = useState('');
+  const [pendingLegalConfirm, setPendingLegalConfirm] = useState<{
+    docId: string;
+    action: 'publish' | 'archive';
+  } | null>(null);
 
   useEffect(() => {
     setParticipants([]); setFeedbackItems([]); setAnalyticsEvents([]); setLegalDocs([]); setLegalAcceptances([]); setVetRegistrations([]);
@@ -258,6 +271,36 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
     });
   }, [participants, cohortSearch, cohortStatusFilter]);
 
+  const filteredFeedbackItems = useMemo(() => {
+    const q = feedbackSearch.trim().toLocaleLowerCase('es');
+    return feedbackItems.filter((item) => {
+      if (feedbackStatusFilter !== 'all' && item.status !== feedbackStatusFilter) return false;
+      if (!q) return true;
+      return [
+        item.title,
+        item.description,
+        item.authorName,
+        item.moduleId,
+        FEEDBACK_CATEGORY_LABELS[item.category],
+        FEEDBACK_SEVERITY_LABELS[item.severity],
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLocaleLowerCase('es').includes(q));
+    });
+  }, [feedbackItems, feedbackSearch, feedbackStatusFilter]);
+
+  const feedbackCounts = useMemo(() => {
+    const counts: Record<'all' | PilotFeedbackStatus, number> = {
+      all: feedbackItems.length,
+      nuevo: 0,
+      en_revision: 0,
+      resuelto: 0,
+      descartado: 0,
+    };
+    for (const item of feedbackItems) counts[item.status] += 1;
+    return counts;
+  }, [feedbackItems]);
+
   const acceptancesCountByDocId = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const acc of legalAcceptances) {
@@ -343,6 +386,12 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
 
   const handleUpdateParticipantStatus = async (participant: PilotParticipant, nextStatus: PilotParticipantStatus) => {
     if (cohortLock.current) return;
+    const rawReason = participantReasonById[participant.id] ?? '';
+    const validatedReason = validateAdminDecisionReason(nextStatus, rawReason);
+    if (!validatedReason.ok) {
+      setCohortFeedback(validatedReason.error);
+      return;
+    }
     const email = normalizePilotEmail(participant.email);
     if (!email || !navigator.onLine || auth.currentUser?.uid !== adminUid) {
       setCohortFeedback('Confirma tu conexión y sesión para modificar accesos.'); return;
@@ -362,16 +411,40 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
         }
         if (auth.currentUser?.uid !== adminUid) throw new Error('SESSION_CHANGED');
         const nowIso = new Date().toISOString();
+        const freshNotes = typeof fresh.data()?.notes === 'string' ? fresh.data()?.notes : '';
+        const auditReason = validatedReason.reason
+          ? `${validatedReason.reason} (${adminEmail})`
+          : `Actualizado por ${adminEmail}`;
+        const updatedNotes = formatBoundedAdminOwnerNote(
+          freshNotes,
+          PARTICIPANT_STATUS_LABELS[nextStatus],
+          auditReason,
+          nowIso
+        );
         tx.update(participantRef, {
-          status: nextStatus, updatedAtIso: nowIso,
+          status: nextStatus,
+          notes: updatedNotes,
+          updatedAtIso: nowIso,
           activatedAtIso: nextStatus === 'activo' ? fresh.data()?.activatedAtIso || nowIso : fresh.data()?.activatedAtIso || '',
           updatedAt: serverTimestamp(),
         });
       });
-      setCohortFeedback(`Estado de ${participant.displayName} actualizado a «${PARTICIPANT_STATUS_LABELS[nextStatus]}».`);
+      setPendingParticipantConfirm(null);
+      setParticipantReasonById((prev) => ({ ...prev, [participant.id]: '' }));
+      setCohortFeedback(`Estado de ${participant.displayName} actualizado a «${PARTICIPANT_STATUS_LABELS[nextStatus]}». Sus mascotas e historial clínico permanecen intactos.`);
     } catch (error) {
       setCohortFeedback(error instanceof Error && error.message === 'STALE_ENROLLMENT' ? 'La inscripción cambió o dejó de ser vigente. Revisa la lista actualizada; no se modificó el acceso.' : 'No se confirmó el cambio. Verifica el estado antes de reintentar.');
     } finally { cohortLock.current = false; setCohortBusy(false); }
+  };
+
+  const requestParticipantSensitiveDecision = (participant: PilotParticipant, status: 'pausado' | 'revocado') => {
+    setCohortFeedback('');
+    const check = validateAdminDecisionReason(status, participantReasonById[participant.id] ?? '');
+    if (!check.ok) {
+      setCohortFeedback(check.error);
+      return;
+    }
+    setPendingParticipantConfirm({ participantId: participant.id, status });
   };
 
   const handleUpdateFeedbackStatus = async (
@@ -392,6 +465,8 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
         updatedAtIso: new Date().toISOString(),
         updatedAt: serverTimestamp(),
       });
+      setPendingFeedbackDiscardId(null);
+      setFeedbackNotice(`Reporte «${item.title}» actualizado a estado: ${FEEDBACK_STATUS_LABELS[nextStatus]}.`);
     } catch {
       setFeedbackNotice('No se confirmó la actualización del reporte. Revisa su estado antes de repetirla.');
     } finally {
@@ -511,6 +586,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
         updatedAtIso: nowIso,
         updatedAt: serverTimestamp(),
       });
+      setPendingLegalConfirm(null);
       setLegalFeedback(`Documento «${legalDoc.title}» v${legalDoc.version} publicado como vigente.`);
     } catch {
       setLegalFeedback('No se pudo publicar el documento legal (verifica que esté aprobado).');
@@ -528,6 +604,7 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
         updatedAtIso: new Date().toISOString(),
         updatedAt: serverTimestamp(),
       });
+      setPendingLegalConfirm(null);
       setLegalFeedback(`Documento «${legalDoc.title}» archivado.`);
     } catch {
       setLegalFeedback('No se pudo archivar el documento.');
@@ -691,7 +768,11 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
             <p className="muted">No hay participantes registrados que coincidan con el filtro.</p>
           ) : (
             <div className="pilot-admin-list">
-              {filteredParticipants.map((p) => (
+              {filteredParticipants.map((p) => {
+                const confirming = pendingParticipantConfirm?.participantId === p.id
+                  ? pendingParticipantConfirm.status
+                  : null;
+                return (
                 <article key={p.id} className="pilot-admin-row-card">
                   <div className="pilot-admin-row-head">
                     <div>
@@ -710,43 +791,89 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                         {p.onboardingCompleted ? 'Completa' : 'Pendiente'} · Recorrido:{' '}
                         {p.tourCompleted ? 'Completado' : 'Pendiente'}
                       </p>
+                      {p.notes ? <p className="muted">Historial administrativo: {p.notes}</p> : null}
                     </div>
                     <span className={`pilot-status-tag status-${p.status}`}>
                       {PARTICIPANT_STATUS_LABELS[p.status]}
                     </span>
                   </div>
 
-                  <div className="controls">
-                    <button
-                      type="button"
-                      className="pp-btn alt"
-                      disabled={cohortBusy || p.status === 'activo' || p.status === 'revocado'}
-                      onClick={() => void handleUpdateParticipantStatus(p, 'activo')}
-                    >
-                      <PlayCircle size={14} aria-hidden="true" />
-                      <span>Marcar activo</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="pp-btn alt"
-                      disabled={cohortBusy || p.status === 'pausado' || p.status === 'revocado'}
-                      onClick={() => void handleUpdateParticipantStatus(p, 'pausado')}
-                    >
-                      <PauseCircle size={14} aria-hidden="true" />
-                      <span>Pausar</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="pp-btn alt is-danger"
-                      disabled={cohortBusy || p.status === 'revocado'}
-                      onClick={() => void handleUpdateParticipantStatus(p, 'revocado')}
-                    >
-                      <XCircle size={14} aria-hidden="true" />
-                      <span>Revocar</span>
-                    </button>
-                  </div>
+                  {p.status !== 'revocado' ? (
+                    <label className="pp-label">
+                      Motivo administrativo (obligatorio para pausar o revocar)
+                      <input
+                        type="text"
+                        className="pp-input"
+                        maxLength={240}
+                        placeholder="Ej. Solicitud del usuario, revisión de seguridad o cierre de cuenta"
+                        value={participantReasonById[p.id] ?? ''}
+                        onChange={(e) =>
+                          setParticipantReasonById((prev) => ({ ...prev, [p.id]: e.target.value }))
+                        }
+                      />
+                    </label>
+                  ) : null}
+
+                  {confirming ? (
+                    <div className="zoovio-admin-confirm-box" role="alertdialog" aria-label="Confirmar cambio de acceso">
+                      <p>
+                        {confirming === 'revocado'
+                          ? `¿Confirmas revocar el acceso de "${p.displayName}"? Esta acción es definitiva. Sus mascotas y expedientes clínicos permanecerán resguardados e intactos.`
+                          : `¿Confirmas pausar el acceso de "${p.displayName}"? Podrás reactivarlo más adelante sin afectar sus registros clínicos.`}
+                      </p>
+                      <div className="controls">
+                        <button
+                          type="button"
+                          className="pp-btn is-danger"
+                          disabled={cohortBusy}
+                          onClick={() => void handleUpdateParticipantStatus(p, confirming)}
+                        >
+                          {confirming === 'revocado' ? <XCircle size={14} aria-hidden="true" /> : <PauseCircle size={14} aria-hidden="true" />}
+                          <span>{confirming === 'revocado' ? 'Confirmar revocación' : 'Confirmar pausa'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="pp-btn alt"
+                          onClick={() => setPendingParticipantConfirm(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="controls">
+                      <button
+                        type="button"
+                        className="pp-btn alt"
+                        disabled={cohortBusy || p.status === 'activo' || p.status === 'revocado'}
+                        onClick={() => void handleUpdateParticipantStatus(p, 'activo')}
+                      >
+                        <PlayCircle size={14} aria-hidden="true" />
+                        <span>{p.status === 'pausado' ? 'Reactivar' : 'Marcar activo'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="pp-btn alt"
+                        disabled={cohortBusy || p.status === 'pausado' || p.status === 'revocado'}
+                        onClick={() => requestParticipantSensitiveDecision(p, 'pausado')}
+                      >
+                        <PauseCircle size={14} aria-hidden="true" />
+                        <span>Pausar</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="pp-btn alt is-danger"
+                        disabled={cohortBusy || p.status === 'revocado'}
+                        onClick={() => requestParticipantSensitiveDecision(p, 'revocado')}
+                      >
+                        <XCircle size={14} aria-hidden="true" />
+                        <span>Revocar</span>
+                      </button>
+                    </div>
+                  )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -851,20 +978,61 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
             </span>
           </div>
 
-          {feedbackItems.length === 0 ? (
-            <p className="muted">Aún no se han recibido reportes o sugerencias todavía.</p>
+          {feedbackItems.length > 0 ? (
+            <div className="zoovio-admin-toolbar">
+              <div className="controls" role="group" aria-label="Filtrar reportes por estado">
+                {(
+                  [
+                    { id: 'all', label: `Todos (${feedbackCounts.all})` },
+                    { id: 'nuevo', label: `Nuevos (${feedbackCounts.nuevo})` },
+                    { id: 'en_revision', label: `En revisión (${feedbackCounts.en_revision})` },
+                    { id: 'resuelto', label: `Resueltos (${feedbackCounts.resuelto})` },
+                    { id: 'descartado', label: `Descartados (${feedbackCounts.descartado})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={feedbackStatusFilter === tab.id}
+                    className={`pp-btn ${feedbackStatusFilter === tab.id ? '' : 'alt'}`}
+                    onClick={() => setFeedbackStatusFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                className="pp-input zoovio-admin-search-input"
+                aria-label="Buscar reporte o reclamación"
+                placeholder="Buscar por título, módulo, autor o severidad…"
+                value={feedbackSearch}
+                onChange={(e) => setFeedbackSearch(e.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {filteredFeedbackItems.length === 0 ? (
+            <p className="muted">
+              {feedbackItems.length === 0
+                ? 'Aún no se han recibido reportes o sugerencias todavía.'
+                : 'No hay reportes que coincidan con el filtro actual.'}
+            </p>
           ) : (
             <div className="pilot-admin-list">
-              {feedbackItems.map((item) => (
+              {filteredFeedbackItems.map((item) => {
+                const confirmingDiscard = pendingFeedbackDiscardId === item.id;
+                return (
                 <article key={item.id} className="pilot-admin-row-card">
                   <div className="pilot-admin-row-head">
                     <div>
                       <strong>{item.title}</strong>
-                      <p className="muted">
+                      <p className="muted tabular-nums">
                         {item.authorName} · {item.portalMode} · {item.moduleId} ·{' '}
                         {FEEDBACK_CATEGORY_LABELS[item.category]} · Severidad:{' '}
                         <strong>{FEEDBACK_SEVERITY_LABELS[item.severity]}</strong> ·{' '}
                         {item.createdAtIso.slice(0, 10)}
+                        {item.resolvedByUid ? ` · Cerrado por: ${item.resolvedByUid.slice(0, 10)}…` : ''}
                       </p>
                     </div>
                     <span className={`pilot-status-tag status-${item.status}`}>
@@ -895,37 +1063,64 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                     />
                   </label>
 
-                  <div className="controls">
-                    <button
-                      type="button"
-                      className="pp-btn alt"
-                      disabled={Boolean(feedbackBusyId) || item.status === 'en_revision'}
-                      onClick={() => void handleUpdateFeedbackStatus(item, 'en_revision')}
-                    >
-                      <Activity size={14} aria-hidden="true" />
-                      <span>En revisión</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="pp-btn"
-                      disabled={Boolean(feedbackBusyId) || item.status === 'resuelto'}
-                      onClick={() => void handleUpdateFeedbackStatus(item, 'resuelto')}
-                    >
-                      <CheckCircle2 size={14} aria-hidden="true" />
-                      <span>Marcar resuelto</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="pp-btn alt"
-                      disabled={Boolean(feedbackBusyId) || item.status === 'descartado'}
-                      onClick={() => void handleUpdateFeedbackStatus(item, 'descartado')}
-                    >
-                      <XCircle size={14} aria-hidden="true" />
-                      <span>Descartar</span>
-                    </button>
-                  </div>
+                  {confirmingDiscard ? (
+                    <div className="zoovio-admin-confirm-box" role="alertdialog" aria-label="Confirmar descarte de reporte">
+                      <p>
+                        ¿Confirmas descartar el reporte <strong>{item.title}</strong>? Quedará registrado en el historial para auditoría.
+                      </p>
+                      <div className="controls">
+                        <button
+                          type="button"
+                          className="pp-btn is-danger"
+                          disabled={Boolean(feedbackBusyId)}
+                          onClick={() => void handleUpdateFeedbackStatus(item, 'descartado')}
+                        >
+                          <XCircle size={14} aria-hidden="true" />
+                          <span>Confirmar descarte</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="pp-btn alt"
+                          onClick={() => setPendingFeedbackDiscardId(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="controls">
+                      <button
+                        type="button"
+                        className="pp-btn alt"
+                        disabled={Boolean(feedbackBusyId) || item.status === 'en_revision'}
+                        onClick={() => void handleUpdateFeedbackStatus(item, 'en_revision')}
+                      >
+                        <Activity size={14} aria-hidden="true" />
+                        <span>En revisión</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="pp-btn"
+                        disabled={Boolean(feedbackBusyId) || item.status === 'resuelto'}
+                        onClick={() => void handleUpdateFeedbackStatus(item, 'resuelto')}
+                      >
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                        <span>Marcar resuelto</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="pp-btn alt"
+                        disabled={Boolean(feedbackBusyId) || item.status === 'descartado'}
+                        onClick={() => setPendingFeedbackDiscardId(item.id)}
+                      >
+                        <XCircle size={14} aria-hidden="true" />
+                        <span>Descartar</span>
+                      </button>
+                    </div>
+                  )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -1120,64 +1315,104 @@ export const AdminPilotConsole: React.FC<AdminPilotConsoleProps> = ({
                     </label>
                   ) : null}
 
-                  <div className="controls">
-                    {d.status === 'borrador' ? (
-                      <button
-                        type="button"
-                        className="pp-btn"
-                        disabled={legalBusyId === d.id}
-                        onClick={() => void handleSendLegalToReview(d)}
-                      >
-                        <Send size={14} aria-hidden="true" />
-                        <span>Enviar a revisión</span>
-                      </button>
-                    ) : null}
+                  {pendingLegalConfirm?.docId === d.id ? (
+                    <div className="zoovio-admin-confirm-box" role="alertdialog" aria-label="Confirmar acción legal">
+                      <p>
+                        {pendingLegalConfirm.action === 'publish'
+                          ? `¿Confirmas publicar «${d.title}» v${d.version} como versión vigente?${d.requiresReacceptance ? ' Se solicitará nueva aceptación a los usuarios.' : ''}`
+                          : `¿Confirmas archivar «${d.title}» v${d.version}? Dejará de estar disponible para nuevas aceptaciones.`}
+                      </p>
+                      <div className="controls">
+                        <button
+                          type="button"
+                          className={pendingLegalConfirm.action === 'archive' ? 'pp-btn is-danger' : 'pp-btn'}
+                          disabled={legalBusyId === d.id}
+                          onClick={() =>
+                            pendingLegalConfirm.action === 'publish'
+                              ? void handlePublishLegalDoc(d)
+                              : void handleArchiveLegalDoc(d)
+                          }
+                        >
+                          {pendingLegalConfirm.action === 'publish' ? (
+                            <ShieldAlert size={14} aria-hidden="true" />
+                          ) : (
+                            <XCircle size={14} aria-hidden="true" />
+                          )}
+                          <span>
+                            {pendingLegalConfirm.action === 'publish'
+                              ? 'Confirmar publicación'
+                              : 'Confirmar archivo'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="pp-btn alt"
+                          onClick={() => setPendingLegalConfirm(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="controls">
+                      {d.status === 'borrador' ? (
+                        <button
+                          type="button"
+                          className="pp-btn"
+                          disabled={legalBusyId === d.id}
+                          onClick={() => void handleSendLegalToReview(d)}
+                        >
+                          <Send size={14} aria-hidden="true" />
+                          <span>Enviar a revisión</span>
+                        </button>
+                      ) : null}
 
-                    {d.status === 'en_revision' ? (
-                      <button
-                        type="button"
-                        className="pp-btn"
-                        disabled={legalBusyId === d.id}
-                        onClick={() => void handleApproveLegalReview(d)}
-                      >
-                        <ClipboardCheck size={14} aria-hidden="true" />
-                        <span>Aprobar revisión</span>
-                      </button>
-                    ) : null}
+                      {d.status === 'en_revision' ? (
+                        <button
+                          type="button"
+                          className="pp-btn"
+                          disabled={legalBusyId === d.id}
+                          onClick={() => void handleApproveLegalReview(d)}
+                        >
+                          <ClipboardCheck size={14} aria-hidden="true" />
+                          <span>Aprobar revisión</span>
+                        </button>
+                      ) : null}
 
-                    {d.status !== 'publicado' && d.status !== 'archivado' ? (
-                      <button
-                        type="button"
-                        className="pp-btn alt"
-                        disabled={legalBusyId === d.id || !publishCheck.ok}
-                        title={
-                          publishCheck.ok
-                            ? 'Publicar versión aprobada'
-                            : publishCheck.error
-                        }
-                        onClick={() => void handlePublishLegalDoc(d)}
-                      >
-                        <ShieldAlert size={14} aria-hidden="true" />
-                        <span>
-                          {publishCheck.ok
-                            ? 'Publicar versión vigente'
-                            : 'Publicar (requiere revisión aprobada)'}
-                        </span>
-                      </button>
-                    ) : null}
+                      {d.status !== 'publicado' && d.status !== 'archivado' ? (
+                        <button
+                          type="button"
+                          className="pp-btn alt"
+                          disabled={legalBusyId === d.id || !publishCheck.ok}
+                          title={
+                            publishCheck.ok
+                              ? 'Publicar versión aprobada'
+                              : publishCheck.error
+                          }
+                          onClick={() => setPendingLegalConfirm({ docId: d.id, action: 'publish' })}
+                        >
+                          <ShieldAlert size={14} aria-hidden="true" />
+                          <span>
+                            {publishCheck.ok
+                              ? 'Publicar versión vigente'
+                              : 'Publicar (requiere revisión aprobada)'}
+                          </span>
+                        </button>
+                      ) : null}
 
-                    {d.status !== 'archivado' ? (
-                      <button
-                        type="button"
-                        className="pp-btn alt"
-                        disabled={legalBusyId === d.id}
-                        onClick={() => void handleArchiveLegalDoc(d)}
-                      >
-                        <XCircle size={14} aria-hidden="true" />
-                        <span>Archivar</span>
-                      </button>
-                    ) : null}
-                  </div>
+                      {d.status !== 'archivado' ? (
+                        <button
+                          type="button"
+                          className="pp-btn alt"
+                          disabled={legalBusyId === d.id}
+                          onClick={() => setPendingLegalConfirm({ docId: d.id, action: 'archive' })}
+                        >
+                          <XCircle size={14} aria-hidden="true" />
+                          <span>Archivar</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
                 </article>
               );
             })}

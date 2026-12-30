@@ -115,9 +115,9 @@ export const AdminAuditHistoryPanel: React.FC<AdminAuditHistoryPanelProps> = ({
                 sourceLabel: SOURCE_LABELS.clinics,
                 action: 'Validación de clínica veterinaria',
                 target: String(data.clinicName || data.name || data.email || d.id),
-                actor: String(data.reviewedBy || data.approvedBy || data.email || 'Admin'),
+                actor: String(data.reviewedBy || data.reviewedByUid || data.approvedBy || data.email || 'Admin'),
                 status,
-                details: String(data.reviewNote || data.rejectionReason || ''),
+                details: String(data.reviewNotes || data.reviewNote || data.rejectionReason || ''),
                 timestampIso: toIsoString(data.reviewedAtIso || data.updatedAtIso || data.updatedAt || data.createdAt),
               });
             }
@@ -205,9 +205,9 @@ export const AdminAuditHistoryPanel: React.FC<AdminAuditHistoryPanelProps> = ({
                 sourceLabel: SOURCE_LABELS.feedback,
                 action: String(data.category || data.type || 'Reporte de plataforma'),
                 target: String(data.title || data.module || d.id),
-                actor: String(data.userEmail || data.reporterEmail || 'Usuario'),
+                actor: String(data.resolvedByUid || data.authorEmail || data.userEmail || data.reporterEmail || 'Usuario'),
                 status: String(data.status || 'nuevo'),
-                details: String(data.message || data.summary || '').slice(0, 160),
+                details: String(data.adminNotes || data.message || data.summary || '').slice(0, 160),
                 timestampIso: toIsoString(data.updatedAtIso || data.createdAtIso || data.createdAt),
               });
             }
