@@ -236,7 +236,7 @@ export function DirectChatSection({
   const vetInbox = viewerRole === 'vet' && compactLayout;
   const clinicSplitCapable = vetInbox && !floating;
   const selectedArchived = vetInbox && threads.some(thread =>
-    thread.id === selectedThreadId && isThreadArchivedForRole(thread, thread.threadType === 'adoption' && currentUserUid && thread.adoptionRecipientUid === currentUserUid ? 'vet' : viewerRole));
+    thread.id === selectedThreadId && isThreadArchivedForRole(thread, thread.threadType === 'adoption' && currentUserUid ? (thread.adoptionRecipientUid === currentUserUid ? 'vet' : 'owner') : viewerRole));
   const inboxLayout = compactLayout;
   const [showConversation, setShowConversation] = useState(Boolean(openRequestNonce));
   const [newConversationOpen, setNewConversationOpen] = useState(false);
@@ -358,11 +358,13 @@ export function DirectChatSection({
     }
   }, [clinics, newClinicId]);
 
-  const roleForThread = useCallback((thread: ChatThread): ChatRole => (
-    thread.threadType === 'adoption' && currentUserUid && thread.adoptionRecipientUid === currentUserUid
-      ? 'vet'
-      : viewerRole
-  ), [currentUserUid, viewerRole]);
+  const roleForThread = useCallback((thread: ChatThread): ChatRole => {
+    if (thread.threadType === 'adoption' && currentUserUid) {
+      if (thread.adoptionRecipientUid === currentUserUid) return 'vet';
+      if (thread.ownerId === currentUserUid) return 'owner';
+    }
+    return viewerRole;
+  }, [currentUserUid, viewerRole]);
 
   const activeThreads = useMemo(
     () => threads.filter((t) => !isThreadArchivedForRole(t, roleForThread(t))),
