@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { getApp, getApps, initializeApp, cert, type App, type ServiceAccount } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -14,13 +14,33 @@ export const ADMIN_FIRESTORE_DATABASE_ID =
 export const ADMIN_STORAGE_BUCKET =
   process.env.FIREBASE_STORAGE_BUCKET || firebaseConfig.storageBucket;
 
+function readServiceAccount(): ServiceAccount | null {
+  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+  if (!credentialsPath) return null;
+
+  try {
+    const raw = fs.readFileSync(credentialsPath, 'utf8');
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (
+      parsed.type !== 'service_account' ||
+      typeof parsed.project_id !== 'string' ||
+      typeof parsed.client_email !== 'string' ||
+      typeof parsed.private_key !== 'string' ||
+      parsed.project_id !== ADMIN_FIREBASE_PROJECT_ID
+    ) {
+      return null;
+    }
+    return parsed as ServiceAccount;
+  } catch {
+    // Never expose credential contents or filesystem details in logs.
+    return null;
+  }
+}
+
 export function hasAdminCredentials(): boolean {
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd && process.env.FIRESTORE_EMULATOR_HOST) return true;
-  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  if (credentialsPath && fs.existsSync(credentialsPath)) return true;
-  if (typeof process.env.FIREBASE_CONFIG === 'string' && process.env.FIREBASE_CONFIG.trim()) return true;
-  return false;
+  return readServiceAccount() !== null;
 }
 
 export function getAdminApp(): App {
@@ -34,7 +54,14 @@ export function getAdminApp(): App {
     }
     return getApp();
   }
+
+  const serviceAccount = readServiceAccount();
+  if (!serviceAccount && (process.env.NODE_ENV === 'production' || !process.env.FIRESTORE_EMULATOR_HOST)) {
+    throw new Error('FIREBASE_ADMIN_CREDENTIALS_UNAVAILABLE');
+  }
+
   return initializeApp({
+    ...(serviceAccount ? { credential: cert(serviceAccount) } : {}),
     projectId: ADMIN_FIREBASE_PROJECT_ID,
     storageBucket: ADMIN_STORAGE_BUCKET,
   });
