@@ -56,7 +56,7 @@ service cloud.firestore {
       return request.auth.token.get('email_verified', false) == true
         && (
           (hasAdminDoc && adminData.get('status', 'activo') != 'suspendido')
-          || request.auth.token.get('email', '') == 'jerlinmurillomoreno@gmail.com'
+          || (!hasAdminDoc && request.auth.token.get('email', '') == 'jerlinmurillomoreno@gmail.com')
         );
     }
 
