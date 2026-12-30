@@ -14065,7 +14065,14 @@ function ZoovioPetApp() {
         onSelectModule={handleSelectModule}
         onToggleDrawer={() => {
           if (window.matchMedia('(min-width: 1100px)').matches) {
-            setModuleDrawerCompact((prev) => !prev);
+            // Persist the user action synchronously so an immediate reload cannot
+            // race the passive persistence effect below.
+            // Keep the updater pure: React Strict Mode may invoke updater
+            // functions more than once while checking render behavior.
+            const nextCompact = !moduleDrawerCompact;
+            try { window.localStorage.setItem('zoovio.navigation.compact', String(nextCompact)); }
+            catch { /* optional navigation preference */ }
+            setModuleDrawerCompact(nextCompact);
           } else {
             setModuleDrawerOpen((prev) => !prev);
           }
