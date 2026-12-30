@@ -1382,6 +1382,7 @@ test('Firestore Emulator: suspended admin documents lose admin access while acti
   const activeUid = 'admin_active_status';
   const suspendedUid = 'admin_suspended_status';
   const legacyUid = 'admin_legacy_status';
+  const bootstrapUid = 'admin_bootstrap_suspended_status';
   const applicantUid = 'vet_applicant_status_check';
 
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
@@ -1389,6 +1390,10 @@ test('Firestore Emulator: suspended admin documents lose admin access while acti
     await setDoc(doc(db, 'admins', activeUid), { email: 'active@zoovio.test', status: 'activo' });
     await setDoc(doc(db, 'admins', suspendedUid), { email: 'suspended@zoovio.test', status: 'suspendido' });
     await setDoc(doc(db, 'admins', legacyUid), { email: 'legacy@zoovio.test' });
+    await setDoc(doc(db, 'admins', bootstrapUid), {
+      email: 'jerlinmurillomoreno@gmail.com',
+      status: 'suspendido',
+    });
     await setDoc(doc(db, 'vetRegistrations', applicantUid), {
       ownerId: applicantUid,
       approvalStatus: 'pendiente_revision',
@@ -1398,11 +1403,22 @@ test('Firestore Emulator: suspended admin documents lose admin access while acti
   const activeCtx = testEnv.authenticatedContext(activeUid, { email: 'active@zoovio.test', email_verified: true });
   const suspendedCtx = testEnv.authenticatedContext(suspendedUid, { email: 'suspended@zoovio.test', email_verified: true });
   const legacyCtx = testEnv.authenticatedContext(legacyUid, { email: 'legacy@zoovio.test', email_verified: true });
+  const bootstrapSuspendedCtx = testEnv.authenticatedContext(bootstrapUid, {
+    email: 'jerlinmurillomoreno@gmail.com',
+    email_verified: true,
+  });
+  const bootstrapFallbackCtx = testEnv.authenticatedContext('admin_bootstrap_without_doc', {
+    email: 'jerlinmurillomoreno@gmail.com',
+    email_verified: true,
+  });
 
   await assertSucceeds(getDoc(doc(activeCtx.firestore(), 'vetRegistrations', applicantUid)));
   await assertFails(getDoc(doc(suspendedCtx.firestore(), 'vetRegistrations', applicantUid)));
+  await assertFails(getDoc(doc(bootstrapSuspendedCtx.firestore(), 'vetRegistrations', applicantUid)));
   // Older admin documents without a status field remain accepted during migration.
   await assertSucceeds(getDoc(doc(legacyCtx.firestore(), 'vetRegistrations', applicantUid)));
+  // Keep the bootstrap email fallback only while its admin document is absent.
+  await assertSucceeds(getDoc(doc(bootstrapFallbackCtx.firestore(), 'vetRegistrations', applicantUid)));
 });
 
 test('Firestore Emulator: admin workflow approves/rejects vetRegistrations and blocks applicant self-approval or post-rejection reset', async () => {
