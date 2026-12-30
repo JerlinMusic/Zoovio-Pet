@@ -14065,7 +14065,14 @@ function ZoovioPetApp() {
         onSelectModule={handleSelectModule}
         onToggleDrawer={() => {
           if (window.matchMedia('(min-width: 1100px)').matches) {
-            setModuleDrawerCompact((prev) => !prev);
+            // Persist the user action synchronously so an immediate reload cannot
+            // race the passive persistence effect below.
+            setModuleDrawerCompact((prev) => {
+              const next = !prev;
+              try { window.localStorage.setItem('zoovio.navigation.compact', String(next)); }
+              catch { /* optional navigation preference */ }
+              return next;
+            });
           } else {
             setModuleDrawerOpen((prev) => !prev);
           }
