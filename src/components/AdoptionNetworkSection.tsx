@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   addDoc,
   collection,
+  doc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -179,7 +180,7 @@ export function AdoptionNetworkSection({
   const changeStatus = async (listing: AdoptionListing, status: 'en_proceso' | 'adoptada' | 'retirada') => {
     try {
       await updateDoc(
-        (await import('firebase/firestore')).doc(db, 'adoptionListings', listing.id),
+        doc(db, 'adoptionListings', listing.id),
         { status, updatedAtIso: new Date().toISOString(), updatedAt: serverTimestamp() }
       );
     } catch {
@@ -248,7 +249,7 @@ export function AdoptionNetworkSection({
       {!loading && visibleListings.length === 0 ? <p className="muted">No hay mascotas publicadas con estos filtros. Puedes volver a intentarlo más tarde.</p> : null}
       <div className="zv-adoption-grid">
         {visibleListings.map((listing) => {
-          const ownListing = listing.publisherUid === userUid;
+          const ownListing = listing.publisherUid === userUid || (publisherType === 'clinic' && listing.publisherType === 'clinic' && listing.clinicId === clinicId);
           return (
             <article className="card zv-adoption-card" key={listing.id}>
               {listing.photoUrls[0] ? <img src={listing.photoUrls[0]} alt={`Foto de ${listing.petName}`} loading="lazy" /> : <div className="zv-adoption-placeholder" aria-label="Sin fotografía">🐾</div>}
@@ -262,9 +263,14 @@ export function AdoptionNetworkSection({
                 {listing.healthSummary ? <p className="muted">Salud: {listing.healthSummary}</p> : null}
                 <p className="muted">{listing.city}{listing.department ? `, ${listing.department}` : ''} · Publicado por {listing.publisherName}</p>
                 {canDisplayAdoptionContact(listing) ? (
-                  <a className="pp-btn" href={formatContactHref(listing.contactPhone, listing.contactMethod)} target={listing.contactMethod === 'whatsapp' || listing.contactMethod === 'both' ? '_blank' : undefined} rel="noopener noreferrer">
-                    {listing.contactMethod === 'phone' ? 'Llamar' : 'Contactar por WhatsApp'}
-                  </a>
+                  <div className="controls">
+                    {listing.contactMethod === 'phone' || listing.contactMethod === 'both' ? (
+                      <a className="pp-btn" href={`tel:${listing.contactPhone.replace(/[^+\\d]/g, '')}`}>Llamar</a>
+                    ) : null}
+                    {listing.contactMethod === 'whatsapp' || listing.contactMethod === 'both' ? (
+                      <a className="pp-btn alt" href={`https://wa.me/${listing.contactPhone.replace(/\\D/g, '')}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    ) : null}
+                  </div>
                 ) : <p className="muted">El responsable no ha compartido un teléfono público.</p>}
                 {ownListing ? (
                   <div className="controls">
