@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import './adoption-network.css';
 import {
   addDoc,
   collection,
@@ -80,12 +81,6 @@ function mapListing(snapshot: QueryDocumentSnapshot<DocumentData>): AdoptionList
   };
 }
 
-function formatContactHref(phone: string, method: AdoptionContactMethod): string {
-  const digits = phone.replace(/\D/g, '');
-  return method === 'whatsapp' || method === 'both'
-    ? `https://wa.me/${digits}`
-    : `tel:${phone.replace(/[^+\d]/g, '')}`;
-}
 
 export function AdoptionNetworkSection({
   userUid,
