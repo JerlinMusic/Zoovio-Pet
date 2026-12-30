@@ -687,6 +687,11 @@ export interface ChatThread {
   clinicOwnerId: string;
   lastMessage: string;
   lastSenderRole: ChatRole;
+  /** Contextual conversation stored in the existing chatThreads collection. */
+  threadType?: 'adoption';
+  adoptionListingId?: string;
+  adoptionRecipientUid?: string;
+  adoptionRecipientType?: 'owner' | 'clinic';
   archivedByOwner?: boolean;
   archivedByVet?: boolean;
   unreadOwnerCount?: number;

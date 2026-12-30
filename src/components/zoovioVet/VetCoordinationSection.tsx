@@ -124,6 +124,7 @@ export function VetMessagesSection({
     <DirectChatSection
       key={readStateStorageKey || 'vet'}
       viewerRole="vet"
+      currentUserUid={workspace.userUid}
       compactLayout
       floating={floating}
       interactionActive={interactionActive}

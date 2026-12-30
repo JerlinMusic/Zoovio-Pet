@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MessageSquare } from 'lucide-react';
 import './adoption-network.css';
 import {
   addDoc,
@@ -31,6 +32,7 @@ interface AdoptionNetworkSectionProps {
   clinicId?: string;
   clinicOwnerUid?: string;
   canPublish?: boolean;
+  onStartChat?: (listing: AdoptionListing) => Promise<void>;
 }
 
 const EMPTY_DRAFT: AdoptionListingDraft = {
@@ -257,6 +259,13 @@ export function AdoptionNetworkSection({
                 <p>{listing.description}</p>
                 {listing.healthSummary ? <p className="muted">Salud: {listing.healthSummary}</p> : null}
                 <p className="muted">{listing.city}{listing.department ? `, ${listing.department}` : ''} · Publicado por {listing.publisherName}</p>
+                {!ownListing && onStartChat ? (
+                  <div className="controls">
+                    <button type="button" className="pp-btn" onClick={() => void onStartChat(listing)}>
+                      <MessageSquare size={15} aria-hidden="true" /> Chat interno
+                    </button>
+                  </div>
+                ) : null}
                 {canDisplayAdoptionContact(listing) ? (
                   <div className="controls">
                     {listing.contactMethod === 'phone' || listing.contactMethod === 'both' ? (
