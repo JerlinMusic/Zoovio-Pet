@@ -14065,7 +14065,10 @@ function ZoovioPetApp() {
         onSelectModule={handleSelectModule}
         onToggleDrawer={() => {
           if (window.matchMedia('(min-width: 1100px)').matches) {
-            setModuleDrawerCompact((prev) => !prev);
+            const nextCompact = !moduleDrawerCompact;
+            try { window.localStorage.setItem('zoovio.navigation.compact', String(nextCompact)); }
+            catch { /* optional navigation preference */ }
+            setModuleDrawerCompact(nextCompact);
           } else {
             setModuleDrawerOpen((prev) => !prev);
           }
