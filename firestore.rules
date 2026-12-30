@@ -50,9 +50,12 @@ service cloud.firestore {
     }
 
     function isAdminFast() {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      let hasAdminDoc = exists(adminPath);
+      let adminData = hasAdminDoc ? get(adminPath).data : {};
       return request.auth.token.get('email_verified', false) == true
         && (
-          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          (hasAdminDoc && adminData.get('status', 'activo') != 'suspendido')
           || request.auth.token.get('email', '') == 'jerlinmurillomoreno@gmail.com'
         );
     }
