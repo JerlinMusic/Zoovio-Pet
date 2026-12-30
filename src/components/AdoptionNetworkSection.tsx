@@ -28,6 +28,7 @@ interface AdoptionNetworkSectionProps {
   publisherName: string;
   clinicId?: string;
   clinicOwnerUid?: string;
+  canPublish?: boolean;
 }
 
 const EMPTY_DRAFT: AdoptionListingDraft = {
@@ -91,6 +92,7 @@ export function AdoptionNetworkSection({
   publisherName,
   clinicId = '',
   clinicOwnerUid = '',
+  canPublish = true,
 }: AdoptionNetworkSectionProps) {
   const [listings, setListings] = useState<AdoptionListing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -193,9 +195,9 @@ export function AdoptionNetworkSection({
           <h2 id="zvAdoptionHeading">Encuentra un nuevo hogar</h2>
           <p className="muted">Publicaciones activas de propietarios y clínicas de Zoovio PET.</p>
         </div>
-        <button type="button" className="pp-btn" onClick={() => setFormOpen((open) => !open)}>
+        {canPublish ? <button type="button" className="pp-btn" onClick={() => setFormOpen((open) => !open)}>
           {formOpen ? 'Cerrar formulario' : 'Publicar mascota'}
-        </button>
+        </button> : null}
       </div>
 
       {error ? <p className="zv-feedback-error" role="alert">{error}</p> : null}
@@ -217,7 +219,11 @@ export function AdoptionNetworkSection({
           <label>Información de salud (opcional)<textarea className="pp-input" value={draft.healthSummary} maxLength={500} rows={2} onChange={(e) => updateDraft('healthSummary', e.target.value)} placeholder="Vacunas, esterilización u otros datos conocidos. No incluyas información clínica privada." /></label>
           <label>Enlaces de fotografías HTTPS (uno por línea)<textarea className="pp-input" value={draft.photoUrls.join('\n')} rows={2} onChange={(e) => updateDraft('photoUrls', e.target.value.split('\n').map((v) => v.trim()).filter(Boolean).slice(0, 5))} placeholder="https://..." /></label>
           <div className="card">
-            <label className="zv-checkbox-row"><input type="checkbox" checked={draft.contactConsent} onChange={(e) => updateDraft('contactConsent', e.target.checked)} /> Autorizo publicar mi teléfono para recibir consultas sobre esta adopción.</label>
+            <label className="zv-checkbox-row"><input type="checkbox" checked={draft.contactConsent} onChange={(e) => {
+              updateDraft('contactConsent', e.target.checked);
+              updateDraft('contactMethod', e.target.checked ? 'whatsapp' : 'none');
+              if (!e.target.checked) updateDraft('contactPhone', '');
+            }} /> Autorizo publicar mi teléfono para recibir consultas sobre esta adopción.</label>
             {draft.contactConsent ? (
               <div className="grid">
                 <label>Teléfono<input className="pp-input" value={draft.contactPhone} onChange={(e) => updateDraft('contactPhone', e.target.value)} placeholder="+57..." required /></label>
@@ -259,7 +265,7 @@ export function AdoptionNetworkSection({
                   <a className="pp-btn" href={formatContactHref(listing.contactPhone, listing.contactMethod)} target={listing.contactMethod === 'whatsapp' || listing.contactMethod === 'both' ? '_blank' : undefined} rel="noopener noreferrer">
                     {listing.contactMethod === 'phone' ? 'Llamar' : 'Contactar por WhatsApp'}
                   </a>
-                ) : <p className="muted">Contacto disponible bajo solicitud al responsable.</p>}
+                ) : <p className="muted">El responsable no ha compartido un teléfono público.</p>}
                 {ownListing ? (
                   <div className="controls">
                     <button type="button" className="pp-btn alt" onClick={() => void changeStatus(listing, 'en_proceso')}>En proceso</button>
