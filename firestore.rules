@@ -2650,7 +2650,8 @@ service cloud.firestore {
             || isAdoptionChatParticipant(ctD(threadId)));
         allow list: if isVerifiedUser() && isValidId(threadId)
           && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || isAdoptionChatParticipant(ctD(threadId)));
         allow create: if isVerifiedUser()
           && isValidId(threadId)
           && isValidId(messageId)
@@ -2681,10 +2682,12 @@ service cloud.firestore {
         allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(attachmentId)
           && ctEx(threadId)
           && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || isAdoptionChatParticipant(ctD(threadId)));
         allow list: if isVerifiedUser() && isValidId(threadId)
           && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || isAdoptionChatParticipant(ctD(threadId)));
         allow create: if isVerifiedUser()
           && isValidId(threadId)
           && isValidId(attachmentId)
@@ -2693,15 +2696,17 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
           && ctEx(threadId)
-          && (ctD(threadId).ownerId == request.auth.uid ||
-              isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
+          && (ctD(threadId).ownerId == request.auth.uid
+            || isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId)
+            || isAdoptionChatParticipant(ctD(threadId)))
           && incoming().ownerId == ctD(threadId).ownerId
           && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId;
         allow update: if isVerifiedUser()
           && isValidId(threadId)
           && isValidId(attachmentId)
           && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId))
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || isAdoptionChatParticipant(ctD(threadId)))
           && isValidChatAttachment(incoming())
           && existing().attachmentType == 'nota_voz'
           && (!('transcription' in existing()) || existing().transcription == '')
