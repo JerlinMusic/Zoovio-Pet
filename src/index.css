@@ -13801,11 +13801,14 @@ dialog.pp-dialog::backdrop {
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .module-drawer-docked[data-drawer-motion="true"].is-compact .module-drawer {
+    /* Animate from the actual compact state transition. The previous
+       data attribute depended on an effect-timed marker and could be absent
+       during the first animation-frame sample after a fast toggle. */
+    .module-drawer-docked.is-compact .module-drawer {
       animation: zv-drawer-compact 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
     }
 
-    .module-drawer-docked[data-drawer-motion="true"]:not(.is-compact) .module-drawer {
+    .module-drawer-docked:not(.is-compact) .module-drawer {
       animation: zv-drawer-expand 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
     }
   }
