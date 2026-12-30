@@ -39,7 +39,8 @@ import {
   detectMarketSupportTopic,
   serializeOwnerMarketSupport,
 } from './src/market/petbotOrders.ts';
-import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, getAdminAuth, hasAdminCredentials } from './src/lib/firebaseAdmin.ts';
+import { ADMIN_FIREBASE_PROJECT_ID, ADMIN_FIRESTORE_DATABASE_ID, getAdminAppCheck, getAdminAuth, hasAdminCredentials } from './src/lib/firebaseAdmin.ts';
+import { evaluateAppCheckRequest, resolveAppCheckMode } from './src/lib/appCheckPolicy.ts';
 import { createTransactionalEmailService, readTransactionalEmailConfig } from './src/lib/transactionalEmail.ts';
 import { createTransactionalEmailRouter } from './src/lib/transactionalEmailRouter.ts';
 import {
@@ -843,7 +844,43 @@ async function startServer() {
       res.status(403).json({ error: 'Forbidden: Cross-origin API access denied' });
       return;
     }
-    next();
+    const appCheckMode = resolveAppCheckMode(process.env.FIREBASE_APPCHECK_MODE);
+    if (appCheckMode === 'off') {
+      next();
+      return;
+    }
+    const rawAppCheckHeader = req.headers['x-firebase-appcheck'];
+    const appCheckToken = typeof rawAppCheckHeader === 'string' ? rawAppCheckHeader : undefined;
+    void evaluateAppCheckRequest({
+      mode: appCheckMode,
+      pathname: `/api${req.path}`,
+      token: appCheckToken,
+      verifyToken: async (token) => {
+        if (!hasAdminCredentials()) {
+          throw Object.assign(new Error('App Check unavailable'), { code: 'APP_CHECK_UNAVAILABLE' });
+        }
+        await getAdminAppCheck().verifyToken(token);
+      },
+    }).then((result) => {
+      if (result.diagnostic) {
+        console.warn(JSON.stringify(result.diagnostic));
+      }
+      if (!result.allowed) {
+        res.status(result.reason === 'unavailable' ? 503 : 401).json({
+          error: result.reason === 'unavailable'
+            ? 'App verification temporarily unavailable.'
+            : 'Valid App Check attestation required.',
+        });
+        return;
+      }
+      next();
+    }).catch(() => {
+      if (appCheckMode === 'enforce') {
+        res.status(503).json({ error: 'App verification temporarily unavailable.' });
+        return;
+      }
+      next();
+    });
   });
   app.use(
     '/api/files',
@@ -2611,6 +2648,26 @@ REGLAS DE SEGURIDAD CRÍTICAS:
       ok: true,
       status: 'ok',
       service: 'zoovio-pet',
+      timestampIso: new Date().toISOString(),
+    });
+  });
+
+  app.get('/api/ready', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const checks = {
+      firebaseAdminConfigured: hasAdminCredentials(),
+      marketPersistenceReady: isMarketPersistenceAvailable(),
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      sqlConfigured: isSqlConfigured(),
+      appCheckMode: resolveAppCheckMode(process.env.FIREBASE_APPCHECK_MODE),
+    };
+    res.json({
+      ...(release ? { release } : {}),
+      ok: true,
+      status: 'ready',
+      service: 'zoovio-pet',
+      uptimeSeconds: Math.floor(process.uptime()),
+      checks,
       timestampIso: new Date().toISOString(),
     });
   });

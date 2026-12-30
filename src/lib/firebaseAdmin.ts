@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { getAppCheck, type AppCheck } from 'firebase-admin/app-check';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -42,6 +43,10 @@ export function getAdminApp(): App {
 
 export function getAdminAuth(): Auth {
   return getAuth(getAdminApp());
+}
+
+export function getAdminAppCheck(): AppCheck {
+  return getAppCheck(getAdminApp());
 }
 
 export function getAdminFirestore(): Firestore {

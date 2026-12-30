@@ -43,6 +43,10 @@ services:
         value: "true"
       - key: FIREBASE_SESSION_REVOCATION_MODE
         sync: false
+      - key: FIREBASE_APPCHECK_MODE
+        value: "off"
+      - key: VITE_FIREBASE_APPCHECK_SITE_KEY
+        sync: false
       - key: DISABLE_HMR
         value: "true"
       - key: ZOOVIO_TRANSACTIONAL_EMAIL_ENABLED
