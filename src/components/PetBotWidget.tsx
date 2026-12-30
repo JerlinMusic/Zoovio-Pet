@@ -518,6 +518,12 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   useEffect(() => { onViewOpenChange?.(viewState === 'open'); }, [viewState, onViewOpenChange]);
   useEffect(() => () => onViewOpenChange?.(false), [onViewOpenChange]);
   const [presentation,setPresentation] = useState<'floating'|'side'|'expanded'>('floating');
+  const handleOwnerNavigation = (tab: PetBotNavigationTarget) => {
+    onNavigateOwnerTab(tab);
+    if (typeof window !== 'undefined' && window.innerWidth < 1100 && presentation !== 'side') {
+      setViewState('minimized');
+    }
+  };
   useEffect(()=>{
     const docked = viewState==='open' && presentation==='side';
     document.body.classList.toggle('zds-petbot-docked',docked);
@@ -941,7 +947,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             time: v.time || undefined,
           });
         } else {
-          onNavigateOwnerTab('reservas');
+          handleOwnerNavigation('reservas');
         }
         const okText = `Listo: abrí **Reservas y Citas** con los datos preparados para tu solicitud (**${v.clinicName}** · ${v.date}${v.time ? ` ${v.time}` : ''}). Revisa y confirma el envío allí.`;
         setMessages((prev) => [
@@ -2166,7 +2172,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 <button
                   type="button"
                   className="petbot-tool-btn"
-                  onClick={() => onNavigateOwnerTab('pasaporte')}
+                  onClick={() => handleOwnerNavigation('pasaporte')}
                   title="Ir a Identificación QR"
                 >
                   <Compass size={14} aria-hidden="true" />
@@ -2175,7 +2181,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 <button
                   type="button"
                   className="petbot-tool-btn"
-                  onClick={() => onNavigateOwnerTab('reservas')}
+                  onClick={() => handleOwnerNavigation('reservas')}
                   title="Ir a Reservas y Citas"
                 >
                   <CalendarPlus size={14} aria-hidden="true" />
@@ -2200,7 +2206,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                 <button
                   type="button"
                   className="petbot-tool-btn"
-                  onClick={() => onNavigateOwnerTab('market')}
+                  onClick={() => handleOwnerNavigation('market')}
                   title="Explorar tiendas y catálogo de Zoovio Market"
                 >
                   <ShoppingBag size={14} aria-hidden="true" />
@@ -2886,7 +2892,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                       className="pp-btn petbot-compact-btn"
                       onClick={() => {
                         setSubPanel('none');
-                        onNavigateOwnerTab('market');
+                        handleOwnerNavigation('market');
                       }}
                     >
                       <ShoppingBag size={13} aria-hidden="true" />
@@ -3368,7 +3374,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                             <button
                               type="button"
                               className="petbot-tool-btn"
-                              onClick={() => onNavigateOwnerTab('reservas')}
+                              onClick={() => handleOwnerNavigation('reservas')}
                             >
                               <CalendarPlus size={12} aria-hidden="true" />
                               <span>Agendar cita</span>
@@ -3379,7 +3385,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                           <button
                             type="button"
                             className="petbot-tool-btn"
-                            onClick={() => onNavigateOwnerTab('timeline')}
+                            onClick={() => handleOwnerNavigation('timeline')}
                           >
                             <FileSearch size={12} aria-hidden="true" />
                             <span>Ver expediente</span>
@@ -3402,7 +3408,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                           <button
                             type="button"
                             className="petbot-tool-btn"
-                            onClick={() => onNavigateOwnerTab('pasaporte')}
+                            onClick={() => handleOwnerNavigation('pasaporte')}
                           >
                             <QrCode size={12} aria-hidden="true" />
                             <span>Pasaporte QR</span>
@@ -3424,7 +3430,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                             <button
                               type="button"
                               className="petbot-tool-btn"
-                              onClick={() => onNavigateOwnerTab('market')}
+                              onClick={() => handleOwnerNavigation('market')}
                             >
                               <ShoppingBag size={12} aria-hidden="true" />
                               <span>Ir a Zoovio Market</span>
@@ -3699,7 +3705,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
                   <button
                     type="button"
                     className="text-[11px] font-semibold text-[#007a6e] dark:text-teal-300 hover:underline cursor-pointer"
-                    onClick={() => onNavigateOwnerTab('market')}
+                    onClick={() => handleOwnerNavigation('market')}
                   >
                     Ver tiendas y carrito
                   </button>

@@ -58,6 +58,7 @@ import {
   buildVeterinaryFhirCompatibleBundle,
   validateInteroperabilityBundleV1,
 } from '../lib/interoperability';
+import { verifyBackupIntegrity } from '../lib/backupIntegrity';
 import type { UnifiedTreatmentEvent } from '../lib/careHub';
 import type { TimelineEvent } from '../lib/timeline';
 import { matchesClinicalFollowUp, type ClinicalFollowUp } from '../lib/intelligentContinuity';
@@ -272,6 +273,11 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
     petName?: string;
     includedCategories?: string[];
     counts?: { events: number; medications: number; documents: number };
+    integrity?: {
+      status: 'verified' | 'tampered' | 'unsigned';
+      digestShort?: string;
+      note?: string;
+    };
   } | null>(null);
   const bundleInputRef = useRef<HTMLInputElement>(null);
 
@@ -322,7 +328,31 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
       const rawText = await file.text();
       const parsed: unknown = JSON.parse(rawText);
       const result = validateInteroperabilityBundleV1(parsed);
-      if (result.valid && parsed && typeof parsed === 'object') {
+      const integrityCheck = await verifyBackupIntegrity(parsed);
+      const integrityInfo: {
+        status: 'verified' | 'tampered' | 'unsigned';
+        digestShort?: string;
+        note?: string;
+      } =
+        integrityCheck.status === 'verified'
+          ? {
+              status: 'verified',
+              digestShort: integrityCheck.computedDigest.slice(0, 12),
+            }
+          : integrityCheck.status === 'tampered'
+          ? {
+              status: 'tampered',
+              digestShort: integrityCheck.expectedDigest
+                ? integrityCheck.expectedDigest.slice(0, 12)
+                : undefined,
+              note: integrityCheck.reason,
+            }
+          : {
+              status: 'unsigned',
+              note: integrityCheck.reason,
+            };
+
+      if (result.valid && integrityCheck.status !== 'tampered' && parsed && typeof parsed === 'object') {
         const obj = parsed as {
           schemaVersion?: string;
           patient?: { zoovioId?: string; name?: string };
@@ -344,12 +374,18 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
             medications: Array.isArray(obj.medications) ? obj.medications.length : 0,
             documents: Array.isArray(obj.documents) ? obj.documents.length : 0,
           },
+          integrity: integrityInfo,
         });
       } else {
+        const combinedErrors = [...result.errors];
+        if (integrityCheck.status === 'tampered') {
+          combinedErrors.unshift(integrityCheck.reason);
+        }
         setValidatedBundle({
           fileName: file.name,
           valid: false,
-          errors: result.errors,
+          errors: combinedErrors,
+          integrity: integrityInfo,
         });
       }
     } catch {
@@ -1893,6 +1929,15 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
                         {validatedBundle.includedCategories
                           .map((c) => getCategoryLabel(c as HealthAccessCategory))
                           .join(', ')}
+                      </span>
+                    ) : null}
+                    {validatedBundle.integrity?.status === 'verified' ? (
+                      <span>
+                        Integridad verificada (SHA-256 · {validatedBundle.integrity.digestShort}…)
+                      </span>
+                    ) : validatedBundle.integrity?.status === 'unsigned' ? (
+                      <span>
+                        {validatedBundle.integrity.note || 'Respaldo sin sello SHA-256 (exportación anterior).'}
                       </span>
                     ) : null}
                   </div>

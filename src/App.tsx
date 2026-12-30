@@ -393,6 +393,7 @@ import {
   buildInteroperabilityBundleV1,
   buildScopedHealthCsv,
 } from './lib/interoperability';
+import { attachBackupIntegrity } from './lib/backupIntegrity';
 import type {
   PetBotContextPayload,
   PetBotNavigationTarget,
@@ -11730,14 +11731,17 @@ function ZoovioPetApp() {
         .replace(/^-|-$/g, '') || 'mascota';
 
     if (params.format === 'json') {
-      const jsonBlob = new Blob([JSON.stringify(bundle, null, 2)], {
+      const sealedBundle = await attachBackupIntegrity(
+        bundle as unknown as Record<string, unknown>,
+      );
+      const jsonBlob = new Blob([JSON.stringify(sealedBundle, null, 2)], {
         type: 'application/json;charset=utf-8',
       });
       const filename = `zoovio-health-${petSlug}-${dateSlug}.json`;
       const url = URL.createObjectURL(jsonBlob);
       triggerDownload(url, filename);
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setStatusMessage(`Paquete interoperable JSON (${filename}) descargado.`);
+      setStatusMessage(`Paquete interoperable JSON (${filename}) descargado con sello de integridad SHA-256.`);
     } else {
       const { csv, filename } = buildScopedHealthCsv(bundle);
       const csvBlob = new Blob([csv], { type: 'text/csv;charset=utf-8' });

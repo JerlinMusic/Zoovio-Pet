@@ -481,27 +481,31 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await page.locator('#expedienteTabRecords').click();
     await expect(entry).toContainText(note);
 
-    // The global Health shortcuts select their exact tabs without changing pets.
+    // The global Health shortcuts select their current destinations without changing pets.
+    const openDrawerShortcut = async (groupLabel: string, itemLabel: string) => {
+      if (!(await drawer.isVisible())) await page.locator('#toggleModuleDrawerBtn').click();
+      const groupToggle = drawer.getByRole('button', { name: groupLabel, exact: true });
+      if (await groupToggle.getAttribute('aria-expanded') !== 'true') await groupToggle.click();
+      await drawer.getByRole('button', { name: itemLabel, exact: true }).click();
+      await expect(activePet).toHaveValue(pet.id);
+    };
+    await openDrawerShortcut('Documentos', 'Documentos y privacidad');
+    await expect(page.getByRole('navigation', { name: 'Accesos a documentos y privacidad' })).toBeVisible();
+    await openDrawerShortcut('Mi mascota', 'Historial de salud');
     await page.getByRole('button', { name: 'Núcleo Zoovio Health' }).click();
     const healthNav = page.getByRole('navigation', { name: 'Secciones de Zoovio Health' });
     const healthOptions = healthNav.locator('.zws-health-more');
     await expect(healthOptions).toHaveAttribute('open', '');
     await healthOptions.getByText('Más opciones del expediente', { exact: true }).click();
     await expect(healthOptions).not.toHaveAttribute('open', '');
-    const openHealthShortcut = async (label: string) => {
-      if (!(await drawer.isVisible())) await page.locator('#toggleModuleDrawerBtn').click();
-      await drawer.getByRole('button', { name: label, exact: true }).click();
-      await expect(activePet).toHaveValue(pet.id);
-    };
-    await openHealthShortcut('Expediente y documentos');
-    await expect(healthOptions).toHaveAttribute('open', '');
+    await healthOptions.getByText('Más opciones del expediente', { exact: true }).click();
+    await healthNav.getByRole('button', { name: 'Documentos clínicos', exact: true }).click();
     await expect(healthNav.getByRole('button', { name: 'Documentos clínicos', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('heading', { name: 'Repositorio documental clínico' })).toBeVisible();
-    await openHealthShortcut('Historial de salud y peso');
+    await healthNav.getByRole('button', { name: 'Historial de salud', exact: true }).click();
     await expect(healthNav.getByRole('button', { name: 'Historial de salud', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('region', { name: new RegExp('Expediente longitudinal de ' + petName) })).toBeVisible();
-    await openHealthShortcut('Expediente y documentos');
-    await expect(healthNav.getByRole('button', { name: 'Documentos clínicos', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(activePet).toHaveValue(pet.id);
     console.info(`Verified appointment ${appointments.docs[0].id} and owner history for ${petName}: ${title}`);
   } finally {
     await clinicContext.close();
