@@ -14067,12 +14067,12 @@ function ZoovioPetApp() {
           if (window.matchMedia('(min-width: 1100px)').matches) {
             // Persist the user action synchronously so an immediate reload cannot
             // race the passive persistence effect below.
-            setModuleDrawerCompact((prev) => {
-              const next = !prev;
-              try { window.localStorage.setItem('zoovio.navigation.compact', String(next)); }
-              catch { /* optional navigation preference */ }
-              return next;
-            });
+            // Keep the updater pure: React Strict Mode may invoke updater
+            // functions more than once while checking render behavior.
+            const nextCompact = !moduleDrawerCompact;
+            try { window.localStorage.setItem('zoovio.navigation.compact', String(nextCompact)); }
+            catch { /* optional navigation preference */ }
+            setModuleDrawerCompact(nextCompact);
           } else {
             setModuleDrawerOpen((prev) => !prev);
           }
