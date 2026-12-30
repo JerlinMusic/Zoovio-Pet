@@ -485,10 +485,10 @@ test('wellness summary for clinic chat, unified vault filtering, privacy setting
   assert.equal(scoped.recentClinicalSummary.length, 0);
 });
 
-test('ZOOVIO_PET_NAV_GROUPS structures 4 groups with 9 primary owner sections', () => {
+test('ZOOVIO_PET_NAV_GROUPS structures 4 groups with 10 primary owner sections', () => {
   assert.equal(ZOOVIO_PET_NAV_GROUPS.length, 4);
   const totalSections = ZOOVIO_PET_NAV_GROUPS.reduce((sum, g) => sum + g.items.length, 0);
-  assert.equal(totalSections, 9);
+  assert.equal(totalSections, 10);
   assert.equal(mapOwnerTabToDefaultSection('reservas'), 'reservas_chat');
   assert.equal(mapSectionToOwnerTab('nutricion'), 'inicio');
 });

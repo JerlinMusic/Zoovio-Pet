@@ -224,7 +224,7 @@ test('firestore.rules & zoovioPet enforce owner entries isolation, collaborator 
   );
   assert.match(
     firestoreRules,
-    /match \/petCollaborators\/\{collabId\}[\s\S]*existing\(\)\.status == 'pendiente'[\s\S]*incoming\(\)\.status in \['activo', 'rechazado'\][\s\S]*incoming\(\)\.role == existing\(\)\.role[\s\S]*incoming\(\)\.permissions == existing\(\)\.permissions/
+    /match \/petCollaborators\/\{collabId\}[\s\S]*existing\(\)\.status == 'pendiente'[\s\S]*incoming\(\)\.status in \['activo', 'rechazado'\][\s\S]*(?:incoming\(\)\.role == existing\(\)\.role|keep\('role'\))[\s\S]*(?:incoming\(\)\.permissions == existing\(\)\.permissions|keep\('permissions'\))/
   );
 
   // 3. LostPetReports enforce strict keys().hasOnly allowlist excluding exact street address or email leakage

@@ -687,6 +687,8 @@ export interface ChatThread {
   clinicOwnerId: string;
   lastMessage: string;
   lastSenderRole: ChatRole;
+  threadContext?: 'clinical' | 'adoption';
+  adoptionListingId?: string;
   archivedByOwner?: boolean;
   archivedByVet?: boolean;
   unreadOwnerCount?: number;

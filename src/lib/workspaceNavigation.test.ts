@@ -104,22 +104,22 @@ import {
   ZOOVIO_VET_SECONDARY_PARENT,
 } from './workspaceNavigation';
 
-test('menús principales: clínica 4/14, propietario 4/9, tienda 4/10', () => {
+test('menús principales: clínica 4/15, propietario 4/10, tienda 4/10', () => {
   const count = (groups: readonly { items: readonly unknown[] }[]) =>
     groups.reduce((sum, group) => sum + group.items.length, 0);
   assert.equal(ZOOVIO_VET_NAV_GROUPS.length, 4);
-  assert.equal(count(ZOOVIO_VET_NAV_GROUPS), 14);
+  assert.equal(count(ZOOVIO_VET_NAV_GROUPS), 15);
   assert.equal(ZOOVIO_PET_NAV_GROUPS.length, 4);
-  assert.equal(count(ZOOVIO_PET_NAV_GROUPS), 9);
+  assert.equal(count(ZOOVIO_PET_NAV_GROUPS), 10);
   assert.equal(ZOOVIO_STORE_NAV_GROUPS.length, 4);
   assert.equal(count(ZOOVIO_STORE_NAV_GROUPS), 10);
 });
 
 test('ningún destino se elimina: todas las secciones siguen registradas', () => {
-  assert.equal(ZOOVIO_PET_ALL_SECTIONS.length, 12);
-  assert.equal(ZOOVIO_VET_ALL_SECTIONS.length, 20);
+  assert.equal(ZOOVIO_PET_ALL_SECTIONS.length, 13);
+  assert.equal(ZOOVIO_VET_ALL_SECTIONS.length, 21);
   const petIds = new Set(ZOOVIO_PET_ALL_SECTIONS.map((s) => s.id));
-  for (const id of ['peso_bienestar', 'calendario', 'pasaporte'] as const) {
+  for (const id of ['peso_bienestar', 'calendario', 'pasaporte', 'adopciones'] as const) {
     assert.ok(petIds.has(id), id);
   }
   const vetIds = new Set(ZOOVIO_VET_ALL_SECTIONS.map((s) => s.id));

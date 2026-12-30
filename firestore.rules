@@ -418,6 +418,7 @@ service cloud.firestore {
     function exOwn() { return existing().ownerId == request.auth.uid; }
     function inOwn() { return incoming().ownerId == request.auth.uid; }
     function keepOwn() { return incoming().ownerId == existing().ownerId; }
+    function keep(k) { return incoming()[k] == existing()[k]; }
     function okCTs() { return incCreatedNow() && incoming().updatedAt == request.time; }
     function okUTs() { return incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time; }
     function isStrMax(val, maxLen) {
@@ -462,12 +463,9 @@ service cloud.firestore {
     // Validation Blueprints
     // ====================
     function isValidUserProfile(data) {
-      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'preferredPortal', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
-          'uid', 'displayName', 'photoURL', 'preferredPortal',
-          'accountType', 'vetApprovalStatus', 'privacyPolicyAccepted', 'privacyPolicyVersion', 'authProvider',
-          'pilotInviteCodeHint', 'clinicInviteId', 'createdAt', 'updatedAt'
-        ])
+      let req = ['uid', 'displayName', 'photoURL', 'preferredPortal', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['accountType', 'vetApprovalStatus', 'privacyPolicyAccepted', 'privacyPolicyVersion', 'authProvider', 'pilotInviteCodeHint', 'clinicInviteId']))
         && isValidId(data.uid)
         && isBoundedString(data.displayName, 1, 80)
         && isStrMax(data.photoURL, 500)
@@ -534,17 +532,13 @@ service cloud.firestore {
     }
 
     function isValidPushSubscription(data) {
-      return data.keys().hasAll([
+      let req = [
         'uid', 'fcmToken', 'channel', 'enabled', 'notifyUpcomingAppointments',
         'appointmentLeadMinutes', 'notifyConfirmedExams', 'notifyUpcomingVaccines',
         'vaccineLeadDays', 'deviceLabel', 'permissionStatus', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'uid', 'fcmToken', 'channel', 'enabled', 'notifyUpcomingAppointments',
-          'appointmentLeadMinutes', 'notifyConfirmedExams', 'notifyUpcomingVaccines',
-          'vaccineLeadDays', 'notifyMedicationDoses', 'medicationLeadMinutes',
-          'deviceLabel', 'permissionStatus', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['notifyMedicationDoses', 'medicationLeadMinutes']))
         && isValidId(data.uid)
         && isStrMax(data.fcmToken, 500)
         && data.channel in ['fcm', 'web_notification']
@@ -582,8 +576,9 @@ service cloud.firestore {
     }
 
     function isValidClinic(data) {
-      return data.keys().hasAll(['ownerId', 'name', 'specialty', 'address', 'city', 'hours', 'clinicContact', 'vetName', 'avatarUrl', 'isActive', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'specialty', 'address', 'city', 'hours', 'clinicContact', 'vetName', 'avatarUrl', 'isActive', 'createdAt', 'updatedAt', 'catalogConfigured'])
+      let req = ['ownerId', 'name', 'specialty', 'address', 'city', 'hours', 'clinicContact', 'vetName', 'avatarUrl', 'isActive', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['catalogConfigured']))
         && isValidId(data.ownerId)
         && isBoundedString(data.name, 2, 100)
         && isBoundedString(data.specialty, 2, 100)
@@ -600,13 +595,9 @@ service cloud.firestore {
     }
 
     function isValidPet(data) {
-      return data.keys().hasAll(['ownerId', 'name', 'species', 'breed', 'birthDate', 'weightKg', 'sex', 'microchip', 'neutered', 'photoUrl', 'emergencyContact', 'notes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
-          'ownerId', 'name', 'species', 'breed', 'birthDate', 'weightKg', 'sex',
-          'microchip', 'neutered', 'photoUrl', 'emergencyContact', 'notes',
-          'size', 'color', 'birthDatePrecision', 'habitualClinicId', 'habitualClinicName', 'profileStatus',
-          'createdAt', 'updatedAt'
-        ])
+      let req = ['ownerId', 'name', 'species', 'breed', 'birthDate', 'weightKg', 'sex', 'microchip', 'neutered', 'photoUrl', 'emergencyContact', 'notes', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['size', 'color', 'birthDatePrecision', 'habitualClinicId', 'habitualClinicName', 'profileStatus']))
         && isBoundedString(data.ownerId, 1, 128)
         && isBoundedString(data.name, 1, 60)
         && data.species in sList()
@@ -674,15 +665,9 @@ service cloud.firestore {
     }
 
     function isValidPetDocument(data) {
-      return data.keys().hasAll(['petId', 'ownerId', 'title', 'docType', 'availability', 'date', 'clinicSource', 'fileName', 'mimeType', 'fileDataUrl', 'notes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
-          'petId', 'ownerId', 'title', 'docType', 'availability', 'date',
-          'clinicSource', 'fileName', 'mimeType', 'fileDataUrl', 'notes',
-          'clinicId', 'clinicOwnerId', 'creatorUid', 'sourceType',
-          'verificationStatus', 'verifiedByUid', 'verifiedAtIso',
-          'documentVersion', 'supersedesDocumentId', 'linkedRecordId',
-          'createdAt', 'updatedAt'
-        ])
+      let req = ['petId', 'ownerId', 'title', 'docType', 'availability', 'date', 'clinicSource', 'fileName', 'mimeType', 'fileDataUrl', 'notes', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['clinicId', 'clinicOwnerId', 'creatorUid', 'sourceType', 'verificationStatus', 'verifiedByUid', 'verifiedAtIso', 'documentVersion', 'supersedesDocumentId', 'linkedRecordId']))
         && isValidId(data.petId)
         && isValidId(data.ownerId)
         && isBoundedString(data.title, 1, 120)
@@ -694,8 +679,8 @@ service cloud.firestore {
         && isStrMax(data.mimeType, 80)
         && isStrMax(data.fileDataUrl, 700000)
         && isStrMax(data.notes, 500)
-        && (!('clinicId' in data) || isStrMax(data.clinicId, 128))
-        && (!('clinicOwnerId' in data) || isStrMax(data.clinicOwnerId, 128))
+        && isOptStr(data, 'clinicId', 128)
+        && isOptStr(data, 'clinicOwnerId', 128)
         && (!('creatorUid' in data) || isValidId(data.creatorUid))
         && (!('sourceType' in data) || data.sourceType in ['clinic_emr', 'owner_entry', 'document_upload', 'petbot_ocr', 'clinical_addendum', 'system_seed'])
         && (!('verificationStatus' in data) || data.verificationStatus in [
@@ -703,11 +688,11 @@ service cloud.firestore {
           'ocr_pendiente_revision', 'pendiente_confirmacion', 'corregido_adenda', 'ejemplo_prueba',
           'emitido_profesional', 'importado_documento', 'pendiente_validacion'
         ])
-        && (!('verifiedByUid' in data) || isStrMax(data.verifiedByUid, 128))
-        && (!('verifiedAtIso' in data) || isStrMax(data.verifiedAtIso, 40))
+        && isOptStr(data, 'verifiedByUid', 128)
+        && isOptStr(data, 'verifiedAtIso', 40)
         && (!('documentVersion' in data) || (data.documentVersion is int && data.documentVersion >= 1 && data.documentVersion <= 100))
-        && (!('supersedesDocumentId' in data) || isStrMax(data.supersedesDocumentId, 128))
-        && (!('linkedRecordId' in data) || isStrMax(data.linkedRecordId, 128))
+        && isOptStr(data, 'supersedesDocumentId', 128)
+        && isOptStr(data, 'linkedRecordId', 128)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -735,17 +720,13 @@ service cloud.firestore {
     }
 
     function isValidHealthAccessGrant(data) {
-      return data.keys().hasAll([
+      let req = [
         'petId', 'petName', 'ownerId', 'ownerName', 'granteeClinicId', 'granteeClinicName',
         'granteeClinicOwnerUid', 'scope', 'allowedCategories', 'status', 'purpose',
         'expiresAtIso', 'expiresAt', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'petId', 'petName', 'ownerId', 'ownerName', 'granteeClinicId', 'granteeClinicName',
-          'granteeClinicOwnerUid', 'scope', 'allowedCategories', 'status', 'purpose',
-          'expiresAtIso', 'expiresAt', 'revokedAtIso', 'revokedReason',
-          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['revokedAtIso', 'revokedReason', 'createdAtIso', 'updatedAtIso']))
         && isValidId(data.petId)
         && isBoundedString(data.petName, 1, 60)
         && isValidId(data.ownerId)
@@ -759,25 +740,22 @@ service cloud.firestore {
         && isBoundedString(data.purpose, 2, 240)
         && isIso(data.expiresAtIso)
         && data.expiresAt is timestamp
-        && (!('revokedAtIso' in data) || isStrMax(data.revokedAtIso, 40))
-        && (!('revokedReason' in data) || isStrMax(data.revokedReason, 240))
-        && (!('createdAtIso' in data) || isStrMax(data.createdAtIso, 40))
-        && (!('updatedAtIso' in data) || isStrMax(data.updatedAtIso, 40))
+        && isOptStr(data, 'revokedAtIso', 40)
+        && isOptStr(data, 'revokedReason', 240)
+        && isOptStr(data, 'createdAtIso', 40)
+        && isOptStr(data, 'updatedAtIso', 40)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidHealthAccessRequest(data) {
-      return data.keys().hasAll([
+      let req = [
         'petId', 'petName', 'ownerId', 'requesterClinicId', 'requesterClinicName',
         'requesterClinicOwnerUid', 'requestedScope', 'requestedCategories', 'reason',
         'status', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'petId', 'petName', 'ownerId', 'requesterClinicId', 'requesterClinicName',
-          'requesterClinicOwnerUid', 'requestedScope', 'requestedCategories', 'reason',
-          'status', 'resolvedAtIso', 'createdAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['resolvedAtIso', 'createdAtIso']))
         && isValidId(data.petId)
         && isBoundedString(data.petName, 1, 60)
         && isValidId(data.ownerId)
@@ -788,8 +766,8 @@ service cloud.firestore {
         && data.requestedCategories is list && data.requestedCategories.size() >= 1 && data.requestedCategories.size() <= 9
         && isBoundedString(data.reason, 2, 240)
         && data.status in ['pending', 'approved', 'rejected']
-        && (!('resolvedAtIso' in data) || isStrMax(data.resolvedAtIso, 40))
-        && (!('createdAtIso' in data) || isStrMax(data.createdAtIso, 40))
+        && isOptStr(data, 'resolvedAtIso', 40)
+        && isOptStr(data, 'createdAtIso', 40)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -829,16 +807,13 @@ service cloud.firestore {
     }
 
     function isValidOwnerMedicationAdherenceLog(data) {
-      return data.keys().hasAll([
+      let req = [
         'planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime',
         'takenByOwnerReport', 'administeredAtIso', 'notes', 'recordedByRole',
         'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime',
-          'takenByOwnerReport', 'adherenceStatus', 'administeredAtIso', 'notes', 'recordedByRole',
-          'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['adherenceStatus']))
         && isValidId(data.planId)
         && isValidId(data.ownerId)
         && isValidId(data.petId)
@@ -891,13 +866,9 @@ service cloud.firestore {
     }
 
     function isValidAppointment(data) {
-      return data.keys().hasAll(['ownerId', 'ownerName', 'petId', 'petName', 'petSpecies', 'clinicId', 'clinicName', 'clinicOwnerId', 'packetId', 'reason', 'requestedDate', 'requestedTime', 'status', 'clinicNotes', 'ownerNotes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
-          'ownerId', 'ownerName', 'petId', 'petName', 'petSpecies', 'clinicId', 'clinicName', 'clinicOwnerId',
-          'packetId', 'reason', 'requestedDate', 'requestedTime', 'status', 'clinicNotes', 'ownerNotes',
-          'branchId', 'assignedProfessionalId', 'assignedProfessionalName', 'specialty', 'timezone', 'durationMinutes',
-          'createdAt', 'updatedAt'
-        ])
+      let req = ['ownerId', 'ownerName', 'petId', 'petName', 'petSpecies', 'clinicId', 'clinicName', 'clinicOwnerId', 'packetId', 'reason', 'requestedDate', 'requestedTime', 'status', 'clinicNotes', 'ownerNotes', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['branchId', 'assignedProfessionalId', 'assignedProfessionalName', 'specialty', 'timezone', 'durationMinutes']))
         && isValidId(data.ownerId)
         && isBoundedString(data.ownerName, 1, 80)
         && isValidId(data.petId)
@@ -913,11 +884,11 @@ service cloud.firestore {
         && data.status in ['solicitada', 'confirmada', 'reprogramada', 'cancelada', 'completada']
         && isStrMax(data.clinicNotes, 600)
         && isStrMax(data.ownerNotes, 600)
-        && (!('branchId' in data) || isStrMax(data.branchId, 128))
-        && (!('assignedProfessionalId' in data) || isStrMax(data.assignedProfessionalId, 128))
-        && (!('assignedProfessionalName' in data) || isStrMax(data.assignedProfessionalName, 80))
-        && (!('specialty' in data) || isStrMax(data.specialty, 80))
-        && (!('timezone' in data) || isStrMax(data.timezone, 60))
+        && isOptStr(data, 'branchId', 128)
+        && isOptStr(data, 'assignedProfessionalId', 128)
+        && isOptStr(data, 'assignedProfessionalName', 80)
+        && isOptStr(data, 'specialty', 80)
+        && isOptStr(data, 'timezone', 60)
         && (!('durationMinutes' in data) || (data.durationMinutes is int && data.durationMinutes >= 10 && data.durationMinutes <= 480))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -944,8 +915,9 @@ service cloud.firestore {
     }
 
     function isValidChatThread(data) {
-      return data.keys().hasAll(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'lastMessageAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'archivedByOwner', 'archivedByVet', 'unreadOwnerCount', 'unreadVetCount', 'lastMessageAt', 'createdAt', 'updatedAt'])
+      let req = ['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'lastMessageAt', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['threadContext', 'adoptionListingId', 'archivedByOwner', 'archivedByVet', 'unreadOwnerCount', 'unreadVetCount']))
         && isValidId(data.ownerId)
         && isBoundedString(data.ownerName, 1, 80)
         && isValidId(data.petId)
@@ -955,6 +927,8 @@ service cloud.firestore {
         && isValidId(data.clinicOwnerId)
         && isStrMax(data.lastMessage, 300)
         && data.lastSenderRole in ['owner', 'vet']
+        && (!('threadContext' in data) || data.threadContext in ['clinical', 'adoption'])
+        && isOptStr(data, 'adoptionListingId', 128)
         && (!('archivedByOwner' in data) || data.archivedByOwner is bool)
         && (!('archivedByVet' in data) || data.archivedByVet is bool)
         && (!('unreadOwnerCount' in data) || (data.unreadOwnerCount is int && data.unreadOwnerCount >= 0 && data.unreadOwnerCount <= 999))
@@ -1004,8 +978,9 @@ service cloud.firestore {
     }
 
     function isValidClinicService(data) {
-      return data.keys().hasAll(['clinicId', 'ownerId', 'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['clinicId', 'ownerId', 'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'createdAt', 'updatedAt', 'isArchived'])
+      let req = ['clinicId', 'ownerId', 'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['isArchived']))
         && isValidId(data.clinicId)
         && isValidId(data.ownerId)
         && data.category in ['consulta', 'vacunacion', 'desparasitacion', 'peluqueria', 'control', 'laboratorio', 'otro']
@@ -1029,8 +1004,9 @@ service cloud.firestore {
     }
 
     function isValidMedicationPlan(data) {
-      return data.keys().hasAll(['ownerId', 'petId', 'petName', 'medicationName', 'dosage', 'timesPerDay', 'dailyTimes', 'startDate', 'durationDays', 'instructions', 'prescribedBy', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'clinicOwnerId', 'clinicId', 'branchId', 'petId', 'petName', 'medicationName', 'dosage', 'timesPerDay', 'dailyTimes', 'startDate', 'durationDays', 'instructions', 'prescribedBy', 'status', 'rectifiesPlanId', 'medicationMeta', 'createdAt', 'updatedAt'])
+      let req = ['ownerId', 'petId', 'petName', 'medicationName', 'dosage', 'timesPerDay', 'dailyTimes', 'startDate', 'durationDays', 'instructions', 'prescribedBy', 'status', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['clinicOwnerId', 'clinicId', 'branchId', 'rectifiesPlanId', 'medicationMeta']))
         && isBoundedString(data.ownerId, 1, 128)
         && isOptStr(data, 'clinicOwnerId', 128)
         && isOptStr(data, 'clinicId', 128)
@@ -1053,11 +1029,12 @@ service cloud.firestore {
     }
 
     function isValidMedicationDoseLog(data) {
-      return data.keys().hasAll(['planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime', 'taken', 'administeredAtIso', 'notes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['planId', 'ownerId', 'clinicOwnerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime', 'taken', 'administeredAtIso', 'notes', 'createdAt', 'updatedAt'])
+      let req = ['planId', 'ownerId', 'petId', 'doseDate', 'slotIndex', 'scheduledTime', 'taken', 'administeredAtIso', 'notes', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['clinicOwnerId']))
         && isValidId(data.planId)
         && isValidId(data.ownerId)
-        && (!('clinicOwnerId' in data) || isStrMax(data.clinicOwnerId, 128))
+        && isOptStr(data, 'clinicOwnerId', 128)
         && isValidId(data.petId)
         && isBoundedString(data.doseDate, 4, 20)
         && data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 3
@@ -1084,20 +1061,15 @@ service cloud.firestore {
     }
 
     function isValidPetPassport(data) {
-      return data.keys().hasAll([
+      let req = [
         'petId', 'ownerId', 'passportCode', 'physicalTraits', 'allergies', 'noKnownAllergies',
         'chronicConditions', 'permanentMedications', 'habitualClinicName', 'habitualClinicPhone',
         'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
         'authorizedContactNote', 'ownerDisplayName', 'lastModifiedByUid', 'lastModifiedByName',
         'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'petId', 'ownerId', 'passportCode', 'physicalTraits', 'allergies', 'noKnownAllergies',
-          'chronicConditions', 'permanentMedications', 'habitualClinicName', 'habitualClinicPhone',
-          'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
-          'authorizedContactNote', 'ownerDisplayName', 'publicVisibility',
-          'lastModifiedByUid', 'lastModifiedByName', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['publicVisibility']))
         && isValidId(data.petId)
         && isValidId(data.ownerId)
         && isBoundedString(data.passportCode, 4, 40)
@@ -1116,56 +1088,6 @@ service cloud.firestore {
         && (!('publicVisibility' in data) || isValidQrPublicVisibility(data.publicVisibility))
         && isValidId(data.lastModifiedByUid)
         && isBoundedString(data.lastModifiedByName, 1, 80)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidQrAccessToken(data) {
-      return data.keys().hasAll([
-        'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
-        'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
-        'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
-        'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
-        'vaccinesSummary', 'recentClinicalSummary', 'createdByName', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
-          'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
-          'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
-          'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
-          'vaccinesSummary', 'recentClinicalSummary', 'publicVisibility', 'scanCount', 'lastScannedAtIso',
-          'createdByName', 'createdAt', 'updatedAt'
-        ])
-        && isValidId(data.tokenId)
-        && data.tokenId.size() >= 16
-        && isValidId(data.petId)
-        && isValidId(data.ownerId)
-        && isBoundedString(data.passportCode, 4, 40)
-        && data.accessLevel in ['publico_limitado', 'cuidador', 'veterinario']
-        && isBoundedString(data.recipientLabel, 1, 100)
-        && data.revoked is bool
-        && isIso(data.expiresAtIso)
-        && data.expiresAt is timestamp
-        && isBoundedString(data.petName, 1, 60)
-        && isBoundedString(data.petSpecies, 1, 30)
-        && isStrMax(data.petBreed, 80)
-        && isStrMax(data.petSex, 20)
-        && isStrMax(data.petBirthDate, 20)
-        && isStrMax(data.petWeightLabel, 30)
-        && isStrMax(data.petPhotoUrl, 250000)
-        && isStrMax(data.physicalTraits, 240)
-        && isStrMax(data.microchip, 40)
-        && isStrMax(data.habitualClinic, 140)
-        && isStrMax(data.emergencyContactLine, 140)
-        && isValidStringList(data.allergiesSummary, 20)
-        && isValidStringList(data.chronicSummary, 20)
-        && isValidStringList(data.medicationsSummary, 20)
-        && isValidStringList(data.vaccinesSummary, 20)
-        && isValidStringList(data.recentClinicalSummary, 20)
-        && (!('publicVisibility' in data) || isValidQrPublicVisibility(data.publicVisibility))
-        && (!('scanCount' in data) || (data.scanCount is int && data.scanCount >= 0 && data.scanCount <= 1000000))
-        && (!('lastScannedAtIso' in data) || isStrMax(data.lastScannedAtIso, 40))
-        && isBoundedString(data.createdByName, 1, 80)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -1191,16 +1113,12 @@ service cloud.firestore {
     }
 
     function isValidOwnerPetEntry(data) {
-      return data.keys().hasAll([
+      let req = [
         'ownerId', 'petId', 'entryType', 'entryDate', 'title', 'payloadJson',
         'sourceOrigin', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'ownerId', 'petId', 'entryType', 'entryDate', 'title', 'notes',
-          'payloadJson', 'sourceOrigin', 'storagePath', 'fileName',
-          'mimeType', 'fileSizeBytes', 'createdAtIso', 'updatedAtIso',
-          'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['notes', 'storagePath', 'fileName', 'mimeType', 'fileSizeBytes']))
         && isValidId(data.ownerId)
         && isValidId(data.petId)
         && data.entryType in [
@@ -1210,12 +1128,12 @@ service cloud.firestore {
         ]
         && isBoundedString(data.entryDate, 4, 20)
         && isBoundedString(data.title, 1, 120)
-        && (!('notes' in data) || isStrMax(data.notes, 800))
+        && isOptStr(data, 'notes', 800)
         && isBoundedString(data.payloadJson, 2, 12000)
         && data.sourceOrigin == 'aporte_propietario'
-        && (!('storagePath' in data) || isStrMax(data.storagePath, 240))
-        && (!('fileName' in data) || isStrMax(data.fileName, 160))
-        && (!('mimeType' in data) || isStrMax(data.mimeType, 80))
+        && isOptStr(data, 'storagePath', 240)
+        && isOptStr(data, 'fileName', 160)
+        && isOptStr(data, 'mimeType', 80)
         && (!('fileSizeBytes' in data) || (data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 5242880))
         && isIso(data.createdAtIso)
         && isIso(data.updatedAtIso)
@@ -1224,22 +1142,19 @@ service cloud.firestore {
     }
 
     function isValidPetCollaborator(data) {
-      return data.keys().hasAll([
+      let req = [
         'petId', 'petName', 'ownerId', 'ownerName', 'collaboratorEmail',
         'collaboratorName', 'role', 'status', 'permissions', 'expiresAtIso',
         'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'petId', 'petName', 'ownerId', 'ownerName', 'collaboratorEmail',
-          'collaboratorUid', 'collaboratorName', 'role', 'status', 'permissions',
-          'expiresAtIso', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['collaboratorUid']))
         && isValidId(data.petId)
         && isBoundedString(data.petName, 1, 60)
         && isValidId(data.ownerId)
         && isBoundedString(data.ownerName, 1, 80)
         && isBoundedString(data.collaboratorEmail, 5, 160)
-        && (!('collaboratorUid' in data) || isStrMax(data.collaboratorUid, 128))
+        && isOptStr(data, 'collaboratorUid', 128)
         && isStrMax(data.collaboratorName, 80)
         && data.role in ['copropietario', 'cuidador', 'consulta']
         && data.status in ['pendiente', 'activo', 'revocado', 'rechazado']
@@ -1423,22 +1338,19 @@ service cloud.firestore {
     }
 
     function isValidClinicVetOp(data) {
-      return data.keys().hasAll([
+      let req = [
         'clinicOwnerId', 'clinicId', 'opType', 'opDate', 'title', 'status',
         'actorUid', 'actorName', 'payloadJson', 'createdAtIso', 'updatedAtIso',
         'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'clinicOwnerId', 'clinicId', 'branchId', 'petId', 'ownerId', 'parentOpId',
-          'opType', 'opDate', 'title', 'status', 'actorUid', 'actorName',
-          'payloadJson', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['branchId', 'petId', 'ownerId', 'parentOpId']))
         && isValidId(data.clinicOwnerId)
         && isValidId(data.clinicId)
-        && (!('branchId' in data) || isStrMax(data.branchId, 128))
-        && (!('petId' in data) || isStrMax(data.petId, 128))
-        && (!('ownerId' in data) || isStrMax(data.ownerId, 128))
-        && (!('parentOpId' in data) || isStrMax(data.parentOpId, 128))
+        && isOptStr(data, 'branchId', 128)
+        && isOptStr(data, 'petId', 128)
+        && isOptStr(data, 'ownerId', 128)
+        && isOptStr(data, 'parentOpId', 128)
         && data.opType in [
           'branch', 'staff', 'schedule_block', 'waitlist', 'triage',
           'lab_order', 'imaging_study', 'hospitalization', 'kardex_admin',
@@ -1458,19 +1370,15 @@ service cloud.firestore {
     }
 
     function isValidClinicMembership(data) {
-      return data.keys().hasAll([
+      let req = [
         'clinicId', 'clinicOwnerId', 'memberUid', 'memberEmail', 'fullName',
         'role', 'branchIds', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'clinicId', 'clinicOwnerId', 'clinicName', 'memberUid', 'memberEmail',
-          'fullName', 'role', 'specialty', 'professionalLicense', 'branchIds',
-          'status', 'inviteId', 'invitedByUid', 'createdAtIso', 'updatedAtIso',
-          'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['clinicName', 'specialty', 'professionalLicense', 'inviteId', 'invitedByUid']))
         && isValidId(data.clinicId)
         && isValidId(data.clinicOwnerId)
-        && (!('clinicName' in data) || isStrMax(data.clinicName, 120))
+        && isOptStr(data, 'clinicName', 120)
         && isValidId(data.memberUid)
         && isBoundedString(data.memberEmail, 5, 160)
         && isBoundedString(data.fullName, 1, 80)
@@ -1478,12 +1386,12 @@ service cloud.firestore {
           'admin_establecimiento', 'director_medico', 'medico_veterinario',
           'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo', 'laboratorio', 'consulta_profesional'
         ]
-        && (!('specialty' in data) || isStrMax(data.specialty, 100))
-        && (!('professionalLicense' in data) || isStrMax(data.professionalLicense, 60))
+        && isOptStr(data, 'specialty', 100)
+        && isOptStr(data, 'professionalLicense', 60)
         && isValidStringList(data.branchIds, 30)
         && data.status in ['activo', 'suspendido', 'revocado']
-        && (!('inviteId' in data) || isStrMax(data.inviteId, 128))
-        && (!('invitedByUid' in data) || isStrMax(data.invitedByUid, 128))
+        && isOptStr(data, 'inviteId', 128)
+        && isOptStr(data, 'invitedByUid', 128)
         && isIso(data.createdAtIso)
         && isIso(data.updatedAtIso)
         && data.createdAt is timestamp
@@ -1491,17 +1399,13 @@ service cloud.firestore {
     }
 
     function isValidClinicInvite(data) {
-      return data.keys().hasAll([
+      let req = [
         'clinicId', 'clinicOwnerId', 'clinicName', 'invitedEmail', 'fullName',
         'role', 'branchIds', 'status', 'invitedByUid', 'invitedByName',
         'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'clinicId', 'clinicOwnerId', 'clinicName', 'invitedEmail', 'fullName',
-          'role', 'specialty', 'professionalLicense', 'branchIds', 'status',
-          'invitedByUid', 'invitedByName', 'acceptedByUid', 'createdAtIso',
-          'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['specialty', 'professionalLicense', 'acceptedByUid']))
         && isValidId(data.clinicId)
         && isValidId(data.clinicOwnerId)
         && isBoundedString(data.clinicName, 1, 120)
@@ -1511,13 +1415,13 @@ service cloud.firestore {
           'admin_establecimiento', 'director_medico', 'medico_veterinario',
           'especialista', 'auxiliar', 'recepcion', 'auxiliar_administrativo', 'laboratorio', 'consulta_profesional'
         ]
-        && (!('specialty' in data) || isStrMax(data.specialty, 100))
-        && (!('professionalLicense' in data) || isStrMax(data.professionalLicense, 60))
+        && isOptStr(data, 'specialty', 100)
+        && isOptStr(data, 'professionalLicense', 60)
         && isValidStringList(data.branchIds, 30)
         && data.status in ['pendiente', 'aceptada', 'rechazada', 'revocada']
         && isValidId(data.invitedByUid)
         && isBoundedString(data.invitedByName, 1, 80)
-        && (!('acceptedByUid' in data) || isStrMax(data.acceptedByUid, 128))
+        && isOptStr(data, 'acceptedByUid', 128)
         && isIso(data.createdAtIso)
         && isIso(data.updatedAtIso)
         && data.createdAt is timestamp
@@ -1569,15 +1473,12 @@ service cloud.firestore {
     }
 
     function isValidPilotOnboardingState(data) {
-      return data.keys().hasAll([
+      let req = [
         'uid', 'roleContext', 'completedSteps', 'setupCompleted', 'tourCompleted',
         'tourStep', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'uid', 'roleContext', 'completedSteps', 'setupCompleted', 'tourCompleted', 'tourStep',
-          'clinicNameHint', 'preferredReminderLead', 'emergencyContactHint',
-          'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['clinicNameHint', 'preferredReminderLead', 'emergencyContactHint']))
         && isValidId(data.uid)
         && data.roleContext in ['owner', 'vet']
         && isValidStringList(data.completedSteps, 15)
@@ -1593,15 +1494,12 @@ service cloud.firestore {
     }
 
     function isValidPilotParticipant(data) {
-      return data.keys().hasAll([
+      let req = [
         'email', 'displayName', 'participantType', 'status', 'inviteCode', 'cohortTag',
         'invitedByUid', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'email', 'displayName', 'clinicName', 'participantType', 'status', 'inviteCode',
-          'cohortTag', 'uid', 'notes', 'invitedByUid', 'onboardingCompleted', 'tourCompleted',
-          'createdAtIso', 'updatedAtIso', 'activatedAtIso', 'lastActiveAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['clinicName', 'uid', 'notes', 'onboardingCompleted', 'tourCompleted', 'activatedAtIso', 'lastActiveAtIso']))
         && isBoundedString(data.email, 5, 160)
         && isBoundedString(data.displayName, 2, 80)
         && isOptStr(data, 'clinicName', 100)
@@ -1623,15 +1521,12 @@ service cloud.firestore {
     }
 
     function isValidPilotFeedback(data) {
-      return data.keys().hasAll([
+      let req = [
         'authorUid', 'authorName', 'portalMode', 'moduleId', 'category', 'severity',
         'status', 'title', 'description', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'authorUid', 'authorEmail', 'authorName', 'portalMode', 'moduleId', 'category',
-          'severity', 'status', 'title', 'description', 'stepsToReproduce', 'appRouteLabel',
-          'adminNotes', 'resolvedByUid', 'isDemoOnly', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['authorEmail', 'stepsToReproduce', 'appRouteLabel', 'adminNotes', 'resolvedByUid', 'isDemoOnly']))
         && isValidId(data.authorUid)
         && isOptStr(data, 'authorEmail', 160)
         && isBoundedString(data.authorName, 1, 80)
@@ -1654,8 +1549,9 @@ service cloud.firestore {
     }
 
     function isValidPilotAnalyticsEvent(data) {
-      return data.keys().hasAll(['uid', 'roleContext', 'moduleId', 'eventType', 'dayKey', 'createdAtIso', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'roleContext', 'moduleId', 'eventType', 'actionName', 'dayKey', 'createdAtIso', 'createdAt'])
+      let req = ['uid', 'roleContext', 'moduleId', 'eventType', 'dayKey', 'createdAtIso', 'createdAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['actionName']))
         && isValidId(data.uid)
         && data.roleContext in ['owner', 'vet', 'admin']
         && isBoundedString(data.moduleId, 2, 40)
@@ -1670,16 +1566,12 @@ service cloud.firestore {
     }
 
     function isValidLegalDocument(data) {
-      return data.keys().hasAll([
+      let req = [
         'docType', 'version', 'title', 'summary', 'bodyMarkdown', 'status',
         'requiresReacceptance', 'authorUid', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
-        && data.keys().hasOnly([
-          'docType', 'version', 'title', 'summary', 'bodyMarkdown', 'status',
-          'requiresReacceptance', 'authorUid', 'reviewerUid', 'reviewerName', 'reviewNotes',
-          'reviewedAtIso', 'publishedByUid', 'publishedAtIso',
-          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-        ])
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['reviewerUid', 'reviewerName', 'reviewNotes', 'reviewedAtIso', 'publishedByUid', 'publishedAtIso']))
         && data.docType in ['terminos_uso', 'politica_privacidad', 'consentimiento_piloto']
         && isBoundedString(data.version, 1, 24)
         && isBoundedString(data.title, 4, 120)
@@ -1834,8 +1726,8 @@ service cloud.firestore {
           (exOwn()
             && existing().approvalStatus in ['pendiente_revision', 'observado']
             && incoming().approvalStatus == 'pendiente_revision'
-            && incoming().reviewedByUid == existing().reviewedByUid
-            && incoming().reviewNotes == existing().reviewNotes
+            && keep('reviewedByUid')
+            && keep('reviewNotes')
             && diffOnly([
               'commercialName', 'nit', 'corporateEmail', 'address', 'city', 'businessPhone',
               'contactName', 'contactEmail', 'contactPhone', 'responsibleVetName',
@@ -1904,7 +1796,7 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && isValidId(userId)
         && isValidUserProfile(incoming())
-        && incoming().uid == existing().uid
+        && keep('uid')
         && okUTs()
         && (
           (isOwner(userId)
@@ -1939,7 +1831,7 @@ service cloud.firestore {
           && isValidId(infoId)
           && isValidUserPrivateInfo(incoming())
           && isOwner(userId)
-          && incoming().uid == existing().uid
+          && keep('uid')
           && incoming().updatedAt == request.time
           && diffOnly(['email', 'phone', 'updatedAt']);
         allow delete: if false;
@@ -1961,7 +1853,7 @@ service cloud.firestore {
           && isValidId(subscriptionId)
           && isValidPushSubscription(incoming())
           && isOwner(userId)
-          && incoming().uid == existing().uid
+          && keep('uid')
           && okUTs()
           && diffOnly([
             'fcmToken', 'channel', 'enabled', 'notifyUpcomingAppointments',
@@ -1989,8 +1881,8 @@ service cloud.firestore {
           && isValidId(alertId)
           && isValidPushAlert(incoming())
           && isOwner(userId)
-          && incoming().uid == existing().uid
-          && incoming().alertKey == existing().alertKey
+          && keep('uid')
+          && keep('alertKey')
           && okUTs()
           && diffOnly(['read', 'updatedAt']);
         allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(alertId)
@@ -2040,7 +1932,7 @@ service cloud.firestore {
           && isValidId(docId)
           && isValidPilotOnboardingState(incoming())
           && isOwner(userId)
-          && incoming().uid == existing().uid
+          && keep('uid')
           && okUTs()
           && diffOnly([
             'roleContext', 'completedSteps', 'setupCompleted', 'tourCompleted', 'tourStep',
@@ -2228,8 +2120,8 @@ service cloud.firestore {
         allow update: if isVerifiedUser()
           && isValidId(petId)
           && isValidId(recordId)
-          && incoming().petId == existing().petId
-          && incoming().category == existing().category
+          && keep('petId')
+          && keep('category')
           && keepOwn()
           && okUTs()
           && petHasOwner(petId, existing().ownerId)
@@ -2334,8 +2226,8 @@ service cloud.firestore {
           && isValidId(petId)
           && isValidId(documentId)
           && isValidPetDocument(incoming())
-          && incoming().petId == existing().petId
-          && incoming().docType == existing().docType
+          && keep('petId')
+          && keep('docType')
           && !isFinalClinical(existing())
           && keepOwn()
           && okUTs()
@@ -2383,9 +2275,9 @@ service cloud.firestore {
         && isValidSharedPacket(incoming())
         && existing().status != 'archivado'
         && keepOwn()
-        && incoming().petId == existing().petId
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && keep('petId')
+        && keep('clinicId')
+        && keep('clinicOwnerId')
         && okUTs()
         && (
           // Action: Owner updates packet details or archives
@@ -2461,14 +2353,14 @@ service cloud.firestore {
         && existing().status != 'cancelada'
         && existing().status != 'completada'
         && keepOwn()
-        && incoming().petId == existing().petId
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
+        && keep('petId')
+        && keep('clinicId')
+        && keep('clinicOwnerId')
         && okUTs()
         && (
           // Action: Owner updates notes/packet or edits requested slot while pending
           (exOwn()
-            && incoming().status == existing().status
+            && keep('status')
             && (
               (existing().status == 'solicitada'
                 && diffOnly(['requestedDate', 'requestedTime', 'ownerNotes', 'packetId', 'updatedAt'])
@@ -2522,10 +2414,10 @@ service cloud.firestore {
         && existing().status != 'guardado_en_historial'
         && exOwn()
         && keepOwn()
-        && incoming().petId == existing().petId
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().appointmentId == existing().appointmentId
+        && keep('petId')
+        && keep('clinicId')
+        && keep('clinicOwnerId')
+        && keep('appointmentId')
         && okUTs()
         && incoming().status == 'guardado_en_historial'
         && diffOnly(['status', 'updatedAt']);
@@ -2535,58 +2427,77 @@ service cloud.firestore {
     // ====================
     // Chat Threads & Messages
     // ====================
+    function ctAdoptPub(d) {
+      return d.get('threadContext', 'clinical') == 'adoption' && d.clinicOwnerId == request.auth.uid;
+    }
+    function ctAdoptValid(threadId, d) {
+      let lid = d.get('adoptionListingId', '');
+      let l = get(/databases/$(database)/documents/adoptionListings/$(lid)).data;
+      return isAdoptionAudience()
+        && isValidId(lid)
+        && threadId == 'adopt_' + lid + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/adoptionListings/$(lid))
+        && l.status in ['disponible', 'en_proceso']
+        && l.publisherUid != request.auth.uid
+        && inOwn()
+        && d.lastSenderRole == 'owner'
+        && d.petId == 'adoption_' + lid
+        && d.clinicOwnerId == (l.publisherType == 'clinic' ? l.clinicOwnerUid : l.publisherUid)
+        && d.clinicId == (l.publisherType == 'clinic' ? l.clinicId : 'adoption_' + lid);
+    }
+
     match /chatThreads/{threadId} {
-      allow get: if isVerifiedUser() && isValidId(threadId)
+      allow get, list: if isVerifiedUser()
         && (exOwn()
-          || isAuthorizedForClinicOwner(existing().clinicOwnerId));
-      allow list: if isVerifiedUser()
-        && (exOwn()
-          || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+          || ctAdoptPub(existing()));
       allow create: if isVerifiedUser()
         && isValidId(threadId)
         && isValidChatThread(incoming())
-        && (inOwn()
-          || isAuthorizedForClinicOwner(incoming().clinicOwnerId))
-        && ((incoming().lastSenderRole == 'owner' && inOwn()) ||
-            (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)))
         && okCTs()
         && incoming().lastMessageAt == request.time
-        && incPetExists()
-        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == incoming().ownerId
-        && incClinicExists()
-        && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId;
+        && (
+          (incoming().get('threadContext', 'clinical') == 'adoption' && ctAdoptValid(threadId, incoming()))
+          || (
+            incoming().get('threadContext', 'clinical') == 'clinical'
+            && ((incoming().lastSenderRole == 'owner' && inOwn()) ||
+                (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)))
+            && incPetExists()
+            && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == incoming().ownerId
+            && incClinicExists()
+            && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId
+          )
+        );
       allow update: if isVerifiedUser()
         && isValidId(threadId)
         && isValidChatThread(incoming())
         && (exOwn()
-          || isAuthorizedForClinicOwner(existing().clinicOwnerId))
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+          || ctAdoptPub(existing()))
         && keepOwn()
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().petId == existing().petId
-        && incoming().clinicId == existing().clinicId
+        && keep('clinicOwnerId')
+        && keep('petId')
+        && keep('clinicId')
+        && incoming().get('threadContext', 'clinical') == existing().get('threadContext', 'clinical')
+        && incoming().get('adoptionListingId', '') == existing().get('adoptionListingId', '')
         && okUTs()
         && (
           (
             incoming().lastMessageAt == request.time
             && ((incoming().lastSenderRole == 'owner' && inOwn()) ||
-                (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(existing().clinicOwnerId)))
+                (incoming().lastSenderRole == 'vet' && (isAuthorizedForClinicOwner(existing().clinicOwnerId) || ctAdoptPub(existing()))))
             && diffOnly(['lastMessage', 'lastSenderRole', 'lastMessageAt', 'unreadOwnerCount', 'unreadVetCount', 'archivedByOwner', 'archivedByVet', 'updatedAt'])
           )
           ||
           (
-            exOwn()
-            && incoming().lastMessage == existing().lastMessage
-            && incoming().lastSenderRole == existing().lastSenderRole
-            && incoming().lastMessageAt == existing().lastMessageAt
+            exOwn() && keep('lastMessage') && keep('lastSenderRole') && keep('lastMessageAt')
             && (!('unreadOwnerCount' in incoming().diff(existing()).affectedKeys()) || incoming().unreadOwnerCount == 0)
             && diffOnly(['archivedByOwner', 'unreadOwnerCount', 'updatedAt'])
           )
           ||
           (
-            isAuthorizedForClinicOwner(existing().clinicOwnerId)
-            && incoming().lastMessage == existing().lastMessage
-            && incoming().lastSenderRole == existing().lastSenderRole
-            && incoming().lastMessageAt == existing().lastMessageAt
+            (isAuthorizedForClinicOwner(existing().clinicOwnerId) || ctAdoptPub(existing()))
+            && keep('lastMessage') && keep('lastSenderRole') && keep('lastMessageAt')
             && (!('unreadVetCount' in incoming().diff(existing()).affectedKeys()) || incoming().unreadVetCount == 0)
             && diffOnly(['archivedByVet', 'unreadVetCount', 'updatedAt'])
           )
@@ -2596,53 +2507,49 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(messageId)
           && ctEx(threadId)
-          && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          && (exOwn() || isAuthorizedForClinicOwner(existing().clinicOwnerId) || ctAdoptPub(ctD(threadId)));
         allow list: if isVerifiedUser() && isValidId(threadId)
-          && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          && (exOwn() || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || (ctEx(threadId) && ctAdoptPub(ctD(threadId))));
         allow create: if isVerifiedUser()
-          && isValidId(threadId)
-          && isValidId(messageId)
+          && isValidId(threadId) && isValidId(messageId)
           && isValidChatMessage(incoming())
           && incoming().threadId == threadId
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
           && ctEx(threadId)
-          && (ctD(threadId).ownerId == request.auth.uid ||
-              isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
+          && (ctD(threadId).ownerId == request.auth.uid
+              || isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId)
+              || ctAdoptPub(ctD(threadId)))
           && incoming().ownerId == ctD(threadId).ownerId
           && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
           && ((incoming().senderRole == 'owner' && inOwn()) ||
-              (incoming().senderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)));
+              (incoming().senderRole == 'vet' && (isAuthorizedForClinicOwner(incoming().clinicOwnerId) || ctAdoptPub(ctD(threadId)))));
         allow update, delete: if false;
       }
 
       match /attachments/{attachmentId} {
         allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(attachmentId)
           && ctEx(threadId)
-          && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          && (exOwn() || isAuthorizedForClinicOwner(existing().clinicOwnerId) || ctAdoptPub(ctD(threadId)));
         allow list: if isVerifiedUser() && isValidId(threadId)
-          && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          && (exOwn() || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || (ctEx(threadId) && ctAdoptPub(ctD(threadId))));
         allow create: if isVerifiedUser()
-          && isValidId(threadId)
-          && isValidId(attachmentId)
+          && isValidId(threadId) && isValidId(attachmentId)
           && isValidChatAttachment(incoming())
           && incoming().threadId == threadId
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
           && ctEx(threadId)
-          && (ctD(threadId).ownerId == request.auth.uid ||
-              isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
+          && (ctD(threadId).ownerId == request.auth.uid
+              || isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId)
+              || ctAdoptPub(ctD(threadId)))
           && incoming().ownerId == ctD(threadId).ownerId
           && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId;
         allow update: if isVerifiedUser()
-          && isValidId(threadId)
-          && isValidId(attachmentId)
-          && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId))
+          && isValidId(threadId) && isValidId(attachmentId)
+          && (exOwn() || isAuthorizedForClinicOwner(existing().clinicOwnerId) || ctAdoptPub(ctD(threadId)))
           && isValidChatAttachment(incoming())
           && existing().attachmentType == 'nota_voz'
           && (!('transcription' in existing()) || existing().transcription == '')
@@ -2673,9 +2580,9 @@ service cloud.firestore {
         && isValidId(petId)
         && isValidPetPassport(incoming())
         && exOwn()
-        && incoming().petId == existing().petId
+        && keep('petId')
         && keepOwn()
-        && incoming().passportCode == existing().passportCode
+        && keep('passportCode')
         && incoming().lastModifiedByUid == request.auth.uid
         && okUTs()
         && diffOnly([
@@ -2688,100 +2595,13 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(petId) && exOwn();
     }
 
-    function qrValidAllergies(arr) {
-      let padded = arr.concat(['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
-      return arr is list && arr.size() <= 20
-        && padded[0] is string && padded[0].size() <= 200
-        && padded[1] is string && padded[1].size() <= 200
-        && padded[2] is string && padded[2].size() <= 200
-        && padded[3] is string && padded[3].size() <= 200
-        && padded[4] is string && padded[4].size() <= 200
-        && padded[5] is string && padded[5].size() <= 200
-        && padded[6] is string && padded[6].size() <= 200
-        && padded[7] is string && padded[7].size() <= 200
-        && padded[8] is string && padded[8].size() <= 200
-        && padded[9] is string && padded[9].size() <= 200
-        && padded[10] is string && padded[10].size() <= 200
-        && padded[11] is string && padded[11].size() <= 200
-        && padded[12] is string && padded[12].size() <= 200
-        && padded[13] is string && padded[13].size() <= 200
-        && padded[14] is string && padded[14].size() <= 200
-        && padded[15] is string && padded[15].size() <= 200
-        && padded[16] is string && padded[16].size() <= 200
-        && padded[17] is string && padded[17].size() <= 200
-        && padded[18] is string && padded[18].size() <= 200
-        && padded[19] is string && padded[19].size() <= 200;
-    }
-
-    function qrHasCurrentOwner(data) {
-      return get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == data.ownerId;
-    }
-
-    // Shape of the minimal emergency payload used by the existing UI.
-    function qrIsMinimumEmergency(data) {
-      return data.keys().hasOnly([
-          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel', 'revoked',
-          'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petBreed', 'petSex', 'petBirthDate',
-          'petWeightLabel', 'petPhotoUrl', 'physicalTraits', 'microchip', 'habitualClinic',
-          'emergencyContactLine', 'allergiesSummary', 'chronicSummary', 'medicationsSummary',
-          'vaccinesSummary', 'recentClinicalSummary', 'publicVisibility', 'scanCount', 'lastScannedAtIso',
-          'createdByName', 'createdAt', 'updatedAt'
-        ])
-        && data.accessLevel == 'publico_limitado'
-        && data.createdByName == 'Tutor Zoovio Pet'
-        && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia']
-        && data.petBreed == '' && data.petSex == '' && data.petBirthDate == ''
-        && data.petWeightLabel == '' && data.microchip == ''
-        && data.chronicSummary == [] && data.medicationsSummary == []
-        && data.vaccinesSummary == [] && data.recentClinicalSummary == []
-        && 'publicVisibility' in data && data.publicVisibility is map
-        && (data.publicVisibility.get('showPhoto', false) || data.petPhotoUrl == '')
-        && (data.publicVisibility.get('showPhysicalTraits', false) || data.physicalTraits == '')
-        && (data.publicVisibility.get('showHabitualClinic', false) || data.habitualClinic == '')
-        && (data.publicVisibility.get('showAllergies', false) || data.allergiesSummary.size() == 0)
-        && (data.publicVisibility.get('showEmergencyContact', false)
-          || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario');
-    }
-
-    function qrIsValidNewEmergency(data) {
-      return qrIsMinimumEmergency(data)
-        && isValidId(data.petId)
-        && isBoundedString(data.passportCode, 4, 40)
-        && isIso(data.expiresAtIso)
-        && isBoundedString(data.petName, 1, 60)
-        && isBoundedString(data.petSpecies, 1, 30)
-        && isStrMax(data.petPhotoUrl, 250000)
-        && isStrMax(data.physicalTraits, 240)
-        && isStrMax(data.habitualClinic, 140)
-        && isStrMax(data.emergencyContactLine, 140)
-        && qrValidAllergies(data.allergiesSummary)
-        && isValidQrPublicVisibility(data.publicVisibility)
-        && !('scanCount' in data) && !('lastScannedAtIso' in data);
-    }
-
-    function qrCanCreateEmergency(tokenId, data) {
-      return isVerifiedUser()
-        && isValidId(tokenId)
-        && tokenId.size() >= 16
-        && data.tokenId == tokenId
-        && data.ownerId == request.auth.uid
-        && data.revoked == false
-        && data.expiresAt is timestamp
-        && data.expiresAt > request.time
-        && data.createdAt == request.time
-        && data.updatedAt == request.time
-        && qrIsValidNewEmergency(data)
-        && qrHasCurrentOwner(data);
-    }
-
     // Public emergency tokens store only 20 fields. Sensitive clinical fields
     // are not persisted at all, so anonymous reads cannot disclose them.
     function qrCanCreatePublicToken(tokenId, data) {
       return request.auth != null
         && request.auth.token.get('email_verified', false) == true
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && tokenId is string && tokenId.size() >= 16 && tokenId.size() <= 128
-        && tokenId.matches('^[A-Za-z0-9_-]+$')
+        && isValidId(tokenId) && tokenId.size() >= 16
         && data.keys().hasOnly([
           'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel',
           'revoked', 'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petPhotoUrl',
@@ -2790,56 +2610,30 @@ service cloud.firestore {
         ])
         && data.keys().size() == 20
         && data.tokenId == tokenId
-        && data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 128
-        && data.petId.matches('^[A-Za-z0-9_-]+$')
+        && isValidId(data.petId)
         && data.ownerId == request.auth.uid
-        && data.passportCode is string && data.passportCode.size() >= 4 && data.passportCode.size() <= 40
+        && isBoundedString(data.passportCode, 4, 40)
         && data.accessLevel == 'publico_limitado'
         && data.recipientLabel in ['Público limitado', 'Acceso rápido de emergencia', 'Lectura de placa PP-CO']
         && data.revoked == false
-        && data.expiresAtIso is string && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
+        && isBoundedString(data.expiresAtIso, 10, 40)
         && data.expiresAt is timestamp && data.expiresAt > request.time
-        && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 60
-        && data.petSpecies is string && data.petSpecies.size() >= 1 && data.petSpecies.size() <= 30
-        && data.petPhotoUrl is string && data.petPhotoUrl.size() <= 250000
-        && data.physicalTraits is string && data.physicalTraits.size() <= 240
-        && data.habitualClinic is string && data.habitualClinic.size() <= 140
-        && data.emergencyContactLine is string && data.emergencyContactLine.size() <= 140
-        && data.allergiesSummary is list && data.allergiesSummary.size() <= 20
-        && (data.allergiesSummary.size() < 1 || (data.allergiesSummary[0] is string && data.allergiesSummary[0].size() <= 200))
-        && (data.allergiesSummary.size() < 2 || (data.allergiesSummary[1] is string && data.allergiesSummary[1].size() <= 200))
-        && (data.allergiesSummary.size() < 3 || (data.allergiesSummary[2] is string && data.allergiesSummary[2].size() <= 200))
-        && (data.allergiesSummary.size() < 4 || (data.allergiesSummary[3] is string && data.allergiesSummary[3].size() <= 200))
-        && (data.allergiesSummary.size() < 5 || (data.allergiesSummary[4] is string && data.allergiesSummary[4].size() <= 200))
-        && (data.allergiesSummary.size() < 6 || (data.allergiesSummary[5] is string && data.allergiesSummary[5].size() <= 200))
-        && (data.allergiesSummary.size() < 7 || (data.allergiesSummary[6] is string && data.allergiesSummary[6].size() <= 200))
-        && (data.allergiesSummary.size() < 8 || (data.allergiesSummary[7] is string && data.allergiesSummary[7].size() <= 200))
-        && (data.allergiesSummary.size() < 9 || (data.allergiesSummary[8] is string && data.allergiesSummary[8].size() <= 200))
-        && (data.allergiesSummary.size() < 10 || (data.allergiesSummary[9] is string && data.allergiesSummary[9].size() <= 200))
-        && (data.allergiesSummary.size() < 11 || (data.allergiesSummary[10] is string && data.allergiesSummary[10].size() <= 200))
-        && (data.allergiesSummary.size() < 12 || (data.allergiesSummary[11] is string && data.allergiesSummary[11].size() <= 200))
-        && (data.allergiesSummary.size() < 13 || (data.allergiesSummary[12] is string && data.allergiesSummary[12].size() <= 200))
-        && (data.allergiesSummary.size() < 14 || (data.allergiesSummary[13] is string && data.allergiesSummary[13].size() <= 200))
-        && (data.allergiesSummary.size() < 15 || (data.allergiesSummary[14] is string && data.allergiesSummary[14].size() <= 200))
-        && (data.allergiesSummary.size() < 16 || (data.allergiesSummary[15] is string && data.allergiesSummary[15].size() <= 200))
-        && (data.allergiesSummary.size() < 17 || (data.allergiesSummary[16] is string && data.allergiesSummary[16].size() <= 200))
-        && (data.allergiesSummary.size() < 18 || (data.allergiesSummary[17] is string && data.allergiesSummary[17].size() <= 200))
-        && (data.allergiesSummary.size() < 19 || (data.allergiesSummary[18] is string && data.allergiesSummary[18].size() <= 200))
-        && (data.allergiesSummary.size() < 20 || (data.allergiesSummary[19] is string && data.allergiesSummary[19].size() <= 200))
-        && data.publicVisibility is map && data.publicVisibility.keys().size() == 6
-        && data.publicVisibility.showPhoto is bool
-        && data.publicVisibility.showPhysicalTraits is bool
-        && data.publicVisibility.showEmergencyContact is bool
-        && data.publicVisibility.showAllergies is bool
-        && data.publicVisibility.showHabitualClinic is bool
-        && data.publicVisibility.showLostBanner is bool
+        && isBoundedString(data.petName, 1, 60)
+        && isBoundedString(data.petSpecies, 1, 30)
+        && isStrMax(data.petPhotoUrl, 250000)
+        && isStrMax(data.physicalTraits, 240)
+        && isStrMax(data.habitualClinic, 140)
+        && isStrMax(data.emergencyContactLine, 140)
+        && isValidStringList(data.allergiesSummary, 20)
+        && isValidQrPublicVisibility(data.publicVisibility)
+        && data.publicVisibility.keys().size() == 6
         && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
         && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
         && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
         && (data.publicVisibility.showAllergies || data.allergiesSummary.size() == 0)
         && (data.publicVisibility.showEmergencyContact
           || data.emergencyContactLine == 'Contacto protegido por configuración de privacidad del propietario')
-        && data.createdByName is string && data.createdByName.size() <= 80
+        && isStrMax(data.createdByName, 80)
         && data.createdAt == request.time
         && data.updatedAt == request.time
         && get(/databases/$(database)/documents/pets/$(data.petId)).data.ownerId == request.auth.uid;
@@ -2903,7 +2697,7 @@ service cloud.firestore {
         && hasClinicMemberRole(existing().clinicId, existing().ownerId, rAdm())
         && existing().get('isArchived', false) == false
         && keepOwn()
-        && incoming().clinicId == existing().clinicId
+        && keep('clinicId')
         && okUTs()
         && diffOnly([
           'category', 'name', 'description', 'durationMinutes', 'priceCop', 'isActive', 'isArchived', 'updatedAt'
@@ -2943,7 +2737,7 @@ service cloud.firestore {
         && isValidId(planId)
         && exOwn()
         && keepOwn()
-        && incoming().petId == existing().petId
+        && keep('petId')
         && okUTs()
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
         && incoming().status in ['activo', 'completado', 'pausado']
@@ -2952,7 +2746,7 @@ service cloud.firestore {
         && isValidId(planId)
         && existing().ownerId != request.auth.uid
         && keepOwn()
-        && incoming().petId == existing().petId
+        && keep('petId')
         && okUTs()
         && diffOnly(['status', 'updatedAt'])
         && incoming().status in ['activo', 'completado', 'pausado']
@@ -2990,11 +2784,11 @@ service cloud.firestore {
           && isValidMedicationDoseLog(incoming())
           && isApprovedClinicWithRoles(rAux())
           && (exOwn() || isAuthorizedForClinicOwner(existing().get('clinicOwnerId', '')))
-          && incoming().planId == existing().planId
+          && keep('planId')
           && keepOwn()
-          && incoming().petId == existing().petId
-          && incoming().doseDate == existing().doseDate
-          && incoming().slotIndex == existing().slotIndex
+          && keep('petId')
+          && keep('doseDate')
+          && keep('slotIndex')
           && okUTs()
           && mpEx(planId)
           && (mpD(planId).ownerId == request.auth.uid
@@ -3042,11 +2836,11 @@ service cloud.firestore {
           && isValidId(logId)
           && isValidOwnerMedicationAdherenceLog(incoming())
           && exOwn()
-          && incoming().planId == existing().planId
+          && keep('planId')
           && keepOwn()
-          && incoming().petId == existing().petId
-          && incoming().doseDate == existing().doseDate
-          && incoming().slotIndex == existing().slotIndex
+          && keep('petId')
+          && keep('doseDate')
+          && keep('slotIndex')
           && okUTs()
           && diffOnly([
             'takenByOwnerReport', 'adherenceStatus', 'administeredAtIso', 'notes', 'updatedAt'
@@ -3089,10 +2883,10 @@ service cloud.firestore {
         && isValidId(grantId)
         && isValidHealthAccessGrant(incoming())
         && exOwn()
-        && incoming().petId == existing().petId
+        && keep('petId')
         && keepOwn()
-        && incoming().granteeClinicId == existing().granteeClinicId
-        && incoming().granteeClinicOwnerUid == existing().granteeClinicOwnerUid
+        && keep('granteeClinicId')
+        && keep('granteeClinicOwnerUid')
         && okUTs()
         && (incoming().status == 'revoked' || incoming().expiresAt > request.time)
         && diffOnly([
@@ -3127,10 +2921,10 @@ service cloud.firestore {
         && isValidHealthAccessRequest(incoming())
         && exOwn()
         && existing().status == 'pending'
-        && incoming().petId == existing().petId
+        && keep('petId')
         && keepOwn()
-        && incoming().requesterClinicId == existing().requesterClinicId
-        && incoming().requesterClinicOwnerUid == existing().requesterClinicOwnerUid
+        && keep('requesterClinicId')
+        && keep('requesterClinicOwnerUid')
         && incoming().status in ['approved', 'rejected']
         && okUTs()
         && diffOnly([
@@ -3184,9 +2978,9 @@ service cloud.firestore {
         && isValidOwnerPetEntry(incoming())
         && exOwn()
         && keepOwn()
-        && incoming().petId == existing().petId
-        && incoming().entryType == existing().entryType
-        && incoming().sourceOrigin == existing().sourceOrigin
+        && keep('petId')
+        && keep('entryType')
+        && keep('sourceOrigin')
         && okUTs()
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'entryDate', 'title', 'notes', 'payloadJson',
@@ -3227,8 +3021,8 @@ service cloud.firestore {
         && isValidId(collabId)
         && isValidPetCollaborator(incoming())
         && keepOwn()
-        && incoming().petId == existing().petId
-        && incoming().collaboratorEmail == existing().collaboratorEmail
+        && keep('petId')
+        && keep('collaboratorEmail')
         && okUTs()
         && (
           (
@@ -3243,9 +3037,9 @@ service cloud.firestore {
             && request.auth.token.email == existing().collaboratorEmail
             && incoming().collaboratorUid == request.auth.uid
             && incoming().status in ['activo', 'rechazado']
-            && incoming().role == existing().role
-            && incoming().permissions == existing().permissions
-            && incoming().expiresAtIso == existing().expiresAtIso
+            && keep('role')
+            && keep('permissions')
+            && keep('expiresAtIso')
             && diffOnly([
               'collaboratorUid', 'status', 'updatedAtIso', 'updatedAt'
             ])
@@ -3280,7 +3074,7 @@ service cloud.firestore {
         && isValidLostPetReport(incoming())
         && exOwn()
         && keepOwn()
-        && incoming().petId == existing().petId
+        && keep('petId')
         && okUTs()
         && diffOnly([
           'petName', 'species', 'breed', 'photoUrl',
@@ -3359,7 +3153,7 @@ service cloud.firestore {
         && isValidId(foundId)
         && isValidFoundPetReport(incoming())
         && existing().reporterId == request.auth.uid
-        && incoming().reporterId == existing().reporterId
+        && keep('reporterId')
         && okUTs();
       allow delete: if isVerifiedUser()
         && isValidId(foundId)
@@ -3412,17 +3206,29 @@ service cloud.firestore {
 
     function isSafeAdoptionPhotoUrl(url) {
       return url is string
-        && url.size() <= 2000
-        && url.matches('^https://.*
+        && (
+          (url.size() <= 2000 && url.matches('^https://[^\\s]+$'))
+          || (url.size() <= 220000 && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        );
+    }
+
+    function isSafeAdoptionPhotos(urls) {
+      return urls is list
+        && urls.size() <= 3
+        && (urls.size() < 1 || isSafeAdoptionPhotoUrl(urls[0]))
+        && (urls.size() < 2 || isSafeAdoptionPhotoUrl(urls[1]))
+        && (urls.size() < 3 || isSafeAdoptionPhotoUrl(urls[2]));
+    }
 
     function isValidAdoptionListing(data) {
-      return hasExactKeys(data, [
+      let req = [
         'publisherType', 'publisherUid', 'clinicId', 'clinicOwnerUid',
         'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
         'size', 'city', 'department', 'description', 'healthSummary',
-        'photoUrls', 'contactConsent', 'contactPhone', 'contactMethod',
-        'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
-      ])
+        'photoUrls', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['contactConsent', 'contactPhone', 'contactMethod', 'externalContact']))
         && data.publisherType in ['owner', 'clinic']
         && isValidId(data.publisherUid)
         && isStrMax(data.clinicId, 128)
@@ -3439,836 +3245,84 @@ service cloud.firestore {
         && isBoundedString(data.description, 20, 1200)
         && isStrMax(data.healthSummary, 500)
         && isSafeAdoptionPhotos(data.photoUrls)
-        && data.contactConsent is bool
-        && isStrMax(data.contactPhone, 40)
-        && data.contactMethod in ['none', 'phone', 'whatsapp', 'both']
-        && (
-          (data.contactConsent == true
-            && data.contactPhone.size() >= 7
-            && data.contactMethod in ['phone', 'whatsapp', 'both'])
-          || (data.contactConsent == false
-            && data.contactPhone == ''
-            && data.contactMethod == 'none')
-        )
+        && (!('contactConsent' in data) || (
+          data.contactConsent is bool
+          && isOptStr(data, 'contactPhone', 40)
+          && data.get('contactMethod', 'none') in ['none', 'phone', 'whatsapp', 'both']
+          && ((data.contactConsent == true && data.get('contactPhone', '').size() >= 7 && data.get('contactMethod', 'none') in ['phone', 'whatsapp', 'both'])
+            || (data.contactConsent == false && data.get('contactPhone', '') == '' && data.get('contactMethod', 'none') == 'none'))
+        ))
+        && isOptStr(data, 'externalContact', 160)
         && data.status in ['disponible', 'en_proceso', 'adoptada', 'retirada']
-        && isIso(data.createdAtIso)
-        && isIso(data.updatedAtIso)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && isIso(data.createdAtIso) && isIso(data.updatedAtIso)
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
 
-    match /adoptionListings/{listingId} {
-      // Directory reads are restricted to verified owner accounts and approved clinics.
-      // Owners may still read their own archived listing for management/history.
-      allow get: if isVerifiedUser()
-        && isValidId(listingId)
-        && (
-          (isAdoptionAudience() && existing().status in ['disponible', 'en_proceso'])
-          || isAdoptionPublisher(existing())
-          || isAdmin()
-        );
-      allow list: if isAdoptionAudience()
-        && existing().status in ['disponible', 'en_proceso'];
-      allow create: if isAdoptionPublisher(incoming())
-        && incoming().publisherUid == request.auth.uid
-        && isValidId(listingId)
-        && listingId.size() >= 12
-        && isValidAdoptionListing(incoming())
-        && incoming().status == 'disponible'
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && incoming().createdAtIso == incoming().updatedAtIso;
-      allow update: if isVerifiedUser()
-        && isValidId(listingId)
-        && isValidAdoptionListing(incoming())
-        && (
-          isAdoptionPublisher(existing())
-          || isAdmin()
-        )
-        && incoming().publisherUid == existing().publisherUid
-        && incoming().publisherType == existing().publisherType
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerUid == existing().clinicOwnerUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().createdAtIso == existing().createdAtIso
-        && incoming().updatedAt == request.time
-        && diffOnly([
-          'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
-          'size', 'city', 'department', 'description', 'healthSummary',
-          'photoUrls', 'contactConsent', 'contactPhone', 'contactMethod',
-          'status', 'updatedAtIso', 'updatedAt'
-        ]);
-      // Adoption records are soft-closed (adoptada/retirada) for traceability.
-      allow delete: if false;
-    }
-
-    // ====================
-    // Zoovio Vet: Multi-Account Institutional Memberships, Invites & Locks
-    // ====================
-    function isMatchingPendingClinicInvite(data) {
-      let inv = get(/databases/$(database)/documents/clinicInvites/$(data.inviteId));
-      return inv != null
-        && inv.data.status == 'pendiente'
-        && inv.data.clinicId == data.clinicId
-        && inv.data.clinicOwnerId == data.clinicOwnerId
-        && inv.data.invitedEmail == request.auth.token.email
-        && inv.data.role == data.role
-        && inv.data.branchIds == data.branchIds;
-    }
-
-    match /clinicMemberships/{membershipId} {
-      allow get: if isVerifiedUser()
-        && isValidId(membershipId)
-        && (
-          existing().memberUid == request.auth.uid
-          || existing().clinicOwnerId == request.auth.uid
-          || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, rDir())
-          || isAdminFast()
-        );
-      allow list: if isVerifiedUser()
-        && (
-          existing().memberUid == request.auth.uid
-          || existing().clinicOwnerId == request.auth.uid
-          || hasClinicAccess(existing().clinicId, existing().clinicOwnerId)
-          || isAdminFast()
-        );
-      allow create: if isVerifiedUser()
-        && isValidId(membershipId)
-        && membershipId == (incoming().clinicId + '_' + incoming().memberUid)
-        && isValidClinicMembership(incoming())
-        && okCTs()
-        && clinicActiveFast(incoming().clinicId, incoming().clinicOwnerId)
-        && (
-          (
-            incoming().clinicOwnerId == request.auth.uid
-            || isActiveStaffMemberWithRoles(incoming().clinicId, incoming().clinicOwnerId, ['admin_establecimiento'])
-          )
-          || (
-            incoming().memberUid == request.auth.uid
-            && incoming().status == 'activo'
-            && 'email' in request.auth.token
-            && request.auth.token.email == incoming().memberEmail
-            && 'inviteId' in incoming()
-            && isValidId(incoming().inviteId)
-            && isMatchingPendingClinicInvite(incoming())
-          )
-        );
-      allow update: if isVerifiedUser()
-        && isValidId(membershipId)
-        && isValidClinicMembership(incoming())
-        && isClinicApprovedAndActive(existing().clinicId, existing().clinicOwnerId)
-        && (
-          existing().clinicOwnerId == request.auth.uid
-          || (
-            hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
-            && existing().memberUid != existing().clinicOwnerId
-          )
-        )
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().memberUid == existing().memberUid
-        && okUTs()
-        && diffOnly([
-          'fullName', 'role', 'specialty', 'professionalLicense', 'branchIds', 'status', 'updatedAtIso', 'updatedAt'
-        ]);
-      allow delete: if isVerifiedUser()
-        && isValidId(membershipId)
-        && existing().clinicOwnerId == request.auth.uid
-        && existing().memberUid != existing().clinicOwnerId;
-    }
-
-    match /clinicInvites/{inviteId} {
-      allow get: if isVerifiedIdentity()
-        && isValidId(inviteId)
-        && (
-          existing().clinicOwnerId == request.auth.uid
-          || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
-          || ('email' in request.auth.token && request.auth.token.email == existing().invitedEmail)
-          || isAdmin()
-        );
-      allow list: if isVerifiedIdentity()
-        && (
-          existing().clinicOwnerId == request.auth.uid
-          || hasClinicAccess(existing().clinicId, existing().clinicOwnerId)
-          || ('email' in request.auth.token && request.auth.token.email == existing().invitedEmail)
-          || isAdmin()
-        );
-      allow create: if isVerifiedUser()
-        && isValidId(inviteId)
-        && isValidClinicInvite(incoming())
-        && isClinicApprovedAndActive(incoming().clinicId, incoming().clinicOwnerId)
-        && (
-          incoming().clinicOwnerId == request.auth.uid
-          || hasClinicMemberRole(incoming().clinicId, incoming().clinicOwnerId, ['admin_establecimiento'])
-        )
-        && incoming().invitedByUid == request.auth.uid
-        && incoming().status == 'pendiente'
-        && okCTs();
-      allow update: if isVerifiedUser()
-        && isValidId(inviteId)
-        && isValidClinicInvite(incoming())
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().invitedEmail == existing().invitedEmail
-        && okUTs()
-        && (
-          (
-            (
-              existing().clinicOwnerId == request.auth.uid
-              || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
-            )
-            && incoming().status == 'revocada'
-            && diffOnly(['status', 'updatedAtIso', 'updatedAt'])
-          )
-          || (
-            existing().status == 'pendiente'
-            && 'email' in request.auth.token
-            && request.auth.token.email == existing().invitedEmail
-            && incoming().acceptedByUid == request.auth.uid
-            && incoming().status in ['aceptada', 'rechazada']
-            && incoming().role == existing().role
-            && incoming().branchIds == existing().branchIds
-            && diffOnly(['status', 'acceptedByUid', 'updatedAtIso', 'updatedAt'])
-          )
-        );
-      allow delete: if isVerifiedUser()
-        && isValidId(inviteId)
-        && (
-          existing().clinicOwnerId == request.auth.uid
-          || hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['admin_establecimiento'])
-        );
-    }
-
-    match /clinicBindings/{memberUid} {
-      allow get: if isVerifiedUser() && isValidId(memberUid) && isOwner(memberUid);
-      allow list: if false;
-      allow create, update: if isVerifiedUser()
-        && isValidId(memberUid)
-        && isOwner(memberUid)
-        && isValidClinicBinding(incoming())
-        && incoming().memberUid == request.auth.uid
-        && incoming().membershipId == (incoming().clinicId + '_' + request.auth.uid)
-        && incoming().updatedAt == request.time
-        && isClinicApprovedAndActive(incoming().clinicId, incoming().clinicOwnerId)
-        && (
-          incoming().clinicOwnerId == request.auth.uid
-          || isActiveStaffMember(incoming().clinicId, incoming().clinicOwnerId)
-        );
-      allow delete: if isVerifiedUser() && isValidId(memberUid) && isOwner(memberUid);
-    }
-
-    match /vetSlotLocks/{lockId} {
-      allow get: if isVerifiedUser() && isValidId(lockId)
-        && (resource == null || isAuthorizedForClinicOwner(existing().clinicOwnerId) || existing().lockedByUid == request.auth.uid);
-      allow list: if false;
-      allow create: if isVerifiedUser()
-        && isValidId(lockId)
-        && isValidVetSlotLock(incoming())
-        && hasClinicMemberRole(incoming().clinicId, incoming().clinicOwnerId, rOps())
-        && incoming().lockedByUid == request.auth.uid
-        && incCreatedNow();
-      allow update: if false;
-      allow delete: if isVerifiedUser() && isValidId(lockId)
-        && hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, rOps());
-    }
-
-    match /vetIdempotencyLocks/{lockId} {
-      allow get: if isVerifiedUser() && isValidId(lockId)
-        && (resource == null || isAuthorizedForClinicOwner(existing().clinicOwnerId));
-      allow list: if false;
-      allow create: if isVerifiedUser()
-        && isValidId(lockId)
-        && isValidVetIdempotencyLock(incoming())
-        && hasClinicMemberRole(incoming().clinicId, incoming().clinicOwnerId, rOps())
-        && incoming().createdByUid == request.auth.uid
-        && incCreatedNow();
-      allow update, delete: if false;
-    }
-
-    // ====================
-    // Zoovio Vet: Multi-Tenant Clinical & Operational Records
-    // ====================
-    match /clinicVetOps/{opId} {
-      allow get: if isVerifiedUser()
-        && isValidId(opId)
-        && ((hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, rBase()) || (existing().opType in ['branch', 'waitlist', 'schedule_block', 'provisional_patient'] && hasClinicMemberRole(existing().clinicId, existing().clinicOwnerId, ['auxiliar_administrativo']))) || isAdmin());
-      allow list: if isVerifiedUser()
-        && ((isAuthorizedStaffWithRoles(existing().clinicOwnerId, rBase()) || (existing().opType in ['branch', 'waitlist', 'schedule_block', 'provisional_patient'] && isAuthorizedStaffWithRoles(existing().clinicOwnerId, ['auxiliar_administrativo']))) || isAdmin());
-      allow create: if isVerifiedUser()
-        && isValidId(opId)
-        && isValidClinicVetOp(incoming())
-        && canPerformClinicVetOp(incoming().clinicId, incoming().clinicOwnerId, incoming().opType)
-        && incoming().actorUid == request.auth.uid
-        && okCTs()
-        && (
-          incoming().opType != 'kardex_admin'
-          || (
-            'parentOpId' in incoming()
-            && isValidId(incoming().parentOpId)
-            && exists(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId))
-            && get(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId)).data.opType == 'hospitalization'
-            && get(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId)).data.clinicId == incoming().clinicId
-            && get(/databases/$(database)/documents/clinicVetOps/$(incoming().parentOpId)).data.status != 'alta_clinica'
-          )
-        );
-      allow update: if isVerifiedUser()
-        && isValidId(opId)
-        && isValidClinicVetOp(incoming())
-        && existing().opType != 'kardex_admin'
-        && existing().opType != 'consent'
-        && existing().opType != 'certificate'
-        && !isClinicVetOpImmutable(existing())
-        && canPerformClinicVetOp(existing().clinicId, existing().clinicOwnerId, existing().opType)
-        && (
-          existing().opType != 'provisional_patient'
-          || incoming().status != 'vinculado_con_consentimiento'
-          || request.auth.uid == existing().clinicOwnerId
-          || isActiveStaffMemberWithRoles(existing().clinicId, existing().clinicOwnerId, rPro())
-        )
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().clinicId == existing().clinicId
-        && incoming().opType == existing().opType
-        && okUTs()
-        && diffOnly([
-          'branchId', 'petId', 'ownerId', 'parentOpId', 'opDate', 'title', 'status',
-          'actorUid', 'actorName', 'payloadJson', 'updatedAtIso', 'updatedAt'
-        ]);
-      allow delete: if isVerifiedUser()
-        && isValidId(opId)
-        && existing().opType != 'kardex_admin'
-        && existing().opType != 'consent'
-        && existing().opType != 'certificate'
-        && !isClinicVetOpImmutable(existing())
-        && canPerformClinicVetOp(existing().clinicId, existing().clinicOwnerId, existing().opType);
-    }
-
-    // ====================
-    // Centralized Clinical File Vault, Quarantine & Audit (Admin SDK Write-Only)
-    // ====================
-    match /clinicalFiles/{fileId} {
-      allow get: if isVerifiedUser()
-        && isValidId(fileId)
-        && (
-          (
-            existing().get('ownerId', '') == request.auth.uid
-            && existing().get('accessScope', 'clinic_and_authorized_owner') != 'clinic_only'
-            && existing().get('lifecycleStatus', 'active') == 'active'
-          )
-          || isAuthorizedStaffWithRoles(existing().clinicOwnerId, rBase())
-        );
-      allow list: if isVerifiedUser()
-        && (
-          (
-            existing().get('ownerId', '') == request.auth.uid
-            && existing().get('accessScope', 'clinic_and_authorized_owner') != 'clinic_only'
-            && existing().get('lifecycleStatus', 'active') == 'active'
-          )
-          || isAuthorizedStaffWithRoles(existing().clinicOwnerId, rBase())
-        );
-      allow create, update, delete: if false;
-    }
-
-    match /clinicalQuarantine/{quarantineId} {
-      allow read, write: if false;
-    }
-
-    match /clinicalFileAudit/{auditId} {
-      allow get: if isVerifiedUser()
-        && isValidId(auditId)
-        && (isAuthorizedStaffWithRoles(existing().clinicOwnerId, rBase()) || isAdminFast());
-      allow list: if isVerifiedUser()
-        && (isAuthorizedStaffWithRoles(existing().clinicOwnerId, rBase()) || isAdminFast());
-      allow create, update, delete: if false;
-    }
-
-    // ====================
-    // Pilot Program Governance, Feedback, Telemetry & Review-Gated Legal Versions
-    // ====================
-    function isPilotOwner() {
-      let email = request.auth.token.get('email', '').lower();
-      let enrollment = get(/databases/$(database)/documents/pilotEnrollment/$(email)).data;
-      let participant = get(/databases/$(database)/documents/pilotParticipants/$(enrollment.participantId)).data;
-      return request.auth.token.get('email_verified', false) == true
-        && participant.email == email
-        && participant.participantType == 'owner'
-        && participant.status in ['invitado', 'activo']
-        && participant.get('uid', '') == request.auth.uid;
-    }
-
-    function validInstitutionalAdmission(profile) {
-      let id = profile.get('clinicInviteId', '');
-      let inv = get(/databases/$(database)/documents/clinicInvites/$(id)).data;
-      return profile.get('accountType', '') == 'vet'
-        && isValidId(id)
-        && request.auth.token.get('email_verified', false) == true
-        && inv.invitedEmail == request.auth.token.get('email', '').lower()
-        && (inv.status == 'pendiente'
-          || (inv.status == 'aceptada' && inv.get('acceptedByUid', '') == request.auth.uid))
-        && clinicActiveFast(inv.clinicId, inv.clinicOwnerId);
-    }
-
-    function validPilotProof(proof, participantId, participant) {
-      let email = request.auth.token.get('email', '').lower();
-      let index = get(/databases/$(database)/documents/pilotEnrollment/$(email)).data;
-      return request.auth.token.get('email_verified', false) == true
-        && email.size() > 0
-        && index.participantId == participantId
-        && proof.participantId == participantId
-        && proof.code is string
-        && proof.code.matches('^ZV-(TUT|VET|STR)-[A-HJ-NP-Z2-9]{16}$')
-        && proof.code == participant.inviteCode
-        && participant.email == email
-        && participant.status in ['invitado', 'activo']
-        && ((proof.role == 'owner' && participant.participantType == 'owner'
-              && proof.code.matches('^ZV-TUT-.*$'))
-          || (proof.role == 'store' && (
-              (participant.participantType == 'store' && proof.code.matches('^ZV-STR-.*$'))
-              || (participant.participantType == 'owner' && proof.code.matches('^ZV-TUT-.*$'))))
-          || (proof.role == 'vet' && participant.participantType == 'vet_independent'
-              && proof.code.matches('^ZV-VET-.*$')));
-    }
-
-    function validPilotAdmissionAfter(role) {
-      let proof = getAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid)).data;
-      let participant = getAfter(/databases/$(database)/documents/pilotParticipants/$(proof.participantId)).data;
-      return proof.role == role
-        && participant.uid == request.auth.uid
-        && validPilotProof(proof, proof.participantId, participant);
-    }
-
-    match /pilotAdmissions/{uid} {
-      // Invitation secrets are write-only to clients.
-      allow read, delete: if false;
-      allow create: if isVerifiedIdentity() && isOwner(uid)
-        && incoming().keys().hasOnly(['participantId', 'code', 'role', 'createdAt'])
-        && isValidId(incoming().participantId)
-        && incCreatedNow()
-        && validPilotAdmissionAfter(incoming().role);
-      allow update: if false;
-    }
-
-    match /pilotEnrollment/{email} {
-      allow get: if isVerifiedIdentity() && (isAdmin() || request.auth.token.get('email', '').lower() == email);
-      allow list: if isAdmin();
-      allow create, update: if isAdmin()
-        && incoming().keys().hasOnly(['participantId'])
-        && isValidId(incoming().participantId)
-        && getAfter(/databases/$(database)/documents/pilotParticipants/$(incoming().participantId)).data.email == email;
-      allow delete: if isAdmin();
-    }
-
-    match /pilotParticipants/{participantId} {
-      allow get: if isVerifiedUser()
-        && isValidId(participantId)
-        && (
-          isAdmin()
-          || (
-            request.auth.token.get('email', '').lower() == existing().email
-            && existing().get('uid', '') == request.auth.uid
-            && existing().status in ['invitado', 'activo']
-          )
-        );
-      allow list: if isVerifiedUser()
-        && (
-          isAdmin()
-          || (
-            request.auth.token.get('email', '').lower() == existing().email
-            && existing().get('uid', '') == request.auth.uid
-            && existing().status in ['invitado', 'activo']
-          )
-        );
-      allow create: if isVerifiedUser()
-        && isAdmin()
-        && isValidId(participantId)
-        && isValidPilotParticipant(incoming())
-        && incoming().invitedByUid == request.auth.uid
-        && okCTs();
-      // Bind only one's own UID, with the correct code in the same atomic operation.
-      allow update: if isVerifiedIdentity()
-        && isValidId(participantId)
-        && existing().get('uid', '') in ['', request.auth.uid]
-        && incoming().uid == request.auth.uid
-        && incoming().updatedAt == request.time
-        && diffOnly(['uid', 'updatedAt', 'updatedAtIso'])
-        && validPilotProof(
-          getAfter(/databases/$(database)/documents/pilotAdmissions/$(request.auth.uid)).data,
-          participantId, existing());
-      allow update: if isVerifiedUser()
-        && isValidId(participantId)
-        && isValidPilotParticipant(incoming())
-        && incoming().email == existing().email
-        && incoming().participantType == existing().participantType
-        && incoming().inviteCode == existing().inviteCode
-        && incoming().invitedByUid == existing().invitedByUid
-        && okUTs()
-        && isAdmin()
-        && diffOnly([
-          'displayName', 'clinicName', 'status', 'cohortTag', 'uid', 'notes',
-          'onboardingCompleted', 'tourCompleted', 'activatedAtIso', 'lastActiveAtIso',
-          'updatedAtIso', 'updatedAt'
-        ]);
-      allow delete: if false;
-    }
-
-    match /pilotFeedback/{feedbackId} {
-      allow get: if isVerifiedUser()
-        && isValidId(feedbackId)
-        && (existing().authorUid == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser()
-        && (existing().authorUid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser()
-        && isValidId(feedbackId)
-        && isValidPilotFeedback(incoming())
-        && incoming().authorUid == request.auth.uid
-        && incoming().status == 'nuevo'
-        && okCTs();
-      allow update: if isVerifiedUser()
-        && isAdmin()
-        && isValidId(feedbackId)
-        && isValidPilotFeedback(incoming())
-        && incoming().authorUid == existing().authorUid
-        && okUTs()
-        && diffOnly([
-          'status', 'adminNotes', 'resolvedByUid', 'updatedAtIso', 'updatedAt'
-        ]);
-      allow delete: if false;
-    }
-
-    match /pilotAnalyticsEvents/{eventId} {
-      allow get: if isVerifiedUser()
-        && isValidId(eventId)
-        && (existing().uid == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser()
-        && (existing().uid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser()
-        && isValidId(eventId)
-        && isValidPilotAnalyticsEvent(incoming())
-        && incoming().uid == request.auth.uid
-        && incCreatedNow();
-      allow update, delete: if false;
-    }
-
-    match /legalDocuments/{docId} {
-      allow get: if isVerifiedUser()
-        && isValidId(docId)
-        && (existing().status == 'publicado' || isAdmin());
-      allow list: if isVerifiedUser()
-        && (existing().status == 'publicado' || isAdmin());
-      allow create: if isVerifiedUser()
-        && isAdmin()
-        && isValidId(docId)
-        && isValidLegalDocument(incoming())
-        && incoming().authorUid == request.auth.uid
-        && incoming().status in ['borrador', 'en_revision']
-        && incoming().get('reviewerUid', '') == ''
-        && incoming().get('publishedAtIso', '') == ''
-        && okCTs();
-      allow update: if isVerifiedUser()
-        && isAdmin()
-        && isValidId(docId)
-        && isValidLegalDocument(incoming())
-        && incoming().docType == existing().docType
-        && incoming().version == existing().version
-        && incoming().authorUid == existing().authorUid
-        && okUTs()
-        && isValidLegalDocUpdateTransition();
-      allow delete: if false;
-    }
-
-    match /legalAcceptances/{acceptanceId} {
-      allow get: if isVerifiedUser()
-        && isValidId(acceptanceId)
-        && (existing().uid == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser()
-        && (existing().uid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser()
-        && isValidId(acceptanceId)
-        && isValidLegalAcceptance(incoming())
-        && incoming().uid == request.auth.uid
-        && acceptanceId == (request.auth.uid + '_' + incoming().docId)
-        && incCreatedNow()
-        && exists(/databases/$(database)/documents/legalDocuments/$(incoming().docId))
-        && get(/databases/$(database)/documents/legalDocuments/$(incoming().docId)).data.status == 'publicado';
-      allow update, delete: if false;
-    }
-
-    // ====================
-    // Zoovio Market 1.0 & Invoices — Client SDK (Role-Based Security Rules)
-    // ====================
-    function isMarketOwner(pid) { return isVerifiedUser() && request.auth.uid == pid; }
-    function isApprovedMktProv(uid) {
-      return exists(/databases/$(database)/documents/market_providers/$(uid))
-        && get(/databases/$(database)/documents/market_providers/$(uid)).data.get('status', '') == 'aprobado';
-    }
-    function isOwnPubStore(sid) {
-      return exists(/databases/$(database)/documents/market_providers/$(request.auth.uid))
-        && get(/databases/$(database)/documents/market_providers/$(request.auth.uid)).data.get('status', '') == 'aprobado'
-        && get(/databases/$(database)/documents/market_providers/$(request.auth.uid)).data.get('publicStoreId', '') == sid;
-    }
-    function isAdminOrMarketActive() { return existing().active == true || isAdmin(); }
-    function isAdminOrBuyer() { return isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid); }
-    function isAdminOrProvider() { return isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid); }
-    function isMarketCatalogReadable() { return isAdminOrProvider(); }
-    function mOnly(k) { return incoming().keys().hasOnly(k) && incoming().keys().size() == k.size(); }
-    function mInt(v, m) { return v is int && v >= 0 && v <= m; }
-
-    match /market_categories/{categoryId} {
-      allow read: if isVerifiedUser() && isAdminOrMarketActive();
-      allow create, update: if isAdmin() && incoming().id == categoryId && isStrMax(incoming().name, 80) && incoming().active is bool;
-      allow delete: if false;
-    }
-    match /market_public_stores/{storeId} {
-      allow read: if isAdmin() || (isVerifiedUser() && existing().status == 'aprobado');
-      allow create, update: if mOnly(['id','commercialName','vendorType','description','city','neighborhood','specialty','categories','species','status','createdAtIso','updatedAtIso'])
-        && incoming().id == storeId && (isAdmin() || (isVerifiedUser() && isOwnPubStore(storeId) && incoming().status == 'aprobado'));
-      allow delete: if false;
-    }
-    match /market_public_products/{productId} {
-      allow read: if isAdmin() || (isVerifiedUser() && existing().publicationStatus == 'publicado');
-      allow create, update: if mOnly(['id','publicStoreId','name','description','photoUrls','categoryId','subcategory','brand','priceCop','availableStock','species','publicationStatus','featured','createdAtIso','updatedAtIso'])
-        && incoming().id == productId
-        && isStrMax(incoming().publicStoreId, 120) && incoming().publicStoreId.size() > 0
-        && incoming().priceCop is int && incoming().priceCop >= 100 && incoming().priceCop <= 50000000
-        && mInt(incoming().availableStock, 999999)
-        && incoming().publicationStatus in ['borrador','publicado','pausado']
-        && incoming().featured is bool
-        && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && isOwnPubStore(incoming().publicStoreId)
-          && getAfter(/databases/$(database)/documents/market_products/$(productId)).data.providerId == request.auth.uid
-          && incoming().featured == getAfter(/databases/$(database)/documents/market_products/$(productId)).data.featured
-          && incoming().publicationStatus == getAfter(/databases/$(database)/documents/market_products/$(productId)).data.publicationStatus));
-      allow delete: if false;
-    }
-    match /market_providers/{providerId} {
-      allow get: if isAdmin() || isMarketOwner(providerId);
-      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
-      allow create: if mOnly(['id','publicStoreId','ownerUid','commercialName','vendorType','description','city','neighborhood','specialty','categories','species','status','nit','contactName','contactEmail','contactPhone','address','reviewedByUid','reviewNotes','createdAtIso','updatedAtIso'])
-        && incoming().id == providerId && incoming().ownerUid == providerId
-        && (isAdmin() || (isMarketOwner(providerId) && incoming().status == 'pendiente_revision' && incoming().reviewedByUid == ''));
-      allow update: if incoming().ownerUid == existing().ownerUid && incoming().createdAtIso == existing().createdAtIso
-        && ((isAdmin() && diffOnly(['publicStoreId','status','reviewedByUid','reviewNotes','updatedAtIso']))
-          || (isMarketOwner(providerId) && incoming().status == existing().status && diffOnly(['commercialName','vendorType','description','city','neighborhood','specialty','categories','species','nit','contactName','contactEmail','contactPhone','address','updatedAtIso'])));
-      allow delete: if false;
-    }
-    match /market_products/{productId} {
-      allow read: if isMarketCatalogReadable();
-      allow create: if mOnly(['id','providerId','name','description','photoUrls','categoryId','subcategory','brand','priceCop','stock','species','publicationStatus','featured','reviewedByUid','reviewNotes','createdAtIso','updatedAtIso'])
-        && incoming().id == productId && incoming().priceCop is int && incoming().priceCop >= 100 && incoming().priceCop <= 50000000 && mInt(incoming().stock, 999999)
-        && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().featured == false && incoming().publicationStatus in ['borrador','publicado']));
-      allow update: if incoming().providerId == existing().providerId && incoming().createdAtIso == existing().createdAtIso
-        && ((isAdmin() && diffOnly(['stock','publicationStatus','featured','reviewedByUid','reviewNotes','categoryId','updatedAtIso']))
-          || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && mInt(incoming().stock, 999999) && diffOnly(['name','description','photoUrls','categoryId','subcategory','brand','priceCop','stock','species','publicationStatus','updatedAtIso'])));
-      allow delete: if false;
-    }
-    match /market_inventory/{inventoryId} {
-      // Inventory is private operational data: only its owning approved provider and admins may read or update.
-      allow read: if isAdminOrProvider();
-      allow create: if mOnly(['id','providerId','productId','stock','reservedStock','updatedAtIso'])
-        && incoming().productId == inventoryId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
-        && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().reservedStock == 0));
-      allow update: if incoming().providerId == existing().providerId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
-        && ((isAdmin() && diffOnly(['stock','reservedStock','updatedAtIso']))
-          || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && diffOnly(['stock','reservedStock','updatedAtIso'])));
-      allow delete: if false;
-    }
-    match /market_audit_logs/{logId} {
-      allow read: if isAdmin();
-      allow create: if isVerifiedUser() && incoming().actorUid == request.auth.uid && (isAdmin() || incoming().actorRole != 'admin');
-      allow update, delete: if false;
-    }
-    match /market_carts/{cartId} {
-      allow get: if isMarketOwner(cartId);
-      allow list: if isVerifiedUser() && existing().buyerUid == request.auth.uid;
-      allow create, update: if isMarketOwner(cartId) && mOnly(['id','buyerUid','items','couponCode','updatedAtIso']) && incoming().buyerUid == request.auth.uid && incoming().items is list && incoming().items.size() <= 40;
-      allow delete: if false;
-    }
-    match /market_orders/{orderId} {
-      allow read: if isAdmin() || (isVerifiedUser() && ((existing().get('kind', '') != 'idempotency' && existing().buyerUid == request.auth.uid) || (existing().get('kind', '') == 'suborder' && existing().providerId == request.auth.uid)));
-      allow create: if isVerifiedUser() && incoming().id == orderId && incoming().buyerUid == request.auth.uid && incoming().kind in ['parent','suborder'] && incoming().status == 'pendiente_pago' && mInt(incoming().totalCop, 500000000);
-      allow update: if existing().status != 'cancelado' && incoming().buyerUid == existing().buyerUid && incoming().providerId == existing().providerId
-        && ((isAdmin() && diffOnly(['status','paymentStatus','updatedAtIso']))
-          || (isVerifiedUser() && existing().buyerUid == request.auth.uid && existing().status == 'pendiente_pago' && incoming().status == 'cancelado' && diffOnly(['status','updatedAtIso']))
-          || (isVerifiedUser() && existing().kind == 'suborder' && existing().providerId == request.auth.uid && incoming().status in ['preparando','enviado','entregado'] && diffOnly(['status','updatedAtIso'])));
-      allow delete: if false;
-    }
-    match /market_payments/{paymentId} {
-      allow read: if isAdmin() || (isVerifiedUser() && existing().buyerUid == request.auth.uid && existing().get('kind', '') != 'event');
-      allow create: if isAdmin();
-      allow update: if isAdmin() && diffOnly(['refundStatus','status','updatedAtIso']);
-      allow delete: if false;
-    }
-    match /market_shipments/{shipmentId} {
-      allow read: if isAdmin() || (isVerifiedUser() && (existing().buyerUid == request.auth.uid || existing().providerId == request.auth.uid));
-      allow create: if isVerifiedUser() && incoming().buyerUid == request.auth.uid && incoming().status == 'pendiente';
-      allow update: if incoming().buyerUid == existing().buyerUid && incoming().providerId == existing().providerId && incoming().status in ['pendiente','preparando','enviado','entregado','cancelado'] && diffOnly(['status','carrier','trackingCode','updatedAtIso']) && (isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid));
-      allow delete: if false;
-    }
-    match /market_reviews/{reviewId} { allow read, write: if false; }
-    match /market_promotions/{promotionId} {
-      allow read: if isAdminOrProvider();
-      allow create, update: if isAdmin() && incoming().active is bool;
-      allow delete: if false;
-    }
-    match /market_brands/{brandId} {
-      allow read: if isVerifiedUser() && isAdminOrMarketActive();
-      allow create, update: if isAdmin() && incoming().active is bool;
-      allow delete: if false;
-    }
-    match /market_returns/{returnId} {
-      allow read: if isAdminOrBuyer();
-      allow create: if isVerifiedUser() && incoming().buyerUid == request.auth.uid && incoming().status == 'solicitada';
-      allow update: if isAdmin() && existing().status == 'solicitada' && incoming().status in ['aprobada','rechazada','reembolsada'] && diffOnly(['status','reviewNotes','reviewedByUid','updatedAtIso']);
-      allow delete: if false;
-    }
-    match /market_services/{serviceId} {
-      allow read: if isMarketCatalogReadable();
-      allow create: if isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().publicationStatus in ['borrador','publicado']);
-      allow update: if incoming().providerId == existing().providerId
-        && ((isAdmin() && diffOnly(['publicationStatus','reviewedByUid','reviewNotes','updatedAtIso']))
-          || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && diffOnly(['name','description','categoryId','priceCop','durationLabel','species','publicationStatus','updatedAtIso'])));
-      allow delete: if false;
-    }
-    match /market_subscriptions/{subscriptionId} {
-      allow read: if isAdminOrBuyer();
-      allow create: if isVerifiedUser() && incoming().buyerUid == request.auth.uid && incoming().status == 'activa' && incoming().voluntary == true && incoming().autoCharge == false;
-      allow update: if isVerifiedUser() && existing().buyerUid == request.auth.uid && incoming().status in ['activa','pausada','cancelada'] && diffOnly(['status','updatedAtIso']);
-      allow delete: if false;
-    }
-    match /market_replenishment_reminders/{reminderId} {
-      allow read: if isAdminOrBuyer();
-      allow create: if isAdmin();
-      allow update: if isVerifiedUser() && existing().buyerUid == request.auth.uid && incoming().status in ['confirmado','omitido'] && diffOnly(['status','updatedAtIso']);
-      allow delete: if false;
-    }
-    match /market_rewards/{rewardId} {
-      allow get: if isAdmin() || isMarketOwner(rewardId);
-      allow list: if isAdminOrBuyer();
-      allow write: if isAdmin();
-    }
-    match /market_reward_ledger/{entryId} { allow read: if isAdminOrBuyer(); allow write: if isAdmin(); }
-    match /market_notifications/{notificationId} { allow read: if isAdminOrBuyer(); allow write: if isAdmin(); }
-    match /market_shipping_configs/{providerId} {
-      allow get: if isAdminOrProvider();
-      allow list: if isAdminOrProvider();
-      allow create, update: if incoming().providerId == providerId && mInt(incoming().shippingCop, 1000000) && (isAdmin() || isMarketOwner(providerId));
-      allow delete: if false;
-    }
-    match /invoices/{invoiceId} {
-      allow read: if isAdmin() || (isVerifiedUser() && (existing().issuerUid == request.auth.uid || existing().buyerUid == request.auth.uid));
-      allow create: if incoming().currency == 'COP' && incoming().status in ['emitida','pagada'] && mInt(incoming().totalCop, 1000000000)
-        && (isAdmin() || (isVerifiedUser() && incoming().issuerUid == request.auth.uid && ((incoming().issuerType == 'tienda' && isApprovedMktProv(request.auth.uid)) || (incoming().issuerType == 'clinica' && vetRegIsApproved(request.auth.uid)))));
-      allow update: if existing().status != 'anulada' && incoming().issuerUid == existing().issuerUid && incoming().buyerUid == existing().buyerUid && incoming().totalCop == existing().totalCop
-        && (isAdmin() || (isVerifiedUser() && existing().issuerUid == request.auth.uid))
-        && ((incoming().status == 'pagada' && diffOnly(['status','paidAtIso','updatedAtIso']))
-          || (incoming().status == 'anulada' && isBoundedString(incoming().annulReason, 3, 240) && diffOnly(['status','annulledAtIso','annulReason','updatedAtIso'])));
-      allow delete: if false;
-    }
-    match /market_trust_alerts/{alertId} {
-      allow read, create: if isAdmin();
-      allow update: if isAdmin() && incoming().status == 'resuelta' && diffOnly(['status','resolutionNotes','resolvedByUid','updatedAtIso']);
-      allow delete: if false;
-    }
-  }
-}
-);
-    }
-
-    function isSafeAdoptionPhotos(urls) {
-      return urls is list
-        && urls.size() <= 5
-        && (urls.size() < 1 || isSafeAdoptionPhotoUrl(urls[0]))
-        && (urls.size() < 2 || isSafeAdoptionPhotoUrl(urls[1]))
-        && (urls.size() < 3 || isSafeAdoptionPhotoUrl(urls[2]))
-        && (urls.size() < 4 || isSafeAdoptionPhotoUrl(urls[3]))
-        && (urls.size() < 5 || isSafeAdoptionPhotoUrl(urls[4]));
-    }
-
-    function isValidAdoptionListing(data) {
+    function isValidAdoptionPrivateContact(data, listingId) {
       return hasExactKeys(data, [
-        'publisherType', 'publisherUid', 'clinicId', 'clinicOwnerUid',
-        'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
-        'size', 'city', 'department', 'description', 'healthSummary',
-        'photoUrls', 'contactConsent', 'contactPhone', 'contactMethod',
-        'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        'listingId', 'publisherUid', 'clinicId', 'clinicOwnerUid',
+        'whatsappConsent', 'whatsappPhone', 'emailConsent', 'contactEmail',
+        'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
       ])
-        && data.publisherType in ['owner', 'clinic']
+        && data.listingId == listingId
         && isValidId(data.publisherUid)
-        && isStrMax(data.clinicId, 128)
-        && isStrMax(data.clinicOwnerUid, 128)
-        && isBoundedString(data.publisherName, 1, 120)
-        && isBoundedString(data.petName, 1, 80)
-        && data.species in sList()
-        && isStrMax(data.breed, 80)
-        && isStrMax(data.ageText, 40)
-        && data.sex in ['Hembra', 'Macho', 'No especificado']
-        && data.size in ['Pequeño', 'Mediano', 'Grande', 'No especificado']
-        && isBoundedString(data.city, 2, 100)
-        && isStrMax(data.department, 100)
-        && isBoundedString(data.description, 20, 1200)
-        && isStrMax(data.healthSummary, 500)
-        && data.photoUrls is list
-        && data.photoUrls.size() <= 5
-        && data.contactConsent is bool
-        && isStrMax(data.contactPhone, 40)
-        && data.contactMethod in ['none', 'phone', 'whatsapp', 'both']
-        && (
-          (data.contactConsent == true
-            && data.contactPhone.size() >= 7
-            && data.contactMethod in ['phone', 'whatsapp', 'both'])
-          || (data.contactConsent == false
-            && data.contactPhone == ''
-            && data.contactMethod == 'none')
-        )
-        && data.status in ['disponible', 'en_proceso', 'adoptada', 'retirada']
-        && isIso(data.createdAtIso)
-        && isIso(data.updatedAtIso)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && isStrMax(data.clinicId, 128) && isStrMax(data.clinicOwnerUid, 128)
+        && data.whatsappConsent is bool && isStrMax(data.whatsappPhone, 40)
+        && (data.whatsappConsent ? data.whatsappPhone.size() >= 7 : data.whatsappPhone == '')
+        && data.emailConsent is bool && isStrMax(data.contactEmail, 160)
+        && (data.emailConsent ? data.contactEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') : data.contactEmail == '')
+        && isIso(data.createdAtIso) && isIso(data.updatedAtIso)
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
 
     match /adoptionListings/{listingId} {
-      // Directory reads are restricted to verified owner accounts and approved clinics.
-      // Owners may still read their own archived listing for management/history.
-      allow get: if isVerifiedUser()
-        && isValidId(listingId)
-        && (
-          (isAdoptionAudience() && existing().status in ['disponible', 'en_proceso'])
-          || isAdoptionPublisher(existing())
-          || isAdmin()
-        );
-      allow list: if isAdoptionAudience()
-        && existing().status in ['disponible', 'en_proceso'];
+      allow get: if isVerifiedUser() && isValidId(listingId)
+        && ((isAdoptionAudience() && existing().status in ['disponible', 'en_proceso'])
+          || isAdoptionPublisher(existing()) || isAdmin());
+      allow list: if isAdoptionAudience() && existing().status in ['disponible', 'en_proceso'];
       allow create: if isAdoptionPublisher(incoming())
         && incoming().publisherUid == request.auth.uid
-        && isValidId(listingId)
-        && listingId.size() >= 12
+        && isValidId(listingId) && listingId.size() >= 12
         && isValidAdoptionListing(incoming())
         && incoming().status == 'disponible'
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && incoming().createdAtIso == incoming().updatedAtIso;
-      allow update: if isVerifiedUser()
-        && isValidId(listingId)
+        && !('contactConsent' in incoming()) && !('contactPhone' in incoming())
+        && !('contactMethod' in incoming()) && !('externalContact' in incoming())
+        && okCTs() && incoming().createdAtIso == incoming().updatedAtIso;
+      allow update: if isVerifiedUser() && isValidId(listingId)
         && isValidAdoptionListing(incoming())
-        && (
-          isAdoptionPublisher(existing())
-          || isAdmin()
-        )
-        && incoming().publisherUid == existing().publisherUid
-        && incoming().publisherType == existing().publisherType
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerUid == existing().clinicOwnerUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().createdAtIso == existing().createdAtIso
-        && incoming().updatedAt == request.time
+        && (isAdoptionPublisher(existing()) || isAdmin())
+        && keep('publisherUid') && keep('publisherType') && keep('clinicId')
+        && keep('clinicOwnerUid') && keep('createdAtIso') && okUTs()
         && diffOnly([
           'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
           'size', 'city', 'department', 'description', 'healthSummary',
           'photoUrls', 'contactConsent', 'contactPhone', 'contactMethod',
-          'status', 'updatedAtIso', 'updatedAt'
+          'externalContact', 'status', 'updatedAtIso', 'updatedAt'
         ]);
-      // Adoption records are soft-closed (adoptada/retirada) for traceability.
       allow delete: if false;
     }
+
+    match /adoptionPrivateContacts/{listingId} {
+      allow get: if isValidId(listingId)
+        && (isAdoptionAudience() || isAdoptionPublisher(existing()) || isAdmin());
+      allow list: if isVerifiedUser() && (isAdoptionPublisher(existing()) || isAdmin());
+      allow create: if isValidId(listingId)
+        && exists(/databases/$(database)/documents/adoptionListings/$(listingId))
+        && isAdoptionPublisher(incoming())
+        && incoming().publisherUid == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.publisherUid
+        && incoming().clinicId == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.clinicId
+        && incoming().clinicOwnerUid == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.clinicOwnerUid
+        && isValidAdoptionPrivateContact(incoming(), listingId)
+        && okCTs() && incoming().createdAtIso == incoming().updatedAtIso;
+      allow update: if isValidId(listingId)
+        && (isAdoptionPublisher(existing()) || isAdmin())
+        && isValidAdoptionPrivateContact(incoming(), listingId)
+        && keep('listingId') && keep('publisherUid') && keep('clinicId')
+        && keep('clinicOwnerUid') && keep('createdAtIso') && okUTs()
+        && diffOnly(['whatsappConsent', 'whatsappPhone', 'emailConsent', 'contactEmail', 'updatedAtIso', 'updatedAt']);
+      allow delete: if false;
+    }
+
 
     // ====================
     // Zoovio Vet: Multi-Account Institutional Memberships, Invites & Locks
@@ -4332,9 +3386,9 @@ service cloud.firestore {
             && existing().memberUid != existing().clinicOwnerId
           )
         )
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().memberUid == existing().memberUid
+        && keep('clinicId')
+        && keep('clinicOwnerId')
+        && keep('memberUid')
         && okUTs()
         && diffOnly([
           'fullName', 'role', 'specialty', 'professionalLicense', 'branchIds', 'status', 'updatedAtIso', 'updatedAt'
@@ -4375,9 +3429,9 @@ service cloud.firestore {
       allow update: if isVerifiedUser()
         && isValidId(inviteId)
         && isValidClinicInvite(incoming())
-        && incoming().clinicId == existing().clinicId
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().invitedEmail == existing().invitedEmail
+        && keep('clinicId')
+        && keep('clinicOwnerId')
+        && keep('invitedEmail')
         && okUTs()
         && (
           (
@@ -4394,8 +3448,8 @@ service cloud.firestore {
             && request.auth.token.email == existing().invitedEmail
             && incoming().acceptedByUid == request.auth.uid
             && incoming().status in ['aceptada', 'rechazada']
-            && incoming().role == existing().role
-            && incoming().branchIds == existing().branchIds
+            && keep('role')
+            && keep('branchIds')
             && diffOnly(['status', 'acceptedByUid', 'updatedAtIso', 'updatedAt'])
           )
         );
@@ -4493,9 +3547,9 @@ service cloud.firestore {
           || request.auth.uid == existing().clinicOwnerId
           || isActiveStaffMemberWithRoles(existing().clinicId, existing().clinicOwnerId, rPro())
         )
-        && incoming().clinicOwnerId == existing().clinicOwnerId
-        && incoming().clinicId == existing().clinicId
-        && incoming().opType == existing().opType
+        && keep('clinicOwnerId')
+        && keep('clinicId')
+        && keep('opType')
         && okUTs()
         && diffOnly([
           'branchId', 'petId', 'ownerId', 'parentOpId', 'opDate', 'title', 'status',
@@ -4664,10 +3718,10 @@ service cloud.firestore {
       allow update: if isVerifiedUser()
         && isValidId(participantId)
         && isValidPilotParticipant(incoming())
-        && incoming().email == existing().email
-        && incoming().participantType == existing().participantType
-        && incoming().inviteCode == existing().inviteCode
-        && incoming().invitedByUid == existing().invitedByUid
+        && keep('email')
+        && keep('participantType')
+        && keep('inviteCode')
+        && keep('invitedByUid')
         && okUTs()
         && isAdmin()
         && diffOnly([
@@ -4694,7 +3748,7 @@ service cloud.firestore {
         && isAdmin()
         && isValidId(feedbackId)
         && isValidPilotFeedback(incoming())
-        && incoming().authorUid == existing().authorUid
+        && keep('authorUid')
         && okUTs()
         && diffOnly([
           'status', 'adminNotes', 'resolvedByUid', 'updatedAtIso', 'updatedAt'
@@ -4735,9 +3789,9 @@ service cloud.firestore {
         && isAdmin()
         && isValidId(docId)
         && isValidLegalDocument(incoming())
-        && incoming().docType == existing().docType
-        && incoming().version == existing().version
-        && incoming().authorUid == existing().authorUid
+        && keep('docType')
+        && keep('version')
+        && keep('authorUid')
         && okUTs()
         && isValidLegalDocUpdateTransition();
       allow delete: if false;
@@ -4812,9 +3866,9 @@ service cloud.firestore {
       allow create: if mOnly(['id','publicStoreId','ownerUid','commercialName','vendorType','description','city','neighborhood','specialty','categories','species','status','nit','contactName','contactEmail','contactPhone','address','reviewedByUid','reviewNotes','createdAtIso','updatedAtIso'])
         && incoming().id == providerId && incoming().ownerUid == providerId
         && (isAdmin() || (isMarketOwner(providerId) && incoming().status == 'pendiente_revision' && incoming().reviewedByUid == ''));
-      allow update: if incoming().ownerUid == existing().ownerUid && incoming().createdAtIso == existing().createdAtIso
+      allow update: if keep('ownerUid') && keep('createdAtIso')
         && ((isAdmin() && diffOnly(['publicStoreId','status','reviewedByUid','reviewNotes','updatedAtIso']))
-          || (isMarketOwner(providerId) && incoming().status == existing().status && diffOnly(['commercialName','vendorType','description','city','neighborhood','specialty','categories','species','nit','contactName','contactEmail','contactPhone','address','updatedAtIso'])));
+          || (isMarketOwner(providerId) && keep('status') && diffOnly(['commercialName','vendorType','description','city','neighborhood','specialty','categories','species','nit','contactName','contactEmail','contactPhone','address','updatedAtIso'])));
       allow delete: if false;
     }
     match /market_products/{productId} {
@@ -4822,7 +3876,7 @@ service cloud.firestore {
       allow create: if mOnly(['id','providerId','name','description','photoUrls','categoryId','subcategory','brand','priceCop','stock','species','publicationStatus','featured','reviewedByUid','reviewNotes','createdAtIso','updatedAtIso'])
         && incoming().id == productId && incoming().priceCop is int && incoming().priceCop >= 100 && incoming().priceCop <= 50000000 && mInt(incoming().stock, 999999)
         && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().featured == false && incoming().publicationStatus in ['borrador','publicado']));
-      allow update: if incoming().providerId == existing().providerId && incoming().createdAtIso == existing().createdAtIso
+      allow update: if keep('providerId') && keep('createdAtIso')
         && ((isAdmin() && diffOnly(['stock','publicationStatus','featured','reviewedByUid','reviewNotes','categoryId','updatedAtIso']))
           || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && mInt(incoming().stock, 999999) && diffOnly(['name','description','photoUrls','categoryId','subcategory','brand','priceCop','stock','species','publicationStatus','updatedAtIso'])));
       allow delete: if false;
@@ -4833,7 +3887,7 @@ service cloud.firestore {
       allow create: if mOnly(['id','providerId','productId','stock','reservedStock','updatedAtIso'])
         && incoming().productId == inventoryId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
         && (isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().reservedStock == 0));
-      allow update: if incoming().providerId == existing().providerId && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
+      allow update: if keep('providerId') && mInt(incoming().stock, 999999) && mInt(incoming().reservedStock, 999999) && incoming().reservedStock <= incoming().stock
         && ((isAdmin() && diffOnly(['stock','reservedStock','updatedAtIso']))
           || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && diffOnly(['stock','reservedStock','updatedAtIso'])));
       allow delete: if false;
@@ -4852,7 +3906,7 @@ service cloud.firestore {
     match /market_orders/{orderId} {
       allow read: if isAdmin() || (isVerifiedUser() && ((existing().get('kind', '') != 'idempotency' && existing().buyerUid == request.auth.uid) || (existing().get('kind', '') == 'suborder' && existing().providerId == request.auth.uid)));
       allow create: if isVerifiedUser() && incoming().id == orderId && incoming().buyerUid == request.auth.uid && incoming().kind in ['parent','suborder'] && incoming().status == 'pendiente_pago' && mInt(incoming().totalCop, 500000000);
-      allow update: if existing().status != 'cancelado' && incoming().buyerUid == existing().buyerUid && incoming().providerId == existing().providerId
+      allow update: if existing().status != 'cancelado' && keep('buyerUid') && keep('providerId')
         && ((isAdmin() && diffOnly(['status','paymentStatus','updatedAtIso']))
           || (isVerifiedUser() && existing().buyerUid == request.auth.uid && existing().status == 'pendiente_pago' && incoming().status == 'cancelado' && diffOnly(['status','updatedAtIso']))
           || (isVerifiedUser() && existing().kind == 'suborder' && existing().providerId == request.auth.uid && incoming().status in ['preparando','enviado','entregado'] && diffOnly(['status','updatedAtIso'])));
@@ -4867,7 +3921,7 @@ service cloud.firestore {
     match /market_shipments/{shipmentId} {
       allow read: if isAdmin() || (isVerifiedUser() && (existing().buyerUid == request.auth.uid || existing().providerId == request.auth.uid));
       allow create: if isVerifiedUser() && incoming().buyerUid == request.auth.uid && incoming().status == 'pendiente';
-      allow update: if incoming().buyerUid == existing().buyerUid && incoming().providerId == existing().providerId && incoming().status in ['pendiente','preparando','enviado','entregado','cancelado'] && diffOnly(['status','carrier','trackingCode','updatedAtIso']) && (isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid));
+      allow update: if keep('buyerUid') && keep('providerId') && incoming().status in ['pendiente','preparando','enviado','entregado','cancelado'] && diffOnly(['status','carrier','trackingCode','updatedAtIso']) && (isAdmin() || (isVerifiedUser() && existing().providerId == request.auth.uid));
       allow delete: if false;
     }
     match /market_reviews/{reviewId} { allow read, write: if false; }
@@ -4890,7 +3944,7 @@ service cloud.firestore {
     match /market_services/{serviceId} {
       allow read: if isMarketCatalogReadable();
       allow create: if isAdmin() || (isVerifiedUser() && isApprovedMktProv(request.auth.uid) && incoming().providerId == request.auth.uid && incoming().publicationStatus in ['borrador','publicado']);
-      allow update: if incoming().providerId == existing().providerId
+      allow update: if keep('providerId')
         && ((isAdmin() && diffOnly(['publicationStatus','reviewedByUid','reviewNotes','updatedAtIso']))
           || (isVerifiedUser() && existing().providerId == request.auth.uid && isApprovedMktProv(request.auth.uid) && diffOnly(['name','description','categoryId','priceCop','durationLabel','species','publicationStatus','updatedAtIso'])));
       allow delete: if false;
@@ -4924,7 +3978,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (isVerifiedUser() && (existing().issuerUid == request.auth.uid || existing().buyerUid == request.auth.uid));
       allow create: if incoming().currency == 'COP' && incoming().status in ['emitida','pagada'] && mInt(incoming().totalCop, 1000000000)
         && (isAdmin() || (isVerifiedUser() && incoming().issuerUid == request.auth.uid && ((incoming().issuerType == 'tienda' && isApprovedMktProv(request.auth.uid)) || (incoming().issuerType == 'clinica' && vetRegIsApproved(request.auth.uid)))));
-      allow update: if existing().status != 'anulada' && incoming().issuerUid == existing().issuerUid && incoming().buyerUid == existing().buyerUid && incoming().totalCop == existing().totalCop
+      allow update: if existing().status != 'anulada' && keep('issuerUid') && keep('buyerUid') && keep('totalCop')
         && (isAdmin() || (isVerifiedUser() && existing().issuerUid == request.auth.uid))
         && ((incoming().status == 'pagada' && diffOnly(['status','paidAtIso','updatedAtIso']))
           || (incoming().status == 'anulada' && isBoundedString(incoming().annulReason, 3, 240) && diffOnly(['status','annulledAtIso','annulReason','updatedAtIso'])));

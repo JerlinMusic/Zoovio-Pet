@@ -18,6 +18,7 @@ const OWNER_ALIASES: Record<ZoovioPetSectionId, string> = {
   extraviada: 'mascota perdida extravio desaparicion urgencia emergencia',
   pasaporte: 'pasaporte pasaporte digital pasaporte y qr carnet cartilla codigo qr qr de emergencia',
   documentos_seguros: 'documentos certificado archivo adjunto descargar poliza seguro permisos datos',
+  adopciones: 'adopcion adopta adoptar mascotas hogar responsable rescate publicar mascota',
 };
 
 const VET_ALIASES: Record<ZoovioVetSectionId, string> = {
@@ -39,6 +40,7 @@ const VET_ALIASES: Record<ZoovioVetSectionId, string> = {
   mensajes: 'chat bandeja mensajes recibidos no leídos tutor propietario comunicación',
   seguimientos: 'fichas control seguimiento tutor',
   red_extraviadas: 'mascota perdida extraviada encontrada avistamiento red comunidad zona',
+  adopciones: 'adopcion adopta adoptar mascotas hogar responsable rescate publicar mascota',
   equipo_sedes: 'personal empleados colaboradores sucursales establecimientos',
   facturas: 'facturas comprobantes cobros pagos ventas ingresos',
   reportes_auditoria: 'informes indicadores metricas auditoria kpi',

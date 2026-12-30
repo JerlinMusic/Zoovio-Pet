@@ -1680,10 +1680,13 @@ export function DirectChatSection({
                           : `${activeThread.petName} · ${viewerRole === 'vet' ? `Tutor: ${activeThread.ownerName}` : activeThread.clinicName}`}
                       </strong>
                       <small className="muted" title={inboxLayout ? activeThread.petName : undefined}>
-                        {inboxLayout ? activeThread.petName
-                          : isThreadArchivedForRole(activeThread, viewerRole)
-                          ? 'Hilo archivado · Historial clínico conservado sin eliminación'
-                          : 'Chat activo · Los avisos y adjuntos quedan en el historial'}
+                        {inboxLayout
+                          ? (activeThread.threadContext === 'adoption' ? `Adopción · ${activeThread.petName}` : activeThread.petName)
+                          : activeThread.threadContext === 'adoption'
+                            ? `Adopción · ${activeThread.petName}`
+                            : isThreadArchivedForRole(activeThread, viewerRole)
+                            ? 'Hilo archivado · Historial clínico conservado sin eliminación'
+                            : 'Chat activo · Los avisos y adjuntos quedan en el historial'}
                       </small>
                     </div>
                   </div>

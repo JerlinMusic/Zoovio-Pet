@@ -85,5 +85,12 @@ service firebase.storage {
     match /marketProducts/{allPaths=**} {
       allow read, write: if false;
     }
+
+    // Zoovio Adopta photos: direct client Storage access stays denied because Storage Rules
+    // cannot query the named Firestore DB (`ai-studio-d9fde5aa-286d-4c98-a54a-01c4bbbef94d`)
+    // to verify listing ownership and approved audiences.
+    match /adoptionPhotos/{allPaths=**} {
+      allow read, write: if false;
+    }
   }
 }

@@ -249,6 +249,7 @@ export interface VetWorkspaceSectionProps {
   }) => Promise<void>;
   onToggleArchiveChatThread?: (thread: ChatThread, archived: boolean) => Promise<void> | void;
   onMarkChatThreadRead?: (thread: ChatThread) => Promise<void> | void;
+  onContactAdoptionByChat?: (listing: import('../lib/adoptionNetwork').AdoptionListing) => Promise<{ ok: boolean; error?: string }>;
   ownedPets?: Pet[];
   weightPointsByPet?: Record<string, WeightChartPoint[]>;
   timelineEventsByPet?: Record<string, TimelineEvent[]>;
@@ -409,6 +410,7 @@ export function VetWorkspaceSection({
   onSendDirectChatMessage,
   onToggleArchiveChatThread,
   onMarkChatThreadRead,
+  onContactAdoptionByChat,
   ownedPets = [],
   weightPointsByPet = {},
   timelineEventsByPet = {},
@@ -1458,6 +1460,7 @@ export function VetWorkspaceSection({
             clinicId={activeClinic?.id || ''}
             clinicOwnerUid={activeClinic?.ownerId || ''}
             canPublish={Boolean(activeClinic?.id && activeClinic.isActive)}
+            onContactByChat={onContactAdoptionByChat}
           />
         );
       case 'equipo_sedes':
