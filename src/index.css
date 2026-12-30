@@ -13773,3 +13773,60 @@ dialog.pp-dialog::backdrop {
     line-height: 1.5;
   }
 }
+
+
+/* Desktop module drawer: keep workspace geometry stable while the dock changes mode. */
+@media (min-width: 1100px) {
+  .module-drawer-docked {
+    width: 256px;
+    overflow: hidden;
+  }
+
+  .module-drawer-docked.is-compact {
+    width: 72px;
+  }
+
+  .module-drawer-docked .module-drawer {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .module-drawer-docked + .zoovio-main {
+    margin-left: 256px;
+    transition: none;
+  }
+
+  .module-drawer-docked.is-compact + .zoovio-main {
+    margin-left: 72px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Animate from the actual compact state transition. The previous
+       data attribute depended on an effect-timed marker and could be absent
+       during the first animation-frame sample after a fast toggle. */
+    .module-drawer-docked.is-compact .module-drawer {
+      animation: zv-drawer-compact 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    .module-drawer-docked:not(.is-compact) .module-drawer {
+      animation: zv-drawer-expand 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+  }
+}
+
+@keyframes zv-drawer-compact {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0.96; transform: translate3d(-2px, 0, 0); }
+}
+
+@keyframes zv-drawer-expand {
+  from { opacity: 0.96; transform: translate3d(-2px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-drawer-docked .module-drawer {
+    animation: none !important;
+    transition: none !important;
+  }
+}

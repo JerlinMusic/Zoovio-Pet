@@ -142,12 +142,6 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
   userRoleLabel,
 }) => {
   const [drawerQuery, setDrawerQuery] = useState('');
-  const [animateDock, setAnimateDock] = useState(false);
-  useEffect(() => {
-    setAnimateDock(true);
-    const timer = window.setTimeout(() => setAnimateDock(false), DRAWER_EXIT_FALLBACK_MS);
-    return () => window.clearTimeout(timer);
-  }, [compactPreference]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, expanded: boolean) => setCollapsedGroups((prev) => ({ ...prev, [key]: expanded }));
   // Keep user-toggled collapse state intact; only force-expand the group containing the newly active item.
@@ -363,7 +357,7 @@ export const ModuleDrawer: React.FC<ModuleDrawerProps> = ({
 
   return (
     <div className={desktop ? `module-drawer-docked${compact ? ' is-compact' : ''}` : `module-drawer-backdrop${mobileOpen && mobileVisible ? ' is-open' : ''}`}
-      data-drawer-motion={desktop && animateDock ? "true" : undefined} role="presentation" inert={!desktop && !mobileOpen} onClick={mobileOpen ? onClose : undefined}>
+      role="presentation" inert={!desktop && !mobileOpen} onClick={mobileOpen ? onClose : undefined}>
       <aside
         ref={drawerRef}
         id="zoovioModuleDrawer"

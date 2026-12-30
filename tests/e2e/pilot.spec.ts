@@ -206,6 +206,8 @@ test('Navegación modular permanece en escritorio y se cierra en móvil', async 
 
 test('Navegación compacta conserva accesos y preferencia en escritorio', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1100, 'Modo compacto exclusivo de escritorio');
+  // Start from a known expanded baseline; this test separately verifies persistence after reload.
+  await page.addInitScript(() => window.localStorage.removeItem('zoovio.navigation.compact'));
   await page.goto('/');
   await page.goto('/?demo=owner');
   const drawer = page.locator('#zoovioModuleDrawer');

@@ -8,6 +8,8 @@ declare global {
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    // Each motion assertion starts expanded; persistence is covered by the pilot test.
+    window.localStorage.removeItem('zoovio.navigation.compact');
     window.drawerTransitions = [];
     for (const phase of ['transitionrun', 'transitionend']) {
       document.addEventListener(phase, event => {
@@ -80,6 +82,7 @@ test('reduced-motion drawer closes immediately and never animates', async ({ pag
 });
 
 test('desktop drawer animates without continuously resizing the workspace', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1100, 'Dock desktop exclusivo de escritorio');
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
