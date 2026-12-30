@@ -66,7 +66,7 @@ export const ADOPTION_MAX_DESCRIPTION_LENGTH = 1200;
 export const ADOPTION_LISTING_TTL_DAYS = 30;
 
 const cleanText = (value: unknown, max: number): string =>
-  typeof value === 'string' ? value.trim().replace(/\\s+/g, ' ').slice(0, max) : '';
+  typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
 
 export function isAdoptionVisible(status: AdoptionStatus): boolean {
   return ADOPTION_VISIBLE_STATUSES.includes(status as (typeof ADOPTION_VISIBLE_STATUSES)[number]);
@@ -76,9 +76,8 @@ export function normalizeExternalContact(
   contact: CreateAdoptionListingInput['externalContact']
 ): AdoptionPrivateRecord['externalContact'] | undefined {
   if (!contact) return undefined;
-  const value = contact.value.replace(/[\\s().-]/g, '');
-  // E.164 format; reject extensions, URLs and non-phone payloads.
-  if (!/^\\+[1-9]\\d{7,14}$/.test(value)) {
+  const value = contact.value.replace(/[\s().-]/g, '');
+  if (!/^\+[1-9]\d{7,14}$/.test(value)) {
     throw new Error('ADOPTION_INVALID_EXTERNAL_CONTACT');
   }
   return { channel: contact.channel, value, consentedAtIso: new Date().toISOString() };
@@ -98,7 +97,7 @@ export function validateAdoptionListingInput(input: CreateAdoptionListingInput):
   }
   if (description.length < 20) throw new Error('ADOPTION_DESCRIPTION_TOO_SHORT');
   if (photoStoragePaths.length > ADOPTION_MAX_PHOTOS) throw new Error('ADOPTION_TOO_MANY_PHOTOS');
-  if (photoStoragePaths.some((path) => !/^adoption\\/[a-zA-Z0-9_-]+\\/[a-zA-Z0-9_-]+\\.(jpg|jpeg|png|webp)$/i.test(path))) {
+  if (photoStoragePaths.some((path) => !/^adoption\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(path))) {
     throw new Error('ADOPTION_INVALID_PHOTO_PATH');
   }
   if (input.externalContact) normalizeExternalContact(input.externalContact);
