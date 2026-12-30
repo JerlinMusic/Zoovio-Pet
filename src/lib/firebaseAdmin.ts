@@ -47,17 +47,21 @@ export function getAdminApp(): App {
   if (process.env.NODE_ENV === 'production' && process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new Error('AUTH_EMULATOR_NOT_ALLOWED_IN_PRODUCTION');
   }
+
+  // Validate production credentials before reusing an initialized app. Otherwise,
+  // an app initialized earlier without the required service account could bypass
+  // the production credential guard on subsequent calls.
+  const serviceAccount = readServiceAccount();
+  if (process.env.NODE_ENV === 'production' && !serviceAccount) {
+    throw new Error('FIREBASE_ADMIN_CREDENTIALS_UNAVAILABLE');
+  }
+
   const existing = getApps().find(app => app.name === '[DEFAULT]');
   if (existing) {
     if (existing.options.projectId !== ADMIN_FIREBASE_PROJECT_ID) {
       throw new Error('FIREBASE_ADMIN_PROJECT_MISMATCH');
     }
     return getApp();
-  }
-
-  const serviceAccount = readServiceAccount();
-  if (!serviceAccount && process.env.NODE_ENV === 'production') {
-    throw new Error('FIREBASE_ADMIN_CREDENTIALS_UNAVAILABLE');
   }
 
   return initializeApp({
