@@ -3398,9 +3398,9 @@ service cloud.firestore {
     function isAdoptionPublisher(data) {
       let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return isVerifiedUser()
-        && data.publisherUid == request.auth.uid
         && (
           (data.publisherType == 'owner'
+            && data.publisherUid == request.auth.uid
             && profile.get('accountType', '') == 'owner'
             && data.clinicId == ''
             && data.clinicOwnerUid == '')
@@ -3465,6 +3465,7 @@ service cloud.firestore {
       allow list: if isAdoptionAudience()
         && existing().status in ['disponible', 'en_proceso'];
       allow create: if isAdoptionPublisher(incoming())
+        && incoming().publisherUid == request.auth.uid
         && isValidId(listingId)
         && listingId.size() >= 12
         && isValidAdoptionListing(incoming())
