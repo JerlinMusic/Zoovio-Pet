@@ -359,8 +359,13 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await clinicPage.locator('#gatePasswordInput').fill(password);
     await clinicPage.locator('#gateSubmitLoginBtn').click();
     console.info('[owner-booking] booking, chat and owner appointment verified; start clinic confirmation');
-    await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
-      .getByRole('button', { name: 'Atención', exact: true }).click();
+    const clinicNavigation = clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' });
+    // "Atención" opens the consultation group, not the appointment calendar.
+    // Navigate through the actual "Hoy" group and its "Agenda" destination.
+    await clinicNavigation.getByRole('button', { name: 'Hoy', exact: true }).click();
+    await clinicPage.getByRole('navigation', { name: 'Secciones de Hoy' })
+      .getByRole('button', { name: 'Agenda', exact: true }).click();
+    await expect(clinicPage.getByLabel('Fecha referencia')).toBeVisible();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
     const clinicBooking = clinicPage.getByRole('article').filter({ hasText: petName }).filter({ hasText: reason });
     await clinicBooking.getByRole('button', { name: 'Confirmar', exact: true }).click();
