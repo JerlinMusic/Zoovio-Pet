@@ -113,6 +113,7 @@ export type ZoovioPetSectionId =
   | 'calendario'
   | 'reservas_chat'
   | 'extraviada'
+  | 'adopciones'
   | 'pasaporte'
   | 'documentos_seguros';
 
@@ -203,6 +204,13 @@ export const ZOOVIO_PET_NAV_GROUPS: ZoovioPetNavGroupMeta[] = [
         label: 'Extraviada y emergencias',
         shortLabel: 'Emergencias',
         description: 'Reporte público seguro de extravío, avistamientos y clínicas cercanas.',
+      },
+      {
+        id: 'adopciones',
+        groupId: 'citas_y_ayuda',
+        label: 'Adopta',
+        shortLabel: 'Adopta',
+        description: 'Mascotas en adopción publicadas por propietarios y clínicas verificadas.',
       },
     ],
   },
@@ -317,6 +325,7 @@ export type ZoovioVetSectionId =
   | 'mensajes'
   | 'seguimientos'
   | 'red_extraviadas'
+  | 'adopciones'
   | 'equipo_sedes'
   | 'facturas'
   | 'reportes_auditoria';
@@ -437,6 +446,13 @@ export const ZOOVIO_VET_NAV_GROUPS: ZoovioVetNavGroupMeta[] = [
         label: 'Red de mascotas extraviadas',
         shortLabel: 'Extraviadas',
         description: 'Alertas comunitarias por zona, avistamientos y mascotas encontradas en clínica.',
+      },
+      {
+        id: 'adopciones',
+        groupId: 'clinica',
+        label: 'Zoovio Adopta',
+        shortLabel: 'Adopta',
+        description: 'Publica mascotas que buscan hogar y consulta adopciones activas.',
       },
       {
         id: 'equipo_sedes',

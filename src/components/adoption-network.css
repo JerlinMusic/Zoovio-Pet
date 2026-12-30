@@ -1,0 +1,118 @@
+.zv-adoption-workspace {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.zv-adoption-workspace > .bar {
+  align-items: flex-start;
+  gap: 16px;
+}
+.zv-adoption-workspace h2,
+.zv-adoption-workspace h3 {
+  margin-top: 0;
+}
+.zv-adoption-workspace form {
+  display: grid;
+  gap: 14px;
+}
+.zv-adoption-workspace label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+.zv-adoption-workspace .grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.zv-adoption-workspace .pp-input {
+  width: 100%;
+  min-width: 0;
+}
+.zv-adoption-workspace .zv-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+}
+.zv-adoption-workspace .zv-checkbox-row input {
+  margin-top: 4px;
+}
+.zv-adoption-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.zv-adoption-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.zv-adoption-card > img,
+.zv-adoption-placeholder {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  place-items: center;
+  background: var(--surface-subtle, #f2f4f2);
+  color: var(--text-muted, #64746b);
+  font-size: 36px;
+}
+.zv-adoption-card-content {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  min-width: 0;
+}
+.zv-adoption-card-content h3 {
+  margin: 0;
+}
+.zv-adoption-card-content p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.zv-adoption-card-content .controls {
+  flex-wrap: wrap;
+}
+.zv-status-success,
+.zv-status-warning {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.zv-status-success {
+  background: #e7f4ec;
+  color: #21633d;
+}
+.zv-status-warning {
+  background: #fff3d9;
+  color: #81530a;
+}
+@media (max-width: 640px) {
+  .zv-adoption-workspace > .bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .zv-adoption-workspace .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zv-adoption-card-content .controls > * {
+    flex: 1 1 auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zv-adoption-card,
+  .zv-adoption-card img {
+    transition: none !important;
+    animation: none !important;
+  }
+}

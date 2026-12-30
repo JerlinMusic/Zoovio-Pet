@@ -221,6 +221,7 @@ const LostPetEmergencySection = deferWorkspace<React.ComponentProps<typeof impor
 const DocumentsInsurancePrivacySection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/DocumentsInsurancePrivacySection')['DocumentsInsurancePrivacySection']>>(async () => ({ default: (await import('./components/zoovioPet/DocumentsInsurancePrivacySection')).DocumentsInsurancePrivacySection }), 'documents');
 const LostPetPublicView = deferWorkspace<React.ComponentProps<typeof import('./components/LostPetPublicView')['LostPetPublicView']>>(async () => ({ default: (await import('./components/LostPetPublicView')).LostPetPublicView }));
 const LostPetNetworkSection = deferWorkspace<React.ComponentProps<typeof import('./components/zoovioPet/LostPetNetworkSection')['LostPetNetworkSection']>>(async () => ({ default: (await import('./components/zoovioPet/LostPetNetworkSection')).LostPetNetworkSection }));
+const AdoptionNetworkSection = deferWorkspace<React.ComponentProps<typeof import('./components/AdoptionNetworkSection')['AdoptionNetworkSection']>>(async () => ({ default: (await import('./components/AdoptionNetworkSection')).AdoptionNetworkSection }));
 import {
   buildSmartOwnerNotifications,
   createDefaultOwnerPrivacySettings,
@@ -15219,6 +15220,14 @@ function ZoovioPetApp() {
                     </>
                   ) : null}
 
+                  {zoovioPetSection === 'adopciones' && user ? (
+                    <AdoptionNetworkSection
+                      userUid={user.uid}
+                      publisherType="owner"
+                      publisherName={cloudUserProfile?.displayName || user.displayName || 'Propietario Zoovio'}
+                    />
+                  ) : null}
+
                   {zoovioPetSection === 'documentos_seguros' ? (
                     <DocumentsInsurancePrivacySection
                       key={currentPetWorkspaceScope}
@@ -16299,12 +16308,28 @@ function ZoovioPetApp() {
 
               </div>
               ) : accessDecision.screen === 'owner_workspace' && cloudPetsLoaded && !currentPetSummary ? (
-                <section className="card zpa-empty-owner" aria-labelledby="zpaFirstPetTitle">
-                  <div className="zpa-empty-owner-icon"><Plus size={24} aria-hidden="true" /></div>
-                  <h2 id="zpaFirstPetTitle">Registra tu primera mascota</h2>
-                  <p>Tu espacio está listo. Agrega una mascota para organizar su historial, documentos y citas. No se crearán registros de ejemplo en tu cuenta.</p>
-                  <button type="button" className="pp-btn" onClick={() => openProgressiveWizard('create')}>Registrar mascota</button>
-                </section>
+                zoovioPetSection === 'adopciones' && user ? (
+                  <div className="zv-owner-adoption-empty-state">
+                    <AdoptionNetworkSection
+                      userUid={user.uid}
+                      publisherType="owner"
+                      publisherName={cloudUserProfile?.displayName || user.displayName || 'Propietario Zoovio'}
+                    />
+                    <section className="card zpa-empty-owner" aria-labelledby="zpaFirstPetTitle">
+                      <div className="zpa-empty-owner-icon"><Plus size={24} aria-hidden="true" /></div>
+                      <h2 id="zpaFirstPetTitle">Registra tu primera mascota</h2>
+                      <p>También puedes registrar una mascota para organizar su historial, documentos y citas.</p>
+                      <button type="button" className="pp-btn" onClick={() => openProgressiveWizard('create')}>Registrar mascota</button>
+                    </section>
+                  </div>
+                ) : (
+                  <section className="card zpa-empty-owner" aria-labelledby="zpaFirstPetTitle">
+                    <div className="zpa-empty-owner-icon"><Plus size={24} aria-hidden="true" /></div>
+                    <h2 id="zpaFirstPetTitle">Registra tu primera mascota</h2>
+                    <p>Tu espacio está listo. Agrega una mascota para organizar su historial, documentos y citas. No se crearán registros de ejemplo en tu cuenta.</p>
+                    <button type="button" className="pp-btn" onClick={() => openProgressiveWizard('create')}>Registrar mascota</button>
+                  </section>
+                )
               ) : null}
             </div>
 

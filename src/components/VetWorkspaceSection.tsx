@@ -1,6 +1,7 @@
 import { VetPetBotTools } from './zoovioVet/VetPetBotTools';
 import { InvoicesPanel } from './invoices/InvoicesPanel';
 import { LostPetNetworkSection } from './zoovioPet/LostPetNetworkSection';
+import { AdoptionNetworkSection } from './AdoptionNetworkSection';
 import { queueWorkspaceReveal } from '../lib/workspaceViewport';
 import { createPortal } from 'react-dom';
 import { OwnerFloatingChat } from './OwnerFloatingChat';
@@ -1446,6 +1447,17 @@ export function VetWorkspaceSection({
             clinicName={activeClinic?.name || ''}
             canMarkInClinic={vetApprovalStatus === 'aprobado'}
             demo={demo}
+          />
+        );
+      case 'adopciones':
+        return (
+          <AdoptionNetworkSection
+            userUid={userUid}
+            publisherType="clinic"
+            publisherName={activeClinic?.name || userName}
+            clinicId={activeClinic?.id || ''}
+            clinicOwnerUid={activeClinic?.ownerId || ''}
+            canPublish={Boolean(activeClinic?.id && activeClinic.isActive)}
           />
         );
       case 'equipo_sedes':

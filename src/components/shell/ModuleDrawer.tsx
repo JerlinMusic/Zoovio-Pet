@@ -65,7 +65,7 @@ const ADMIN_DRAWER_GROUPS: ReadonlyArray<{
 const sectionIcons = {
   resumen: LayoutDashboard, mascotas: PawPrint, expediente: FileText, prevencion: Syringe,
   tratamientos: Pill, nutricion: Apple, peso_bienestar: HeartPulse, calendario: CalendarClock,
-  reservas_chat: MessageSquare, extraviada: Bell, pasaporte: IdCard, documentos_seguros: FolderOpen,
+  reservas_chat: MessageSquare, extraviada: Bell, adopciones: PawPrint, pasaporte: IdCard, documentos_seguros: FolderOpen,
   dashboard: LayoutDashboard, pacientes: PawPrint, agenda: CalendarClock, triaje: Activity,
   consultas: Stethoscope, historia: FileText, diagnosticos: HeartPulse, vacunacion: Syringe,
   prescripciones: Pill, laboratorio: FlaskConical, imagenologia: FileText, hospitalizacion: BedDouble,
