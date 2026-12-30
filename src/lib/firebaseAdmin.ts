@@ -56,7 +56,7 @@ export function getAdminApp(): App {
   }
 
   const serviceAccount = readServiceAccount();
-  if (!serviceAccount && (process.env.NODE_ENV === 'production' || !process.env.FIRESTORE_EMULATOR_HOST)) {
+  if (!serviceAccount && process.env.NODE_ENV === 'production') {
     throw new Error('FIREBASE_ADMIN_CREDENTIALS_UNAVAILABLE');
   }
 
