@@ -2343,9 +2343,7 @@ function ZoovioPetApp() {
               return tb - ta;
             });
           });
-          setSelectedOwnerThreadId((prev) =>
-            prev && [...list, ...ownerChatThreads].some((t) => t.id === prev) ? prev : list[0]?.id || ''
-          );
+          setSelectedOwnerThreadId((prev) => prev || list[0]?.id || '');
         },
         () => {}
       )
@@ -2991,9 +2989,7 @@ function ZoovioPetApp() {
               return tb - ta;
             });
           });
-          setSelectedVetThreadId((prev) =>
-            prev && [...list, ...vetThreads].some((t) => t.id === prev) ? prev : list[0]?.id || ''
-          );
+          setSelectedVetThreadId((prev) => prev || list[0]?.id || '');
         },
         (err) => { if (current() && isPermissionDenied(err)) setVetThreads([]); }
       )
