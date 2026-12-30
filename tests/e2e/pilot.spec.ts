@@ -215,6 +215,8 @@ test('Navegación compacta conserva accesos y preferencia en escritorio', async 
   await toggle.click();
   await expect(page.locator('.module-drawer-docked')).toHaveClass(/is-compact/);
   await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('zoovio.navigation.compact')))
+    .toBe('true');
   await assertNoHorizontalOverflow(page);
   await page.reload();
   await page.goto('/?demo=owner');
