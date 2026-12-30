@@ -1623,7 +1623,7 @@ export function DirectChatSection({
                         </div>
                       </div>
                       <p className="direct-chat-thread-preview">
-                        {thr.lastSenderRole === viewerRole ? 'Tú: ' : ''}
+                        {thr.lastSenderRole === threadViewerRole ? 'Tú: ' : ''}
                         {thr.lastMessage}
                       </p>
                       </>}
@@ -1730,17 +1730,17 @@ export function DirectChatSection({
                       <button
                         type="button"
                         className="pp-btn alt chat-mark-read-btn"
-                        aria-label={isThreadArchivedForRole(activeThread, viewerRole) ? 'Desarchivar' : 'Archivar'}
-                        title={isThreadArchivedForRole(activeThread, viewerRole) ? 'Desarchivar' : 'Archivar'}
+                        aria-label={isThreadArchivedForRole(activeThread, activeViewerRole) ? 'Desarchivar' : 'Archivar'}
+                        title={isThreadArchivedForRole(activeThread, activeViewerRole) ? 'Desarchivar' : 'Archivar'}
                         disabled={archivingThreadId === activeThread.id}
                         onClick={() =>
                           void handleToggleArchive(
                             activeThread,
-                            !isThreadArchivedForRole(activeThread, viewerRole)
+                            !isThreadArchivedForRole(activeThread, activeViewerRole)
                           )
                         }
                       >
-                        {isThreadArchivedForRole(activeThread, viewerRole) ? (
+                        {isThreadArchivedForRole(activeThread, activeViewerRole) ? (
                           <>
                             <ArchiveRestore size={14} aria-hidden="true" />
                             <span className="direct-chat-header-detail">Desarchivar</span>
@@ -1756,7 +1756,7 @@ export function DirectChatSection({
                   </div>
                 </div>
 
-                {isThreadArchivedForRole(activeThread, viewerRole) ? (
+                {isThreadArchivedForRole(activeThread, activeViewerRole) ? (
                   <div className="chat-archived-banner" role="status">
                     <span>
                       {inboxLayout ? 'Historial archivado. Tus mensajes y adjuntos siguen disponibles en esta conversación.' : 'Esta conversación está archivada para limpiar tu vista principal; sus mensajes y adjuntos siguen guardados.'}
