@@ -945,7 +945,7 @@ service cloud.firestore {
 
     function isValidChatThread(data) {
       return data.keys().hasAll(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'lastMessageAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'archivedByOwner', 'archivedByVet', 'unreadOwnerCount', 'unreadVetCount', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'archivedByOwner', 'archivedByVet', 'unreadOwnerCount', 'unreadVetCount', 'lastMessageAt', 'createdAt', 'updatedAt', 'threadType', 'adoptionListingId', 'adoptionRecipientUid', 'adoptionRecipientType'])
         && isValidId(data.ownerId)
         && isBoundedString(data.ownerName, 1, 80)
         && isValidId(data.petId)
@@ -961,7 +961,13 @@ service cloud.firestore {
         && (!('unreadVetCount' in data) || (data.unreadVetCount is int && data.unreadVetCount >= 0 && data.unreadVetCount <= 999))
         && data.lastMessageAt is timestamp
         && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.updatedAt is timestamp
+        && (!('threadType' in data) || (
+          data.threadType == 'adoption'
+          && isValidId(data.adoptionListingId)
+          && isValidId(data.adoptionRecipientUid)
+          && data.adoptionRecipientType in ['owner', 'clinic']
+        ));
     }
 
     function isValidChatMessage(data) {
@@ -2532,16 +2538,35 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isAdoptionChatParticipant(data) {
+      return isVerifiedUser()
+        && data.get('threadType', 'direct') == 'adoption'
+        && (
+          request.auth.uid == data.ownerId
+          || (
+            request.auth.uid == data.adoptionRecipientUid
+            && (
+              (data.adoptionRecipientType == 'owner'
+                && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountType', '') == 'owner')
+              || (data.adoptionRecipientType == 'clinic'
+                && isAuthorizedForClinicOwner(data.clinicOwnerId))
+            )
+          )
+        );
+    }
+
     // ====================
     // Chat Threads & Messages
     // ====================
     match /chatThreads/{threadId} {
       allow get: if isVerifiedUser() && isValidId(threadId)
         && (exOwn()
-          || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+          || isAdoptionChatParticipant(existing()));
       allow list: if isVerifiedUser()
         && (exOwn()
-          || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+          || isAdoptionChatParticipant(existing()));
       allow create: if isVerifiedUser()
         && isValidId(threadId)
         && isValidChatThread(incoming())
@@ -2551,15 +2576,37 @@ service cloud.firestore {
             (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)))
         && okCTs()
         && incoming().lastMessageAt == request.time
-        && incPetExists()
-        && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == incoming().ownerId
-        && incClinicExists()
-        && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId;
+        && (
+          (
+            incoming().get('threadType', 'direct') == 'adoption'
+            && incoming().lastSenderRole == 'owner'
+            && incoming().ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountType', '') == 'owner'
+            && exists(/databases/$(database)/documents/adoptionListings/$(incoming().adoptionListingId))
+            && get(/databases/$(database)/documents/adoptionListings/$(incoming().adoptionListingId)).data.status in ['disponible', 'en_proceso']
+            && incoming().adoptionRecipientType == get(/databases/$(database)/documents/adoptionListings/$(incoming().adoptionListingId)).data.publisherType
+            && incoming().adoptionRecipientUid == (
+              incoming().adoptionRecipientType == 'owner'
+                ? get(/databases/$(database)/documents/adoptionListings/$(incoming().adoptionListingId)).data.publisherUid
+                : get(/databases/$(database)/documents/adoptionListings/$(incoming().adoptionListingId)).data.clinicOwnerUid
+            )
+            && incoming().clinicOwnerId == incoming().adoptionRecipientUid
+            && incoming().ownerId != incoming().adoptionRecipientUid
+          )
+          || (
+            incoming().get('threadType', 'direct') != 'adoption'
+            && incPetExists()
+            && get(/databases/$(database)/documents/pets/$(incoming().petId)).data.ownerId == incoming().ownerId
+            && incClinicExists()
+            && get(/databases/$(database)/documents/clinics/$(incoming().clinicId)).data.ownerId == incoming().clinicOwnerId
+          )
+        );
       allow update: if isVerifiedUser()
         && isValidId(threadId)
         && isValidChatThread(incoming())
         && (exOwn()
-          || isAuthorizedForClinicOwner(existing().clinicOwnerId))
+          || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+          || isAdoptionChatParticipant(existing()))
         && keepOwn()
         && incoming().clinicOwnerId == existing().clinicOwnerId
         && incoming().petId == existing().petId
@@ -2569,7 +2616,8 @@ service cloud.firestore {
           (
             incoming().lastMessageAt == request.time
             && ((incoming().lastSenderRole == 'owner' && inOwn()) ||
-                (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(existing().clinicOwnerId)))
+                (incoming().lastSenderRole == 'vet' && (isAuthorizedForClinicOwner(existing().clinicOwnerId)
+                  || (existing().get('threadType', 'direct') == 'adoption' && request.auth.uid == existing().adoptionRecipientUid))))
             && diffOnly(['lastMessage', 'lastSenderRole', 'lastMessageAt', 'unreadOwnerCount', 'unreadVetCount', 'archivedByOwner', 'archivedByVet', 'updatedAt'])
           )
           ||
@@ -2583,7 +2631,8 @@ service cloud.firestore {
           )
           ||
           (
-            isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            (isAuthorizedForClinicOwner(existing().clinicOwnerId)
+              || (existing().get('threadType', 'direct') == 'adoption' && request.auth.uid == existing().adoptionRecipientUid))
             && incoming().lastMessage == existing().lastMessage
             && incoming().lastSenderRole == existing().lastSenderRole
             && incoming().lastMessageAt == existing().lastMessageAt
@@ -2597,7 +2646,8 @@ service cloud.firestore {
         allow get: if isVerifiedUser() && isValidId(threadId) && isValidId(messageId)
           && ctEx(threadId)
           && (exOwn()
-            || isAuthorizedForClinicOwner(existing().clinicOwnerId));
+            || isAuthorizedForClinicOwner(existing().clinicOwnerId)
+            || isAdoptionChatParticipant(ctD(threadId)));
         allow list: if isVerifiedUser() && isValidId(threadId)
           && (exOwn()
             || isAuthorizedForClinicOwner(existing().clinicOwnerId));
@@ -2609,12 +2659,21 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
           && ctEx(threadId)
-          && (ctD(threadId).ownerId == request.auth.uid ||
-              isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
-          && incoming().ownerId == ctD(threadId).ownerId
-          && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
-          && ((incoming().senderRole == 'owner' && inOwn()) ||
-              (incoming().senderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)));
+          && (
+            (ctD(threadId).get('threadType', 'direct') == 'adoption'
+              && isAdoptionChatParticipant(ctD(threadId))
+              && incoming().ownerId == ctD(threadId).ownerId
+              && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
+              && ((request.auth.uid == ctD(threadId).ownerId && incoming().senderRole == 'owner')
+                || (request.auth.uid == ctD(threadId).adoptionRecipientUid && incoming().senderRole == 'vet')))
+            || (ctD(threadId).get('threadType', 'direct') != 'adoption'
+              && (ctD(threadId).ownerId == request.auth.uid ||
+                  isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId))
+              && incoming().ownerId == ctD(threadId).ownerId
+              && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
+              && ((incoming().senderRole == 'owner' && inOwn()) ||
+                  (incoming().senderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId))))
+          );
         allow update, delete: if false;
       }
 
