@@ -33,7 +33,6 @@ import { isSafeAttachmentDataUrl, processUploadedFile, type ProcessedFileResult 
 import { findHighlightRanges } from '../lib/predictiveSearch';
 import {
   buildThreadMessageSignature,
-  countTotalUnreadForThreads,
   filterMessagesByQuickFilter,
   getThreadUnreadCount,
   hasAppointmentNoticeInThread,
@@ -272,7 +271,11 @@ export function DirectChatSection({
   // Drafts are scoped to the account, role and conversation; never persist clinical content to disk.
   const emptyDraft: ComposerDraft = { healthStatus: 'estable',
     selectedApptNoticeId: '', attachPacketId: '', pendingFile: null, fileError: '', messages: {} };
-  const draftKey = JSON.stringify([effectiveReadKey, viewerRole, selectedThreadId]);
+  const selectedThreadForRole = threads.find((thread) => thread.id === selectedThreadId);
+  const draftViewerRole = selectedThreadForRole?.threadType === 'adoption' && currentUserUid
+    ? (selectedThreadForRole.adoptionRecipientUid === currentUserUid ? 'vet' : 'owner')
+    : viewerRole;
+  const draftKey = JSON.stringify([effectiveReadKey, draftViewerRole, selectedThreadId]);
   const [localDrafts, setLocalDrafts] = useState<DirectChatDrafts>({});
   const drafts = sharedComposer?.drafts ?? localDrafts;
   const setDrafts = sharedComposer?.setDrafts ?? setLocalDrafts;
