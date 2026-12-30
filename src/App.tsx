@@ -2334,9 +2334,17 @@ function ZoovioPetApp() {
               const tb = b.lastMessageAt && typeof b.lastMessageAt.toMillis === 'function' ? b.lastMessageAt.toMillis() : 0;
               return tb - ta;
             });
-          setOwnerChatThreads(list);
+          setOwnerChatThreads((previous) => {
+            const merged = new Map(previous.map((thread) => [thread.id, thread]));
+            list.forEach((thread) => merged.set(thread.id, thread));
+            return Array.from(merged.values()).sort((a, b) => {
+              const ta = a.lastMessageAt?.toMillis?.() || 0;
+              const tb = b.lastMessageAt?.toMillis?.() || 0;
+              return tb - ta;
+            });
+          });
           setSelectedOwnerThreadId((prev) =>
-            prev && list.some((t) => t.id === prev) ? prev : list[0]?.id || ''
+            prev && [...list, ...ownerChatThreads].some((t) => t.id === prev) ? prev : list[0]?.id || ''
           );
         },
         () => {}
@@ -2974,9 +2982,17 @@ function ZoovioPetApp() {
               const tb = b.lastMessageAt && typeof b.lastMessageAt.toMillis === 'function' ? b.lastMessageAt.toMillis() : 0;
               return tb - ta;
             });
-          setVetThreads(list);
+          setVetThreads((previous) => {
+            const merged = new Map(previous.map((thread) => [thread.id, thread]));
+            list.forEach((thread) => merged.set(thread.id, thread));
+            return Array.from(merged.values()).sort((a, b) => {
+              const ta = a.lastMessageAt?.toMillis?.() || 0;
+              const tb = b.lastMessageAt?.toMillis?.() || 0;
+              return tb - ta;
+            });
+          });
           setSelectedVetThreadId((prev) =>
-            prev && list.some((t) => t.id === prev) ? prev : list[0]?.id || ''
+            prev && [...list, ...vetThreads].some((t) => t.id === prev) ? prev : list[0]?.id || ''
           );
         },
         (err) => { if (current() && isPermissionDenied(err)) setVetThreads([]); }
@@ -16445,6 +16461,7 @@ function ZoovioPetApp() {
                       userUid={user.uid}
                       publisherType="owner"
                       publisherName={cloudUserProfile?.displayName || user.displayName || 'Propietario Zoovio'}
+                      onStartChat={handleStartAdoptionChat}
                     />
                     <section className="card zpa-empty-owner" aria-labelledby="zpaFirstPetTitle">
                       <div className="zpa-empty-owner-icon"><Plus size={24} aria-hidden="true" /></div>
