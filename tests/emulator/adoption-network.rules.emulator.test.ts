@@ -7,7 +7,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const PROJECT_ID = 'zoovio-adopta-rules-ci-test';
 let testEnv: RulesTestEnvironment;
@@ -118,5 +118,77 @@ test('phone is not allowed in the public listing without explicit consent', asyn
     contactMethod: 'whatsapp',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+  }));
+});
+
+test('adoption inquiries reuse chatThreads and authorize only the two participants', async () => {
+  const ownerPublisher = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const ownerRequester = testEnv.authenticatedContext('owner2', { email_verified: true }).firestore();
+  const store = testEnv.authenticatedContext('store1', { email_verified: true }).firestore();
+  const listingId = 'adoption_luna_001';
+  const threadId = 'adoption_chat_owner_001';
+
+  await assertSucceeds(setDoc(doc(ownerPublisher, 'adoptionListings', listingId), {
+    ...listing, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(setDoc(doc(ownerRequester, 'chatThreads', threadId), {
+    ownerId: 'owner2',
+    ownerName: 'Juan',
+    petId: `adoption_${listingId}`,
+    petName: 'Luna',
+    clinicId: 'adoption_owner',
+    clinicName: 'María',
+    clinicOwnerId: 'owner1',
+    lastMessage: 'Consulta por adopción de Luna',
+    lastSenderRole: 'owner',
+    threadType: 'adoption',
+    adoptionListingId: listingId,
+    adoptionRecipientUid: 'owner1',
+    adoptionRecipientType: 'owner',
+    archivedByOwner: false,
+    archivedByVet: false,
+    unreadOwnerCount: 0,
+    unreadVetCount: 1,
+    lastMessageAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(getDocs(query(
+    collection(ownerPublisher, 'chatThreads'),
+    where('threadType', '==', 'adoption'),
+    where('adoptionRecipientUid', '==', 'owner1')
+  )));
+
+  await assertSucceeds(setDoc(doc(ownerPublisher, 'chatThreads', threadId, 'messages', 'msg_owner1'), {
+    threadId,
+    ownerId: 'owner2',
+    clinicOwnerId: 'owner1',
+    senderId: 'owner1',
+    senderName: 'María',
+    senderRole: 'vet',
+    messageType: 'texto',
+    healthStatus: '',
+    text: 'Hola, con gusto te comparto más información sobre Luna.',
+    attachmentPacketId: '',
+    attachmentTitle: '',
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(getDoc(doc(store, 'chatThreads', threadId)));
+  await assertFails(setDoc(doc(store, 'chatThreads', threadId, 'messages', 'msg_store1'), {
+    threadId,
+    ownerId: 'owner2',
+    clinicOwnerId: 'owner1',
+    senderId: 'store1',
+    senderName: 'Tienda',
+    senderRole: 'vet',
+    messageType: 'texto',
+    healthStatus: '',
+    text: 'Mensaje no autorizado.',
+    attachmentPacketId: '',
+    attachmentTitle: '',
+    createdAt: serverTimestamp(),
   }));
 });
