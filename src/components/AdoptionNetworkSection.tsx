@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MessageSquare } from 'lucide-react';
 import './adoption-network.css';
 import {
   addDoc,
