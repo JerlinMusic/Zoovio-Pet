@@ -247,10 +247,10 @@ export type PetBotStoreNavigationTarget =
 export type PetBotNavigationTarget = 'pasaporte' | 'timeline' | 'reservas' | 'tratamientos' | 'chat' | 'market';
 
 export const PETBOT_WELCOME_BY_LANG: Record<PetBotLanguage, string> = {
-  es: '¡Hola! Soy PetBot IA, tu asistente contextual de Zoovio Pet. Con tu autorización puedo leer el historial de tu mascota para responder dudas específicas, explicar tratamientos y recordar controles. También diferencio orientación general, señales de alarma y urgencias inmediatas.',
-  en: 'Hello! I am PetBot AI, your contextual Zoovio Pet assistant. With your authorization I can review your pet’s record to answer specific questions, explain treatments, and remind you about checkups. I also clearly distinguish general guidance, warning signs, and emergencies.',
-  pt: 'Olá! Sou o PetBot IA, seu assistente contextual do Zoovio Pet. Com sua autorização posso consultar o histórico do seu pet para explicar tratamentos, lembrar controles e diferenciar orientação geral, sinais de alerta e emergências.',
-  fr: 'Bonjour ! Je suis PetBot IA, votre assistant contextuel Zoovio Pet. Avec votre autorisation, je peux consulter le dossier de votre animal pour expliquer ses traitements, rappeler ses contrôles et distinguer conseils généraux, signes d’alerte et urgences.',
+  es: '¡Hola! Soy PetBot IA, tu asistente en Zoovio Pet. Con tu autorización puedo consultar el historial de tu mascota, explicar tratamientos y recordar controles. ¿En qué te ayudo?',
+  en: 'Hi! I am PetBot AI, your Zoovio Pet assistant. With your permission I can review your pet’s record, explain treatments, and remind you about checkups. How can I help?',
+  pt: 'Olá! Sou o PetBot IA, seu assistente no Zoovio Pet. Com sua autorização posso consultar o histórico do seu pet, explicar tratamentos e lembrar controles. Como posso ajudar?',
+  fr: 'Bonjour ! Je suis PetBot IA, votre assistant Zoovio Pet. Avec votre autorisation, je peux consulter le dossier de votre animal et suivre ses soins. Comment puis-je vous aider ?',
 };
 
 function cleanGreetingName(raw?: string): string {
@@ -318,7 +318,7 @@ export function buildPersonalizedPetBotGreeting({
     const pendingApproval = Number(store?.pendingApprovalCount || 0);
 
     if (language === 'en') {
-      const hello = storeName ? `Hello, ${storeName}!` : 'Hello!';
+      const hello = storeName ? `Hi, ${storeName}!` : 'Hi!';
       const stats = [
         productsCount > 0 ? `${productsCount} product(s)` : '',
         outOfStock > 0 ? `${outOfStock} out of stock` : '',
@@ -326,8 +326,8 @@ export function buildPersonalizedPetBotGreeting({
         pendingOrders > 0 ? `${pendingOrders} pending order(s)` : '',
         unshipped > 0 ? `${unshipped} awaiting dispatch` : '',
       ].filter(Boolean);
-      const statsLine = stats.length > 0 ? ` Live snapshot: ${stats.join(', ')}.` : '';
-      return `${hello} I'm PetBot AI, your unified assistant for managing products, inventory, orders, customer care, and sales reports in Zoovio Market.${statsLine}`;
+      const statsLine = stats.length > 0 ? ` Right now: ${stats.join(', ')}.` : '';
+      return `${hello} I'm PetBot AI, your Zoovio Market store assistant.${statsLine} How can I help?`;
     }
 
     const hello = storeName ? `¡Hola, ${storeName}!` : '¡Hola!';
@@ -339,8 +339,8 @@ export function buildPersonalizedPetBotGreeting({
       pendingOrders > 0 ? `${pendingOrders} pedido(s) pendiente(s)` : '',
       unshipped > 0 ? `${unshipped} sin despachar` : '',
     ].filter(Boolean);
-    const statsLine = stats.length > 0 ? ` Ahora mismo tienes: ${stats.join(', ')}.` : '';
-    return `${hello} Soy PetBot IA, tu asistente único para gestionar tu tienda en Zoovio Market: borradores de productos, catálogo, inventario, pedidos, envíos, atención a compradores y reportes de ventas.${statsLine} ¿Qué gestión quieres ejecutar?`;
+    const statsLine = stats.length > 0 ? ` Tienes: ${stats.join(', ')}.` : '';
+    return `${hello} Soy PetBot IA, tu asistente de Zoovio Market.${statsLine} ¿Qué gestionamos hoy?`;
   }
 
   if (resolvedMode === 'shopping') {
@@ -353,36 +353,33 @@ export function buildPersonalizedPetBotGreeting({
     const remindersDue = Number(shop?.dueRemindersCount || 0);
 
     if (language === 'en') {
-      const hello = resolvedOwnerName ? `Hello, ${resolvedOwnerName}!` : 'Hello!';
+      const hello = resolvedOwnerName ? `Hi, ${resolvedOwnerName}!` : 'Hi!';
       const petPart = petName ? ` for ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
-      const inv = storesCount > 0 ? ` I see ${storesCount} partner store(s) and ${availCount} available item(s)${outCount > 0 ? ` (${outCount} currently out of stock)` : ''}.` : '';
-      return `${hello} I'm PetBot AI, your unified Zoovio assistant${petPart} — ready to help with Zoovio Market, your cart and orders, as well as pet health and pending tasks.${inv}`;
+      const inv = storesCount > 0 ? ` ${storesCount} store(s), ${availCount} available item(s)${outCount > 0 ? ` (${outCount} out of stock)` : ''}.` : '';
+      return `${hello} I'm PetBot AI, ready to help with Zoovio Market${petPart}.${inv} What do you need?`;
     }
     if (language === 'pt') {
       const hello = resolvedOwnerName ? `Olá, ${resolvedOwnerName}!` : 'Olá!';
       const petPart = petName ? ` para ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
-      const inv = storesCount > 0 ? ` Conheço ${storesCount} loja(s) parceira(s) e ${availCount} item(ns) disponível(is)${outCount > 0 ? ` (${outCount} esgotado(s) no momento)` : ''}.` : '';
-      return `${hello} Sou o PetBot IA, seu assistente único no Zoovio${petPart} — pronto para compras no Zoovio Market, pedidos e saúde dos seus pets.${inv}`;
+      const inv = storesCount > 0 ? ` ${storesCount} loja(s), ${availCount} item(ns) disponível(is).` : '';
+      return `${hello} Sou o PetBot IA, pronto para ajudar no Zoovio Market${petPart}.${inv} Como posso ajudar?`;
     }
     if (language === 'fr') {
       const hello = resolvedOwnerName ? `Bonjour ${resolvedOwnerName} !` : 'Bonjour !';
       const petPart = petName ? ` pour ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
-      const inv = storesCount > 0 ? ` Je connais ${storesCount} boutique(s) partenaire(s) et ${availCount} article(s) disponible(s)${outCount > 0 ? ` (${outCount} en rupture)` : ''}.` : '';
-      return `${hello} Je suis PetBot IA, votre assistant unique sur Zoovio${petPart} — prêt pour vos achats sur Zoovio Market, vos commandes et le suivi santé.${inv}`;
+      const inv = storesCount > 0 ? ` ${storesCount} boutique(s), ${availCount} article(s) disponible(s).` : '';
+      return `${hello} Je suis PetBot IA, prêt pour Zoovio Market${petPart}.${inv} Que recherchez-vous ?`;
     }
 
     const hello = resolvedOwnerName ? `¡Hola, ${resolvedOwnerName}!` : '¡Hola!';
     const petPart = petName ? ` para ${petName}${petSpecies ? ` (${petSpecies})` : ''}` : '';
     const invParts: string[] = [];
-    if (storesCount > 0) invParts.push(`${storesCount} tiendas y aliados`);
-    if (availCount > 0) invParts.push(`${availCount} opciones disponibles`);
-    if (outCount > 0) invParts.push(`${outCount} agotada(s) por ahora`);
-    if (remindersDue > 0) invParts.push(`${remindersDue} recordatorio(s) de reposición`);
-    const invLine = invParts.length > 0 ? ` Tengo a la vista ${invParts.join(', ')}.` : '';
-    const healthLine = canReadHistory && petName
-      ? ` Desde esta misma conversación sigo teniendo el perfil autorizado de ${petName}, tus citas y tus pendientes.`
-      : ' Desde esta misma conversación también puedo orientarte sobre salud, citas y tus pendientes.';
-    return `${hello} Soy PetBot IA, tu asistente único en todo Zoovio${petPart}.${invLine}${healthLine} ¿Qué necesitas hoy?`;
+    if (storesCount > 0) invParts.push(`${storesCount} tiendas`);
+    if (availCount > 0) invParts.push(`${availCount} disponibles`);
+    if (outCount > 0) invParts.push(`${outCount} agotada(s)`);
+    if (remindersDue > 0) invParts.push(`${remindersDue} recordatorio(s)`);
+    const invLine = invParts.length > 0 ? ` En Zoovio Market: ${invParts.join(', ')}.` : '';
+    return `${hello} Soy PetBot IA${petPart}.${invLine} ¿En qué te ayudo hoy?`;
   }
 
   if (roleMode === 'vet') {
@@ -464,65 +461,59 @@ export function buildPersonalizedPetBotGreeting({
   const petDesc = isMultiPet ? `${selectedPetsList.length} mascotas seleccionadas` : [petSpecies, petBreed].filter(Boolean).join(' · ');
 
   if (language === 'en') {
-    const hello = resolvedOwnerName ? `Hello, ${resolvedOwnerName}!` : 'Hello!';
+    const hello = resolvedOwnerName ? `Hi, ${resolvedOwnerName}!` : 'Hi!';
     const intro = petName
-      ? ` I'm PetBot AI, here to help you with ${petName}${petDesc ? ` (${petDesc})` : ''}.`
+      ? ` I'm PetBot AI, ready to help with ${petName}${petDesc ? ` (${petDesc})` : ''}.`
       : " I'm PetBot AI, your Zoovio Pet assistant.";
     if (!canReadHistory || !petName) {
-      return `${hello}${intro} Enable history access if you'd like me to explain treatments, check upcoming vaccines, and personalize checkup reminders.`;
+      return `${hello}${intro} Enable history access for personalized health help. How can I help?`;
     }
     const highlights: string[] = [];
     if (vaccineAlerts.length > 0) highlights.push(`${vaccineAlerts.length} vaccine alert(s)`);
     if (activeMeds.length > 0) highlights.push(`${activeMeds.length} active treatment(s)`);
     if (nextAppt?.date) highlights.push(`next appointment on ${nextAppt.date}`);
-    const summary = highlights.length > 0
-      ? ` I have ${petName}'s record ready: ${highlights.join(', ')}.`
-      : ` I have ${petName}'s authorized record ready to answer questions and track checkups.`;
-    return `${hello}${intro}${summary} I can also recommend products across Zoovio Market stores.`;
+    const summary = highlights.length > 0 ? ` I see: ${highlights.join(', ')}.` : '';
+    return `${hello}${intro}${summary} I can also help with Zoovio Market. What do you need?`;
   }
 
   if (language === 'pt') {
     const hello = resolvedOwnerName ? `Olá, ${resolvedOwnerName}!` : 'Olá!';
     const intro = petName
-      ? ` Sou o PetBot IA, pronto para ajudar você com ${petName}${petDesc ? ` (${petDesc})` : ''}.`
+      ? ` Sou o PetBot IA, pronto para ajudar com ${petName}${petDesc ? ` (${petDesc})` : ''}.`
       : ' Sou o PetBot IA, seu assistente no Zoovio Pet.';
     if (!canReadHistory || !petName) {
-      return `${hello}${intro} Com sua autorização posso consultar o histórico para explicar tratamentos, revisar vacinas e lembrar controles.`;
+      return `${hello}${intro} Ative a autorização de histórico para respostas personalizadas. Como posso ajudar?`;
     }
     const highlights: string[] = [];
     if (vaccineAlerts.length > 0) highlights.push(`${vaccineAlerts.length} alerta(s) de vacina`);
     if (activeMeds.length > 0) highlights.push(`${activeMeds.length} tratamento(s) ativo(s)`);
     if (nextAppt?.date) highlights.push(`próxima consulta em ${nextAppt.date}`);
-    const summary = highlights.length > 0
-      ? ` Já estou com o histórico autorizado de ${petName}: ${highlights.join(', ')}.`
-      : ` Estou com o histórico autorizado de ${petName} pronto para tirar dúvidas e acompanhar controles.`;
-    return `${hello}${intro}${summary}`;
+    const summary = highlights.length > 0 ? ` Vejo: ${highlights.join(', ')}.` : '';
+    return `${hello}${intro}${summary} Em que posso ajudar?`;
   }
 
   if (language === 'fr') {
     const hello = resolvedOwnerName ? `Bonjour ${resolvedOwnerName} !` : 'Bonjour !';
     const intro = petName
-      ? ` Je suis PetBot IA, prêt à vous accompagner pour ${petName}${petDesc ? ` (${petDesc})` : ''}.`
+      ? ` Je suis PetBot IA, prêt pour ${petName}${petDesc ? ` (${petDesc})` : ''}.`
       : ' Je suis PetBot IA, votre assistant Zoovio Pet.';
     if (!canReadHistory || !petName) {
-      return `${hello}${intro} Avec votre autorisation, je peux consulter son dossier pour expliquer ses traitements et suivre ses contrôles.`;
+      return `${hello}${intro} Activez l’accès au dossier pour des réponses personnalisées. Comment puis-je aider ?`;
     }
     const highlights: string[] = [];
     if (vaccineAlerts.length > 0) highlights.push(`${vaccineAlerts.length} alerte(s) vaccinale(s)`);
     if (activeMeds.length > 0) highlights.push(`${activeMeds.length} traitement(s) actif(s)`);
     if (nextAppt?.date) highlights.push(`prochain rendez-vous le ${nextAppt.date}`);
-    const summary = highlights.length > 0
-      ? ` J’ai chargé le dossier autorisé de ${petName} : ${highlights.join(', ')}.`
-      : ` Le dossier autorisé de ${petName} est prêt pour répondre à vos questions.`;
-    return `${hello}${intro}${summary}`;
+    const summary = highlights.length > 0 ? ` Je vois : ${highlights.join(', ')}.` : '';
+    return `${hello}${intro}${summary} De quoi avez-vous besoin ?`;
   }
 
   const hello = resolvedOwnerName ? `¡Hola, ${resolvedOwnerName}!` : '¡Hola!';
   const intro = petName
-    ? ` Soy PetBot IA y estoy listo para ayudarte con ${petName}${petDesc ? ` (${petDesc})` : ''}.`
-    : ' Soy PetBot IA, tu asistente contextual de Zoovio Pet.';
+    ? ` Soy PetBot IA, listo para ayudarte con ${petName}${petDesc ? ` (${petDesc})` : ''}.`
+    : ' Soy PetBot IA, tu asistente de Zoovio Pet.';
   if (!canReadHistory || !petName) {
-    return `${hello}${intro} Activa la autorización de historial si quieres que explique tratamientos, revise vacunas pendientes y personalice los recordatorios de control.`;
+    return `${hello}${intro} Activa la autorización de historial para respuestas personalizadas. ¿En qué te ayudo?`;
   }
   const highlights: string[] = [];
   if (vaccineAlerts.length > 0) {
@@ -534,11 +525,8 @@ export function buildPersonalizedPetBotGreeting({
   if (nextAppt?.date) {
     highlights.push(`próxima cita el ${nextAppt.date}${nextAppt.clinicName ? ` en ${nextAppt.clinicName}` : ''}`);
   }
-  const summary = highlights.length > 0
-    ? ` Con el historial autorizado de ${petName} tengo a la vista: ${highlights.join(', ')}.`
-    : ` Tengo listo el historial autorizado de ${petName} para explicar tratamientos, revisar controles y orientarte con claridad.`;
-  const marketHint = ' También conozco las tiendas y catálogos disponibles de Zoovio Market por si necesitas recomendaciones de compra.';
-  return `${hello}${intro}${summary}${marketHint} ¿Qué deseas consultar?`;
+  const summary = highlights.length > 0 ? ` Veo: ${highlights.join(', ')}.` : '';
+  return `${hello}${intro}${summary} También te ayudo con Zoovio Market. ¿Qué necesitas?`;
 }
 
 export const PETBOT_LANGUAGE_OPTIONS: Array<{ value: PetBotLanguage; label: string }> = [

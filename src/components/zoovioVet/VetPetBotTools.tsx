@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  CalendarDays,
   Check,
   CheckCircle2,
   ClipboardList,
   Download,
   FileUp,
-  ListTodo,
   Mic,
   MicOff,
   Search,
@@ -345,6 +343,18 @@ export function VetPetBotTools({
       return;
     }
 
+    if (/^(abrir|ver|ir a)?\s*(agenda|citas)$/.test(normalize(trimmed)) && access.canPerform('manage_schedule').allowed) {
+      pushNote('Abriendo la agenda de la clínica.');
+      onOpen('agenda');
+      return;
+    }
+
+    if (/^(ver|abrir|mostrar)?\s*(tareas|mis tareas)$/.test(normalize(trimmed))) {
+      setShowTasks(true);
+      pushNote(`Mostrando tareas locales de la clínica (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length} activa(s)).`);
+      return;
+    }
+
     const kb = retrievePetBotKnowledge(trimmed, 'vet');
     if (kb) {
       pushNote(`${kb.answer.replace(/\*\*/g, '')} (${kb.sourceLabel})`);
@@ -352,76 +362,66 @@ export function VetPetBotTools({
     }
 
     const intent = detectPetBotTaskIntent(trimmed, 'vet', buildVetAgentContext());
-    if (!intent) {
-      pushNote('Prueba: "Preparar consulta de control hoy", "Resumen de paciente", "Revisar pendientes", "Generar informe", "Crear servicio" o "Subir informe".');
+    if (intent) {
+      const res = startPetBotTask(intent, trimmed, buildVetAgentContext());
+      pushNote(res.reply.replace(/\*\*/g, ''));
+      if (res.openAttachmentPicker) {
+        const target = active || allowed[0];
+        if (target) onOpen('laboratorio', target.petId);
+        setActiveTask(null);
+        return;
+      }
+      if (res.cancelled || res.task.phase === 'completado') {
+        setActiveTask(null);
+        return;
+      }
+      setActiveTask(res.task);
       return;
     }
-    const res = startPetBotTask(intent, trimmed, buildVetAgentContext());
-    pushNote(res.reply.replace(/\*\*/g, ''));
-    if (res.openAttachmentPicker) {
-      const target = active || allowed[0];
-      if (target) onOpen('laboratorio', target.petId);
-      setActiveTask(null);
+
+    const normCmd = normalize(trimmed);
+    const matchedPatient = allowed.find((p) => normCmd.includes(normalize(p.petName)));
+    if (matchedPatient || /\b(paciente|pacientes|alergia|vacuna|examen|consulta|historial)\b/.test(normCmd)) {
+      const targetList = matchedPatient ? [matchedPatient] : allowed.slice(0, 5);
+      if (targetList.length === 0) {
+        pushNote('Aún no hay pacientes con acceso autorizado en esta clínica.');
+        return;
+      }
+      if (matchedPatient && !selectedIds.includes(matchedPatient.petId)) {
+        setSelectedIds((prev) => [...prev, matchedPatient.petId]);
+      }
+      const lines = targetList.map((p) => {
+        const events = (timeline[p.petId] || []).filter((ev) => !ev.sample);
+        const visibleCount = events.length;
+        const lastDate = events.reduce<string>((latest, ev) => (ev.date > latest ? ev.date : latest), '');
+        return `• ${p.petName} (${p.species}): ${visibleCount} registro(s) visible(s)${lastDate ? `, último ${formatClinicalDate(lastDate)}` : ''}`;
+      });
+      pushNote(
+        `Consulta local de paciente(s) autorizado(s) (${allowed.length} total):\n${lines.join('\n')}\nPuedes pedir: "Preparar consulta", "Revisar pendientes" o "Generar informe".`
+      );
       return;
     }
-    if (res.cancelled || res.task.phase === 'completado') {
-      setActiveTask(null);
+
+    if (/\b(agenda|cita|citas|tramite|trámites|plataforma|modulo|modulos|servicio|servicios|privacidad|qr)\b/.test(normCmd)) {
+      pushNote(
+        `En Zoovio Vet puedes consultar pacientes autorizados, abrir la agenda, registrar consultas/borradores SOAP, cargar resultados de laboratorio, gestionar servicios y descargar informes. Escríbeme por ejemplo "abrir agenda", "crear servicio", "revisar pendientes" o "generar informe".`
+      );
       return;
     }
-    setActiveTask(res.task);
+
+    pushNote('Puedo ayudarte localmente con consultas sobre pacientes autorizados, trámites de la plataforma, "abrir agenda", "preparar consulta", "revisar pendientes", "crear servicio", "ver tareas" o "generar informe".');
   };
 
   const proactiveInsights = buildProactiveInsights(buildVetAgentContext());
 
   return (
     <section className="petbot-vet-tools" aria-labelledby={titleId}>
-      {/* Top action toolbar matching Store PetBot visual structure */}
-      <div className="petbot-toolbar" role="toolbar" aria-label="Herramientas de clínica en PetBot">
-        {access.canPerform('manage_schedule').allowed ? (
-          <button type="button" className="petbot-tool-btn" onClick={() => onOpen('agenda')}>
-            <CalendarDays size={14} aria-hidden="true" />
-            <span>Abrir agenda</span>
-          </button>
-        ) : null}
-        <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('preparar consulta')}>
-          <Stethoscope size={14} aria-hidden="true" />
-          <span>Borrador consulta</span>
-        </button>
-        <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('revisar pendientes')}>
-          <ClipboardList size={14} aria-hidden="true" />
-          <span>Pendientes</span>
-        </button>
-        {canManageClinicServices ? (
-          <button type="button" className="petbot-tool-btn" onClick={() => void handleAssistantCommand('crear servicio')}>
-            <span>Crear servicio</span>
-          </button>
-        ) : null}
-        <button type="button" className="petbot-tool-btn" onClick={handleGenerateLocalReport}>
-          <Download size={14} aria-hidden="true" />
-          <span>Informe</span>
-        </button>
-        <button
-          type="button"
-          className={`petbot-tool-btn${showTasks ? ' active' : ''}`}
-          aria-pressed={showTasks}
-          onClick={() => setShowTasks((prev) => !prev)}
-        >
-          <ListTodo size={14} aria-hidden="true" />
-          <span>
-            Tareas
-            {trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length > 0
-              ? ` (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length})`
-              : ''}
-          </span>
-        </button>
-      </div>
-
-      {/* Scrollable workspace thread matching Store PetBot */}
+      {/* Unified scrollable workspace thread */}
       <div className="petbot-thread petbot-vet-tools-body">
         <div className="petbot-msg petbot-msg-model petbot-vet-intro">
-          <h3 id={titleId} className="petbot-vet-intro-title">Herramientas de clínica</h3>
+          <h3 id={titleId} className="petbot-vet-intro-title">PetBot Clínico</h3>
           <p className="muted petbot-vet-intro-copy">
-            Consulta pacientes autorizados, prepara borradores de consulta y abre el formulario adecuado. Todo se procesa localmente sin enviar expedientes a IA externa ni guardar cambios definitivos por ti.
+            Consulta pacientes autorizados, resuelve preguntas generales de la plataforma y gestiona borradores desde un solo chat. Todo se procesa localmente sin enviar expedientes a IA externa ni guardar cambios definitivos por ti.
           </p>
           {proactiveInsights.length > 0 ? (
             <small className="petbot-vet-alert-line" role="status">
@@ -639,7 +639,7 @@ export function VetPetBotTools({
             rows={1}
             className="petbot-textarea"
             aria-label="Instrucción local para PetBot clínico"
-            placeholder="Ej. Preparar consulta de control hoy…"
+            placeholder="Pregunta sobre pacientes, trámites o tareas clínicas…"
             value={commandInput}
             disabled={taskBusy}
             onChange={(e) => setCommandInput(e.target.value)}

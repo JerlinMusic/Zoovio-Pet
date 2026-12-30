@@ -2117,14 +2117,6 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             </div>
           </header>
 
-          {vetToolsEnabled && !localToolsOnly ? (
-            <div className="petbot-toolbar" role="group" aria-label="Modo de PetBot para clínicas">
-              <button type="button" className={`petbot-tool-btn${showVetTools ? ' active' : ''}`}
-                aria-pressed={showVetTools} onClick={() => setVetTab('tools')}>Trabajo clínico</button>
-              <button type="button" className={`petbot-tool-btn${!showVetTools ? ' active' : ''}`}
-                aria-pressed={!showVetTools} onClick={() => setVetTab('general')}>Preguntas generales</button>
-            </div>
-          ) : null}
           {showVetTools ? <div ref={onVetToolsHostChange} className="petbot-vet-tools-host" /> : generalUnavailable ? (
             <div className="petbot-thread">
               <div className="petbot-msg petbot-msg-model" role="status">
@@ -2134,184 +2126,6 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               {vetToolsEnabled && <button type="button" className="petbot-tool-btn" onClick={() => setVetTab('tools')}>Volver a Trabajo clínico</button>}
             </div>
           ) : <>
-          {/* Action Toolbar */}
-          {portalMode === 'owner' ? <div className="petbot-toolbar" role="toolbar" aria-label="Herramientas de PetBot">
-            {ownerUploadEnabled ? (
-              <button
-                type="button"
-                className={`petbot-tool-btn ${subPanel === 'ocr' ? 'active' : ''}`}
-                onClick={() => {
-                  if (subPanel === 'ocr' && !ocrDraft) {
-                    setSubPanel('none');
-                  } else {
-                    setSubPanel('ocr');
-                  }
-                }}
-              >
-                {ocrEnabled ? (
-                  <FileSearch size={14} aria-hidden="true" />
-                ) : (
-                  <Paperclip size={14} aria-hidden="true" />
-                )}
-                <span>{ocrEnabled ? labels.ocrBtnLabel : 'Subir archivo'}</span>
-              </button>
-            ) : null}
-
-            {portalMode === 'owner' ? (
-              <>
-                <button
-                  type="button"
-                  className={`petbot-tool-btn ${subPanel === 'reminder' ? 'active' : ''}`}
-                  onClick={() =>
-                    setSubPanel((prev) => (prev === 'reminder' ? 'none' : 'reminder'))
-                  }
-                >
-                  <BellPlus size={14} aria-hidden="true" />
-                  <span>{labels.reminderBtnLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  className="petbot-tool-btn"
-                  onClick={() => handleOwnerNavigation('pasaporte')}
-                  title="Ir a Identificación QR"
-                >
-                  <Compass size={14} aria-hidden="true" />
-                  <span>Identificación QR</span>
-                </button>
-                <button
-                  type="button"
-                  className="petbot-tool-btn"
-                  onClick={() => handleOwnerNavigation('reservas')}
-                  title="Ir a Reservas y Citas"
-                >
-                  <CalendarPlus size={14} aria-hidden="true" />
-                  <span>Citas</span>
-                </button>
-                <button
-                  type="button"
-                  className={`petbot-tool-btn ${subPanel === 'cart' ? 'active' : ''}`}
-                  onClick={() => {
-                    if (subPanel === 'cart') {
-                      setSubPanel('none');
-                    } else {
-                      setSubPanel('cart');
-                      void loadOwnerCart();
-                    }
-                  }}
-                  title="Ver y editar tu carrito de Zoovio Market"
-                >
-                  <ShoppingCart size={14} aria-hidden="true" />
-                  <span>{cartItemsCount > 0 ? `Carrito (${cartItemsCount})` : 'Carrito'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="petbot-tool-btn"
-                  onClick={() => handleOwnerNavigation('market')}
-                  title="Explorar tiendas y catálogo de Zoovio Market"
-                >
-                  <ShoppingBag size={14} aria-hidden="true" />
-                  <span>Market</span>
-                </button>
-                <button
-                  type="button"
-                  className={`petbot-tool-btn ${subPanel === 'tasks' ? 'active' : ''}`}
-                  onClick={() => setSubPanel((prev) => (prev === 'tasks' ? 'none' : 'tasks'))}
-                  title="Seguimiento de tareas guardadas en este dispositivo"
-                >
-                  <ListTodo size={14} aria-hidden="true" />
-                  <span>
-                    Tareas
-                    {trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length > 0
-                      ? ` (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length})`
-                      : ''}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="petbot-tool-btn"
-                  onClick={() => void sendMessageToPetBot('generar informe')}
-                  title="Generar informe descargable con datos reales"
-                >
-                  <BarChart3 size={14} aria-hidden="true" />
-                  <span>Informe</span>
-                </button>
-              </>
-            ) : null}
-          </div> : portalMode === 'store' ? (
-            <div className="petbot-toolbar" role="toolbar" aria-label="Herramientas de tienda en PetBot">
-              {onCreateStoreProductDraft ? (
-                <>
-                  <button
-                    type="button"
-                    className={`petbot-tool-btn ${subPanel === 'store_draft' ? 'active' : ''}`}
-                    onClick={() => setSubPanel((prev) => (prev === 'store_draft' ? 'none' : 'store_draft'))}
-                  >
-                    <Plus size={14} aria-hidden="true" />
-                    <span>Crear borrador</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`petbot-tool-btn ${subPanel === 'catalog_import' ? 'active' : ''}`}
-                    onClick={() => setSubPanel((prev) => (prev === 'catalog_import' ? 'none' : 'catalog_import'))}
-                  >
-                    <Paperclip size={14} aria-hidden="true" />
-                    <span>Importar archivo</span>
-                  </button>
-                </>
-              ) : null}
-              <button
-                type="button"
-                className="petbot-tool-btn"
-                onClick={() => launchOperationalTask('store_catalog_audit', 'auditar catalogo')}
-              >
-                <FileSearch size={14} aria-hidden="true" />
-                <span>Auditar</span>
-              </button>
-              {onNavigateStoreSection ? (
-                <>
-                  <button type="button" className="petbot-tool-btn" onClick={() => onNavigateStoreSection('catalogo')}>
-                    <Package size={14} aria-hidden="true" />
-                    <span>Catálogo</span>
-                  </button>
-                  <button type="button" className="petbot-tool-btn" onClick={() => onNavigateStoreSection('pedidos')}>
-                    <ShoppingBag size={14} aria-hidden="true" />
-                    <span>Pedidos</span>
-                  </button>
-                  <button type="button" className="petbot-tool-btn" onClick={() => onNavigateStoreSection('logistica')}>
-                    <Truck size={14} aria-hidden="true" />
-                    <span>Envíos</span>
-                  </button>
-                  <button type="button" className="petbot-tool-btn" onClick={() => onNavigateStoreSection('ventas')}>
-                    <BarChart3 size={14} aria-hidden="true" />
-                    <span>Ventas</span>
-                  </button>
-                </>
-              ) : null}
-              <button
-                type="button"
-                className={`petbot-tool-btn ${subPanel === 'tasks' ? 'active' : ''}`}
-                onClick={() => setSubPanel((prev) => (prev === 'tasks' ? 'none' : 'tasks'))}
-                title="Seguimiento de tareas guardadas en este dispositivo"
-              >
-                <ListTodo size={14} aria-hidden="true" />
-                <span>
-                  Tareas
-                  {trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length > 0
-                    ? ` (${trackedTasks.filter((t) => isActiveTrackedTaskStatus(t.status)).length})`
-                    : ''}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="petbot-tool-btn"
-                onClick={() => void sendMessageToPetBot('generar informe')}
-                title="Generar informe descargable de la tienda"
-              >
-                <Download size={14} aria-hidden="true" />
-                <span>Informe</span>
-              </button>
-            </div>
-          ) : null}
 
           {portalMode === 'owner' && ownerPets.length > 1 ? (
             <div
@@ -3274,7 +3088,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             {/* Quick Suggestion Prompts */}
             {(portalMode === 'owner' || portalMode === 'store') && messages.length === 0 ? (
               <div className="petbot-suggestions" aria-label="Sugerencias rápidas">
-                {quickPrompts.map((qp) => (
+                {quickPrompts.slice(0, 4).map((qp) => (
                   <button
                     key={qp.id}
                     type="button"
