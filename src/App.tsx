@@ -14028,6 +14028,7 @@ function ZoovioPetApp() {
       floating={floating}
       sharedComposer={{ drafts: ownerChatDrafts, setDrafts: setScopedOwnerChatDrafts, sendingRef: ownerChatSendingRef }}
       viewerRole="owner"
+      currentUserUid={user?.uid}
       isCloudMode={isCloudMode}
       isOnline={isOnline}
       isSyncingOutbox={isSyncingOutbox}
