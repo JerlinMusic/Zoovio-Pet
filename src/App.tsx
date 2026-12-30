@@ -2345,7 +2345,7 @@ function ZoovioPetApp() {
 
     unsubs.push(
       onSnapshot(
-        query(collection(db, 'chatThreads'), where('adoptionRecipientUid', '==', user.uid)),
+        query(collection(db, 'chatThreads'), where('threadType', '==', 'adoption'), where('adoptionRecipientUid', '==', user.uid)),
         (snap) => {
           const adoptionThreads = snap.docs
             .map((d) => ({ id: d.id, ...(d.data() as Omit<ChatThread, 'id'>) }))
@@ -2811,7 +2811,7 @@ function ZoovioPetApp() {
     );
     unsubs.push(
       onSnapshot(
-        query(collection(db, 'chatThreads'), where('ownerId', '==', user.uid)),
+        query(collection(db, 'chatThreads'), where('threadType', '==', 'adoption'), where('ownerId', '==', user.uid)),
         (snap) => {
           const adoptionThreads = snap.docs
             .map((d) => ({ id: d.id, ...(d.data() as Omit<ChatThread, 'id'>) }))
