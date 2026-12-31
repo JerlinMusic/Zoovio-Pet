@@ -87,8 +87,12 @@ test('desktop drawer animates without continuously resizing the workspace', asyn
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await page.goto('/?demo=owner');
+  // Establish a deterministic expanded baseline before measuring the transition.
+  await page.evaluate(() => window.localStorage.setItem('zoovio.navigation.compact', 'false'));
+  await page.reload();
   const dock = page.locator('.module-drawer-docked');
   const drawer = dock.locator('#zoovioModuleDrawer');
+  await expect(page.locator('#toggleModuleDrawerBtn')).toHaveAttribute('aria-expanded', 'true');
   const main = page.locator('.module-drawer-docked + .zoovio-main');
 
   for (const [width, animation] of [
