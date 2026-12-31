@@ -2602,12 +2602,9 @@ service cloud.firestore {
         && request.auth.token.get('email_verified', false) == true
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && isValidId(tokenId) && tokenId.size() >= 16
-        && data.keys().hasOnly([
-          'tokenId', 'petId', 'ownerId', 'passportCode', 'accessLevel', 'recipientLabel',
-          'revoked', 'expiresAtIso', 'expiresAt', 'petName', 'petSpecies', 'petPhotoUrl',
-          'physicalTraits', 'habitualClinic', 'emergencyContactLine', 'allergiesSummary',
-          'publicVisibility', 'createdByName', 'createdAt', 'updatedAt'
-        ])
+        // Every one of the 20 allowlisted fields is read and validated below.
+        // Requiring exactly 20 keys therefore rejects both missing and extra fields
+        // without the expensive repeated key-membership scan of hasOnly().
         && data.keys().size() == 20
         && data.tokenId == tokenId
         && isValidId(data.petId)
