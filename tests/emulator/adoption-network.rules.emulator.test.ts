@@ -138,7 +138,7 @@ test('public listing rejects private contact fields without consent', async () =
 
 test('public listing rejects private contact fields even when consent is present', async () => {
   const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
-  await assertFails(setDoc(doc(owner, 'adoption_private_with_consent'), {
+  await assertFails(setDoc(doc(owner, 'adoptionListings', 'adoption_private_with_consent'), {
     ...listing,
     contactConsent: true,
     contactPhone: '+573001234567',
