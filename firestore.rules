@@ -430,11 +430,12 @@ service cloud.firestore {
     }
 
     function isValidStringListChunk(arr, start) {
-      return (arr.size() <= start || isStrMax(arr[start], 200))
-        && (arr.size() <= start + 1 || isStrMax(arr[start + 1], 200))
-        && (arr.size() <= start + 2 || isStrMax(arr[start + 2], 200))
-        && (arr.size() <= start + 3 || isStrMax(arr[start + 3], 200))
-        && (arr.size() <= start + 4 || isStrMax(arr[start + 4], 200));
+      let n = arr.size();
+      return (n <= start || isStrMax(arr[start], 200))
+        && (n <= start + 1 || isStrMax(arr[start + 1], 200))
+        && (n <= start + 2 || isStrMax(arr[start + 2], 200))
+        && (n <= start + 3 || isStrMax(arr[start + 3], 200))
+        && (n <= start + 4 || isStrMax(arr[start + 4], 200));
     }
 
     function isValidStringList(arr, maxItems) {
