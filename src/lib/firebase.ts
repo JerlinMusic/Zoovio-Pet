@@ -443,6 +443,7 @@ export async function signInWithProviderRedirect(
   provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
   options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
 ): Promise<{ credential: UserCredential | null; redirected: boolean }> {
+  if (auth.config.authDomain !== window.location.host) throw Object.assign(new Error('Ventana bloqueada'), { code: 'auth/popup-blocked' });
   saveOAuthRedirectIntent(options.providerName, options.role);
   await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
   return { credential: null, redirected: true };
