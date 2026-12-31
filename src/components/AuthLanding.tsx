@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Building2,
+  Copy,
   Store,
   Eye,
   EyeOff,
@@ -21,6 +22,8 @@ import {
   ENABLED_AUTH_PROVIDERS,
   facebookProvider,
   getSafeStandaloneAppUrl,
+  googleProvider,
+  isCrossSiteWebKitRedirectBlocked,
   isEmbeddedFrame,
   isPopupBlockedMessage,
   isVerifiedAuthUser,
@@ -29,6 +32,7 @@ import {
   RecaptchaVerifier,
   sendEmailVerification,
   signInWithPhoneNumber,
+  signInWithProviderRedirect,
   signInWithProviderSafe,
   updateProfile,
   type ConfirmationResult,
@@ -114,6 +118,7 @@ export function AuthLanding({
   const [smsConfirmation, setSmsConfirmation] = useState<ConfirmationResult | null>(null);
   const [smsAction, setSmsAction] = useState<'' | 'send' | 'verify'>('');
   const [pendingMethod, setPendingMethod] = useState<'' | 'email' | 'google' | 'microsoft' | 'facebook'>('');
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const clearGateRecaptcha = () => {
     if (gateRecaptchaRef.current) {
@@ -202,6 +207,63 @@ export function AuthLanding({
     } finally {
       attempt.end();
       setPendingMethod('');
+    }
+  };
+
+  const handleGoogleRedirectClick = async () => {
+    if (isBusy) return;
+    setLocalError('');
+    setLocalInfo('');
+    if (!attempt.begin()) return;
+    setPendingMethod('google');
+    try {
+      setLocalInfo('Redirigiendo de forma segura a Google para iniciar sesión…');
+      await signInWithProviderRedirect(googleProvider, {
+        providerName: 'google',
+        role: selectedProfile,
+      });
+    } catch (err) {
+      setLocalInfo('');
+      setLocalError(mapFirebaseAuthError(err));
+    } finally {
+      attempt.end();
+      setPendingMethod('');
+    }
+  };
+
+  const handleCopyStandaloneUrl = async () => {
+    const url = getSafeStandaloneAppUrl();
+    if (!url) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const el = document.createElement('textarea');
+        el.value = url;
+        el.setAttribute('readonly', '');
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(el);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setLinkCopied(true);
+      setLocalInfo('Enlace copiado. Pégalo en Safari o Chrome para iniciar sesión con Google.');
+      window.setTimeout(() => setLinkCopied(false), 3000);
+    } else {
+      setLocalInfo(`Abre esta dirección en Safari o Chrome: ${url}`);
     }
   };
 
@@ -535,15 +597,34 @@ export function AuthLanding({
                 {isPopupBlockedMessage(displayError) ? (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {isEmbeddedFrame() && getSafeStandaloneAppUrl() ? (
-                      <a
-                        href={getSafeStandaloneAppUrl() || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <>
+                        <a
+                          href={getSafeStandaloneAppUrl() || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="pp-btn auth-login-btn inline-flex items-center justify-center gap-2"
+                        >
+                          <ExternalLink size={15} aria-hidden="true" />
+                          <span>Abrir en pestaña nueva</span>
+                        </a>
+                        <button
+                          type="button"
+                          className="pp-btn alt auth-login-btn inline-flex items-center justify-center gap-2"
+                          onClick={() => void handleCopyStandaloneUrl()}
+                        >
+                          <Copy size={15} aria-hidden="true" />
+                          <span>{linkCopied ? 'Enlace copiado' : 'Copiar enlace'}</span>
+                        </button>
+                      </>
+                    ) : !isCrossSiteWebKitRedirectBlocked() ? (
+                      <button
+                        type="button"
                         className="pp-btn auth-login-btn inline-flex items-center justify-center gap-2"
+                        disabled={isBusy}
+                        onClick={() => void handleGoogleRedirectClick()}
                       >
-                        <ExternalLink size={15} aria-hidden="true" />
-                        <span>Abrir en pestaña nueva</span>
-                      </a>
+                        <span>Continuar sin ventana emergente</span>
+                      </button>
                     ) : null}
                     <button
                       type="button"

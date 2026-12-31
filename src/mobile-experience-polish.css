@@ -1,0 +1,645 @@
+/* Experiencia móvil nativa — Zoovio PET
+   Conserva la paleta oficial (#183f33 / #43765d / #00b8a1) y el modo oscuro.
+   Solo pule contrastes, espaciado, navegación inferior agrupada y hojas deslizables. */
+
+:root {
+  --zv-mobile-nav-h: 62px;
+  --zv-mobile-header-h: 54px;
+  --zv-sheet-radius: 24px;
+  --zv-sheet-handle: rgb(24 63 51 / 0.22);
+}
+
+html.dark {
+  --zv-sheet-handle: rgb(255 255 255 / 0.28);
+}
+
+/* Barra inferior móvil (solo web <= 960px; escritorio intacto) */
+.zv-mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  html[data-zv-bottom-nav="true"] {
+    scrollbar-gutter: auto;
+  }
+
+  html[data-zv-bottom-nav="true"]:not([data-zoovio-shell="native-owner"]):not([data-zoovio-preview="movil"]) .zv-mobile-bottom-nav {
+    position: fixed;
+    inset-inline: 0;
+    width: 100%;
+    bottom: 0;
+    z-index: 65;
+    display: flex;
+    align-items: stretch;
+    height: calc(var(--zv-mobile-nav-h) + env(safe-area-inset-bottom, 0px));
+    padding: 4px max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
+    background: color-mix(in srgb, #ffffff 94%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+    backdrop-filter: blur(20px) saturate(1.45);
+    border-top: 1px solid rgb(24 63 51 / 0.14);
+    box-shadow: 0 -6px 24px rgb(15 23 42 / 0.06);
+  }
+
+  html.dark[data-zv-bottom-nav="true"]:not([data-zoovio-shell="native-owner"]):not([data-zoovio-preview="movil"]) .zv-mobile-bottom-nav {
+    background: color-mix(in srgb, #0f1d19 95%, transparent);
+    border-top-color: rgb(255 255 255 / 0.14);
+    box-shadow: 0 -8px 28px rgb(0 0 0 / 0.36);
+  }
+
+  .zv-mobile-bottom-nav-btn {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: #466055;
+    font: 600 11px/1.15 "Plus Jakarta Sans", system-ui, sans-serif;
+    letter-spacing: -0.01em;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+      background-color var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)),
+      transform var(--zv-motion-quick, 180ms) var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+
+  .zv-mobile-bottom-nav-btn:active {
+    transform: scale(0.95);
+  }
+
+  .zv-mobile-bottom-nav-btn.is-active {
+    color: #183f33;
+    font-weight: 750;
+  }
+
+  .zv-mobile-bottom-nav-btn.is-active::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    width: 34px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--zv-turquoise, #00b8a1);
+  }
+
+  html.dark .zv-mobile-bottom-nav-btn {
+    color: #a9c1b6;
+  }
+
+  html.dark .zv-mobile-bottom-nav-btn.is-active {
+    color: #f4faf7;
+  }
+
+  .zv-mobile-bottom-nav-btn.is-petbot.is-active {
+    color: #0d6e62;
+  }
+
+  html.dark .zv-mobile-bottom-nav-btn.is-petbot.is-active {
+    color: #5eead4;
+  }
+
+  .zv-mobile-bottom-nav-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 24px;
+  }
+
+  .zv-mobile-bottom-nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zv-mobile-bottom-nav-badge {
+    position: absolute;
+    top: -5px;
+    right: -8px;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 1.5px solid #ffffff;
+    background: #b51e35;
+    color: #ffffff;
+    font: 800 10px/1 system-ui, sans-serif;
+  }
+
+  html.dark .zv-mobile-bottom-nav-badge {
+    border-color: #0f1d19;
+  }
+
+  /* Reserva espacio inferior para que ninguna tarjeta o botón quede oculto */
+  html[data-zv-bottom-nav="true"]:not([data-zoovio-shell="native-owner"]):not([data-zoovio-preview="movil"]) body {
+    padding-bottom: calc(var(--zv-mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  /* Oculta los 2 botones flotantes competidores cuando la barra inferior los agrupa,
+     manteniendo intactos los paneles de chat y PetBot cuando se abren. */
+  html[data-zv-bottom-nav="true"] .zoovio-floating-actions > .direct-chat-launcher,
+  html[data-zv-bottom-nav="true"] .zoovio-floating-actions .petbot-launcher-slot {
+    position: fixed !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* Cabecera móvil compacta y limpia (<= 54px, siempre dentro del ancho) */
+  .institutional-header {
+    position: sticky;
+    top: 0;
+    z-index: 55;
+    padding-block: 4px !important;
+  }
+
+  .institutional-header-inner {
+    min-height: 46px;
+    gap: 6px !important;
+    padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)) !important;
+  }
+
+  .institutional-header-left {
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .institutional-header-right {
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+
+  .institutional-header :is(.header-icon-btn, .header-alerts-btn, .header-user-menu-btn) {
+    min-width: 40px;
+    min-height: 42px;
+  }
+
+  .institutional-header .header-square-btn {
+    width: 40px;
+    height: 42px;
+  }
+
+  .institutional-header .zoovio-brand-logo {
+    width: 28px !important;
+    height: 28px !important;
+    flex: none;
+  }
+
+  .institutional-header .zoovio-brand {
+    font-size: 17px !important;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .institutional-header-inner {
+    flex-wrap: nowrap !important;
+  }
+
+  /* Menú lateral móvil más cómodo al tacto */
+  .module-drawer {
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    max-width: min(88vw, 340px);
+  }
+
+  .module-drawer .module-drawer-link,
+  .module-drawer .module-drawer-subgroup-toggle,
+  .module-drawer .module-drawer-profile-btn {
+    min-height: 46px;
+  }
+
+  .module-drawer .module-drawer-link.is-active {
+    background: color-mix(in srgb, var(--zv-turquoise, #00b8a1) 12%, transparent);
+    color: #14372c;
+    font-weight: 700;
+  }
+
+  html.dark .module-drawer .module-drawer-link.is-active {
+    background: color-mix(in srgb, #2dd4bf 16%, transparent);
+    color: #f0fdfa;
+  }
+
+  .module-drawer-search-input {
+    font-size: max(16px, 1em);
+    min-height: 44px;
+  }
+
+  /* Chat directo y PetBot IA como hojas deslizables limpias desde abajo */
+  :is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase],
+  .owner-floating-chat,
+  .petbot-window {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    inline-size: 100% !important;
+    max-width: 100% !important;
+    max-inline-size: 100% !important;
+    height: min(86dvh, 720px) !important;
+    max-block-size: calc(100dvh - env(safe-area-inset-top, 0px) - 24px) !important;
+    border-radius: var(--zv-sheet-radius) var(--zv-sheet-radius) 0 0 !important;
+    border-inline: 0 !important;
+    border-bottom: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transform-origin: bottom center !important;
+    z-index: 95 !important;
+    box-shadow: 0 -16px 48px rgb(15 23 42 / 0.28) !important;
+  }
+
+  .owner-floating-chat-header,
+  .petbot-window .petbot-header {
+    position: relative;
+    padding-top: 20px !important;
+    padding-inline: 16px 12px !important;
+  }
+
+  .owner-floating-chat-header::before,
+  .petbot-window .petbot-header::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--zv-sheet-handle);
+  }
+
+  .petbot-window .petbot-header::before {
+    background: rgb(255 255 255 / 0.45);
+  }
+
+  .petbot-window .petbot-vet-mode-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px !important;
+  }
+
+  .petbot-window .care-input-icon-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .petbot-window .care-input-icon-wrap > .care-input-icon {
+    position: absolute !important;
+    left: 12px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    pointer-events: none;
+  }
+
+  .petbot-window .care-input-icon-wrap > .care-input-with-icon {
+    padding-left: 38px !important;
+  }
+
+  :is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase="entering"],
+  :is(.owner-floating-chat, .petbot-window)[data-chat-panel-phase="closing"] {
+    transform: translate3d(0, 100%, 0) !important;
+    opacity: 0.85 !important;
+  }
+
+  .owner-floating-chat-header button,
+  .petbot-window .petbot-header button {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  /* Espaciado limpio y sin desborde en el cuerpo principal */
+  .zoovio-workspace-main {
+    padding-inline: clamp(12px, 3.6vw, 20px);
+    padding-top: 14px;
+    padding-bottom: 24px;
+  }
+
+  .zoovio-workspace-main .card {
+    padding: 16px;
+  }
+
+  /* Contrastes reforzados en textos secundarios */
+  .zoovio-workspace-main .muted {
+    color: #4b6158;
+  }
+
+  html.dark .zoovio-workspace-main .muted {
+    color: #b4c8bf;
+  }
+
+  /* Panel veterinario y Zoovio Market: chips/filtros cómodos al tacto */
+  .zoovio-workspace-main :is(button, .pp-btn, .zm-tab, .zml-filter-chip) {
+    min-height: 42px;
+  }
+
+  .zoovio-workspace-main :is(input, select, textarea) {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Teléfonos estándar y compactos (<= 640px) */
+@media (max-width: 640px) {
+  .institutional-header .header-user-name,
+  .institutional-header .header-user-menu-btn > svg {
+    display: none;
+  }
+
+  .institutional-header .header-user-menu-btn {
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .institutional-header .header-user-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Inicio y resumen de la mascota: aire y jerarquía nativa */
+  .zp-ref-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .zp-ref-topbar-title h2 {
+    font-size: clamp(1.35rem, 5.8vw, 1.65rem);
+    line-height: 1.2;
+  }
+
+  .zp-ref-topbar-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .zp-ref-pet-select-pill,
+  .zp-ref-pet-select-pill select,
+  .zp-dashboard-actions .pp-btn {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .zp-ref-hero-card {
+    padding: 18px 16px !important;
+    border-radius: 22px !important;
+    gap: 16px !important;
+  }
+
+  .zp-ref-hero-identity {
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .zp-ref-hero-identity :is(.zp-pet-mini-avatar, .zp-pet-mini-fallback) {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    flex: 0 0 64px;
+  }
+
+  .zp-ref-pet-name {
+    font-size: 1.35rem;
+    line-height: 1.2;
+  }
+
+  .zp-ref-hero-stats {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-top: 12px;
+  }
+
+  .zp-ref-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .zp-ref-stat {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--zv-green-primary, #183f33) 5%, transparent);
+  }
+
+  html.dark .zp-ref-stat {
+    background: rgb(255 255 255 / 0.05);
+  }
+
+  .zp-ref-gauge-card {
+    width: 100%;
+    border-radius: 16px;
+    padding: 14px 16px;
+  }
+
+  /* Zoovio Market: cuadrícula legible y filtros sin apretujarse */
+  .zm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .zm-card-body {
+    padding: 12px;
+  }
+
+  .zm-card-title {
+    font-size: 0.92rem;
+    line-height: 1.32;
+  }
+
+  /* Panel veterinario: tarjetas y barras con mejor respiración */
+  .zv-vet-patient-context-bar,
+  .zv-vet-form-card {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  /* Hojas deslizables desde abajo para modales y formularios */
+  .za-modal-backdrop,
+  .za-publish-backdrop,
+  .pp-modal-backdrop,
+  .zds-backdrop,
+  .zh-modal-backdrop {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  .za-modal,
+  .za-publish-modal,
+  .pp-modal-card,
+  .zds-modal {
+    position: relative;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 20px) !important;
+    border-radius: var(--zv-sheet-radius) var(--zv-sheet-radius) 0 0 !important;
+    border-bottom: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: zv-sheet-slide-up 240ms var(--zv-motion-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+
+  .za-modal::before,
+  .za-publish-modal::before,
+  .pp-modal-card::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto 2px;
+    border-radius: 999px;
+    background: var(--zv-sheet-handle);
+    flex: none;
+  }
+
+  .za-publish-header {
+    padding-top: 0.55rem !important;
+  }
+
+  .za-publish-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    background: var(--za-surface, #ffffff);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    box-shadow: 0 -8px 24px rgb(15 23 42 / 0.08);
+  }
+
+  /* Pasos del formulario de publicación en Adopta (solo móvil) */
+  .za-mobile-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px 16px 12px;
+    border-bottom: 1px solid var(--za-border);
+    background: var(--za-surface);
+  }
+
+  .za-mobile-step-btn {
+    min-height: 42px;
+    padding: 6px 4px;
+    border: 1px solid var(--za-border);
+    border-radius: 12px;
+    background: var(--za-surface-subtle);
+    color: var(--za-muted);
+    font: 600 12px/1.15 "Plus Jakarta Sans", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+  }
+
+  .za-mobile-step-btn.is-active {
+    background: var(--za-accent);
+    border-color: var(--za-accent);
+    color: #ffffff;
+  }
+
+  .za-mobile-step-btn.is-done {
+    color: var(--za-accent);
+    border-color: color-mix(in srgb, var(--za-accent) 40%, transparent);
+    background: color-mix(in srgb, var(--za-accent) 8%, transparent);
+  }
+
+  .za-publish-modal[data-mobile-step="1"] .za-form-section:not([data-step="1"]),
+  .za-publish-modal[data-mobile-step="2"] .za-form-section:not([data-step="2"]),
+  .za-publish-modal[data-mobile-step="3"] .za-form-section:not([data-step="3"]),
+  .za-publish-modal[data-mobile-step="4"] .za-form-section:not([data-step="4"]) {
+    display: none;
+  }
+
+  .za-desktop-only-action {
+    display: none !important;
+  }
+
+  .za-mobile-step-nav {
+    display: contents;
+  }
+}
+
+/* Escritorio: ocultar elementos exclusivos de pasos móviles */
+@media (min-width: 641px) {
+  .za-mobile-stepper,
+  .za-mobile-step-nav {
+    display: none !important;
+  }
+}
+
+/* Teléfonos estrechos y estándar (<= 430px): cabecera limpia en una sola fila con isotipo */
+@media (max-width: 430px) {
+  .institutional-header .zoovio-brand {
+    display: none !important;
+  }
+  .institutional-header-left {
+    gap: 8px;
+  }
+  .institutional-header .zoovio-brand-logo {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .institutional-header-right {
+    gap: 6px;
+  }
+}
+
+/* Teléfonos muy estrechos (<= 370px) */
+@media (max-width: 370px) {
+  .zm-grid {
+    grid-template-columns: 1fr;
+  }
+  .zp-ref-hero-stats {
+    grid-template-columns: 1fr !important;
+  }
+  .zv-mobile-bottom-nav-label {
+    font-size: 10px;
+  }
+}
+
+@keyframes zv-sheet-slide-up {
+  from {
+    opacity: 0.72;
+    transform: translate3d(0, 36px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zv-mobile-bottom-nav-btn,
+  .za-modal,
+  .za-publish-modal,
+  .pp-modal-card,
+  .zds-modal {
+    animation: none !important;
+    transition: none !important;
+  }
+  .zv-mobile-bottom-nav-btn:active {
+    transform: none !important;
+  }
+}
+
+@media print {
+  .zv-mobile-bottom-nav {
+    display: none !important;
+  }
+}

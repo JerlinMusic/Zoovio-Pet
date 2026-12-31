@@ -20,11 +20,29 @@ export type ThreadReadStateMap = Record<string, ThreadReadStateEntry>;
 
 const CHAT_READ_STORAGE_PREFIX = 'zoovio_chat_read_v1_';
 
+export function resolveEffectiveChatRole(
+  thread: Pick<ChatThread, 'threadContext' | 'ownerId' | 'clinicOwnerId'>,
+  viewerRole: ChatRole,
+  currentUserUid?: string
+): ChatRole {
+  if (thread.threadContext === 'adoption' && currentUserUid) {
+    if (viewerRole === 'owner' && thread.clinicOwnerId === currentUserUid && thread.ownerId !== currentUserUid) {
+      return 'vet';
+    }
+    if (viewerRole === 'vet' && thread.ownerId === currentUserUid && thread.clinicOwnerId !== currentUserUid) {
+      return 'owner';
+    }
+  }
+  return viewerRole;
+}
+
 export function isThreadArchivedForRole(
-  thread: Pick<ChatThread, 'archivedByOwner' | 'archivedByVet'>,
-  viewerRole: ChatRole
+  thread: Pick<ChatThread, 'archivedByOwner' | 'archivedByVet' | 'threadContext' | 'ownerId' | 'clinicOwnerId'>,
+  viewerRole: ChatRole,
+  currentUserUid?: string
 ): boolean {
-  return viewerRole === 'vet' ? Boolean(thread.archivedByVet) : Boolean(thread.archivedByOwner);
+  const effectiveRole = resolveEffectiveChatRole(thread, viewerRole, currentUserUid);
+  return effectiveRole === 'vet' ? Boolean(thread.archivedByVet) : Boolean(thread.archivedByOwner);
 }
 
 type MessageHead = Pick<ChatThread, 'lastMessage' | 'lastSenderRole' | 'lastMessageAt'>;
@@ -118,15 +136,17 @@ function countTrailingUnreadMessages(
 export function getThreadUnreadCount(params: {
   thread: ChatThread;
   viewerRole: ChatRole;
+  currentUserUid?: string;
   threadMessages?: ChatMessage[];
   readStateMap: ThreadReadStateMap;
 }): number {
-  const { thread, viewerRole, threadMessages, readStateMap } = params;
+  const { thread, viewerRole, currentUserUid, threadMessages, readStateMap } = params;
+  const effectiveRole = resolveEffectiveChatRole(thread, viewerRole, currentUserUid);
   const msgs = threadMessages || [];
   const { lastMsg, threadMs, messageMs, metadataSignature, signature } = getThreadMessageHead(thread, msgs);
   const latestSenderRole = lastMsg ? lastMsg.senderRole : thread.lastSenderRole;
 
-  if (!latestSenderRole || latestSenderRole === viewerRole) {
+  if (!latestSenderRole || latestSenderRole === effectiveRole) {
     return 0;
   }
 
@@ -140,8 +160,8 @@ export function getThreadUnreadCount(params: {
   }
 
   const rawPersisted =
-    viewerRole === 'vet' ? thread.unreadVetCount : thread.unreadOwnerCount;
-  const msgDerived = lastMsg ? countTrailingUnreadMessages(msgs, viewerRole, entry) : 0;
+    effectiveRole === 'vet' ? thread.unreadVetCount : thread.unreadOwnerCount;
+  const msgDerived = lastMsg ? countTrailingUnreadMessages(msgs, effectiveRole, entry) : 0;
 
   if (typeof rawPersisted === 'number') {
     if (rawPersisted <= 0) {
@@ -160,6 +180,7 @@ export function getThreadUnreadCount(params: {
 export function countTotalUnreadForThreads(params: {
   threads: ChatThread[];
   viewerRole: ChatRole;
+  currentUserUid?: string;
   messagesByThread?: Record<string, ChatMessage[]>;
   readStateMap: ThreadReadStateMap;
   includeArchived?: boolean;
@@ -167,16 +188,18 @@ export function countTotalUnreadForThreads(params: {
   const {
     threads,
     viewerRole,
+    currentUserUid,
     messagesByThread,
     readStateMap,
     includeArchived = false,
   } = params;
   let total = 0;
   for (const thread of threads) {
-    if (!includeArchived && isThreadArchivedForRole(thread, viewerRole)) continue;
+    if (!includeArchived && isThreadArchivedForRole(thread, viewerRole, currentUserUid)) continue;
     total += getThreadUnreadCount({
       thread,
       viewerRole,
+      currentUserUid,
       threadMessages: messagesByThread?.[thread.id],
       readStateMap,
     });
@@ -187,6 +210,7 @@ export function countTotalUnreadForThreads(params: {
 export function isThreadPendingRead(params: {
   thread: ChatThread;
   viewerRole: ChatRole;
+  currentUserUid?: string;
   threadMessages?: ChatMessage[];
   readStateMap: ThreadReadStateMap;
 }): boolean {

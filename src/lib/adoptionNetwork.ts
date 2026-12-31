@@ -7,6 +7,8 @@ export type AdoptionContactMethod = 'none' | 'phone' | 'whatsapp' | 'both';
 export const MAX_ADOPTION_PHOTOS = 3;
 export const MAX_ADOPTION_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ADOPTION_PHOTO_DATA_URL_LENGTH = 220_000;
+export const ADOPTION_PHOTO_TARGET_DATA_URL_LENGTH = 140_000;
+export const MAX_ADOPTION_TOTAL_PHOTOS_DATA_URL_LENGTH = 480_000;
 export const MAX_ADOPTION_EMAIL_LENGTH = 160;
 export const MAX_ADOPTION_PHONE_LENGTH = 40;
 export const MAX_ADOPTION_EXTERNAL_CONTACT_LENGTH = 160;
@@ -132,6 +134,15 @@ export function validateAdoptionPhotoFile(file: { type: string; size: number }):
   return { valid: true };
 }
 
+export function estimateAdoptionPhotosBytes(urls: readonly string[]): number {
+  let total = 0;
+  for (const url of urls) {
+    if (!url) continue;
+    total += url.length;
+  }
+  return total;
+}
+
 export function isSafeImageUrl(value: string): boolean {
   if (!value) return true;
   if (value.startsWith('data:image/')) {
@@ -221,6 +232,9 @@ export function validateAdoptionDraft(draft: AdoptionListingDraft): { valid: boo
   }
   if (draft.photoUrls.length > MAX_ADOPTION_PHOTOS || draft.photoUrls.some((url) => !isSafeImageUrl(url))) {
     return { valid: false, error: `Puedes subir hasta ${MAX_ADOPTION_PHOTOS} fotografías válidas (JPEG, PNG o WebP).` };
+  }
+  if (estimateAdoptionPhotosBytes(draft.photoUrls) > MAX_ADOPTION_TOTAL_PHOTOS_DATA_URL_LENGTH) {
+    return { valid: false, error: 'El peso combinado de las fotografías excede el límite permitido. Reduce o reemplaza alguna imagen.' };
   }
   return validateAdoptionPrivateContact({
     whatsappConsent: draft.whatsappConsent,

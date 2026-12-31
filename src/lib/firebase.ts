@@ -293,9 +293,12 @@ function firebaseAuthErrorMessage(error: unknown): string {
       return 'Cerraste la ventana de autenticación antes de completar el proceso.';
     case 'auth/popup-blocked':
     case 'auth/operation-not-supported-in-this-environment':
-      return isEmbeddedFrame()
-        ? 'Esta vista previa integrada bloquea la ventana emergente de Google. Abre Zoovio Pet en una pestaña nueva para iniciar sesión con Google de forma segura, o continúa con correo o SMS aquí.'
-        : 'Tu navegador bloqueó la ventana emergente de acceso. Permite las ventanas emergentes para este sitio y vuelve a intentarlo.';
+      if (isEmbeddedFrame()) {
+        return 'Esta vista previa integrada bloquea la ventana emergente de Google. Abre Zoovio Pet en una pestaña nueva (o copia el enlace en Safari/Chrome) para entrar con Google, o inicia sesión con correo electrónico y contraseña aquí.';
+      }
+      return isCrossSiteWebKitRedirectBlocked()
+        ? 'Tu navegador bloqueó la ventana emergente de Google (en iPhone/Safari: Ajustes → Safari → desactiva «Bloquear ventanas emergentes»). También puedes iniciar sesión con correo electrónico y contraseña.'
+        : 'Tu navegador bloqueó la ventana emergente de acceso. Usa «Continuar sin ventana emergente» o permite las ventanas emergentes para este sitio e inténtalo de nuevo.';
     case 'auth/cancelled-popup-request':
       return 'Se canceló la solicitud anterior porque se abrió una nueva ventana.';
     case 'auth/account-exists-with-different-credential':
@@ -323,6 +326,8 @@ function firebaseAuthErrorMessage(error: unknown): string {
       return 'Esta cuenta se encuentra deshabilitada.';
     case 'auth/session-not-persisted':
       return 'Google confirmó tu cuenta, pero el navegador no mantuvo la sesión activa. Permite cookies/almacenamiento para este sitio y vuelve a intentarlo.';
+    case 'auth/redirect-storage-blocked':
+      return 'Google no pudo mantener la sesión al volver al sitio porque el navegador bloqueó el almacenamiento entre dominios. Permite las ventanas emergentes para usar Google o inicia sesión con correo electrónico y contraseña.';
     case 'auth/captcha-check-failed':
       return 'No se pudo validar el reCAPTCHA de seguridad. Recarga e intenta de nuevo.';
     case 'auth/network-request-failed':
@@ -378,6 +383,30 @@ export function getSafeStandaloneAppUrl(): string | null {
   } catch {
     return null;
   }
+}
+
+export function isCrossSiteAuthDomain(): boolean {
+  if (typeof window === 'undefined') return false;
+  const authDomain = (auth.config?.authDomain || '').trim().toLowerCase();
+  const host = (window.location.hostname || '').trim().toLowerCase();
+  if (!authDomain || !host) return false;
+  return host !== authDomain && !host.endsWith('.firebaseapp.com') && !host.endsWith('.web.app');
+}
+
+export function isWebKitBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIos =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  const isSafari =
+    /Safari/i.test(ua) && !/Chrome|CriOS|Chromium|Edg|OPR|FxiOS|Firefox/i.test(ua);
+  // All browsers on iOS/iPadOS use WebKit and block third-party storage during cross-site redirects.
+  return isIos || isSafari;
+}
+
+export function isCrossSiteWebKitRedirectBlocked(): boolean {
+  return isCrossSiteAuthDomain() && isWebKitBrowser();
 }
 
 export function isPopupBlockedMessage(message: string): boolean {
@@ -437,6 +466,15 @@ export function isNativeShell(): boolean {
   } catch {
     return false;
   }
+}
+
+export async function signInWithProviderRedirect(
+  provider: GoogleAuthProvider | OAuthProvider | FacebookAuthProvider,
+  options: { providerName: OAuthProviderKey; role: 'owner' | 'vet' | 'store' }
+): Promise<{ credential: UserCredential | null; redirected: boolean }> {
+  saveOAuthRedirectIntent(options.providerName, options.role);
+  await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
+  return { credential: null, redirected: true };
 }
 
 export async function signInWithProviderSafe(
@@ -500,10 +538,13 @@ export async function signInWithProviderSafe(
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';
     const shouldFallbackToRedirect = code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
-    if (shouldFallbackToRedirect && isNativeShell() && !isEmbeddedFrame()) {
-      saveOAuthRedirectIntent(options.providerName, options.role);
-      await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
-      return { credential: null, redirected: true };
+    if (shouldFallbackToRedirect && !isEmbeddedFrame()) {
+      // On WebKit/iOS Safari with a cross-origin authDomain, signInWithRedirect
+      // silently drops the auth state in the hidden /__/auth/iframe after returning.
+      if (isCrossSiteWebKitRedirectBlocked()) {
+        throw err;
+      }
+      return signInWithProviderRedirect(provider, options);
     }
     throw err;
   }

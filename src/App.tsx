@@ -8,6 +8,7 @@ import { AvatarInitial } from './components/AvatarInitial';
 import { Capacitor } from '@capacitor/core';
 import { canInitializeNonOwnerData, canInitializeOwnerData, isMobileOwnerShell, isMobileOwnerTabId, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
 import { MobileOwnerTabBar } from './components/MobileOwnerTabBar';
+import { MobileBottomNav, buildMobileBottomNavItems } from './components/shell/MobileBottomNav';
 import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
 import { queueWorkspaceReveal } from './lib/workspaceViewport';
@@ -1059,6 +1060,13 @@ function ZoovioPetApp() {
       setOwnerConnectView('reservas');
       setCatalogOpenRequest(0);
       setChatOpenRequest(0);
+      if (section === 'adopciones') {
+        setPetBotTriggerNonce(0);
+        if (petBotModuleOpen) {
+          setPetBotMinimizeNonce((prev) => prev + 1);
+        }
+        setFloatingOwnerChatScope(null);
+      }
       setAdminConsoleOpen(false);
       setTiendasOpen(false);
       setPortalMode('owner');
@@ -1079,9 +1087,11 @@ function ZoovioPetApp() {
         scrollElementIntoViewCleanly('medAdherenceTitle', true);
       } else if (section === 'reservas_chat') {
         scrollElementIntoViewCleanly('appointmentsListTitle', true);
+      } else if (section === 'adopciones') {
+        scrollElementIntoViewCleanly('zaHeading');
       }
     },
-    [cancelWorkspaceReveal, scrollElementIntoViewCleanly]
+    [cancelWorkspaceReveal, petBotModuleOpen, scrollElementIntoViewCleanly]
   );
 
   useEffect(() => {
@@ -1131,6 +1141,7 @@ function ZoovioPetApp() {
   const [ownerThreadMessages, setOwnerThreadMessages] = useState<ChatMessage[]>([]);
   const [ownerThreadAttachments, setOwnerThreadAttachments] = useState<ChatAttachment[]>([]);
   const [vetThreads, setVetThreads] = useState<ChatThread[]>([]);
+  const [vetAdoptionInquirerThreads, setVetAdoptionInquirerThreads] = useState<ChatThread[]>([]);
   const [selectedVetThreadId, setSelectedVetThreadId] = useState('');
   const [vetChatOpenRequest, setVetChatOpenRequest] = useState(0);
   const [vetThreadMessages, setVetThreadMessages] = useState<ChatMessage[]>([]);
@@ -1450,11 +1461,28 @@ function ZoovioPetApp() {
     // a stale browser OAuth redirect intent inside the Capacitor WebView.
     if (MOBILE_OWNER_SHELL_ENABLED) return;
     const intent = consumeOAuthRedirectIntent();
-    if (!intent) return;
-    selectedLoginProfileRef.current = intent.role;
+    if (intent) {
+      selectedLoginProfileRef.current = intent.role;
+    }
     getRedirectResult(auth)
       .then((result) => {
-        if (!result?.user) return;
+        if (!result?.user) {
+          if (intent && !auth.currentUser && !lastAuthUidRef.current) {
+            updateAuthDiagnostic({
+              lastEvent: 'oauth-redirect-empty',
+              hasUser: false,
+              currentUser: false,
+              errorCode: 'auth/redirect-storage-blocked',
+            });
+            setAuthMessage(
+              mapFirebaseAuthError({
+                code: 'auth/redirect-storage-blocked',
+                message: 'No redirect result persisted',
+              })
+            );
+          }
+          return;
+        }
         const providerLabel =
           intent?.providerName === 'microsoft'
             ? 'Microsoft'
@@ -1549,6 +1577,7 @@ function ZoovioPetApp() {
         setOwnerChatThreads([]);
         setOwnerAdoptionPublisherThreads([]);
         setVetThreads([]);
+        setVetAdoptionInquirerThreads([]);
         setOwnerThreadMessages([]);
         setVetThreadMessages([]);
         setOwnerThreadAttachments([]);
@@ -2136,6 +2165,7 @@ function ZoovioPetApp() {
       setOwnerThreadMessages([]);
       setOwnerThreadAttachments([]);
       setVetThreads([]);
+      setVetAdoptionInquirerThreads([]);
       setVetThreadMessages([]);
       setVetThreadAttachments([]);
       setCloudHealthGrants([]);
@@ -2752,6 +2782,7 @@ function ZoovioPetApp() {
     setVetPackets([]);
     setVetMedPlans([]);
     setVetThreads([]);
+    setVetAdoptionInquirerThreads([]);
     setVetThreadMessages([]);
     setVetThreadAttachments([]);
     setVetHealthGrants([]);
@@ -2818,6 +2849,7 @@ function ZoovioPetApp() {
       setVetPackets([]);
       setVetMedPlans([]);
       setVetThreads([]);
+      setVetAdoptionInquirerThreads([]);
       setVetThreadMessages([]);
       setVetThreadAttachments([]);
       setVetHealthGrants([]);
@@ -2951,6 +2983,22 @@ function ZoovioPetApp() {
           );
         },
         (err) => { if (current() && isPermissionDenied(err)) setVetThreads([]); }
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(
+          collection(db, 'chatThreads'),
+          where('threadContext', '==', 'adoption'),
+          where('ownerId', '==', user.uid)
+        ),
+        (snap) => {
+          if (!current()) return;
+          const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChatThread, 'id'>) }));
+          setVetAdoptionInquirerThreads(list);
+        },
+        (err) => { if (current() && isPermissionDenied(err)) setVetAdoptionInquirerThreads([]); }
       )
     );
 
@@ -3276,26 +3324,54 @@ function ZoovioPetApp() {
 
   const outboxThreads = useMemo(() => getPendingThreadsFromOutbox(syncOutbox), [syncOutbox]);
   const activeOwnerThreadIdForSync = useMemo(() => {
-    const mergedIds = new Set(ownerChatThreads.map((t) => t.id));
+    const merged = [...ownerChatThreads, ...ownerAdoptionPublisherThreads];
+    const mergedIds = new Set(merged.map((t) => t.id));
     for (const pt of outboxThreads) {
-      if (user && pt.ownerId === user.uid) mergedIds.add(pt.id);
+      if (user && (pt.ownerId === user.uid || (pt.threadContext === 'adoption' && pt.clinicOwnerId === user.uid))) {
+        mergedIds.add(pt.id);
+      }
     }
     if (selectedOwnerThreadId && mergedIds.has(selectedOwnerThreadId)) {
       return selectedOwnerThreadId;
     }
-    return ownerChatThreads[0]?.id || outboxThreads.find((t) => user && t.ownerId === user.uid)?.id || '';
-  }, [ownerChatThreads, outboxThreads, selectedOwnerThreadId, user]);
+    return merged[0]?.id || outboxThreads.find((t) => user && t.ownerId === user.uid)?.id || '';
+  }, [ownerChatThreads, ownerAdoptionPublisherThreads, outboxThreads, selectedOwnerThreadId, user]);
+
+  const activeOwnerThreadQueryField = useMemo<'ownerId' | 'clinicOwnerId'>(() => {
+    if (!user || !activeOwnerThreadIdForSync) return 'ownerId';
+    const match =
+      ownerAdoptionPublisherThreads.find((t) => t.id === activeOwnerThreadIdForSync)
+      || ownerChatThreads.find((t) => t.id === activeOwnerThreadIdForSync);
+    if (match && match.threadContext === 'adoption' && match.clinicOwnerId === user.uid && match.ownerId !== user.uid) {
+      return 'clinicOwnerId';
+    }
+    return 'ownerId';
+  }, [user, activeOwnerThreadIdForSync, ownerAdoptionPublisherThreads, ownerChatThreads]);
 
   const activeVetThreadIdForSync = useMemo(() => {
-    const mergedIds = new Set(vetThreads.map((t) => t.id));
+    const merged = [...vetThreads, ...vetAdoptionInquirerThreads];
+    const mergedIds = new Set(merged.map((t) => t.id));
     for (const pt of outboxThreads) {
-      if (user && pt.clinicOwnerId === (effectiveClinicOwnerUid || user.uid)) mergedIds.add(pt.id);
+      if (user && (pt.clinicOwnerId === (effectiveClinicOwnerUid || user.uid) || (pt.threadContext === 'adoption' && pt.ownerId === user.uid))) {
+        mergedIds.add(pt.id);
+      }
     }
     if (selectedVetThreadId && mergedIds.has(selectedVetThreadId)) {
       return selectedVetThreadId;
     }
-    return vetThreads[0]?.id || outboxThreads.find((t) => user && t.clinicOwnerId === (effectiveClinicOwnerUid || user.uid))?.id || '';
-  }, [vetThreads, outboxThreads, selectedVetThreadId, user, effectiveClinicOwnerUid]);
+    return merged[0]?.id || outboxThreads.find((t) => user && t.clinicOwnerId === (effectiveClinicOwnerUid || user.uid))?.id || '';
+  }, [vetThreads, vetAdoptionInquirerThreads, outboxThreads, selectedVetThreadId, user, effectiveClinicOwnerUid]);
+
+  const activeVetThreadQueryField = useMemo<'ownerId' | 'clinicOwnerId'>(() => {
+    if (!user || !activeVetThreadIdForSync) return 'clinicOwnerId';
+    const match =
+      vetAdoptionInquirerThreads.find((t) => t.id === activeVetThreadIdForSync)
+      || vetThreads.find((t) => t.id === activeVetThreadIdForSync);
+    if (match && match.threadContext === 'adoption' && match.ownerId === user.uid && match.clinicOwnerId !== user.uid) {
+      return 'ownerId';
+    }
+    return 'clinicOwnerId';
+  }, [user, activeVetThreadIdForSync, vetAdoptionInquirerThreads, vetThreads]);
 
   useEffect(() => {
     if (!user || !isEmailVerified || !mobileOwnerDataAccessAllowed || !activeOwnerThreadIdForSync) {
@@ -3304,6 +3380,7 @@ function ZoovioPetApp() {
       return;
     }
     const targetThreadId = activeOwnerThreadIdForSync;
+    const targetField = activeOwnerThreadQueryField;
     let active = true;
     const current = () => canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current, active);
     setOwnerThreadMessages([]);
@@ -3311,7 +3388,7 @@ function ZoovioPetApp() {
     const unsubMsgs = onSnapshot(
       query(
         collection(db, 'chatThreads', targetThreadId, 'messages'),
-        where('ownerId', '==', user.uid)
+        where(targetField, '==', user.uid)
       ),
       (snap) => {
         if (!current()) return;
@@ -3330,7 +3407,7 @@ function ZoovioPetApp() {
     const unsubAtts = onSnapshot(
       query(
         collection(db, 'chatThreads', targetThreadId, 'attachments'),
-        where('ownerId', '==', user.uid)
+        where(targetField, '==', user.uid)
       ),
       (snap) => {
         if (!current()) return;
@@ -3348,7 +3425,7 @@ function ZoovioPetApp() {
       unsubMsgs();
       unsubAtts();
     };
-  }, [user, isEmailVerified, activeOwnerThreadIdForSync, mobileOwnerDataAccessAllowed]);
+  }, [user, isEmailVerified, activeOwnerThreadIdForSync, activeOwnerThreadQueryField, mobileOwnerDataAccessAllowed]);
 
   useEffect(() => {
     if (!hasVetAccessListeners || !user || !activeVetThreadIdForSync) {
@@ -3361,11 +3438,12 @@ function ZoovioPetApp() {
     const current = () => canApplyScopedUpdate(user.uid, auth.currentUser?.uid, hydratedUidRef.current, active);
     setVetThreadMessages([]);
     setVetThreadAttachments([]);
-    const targetClinicOwnerId = effectiveClinicOwnerUid || user.uid;
+    const targetField = activeVetThreadQueryField;
+    const targetOwnerOrClinicUid = targetField === 'ownerId' ? user.uid : (effectiveClinicOwnerUid || user.uid);
     const unsubMsgs = onSnapshot(
       query(
         collection(db, 'chatThreads', targetThreadId, 'messages'),
-        where('clinicOwnerId', '==', targetClinicOwnerId)
+        where(targetField, '==', targetOwnerOrClinicUid)
       ),
       (snap) => {
         if (!current()) return;
@@ -3384,7 +3462,7 @@ function ZoovioPetApp() {
     const unsubAtts = onSnapshot(
       query(
         collection(db, 'chatThreads', targetThreadId, 'attachments'),
-        where('clinicOwnerId', '==', targetClinicOwnerId)
+        where(targetField, '==', targetOwnerOrClinicUid)
       ),
       (snap) => {
         if (!current()) return;
@@ -3402,7 +3480,7 @@ function ZoovioPetApp() {
       unsubMsgs();
       unsubAtts();
     };
-  }, [hasVetAccessListeners, user, activeVetThreadIdForSync, effectiveClinicOwnerUid]);
+  }, [hasVetAccessListeners, user, activeVetThreadIdForSync, activeVetThreadQueryField, effectiveClinicOwnerUid]);
 
   // Offline outbox queue & automatic Firestore sync on reconnect
   const queueOfflineOperation = useCallback(
@@ -7810,8 +7888,15 @@ function ZoovioPetApp() {
     for (const t of vetThreads) {
       if (t.clinicOwnerId === (effectiveClinicOwnerUid || user.uid)) merged.set(t.id, t);
     }
+    for (const t of vetAdoptionInquirerThreads) {
+      if (t.threadContext === 'adoption' && t.ownerId === user.uid) merged.set(t.id, t);
+    }
     for (const pt of pendingChatThreads) {
-      if (pt.clinicOwnerId === (effectiveClinicOwnerUid || user.uid) && !merged.has(pt.id)) {
+      if (
+        (pt.clinicOwnerId === (effectiveClinicOwnerUid || user.uid)
+          || (pt.threadContext === 'adoption' && pt.ownerId === user.uid))
+        && !merged.has(pt.id)
+      ) {
         merged.set(pt.id, pt);
       }
     }
@@ -7825,8 +7910,12 @@ function ZoovioPetApp() {
         });
       }
     }
-    return Array.from(merged.values());
-  }, [isCloudMode, user, vetThreads, pendingChatThreads, syncOutbox, effectiveClinicOwnerUid]);
+    return Array.from(merged.values()).sort((a, b) => {
+      const ta = a.lastMessageAt && typeof a.lastMessageAt.toMillis === 'function' ? a.lastMessageAt.toMillis() : 0;
+      const tb = b.lastMessageAt && typeof b.lastMessageAt.toMillis === 'function' ? b.lastMessageAt.toMillis() : 0;
+      return tb - ta;
+    });
+  }, [isCloudMode, user, vetThreads, vetAdoptionInquirerThreads, pendingChatThreads, syncOutbox, effectiveClinicOwnerUid]);
 
   const effectiveOwnerThreadId = useMemo(() => {
     const list = isCloudMode ? effectiveOwnerChatThreads : localChatThreads;
@@ -8027,6 +8116,7 @@ function ZoovioPetApp() {
     return countTotalUnreadForThreads({
       threads: isCloudMode ? effectiveOwnerChatThreads : localChatThreads,
       viewerRole: 'owner',
+      currentUserUid: user?.uid,
       messagesByThread: ownerMessagesByThread,
       readStateMap,
       includeArchived: false,
@@ -8303,9 +8393,15 @@ function ZoovioPetApp() {
       params.thread.threadContext === 'adoption'
       && params.thread.clinicOwnerId === user?.uid
       && params.thread.ownerId !== user?.uid;
+    const isVetAdoptionInquirer =
+      params.thread.threadContext === 'adoption'
+      && params.thread.ownerId === user?.uid
+      && params.thread.clinicOwnerId !== user?.uid;
     const senderRole: ChatRole = isOwnerAdoptionPublisher
       ? 'vet'
-      : (params.senderRoleOverride || (portalMode === 'vet' ? 'vet' : 'owner'));
+      : isVetAdoptionInquirer
+        ? 'owner'
+        : (params.senderRoleOverride || (portalMode === 'vet' ? 'vet' : 'owner'));
     const safeText = params.text.trim().slice(0, FIELD_LIMITS.CHAT_TEXT_MAX);
     if (!safeText) return;
 
@@ -8487,9 +8583,15 @@ function ZoovioPetApp() {
       thread.threadContext === 'adoption'
       && thread.clinicOwnerId === user?.uid
       && thread.ownerId !== user?.uid;
+    const isVetAdoptionInquirer =
+      thread.threadContext === 'adoption'
+      && thread.ownerId === user?.uid
+      && thread.clinicOwnerId !== user?.uid;
     const role: ChatRole = isOwnerAdoptionPublisher
       ? 'vet'
-      : (roleOverride || (portalMode === 'vet' ? 'vet' : 'owner'));
+      : isVetAdoptionInquirer
+        ? 'owner'
+        : (roleOverride || (portalMode === 'vet' ? 'vet' : 'owner'));
     const archiveField = role === 'vet' ? 'archivedByVet' : 'archivedByOwner';
 
     if (!isCloudMode || !user) {
@@ -8512,6 +8614,7 @@ function ZoovioPetApp() {
     setOwnerChatThreads(applyOptimistic);
     setOwnerAdoptionPublisherThreads(applyOptimistic);
     setVetThreads(applyOptimistic);
+    setVetAdoptionInquirerThreads(applyOptimistic);
     setChatReadVersion((v) => v + 1);
 
     try {
@@ -8533,6 +8636,7 @@ function ZoovioPetApp() {
         setOwnerChatThreads(revert);
         setOwnerAdoptionPublisherThreads(revert);
         setVetThreads(revert);
+        setVetAdoptionInquirerThreads(revert);
         setStatusMessage('No se pudo actualizar el estado archivado de la conversación.');
       }
     }
@@ -8544,7 +8648,10 @@ function ZoovioPetApp() {
     if (!user || !isCloudMode) {
       return { ok: false, error: 'Inicia sesión para contactar por el chat interno de Zoovio PET.' };
     }
-    if (listing.publisherUid === user.uid) {
+    if (
+      listing.publisherUid === user.uid
+      || (listing.publisherType === 'clinic' && Boolean(listing.clinicOwnerUid) && listing.clinicOwnerUid === user.uid)
+    ) {
       if (portalMode === 'vet') {
         setVetChatOpenRequest((n) => n + 1);
       } else {
@@ -8557,6 +8664,7 @@ function ZoovioPetApp() {
       ...ownerChatThreads,
       ...ownerAdoptionPublisherThreads,
       ...vetThreads,
+      ...vetAdoptionInquirerThreads,
     ].find((t) => t.id === threadId);
 
     const targetClinicOwnerId =
@@ -8574,6 +8682,7 @@ function ZoovioPetApp() {
     ).slice(0, 80);
     const displayClinicName = (listing.publisherName || 'Responsable de adopción').slice(0, 100);
     const displayPetName = (listing.petName || 'Mascota en adopción').slice(0, 60);
+    const routeVetOnlyInquirer = portalMode === 'vet' && !accessDecision.canAccessOwnerWorkspace;
 
     try {
       if (!known) {
@@ -8599,13 +8708,7 @@ function ZoovioPetApp() {
           createdAt: now,
           updatedAt: now,
         };
-        try {
-          await setDoc(threadRef, threadData);
-        } catch (err) {
-          const code = (err as { code?: string })?.code;
-          if (code !== 'permission-denied' && code !== 'already-exists') throw err;
-        }
-        const localThread: ChatThread = {
+        let resolvedThread: ChatThread = {
           id: threadId,
           ownerId: user.uid,
           ownerName: displayOwnerName,
@@ -8623,18 +8726,43 @@ function ZoovioPetApp() {
           unreadOwnerCount: 0,
           unreadVetCount: 1,
         };
-        setOwnerChatThreads((prev) => (prev.some((t) => t.id === threadId) ? prev : [localThread, ...prev]));
+        try {
+          await setDoc(threadRef, threadData);
+        } catch (err) {
+          const code = (err as { code?: string })?.code;
+          if (code !== 'permission-denied' && code !== 'already-exists') throw err;
+          // Verify the existing thread really belongs to this user; never inject a fake local thread if denied.
+          const existingSnap = await getDoc(threadRef);
+          if (!existingSnap.exists()) {
+            return {
+              ok: false,
+              error: 'No tienes permisos para iniciar este chat. Verifica que la publicación siga activa y tu cuenta esté verificada.',
+            };
+          }
+          const existingData = existingSnap.data() as Omit<ChatThread, 'id'>;
+          if (existingData.ownerId !== user.uid && existingData.clinicOwnerId !== user.uid) {
+            return { ok: false, error: 'No tienes permisos para acceder a esta conversación.' };
+          }
+          resolvedThread = { id: existingSnap.id, ...existingData };
+        }
+        if (routeVetOnlyInquirer) {
+          setVetAdoptionInquirerThreads((prev) => (prev.some((t) => t.id === threadId) ? prev : [resolvedThread, ...prev]));
+        } else {
+          setOwnerChatThreads((prev) => (prev.some((t) => t.id === threadId) ? prev : [resolvedThread, ...prev]));
+        }
       }
-      setSelectedOwnerThreadId(threadId);
       if (portalMode === 'vet') {
         if (accessDecision.canAccessOwnerWorkspace) {
+          setSelectedOwnerThreadId(threadId);
           setPortalMode('owner');
           handleSelectZoovioPetSection('reservas_chat');
         } else {
+          setSelectedVetThreadId(threadId);
           setStatusMessage('Conversación iniciada en tu bandeja de mensajes.');
           setVetChatOpenRequest((n) => n + 1);
         }
       } else {
+        setSelectedOwnerThreadId(threadId);
         handleSelectZoovioPetSection('reservas_chat');
       }
       return { ok: true };
@@ -8651,9 +8779,15 @@ function ZoovioPetApp() {
       thread.threadContext === 'adoption'
       && thread.clinicOwnerId === user?.uid
       && thread.ownerId !== user?.uid;
+    const isVetAdoptionInquirer =
+      thread.threadContext === 'adoption'
+      && thread.ownerId === user?.uid
+      && thread.clinicOwnerId !== user?.uid;
     const role: ChatRole = isOwnerAdoptionPublisher
       ? 'vet'
-      : (roleOverride || (portalMode === 'vet' ? 'vet' : 'owner'));
+      : isVetAdoptionInquirer
+        ? 'owner'
+        : (roleOverride || (portalMode === 'vet' ? 'vet' : 'owner'));
     const unreadField = role === 'vet' ? 'unreadVetCount' : 'unreadOwnerCount';
     setChatReadVersion((v) => v + 1);
 
@@ -8675,6 +8809,7 @@ function ZoovioPetApp() {
     setOwnerChatThreads(applyZero);
     setOwnerAdoptionPublisherThreads(applyZero);
     setVetThreads(applyZero);
+    setVetAdoptionInquirerThreads(applyZero);
 
     if (thread[unreadField] !== 0 && isOnline && (typeof navigator === 'undefined' || navigator.onLine)) {
       try {
@@ -14049,6 +14184,7 @@ function ZoovioPetApp() {
       floating={floating}
       sharedComposer={{ drafts: ownerChatDrafts, setDrafts: setScopedOwnerChatDrafts, sendingRef: ownerChatSendingRef }}
       viewerRole="owner"
+      currentUserUid={user?.uid}
       isCloudMode={isCloudMode}
       isOnline={isOnline}
       isSyncingOutbox={isSyncingOutbox}
@@ -14325,7 +14461,7 @@ function ZoovioPetApp() {
           setTiendasOpen(false);
           setPortalMode('vet');
           setZoovioVetSection(sec);
-          scrollElementIntoViewCleanly('vetOverviewTitle');
+          scrollElementIntoViewCleanly(sec === 'adopciones' ? 'zaHeading' : 'vetOverviewTitle');
         }}
         unreadChatCount={ownerUnreadChatCount}
         onNavigateOwnerView={handleDrawerNavigateOwnerView}
@@ -16472,6 +16608,7 @@ function ZoovioPetApp() {
                         <DirectChatSection
                           compactLayout
                           viewerRole="owner"
+                          currentUserUid={user?.uid}
                           isCloudMode={isCloudMode}
                           isOnline={isOnline}
                           isSyncingOutbox={isSyncingOutbox}
@@ -17517,6 +17654,70 @@ function ZoovioPetApp() {
 
       {mobileOwnerShellActive && mobileOwnerDecision.screen === 'owner-workspace' && accessDecision.canAccessOwnerWorkspace ? (
         <MobileOwnerTabBar activeTab={mobileOwnerActiveTab} onSelect={handleMobileOwnerTabSelect} />
+      ) : null}
+
+      {!mobileOwnerShellActive && user && isEmailVerified && accessDecision.screen !== 'email_verification' ? (
+        <MobileBottomNav
+          items={buildMobileBottomNavItems({
+            portalMode,
+            tiendasOpen,
+            adminConsoleOpen,
+            activeOwnerSection: zoovioPetSection,
+            activeVetSection: zoovioVetSection,
+            drawerOpen: moduleDrawerOpen,
+            chatOpen: portalMode === 'vet' ? floatingVetChatOpen : floatingOwnerChatOpen,
+            petBotOpen: petBotModuleOpen,
+            showPetBot: Boolean(accessDecision.showPetBot),
+            showDirectChat:
+              (accessDecision.screen === 'owner_workspace' && !adminConsoleOpen && Boolean(currentPetSummary)) ||
+              (accessDecision.screen === 'vet_workspace' && portalMode === 'vet'),
+            unreadChatCount: portalMode === 'owner' ? ownerUnreadChatCount : 0,
+            onSelectOwnerSection: (sec) => {
+              if (petBotModuleOpen) setPetBotMinimizeNonce((prev) => prev + 1);
+              setFloatingOwnerChatScope(null);
+              handleSelectZoovioPetSection(sec);
+            },
+            onSelectVetSection: (sec) => {
+              if (petBotModuleOpen) setPetBotMinimizeNonce((prev) => prev + 1);
+              setFloatingVetChatOpen(false);
+              setAdminConsoleOpen(false);
+              setTiendasOpen(false);
+              setPortalMode('vet');
+              setZoovioVetSection(sec);
+              scrollElementIntoViewCleanly('vetOverviewTitle');
+            },
+            onOpenMarket: () => {
+              if (petBotModuleOpen) setPetBotMinimizeNonce((prev) => prev + 1);
+              setFloatingOwnerChatScope(null);
+              handleSelectModule('zoovio_tiendas');
+            },
+            onToggleChat: () => {
+              if (portalMode === 'vet') {
+                if (!floatingVetChatOpen && petBotModuleOpen) {
+                  setPetBotMinimizeNonce((prev) => prev + 1);
+                }
+                setFloatingVetChatOpen((prev) => !prev);
+              } else {
+                if (!floatingOwnerChatOpen && petBotModuleOpen) {
+                  setPetBotMinimizeNonce((prev) => prev + 1);
+                }
+                setFloatingOwnerChatScope((prev) =>
+                  prev === floatingOwnerChatAccount ? null : floatingOwnerChatAccount
+                );
+              }
+            },
+            onTogglePetBot: () => {
+              if (petBotModuleOpen) {
+                setPetBotMinimizeNonce((prev) => prev + 1);
+              } else {
+                setFloatingOwnerChatScope(null);
+                setFloatingVetChatOpen(false);
+                setPetBotTriggerNonce((prev) => prev + 1);
+              }
+            },
+            onToggleDrawer: () => setModuleDrawerOpen((prev) => !prev),
+          })}
+        />
       ) : null}
     </>
   );

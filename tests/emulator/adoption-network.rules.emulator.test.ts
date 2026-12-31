@@ -135,3 +135,211 @@ test('phone is not allowed in the public listing without explicit consent', asyn
     updatedAt: serverTimestamp(),
   }));
 });
+
+test('private contacts deny bulk listing, restrict non-publishers after adoptada/retirada, and validate phone format', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'admins', 'admin1'), { uid: 'admin1', role: 'admin' });
+    await setDoc(doc(ctx.firestore(), 'users', 'admin1'), { uid: 'admin1', accountType: 'owner' });
+  });
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const other = testEnv.authenticatedContext('owner2', { email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext('admin1', { email_verified: true }).firestore();
+  const id = 'adoption_privacy_001';
+
+  await assertSucceeds(setDoc(doc(owner, 'adoptionListings', id), {
+    ...listing, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+
+  // Reject malformed phone strings (spaces/letters only)
+  await assertFails(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    listingId: id,
+    publisherUid: 'owner1',
+    clinicId: '',
+    clinicOwnerUid: '',
+    whatsappConsent: true,
+    whatsappPhone: '       ',
+    emailConsent: false,
+    contactEmail: '',
+    createdAtIso: '2026-12-30T10:00:00.000Z',
+    updatedAtIso: '2026-12-30T10:00:00.000Z',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    listingId: id,
+    publisherUid: 'owner1',
+    clinicId: '',
+    clinicOwnerUid: '',
+    whatsappConsent: true,
+    whatsappPhone: '+57 300 123 4567',
+    emailConsent: false,
+    contactEmail: '',
+    createdAtIso: '2026-12-30T10:00:00.000Z',
+    updatedAtIso: '2026-12-30T10:00:00.000Z',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // Non-admin cannot bulk list adoptionPrivateContacts; admin can.
+  await assertFails(getDocs(collection(other, 'adoptionPrivateContacts')));
+  await assertFails(getDocs(collection(owner, 'adoptionPrivateContacts')));
+  await assertSucceeds(getDocs(collection(admin, 'adoptionPrivateContacts')));
+
+  // Revoke consent clears phone.
+  await assertSucceeds(updateDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    whatsappConsent: false,
+    whatsappPhone: '',
+    updatedAtIso: '2026-12-30T10:30:00.000Z',
+    updatedAt: serverTimestamp(),
+  }));
+
+  // Re-enable consent so we can test post-adoption access revocation.
+  await assertSucceeds(updateDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    whatsappConsent: true,
+    whatsappPhone: '+573001234567',
+    updatedAtIso: '2026-12-30T10:45:00.000Z',
+    updatedAt: serverTimestamp(),
+  }));
+
+  const { getDoc } = await import('firebase/firestore');
+  await assertSucceeds(getDoc(doc(other, 'adoptionPrivateContacts', id)));
+
+  // Mark listing adoptada -> other owner can no longer read private contact; publisher & admin still can.
+  await assertSucceeds(updateDoc(doc(owner, 'adoptionListings', id), {
+    status: 'adoptada',
+    updatedAtIso: '2026-12-30T11:00:00.000Z',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(doc(other, 'adoptionPrivateContacts', id)));
+  await assertSucceeds(getDoc(doc(owner, 'adoptionPrivateContacts', id)));
+  await assertSucceeds(getDoc(doc(admin, 'adoptionPrivateContacts', id)));
+});
+
+test('public listing update cannot re-introduce legacy personal contact fields', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const id = 'adoption_legacy_lock_001';
+  await assertSucceeds(setDoc(doc(owner, 'adoptionListings', id), {
+    ...listing, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(owner, 'adoptionListings', id), {
+    contactConsent: true,
+    contactPhone: '+573001234567',
+    contactMethod: 'whatsapp',
+    updatedAtIso: '2026-12-30T11:00:00.000Z',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(owner, 'adoptionListings', id), {
+    externalContact: 'secreto@correo.org',
+    updatedAtIso: '2026-12-30T11:00:00.000Z',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('adoption chat enforces participant integrity and blocks clinic-owner self-chat', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users', 'vet2'), { uid: 'vet2', accountType: 'vet' });
+    await setDoc(doc(db, 'vetRegistrations', 'vet2'), { approvalStatus: 'aprobado' });
+    await setDoc(doc(db, 'clinicMemberships', 'clinic1_vet2'), {
+      clinicId: 'clinic1',
+      clinicOwnerUid: 'vet1',
+      userId: 'vet2',
+      role: 'vet',
+      status: 'active',
+    });
+  });
+
+  const owner1 = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  const owner2 = testEnv.authenticatedContext('owner2', { email_verified: true }).firestore();
+  const vet1 = testEnv.authenticatedContext('vet1', { email_verified: true }).firestore();
+  const vet2 = testEnv.authenticatedContext('vet2', { email_verified: true }).firestore();
+  const store1 = testEnv.authenticatedContext('store1', { email_verified: true }).firestore();
+
+  const lid = 'adoption_chat_001';
+  await assertSucceeds(setDoc(doc(owner1, 'adoptionListings', lid), {
+    ...listing, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+
+  const validThreadId = `adopt_${lid}_owner2`;
+  const threadBase = {
+    ownerId: 'owner2',
+    ownerName: 'Carlos',
+    petId: `adoption_${lid}`,
+    petName: 'Luna',
+    clinicId: `adoption_${lid}`,
+    clinicName: 'María',
+    clinicOwnerId: 'owner1',
+    threadContext: 'adoption',
+    adoptionListingId: lid,
+    lastMessage: 'Consulta de adopción sobre Luna',
+    lastSenderRole: 'owner',
+    archivedByOwner: false,
+    archivedByVet: false,
+    unreadOwnerCount: 0,
+    unreadVetCount: 1,
+    lastMessageAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  // Store cannot initiate adoption chat; owner2 can.
+  await assertFails(setDoc(doc(store1, 'chatThreads', `adopt_${lid}_store1`), {
+    ...threadBase, ownerId: 'store1',
+  }));
+  await assertSucceeds(setDoc(doc(owner2, 'chatThreads', validThreadId), threadBase));
+
+  // Unrelated user cannot read or send messages in adoption thread.
+  await assertFails(getDocs(query(collection(vet1, 'chatThreads', validThreadId, 'messages'), where('ownerId', '==', 'owner2'))));
+  await assertFails(setDoc(doc(owner2, 'chatThreads', validThreadId, 'messages', 'msg_bad_001'), {
+    ownerId: 'owner2',
+    clinicOwnerId: 'owner1',
+    senderId: 'owner2',
+    senderName: 'Carlos',
+    senderRole: 'vet', // role spoofing must fail
+    messageType: 'texto',
+    healthStatus: '',
+    text: 'Spoofed senderRole',
+    attachmentPacketId: '',
+    attachmentTitle: '',
+    createdAt: serverTimestamp(),
+  }));
+
+  // Authorized owner-publisher (clinicOwnerId == owner1) can query and reply as 'vet'.
+  await assertSucceeds(getDocs(query(collection(owner1, 'chatThreads', validThreadId, 'messages'), where('clinicOwnerId', '==', 'owner1'))));
+  await assertSucceeds(setDoc(doc(owner1, 'chatThreads', validThreadId, 'messages', 'msg_pub_001'), {
+    ownerId: 'owner2',
+    clinicOwnerId: 'owner1',
+    senderId: 'owner1',
+    senderName: 'María',
+    senderRole: 'vet',
+    messageType: 'texto',
+    healthStatus: '',
+    text: 'Hola Carlos, sigue disponible.',
+    attachmentPacketId: '',
+    attachmentTitle: '',
+    createdAt: serverTimestamp(),
+  }));
+
+  // Clinic staff publishes listing for clinic1 (owned by vet1); vet1 must NOT be able to self-chat.
+  const clinicLid = 'adoption_clinic_self_001';
+  await assertSucceeds(setDoc(doc(vet2, 'adoptionListings', clinicLid), {
+    ...listing,
+    publisherType: 'clinic',
+    publisherUid: 'vet2',
+    clinicId: 'clinic1',
+    clinicOwnerUid: 'vet1',
+    publisherName: 'Clínica Central',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(vet1, 'chatThreads', `adopt_${clinicLid}_vet1`), {
+    ...threadBase,
+    ownerId: 'vet1',
+    petId: `adoption_${clinicLid}`,
+    clinicId: 'clinic1',
+    clinicOwnerId: 'vet1',
+    adoptionListingId: clinicLid,
+  }));
+});
+

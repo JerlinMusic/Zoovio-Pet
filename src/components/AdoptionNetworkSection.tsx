@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './adoption-network.css';
 import {
-  addDoc,
   collection,
   doc,
   limit,
@@ -11,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type DocumentData,
   type DocumentSnapshot,
   type QueryDocumentSnapshot,
@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import {
+  ADOPTION_PHOTO_TARGET_DATA_URL_LENGTH,
   buildAdoptionMailtoHref,
   buildWhatsappHref,
   canDisplayEmailContact,
@@ -126,8 +127,8 @@ async function compressAdoptionImage(file: File): Promise<string> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Tu navegador no permite optimizar imágenes en este momento.');
 
-  let maxDim = 960;
-  let quality = 0.82;
+  let maxDim = 800;
+  let quality = 0.78;
   let output = '';
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -137,8 +138,8 @@ async function compressAdoptionImage(file: File): Promise<string> {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     output = canvas.toDataURL('image/jpeg', quality);
-    if (output.length <= MAX_ADOPTION_PHOTO_DATA_URL_LENGTH - 4000) break;
-    quality = Math.max(0.45, quality - 0.1);
+    if (output.length <= ADOPTION_PHOTO_TARGET_DATA_URL_LENGTH - 4000) break;
+    quality = Math.max(0.42, quality - 0.09);
     maxDim = Math.round(maxDim * 0.8);
   }
 
@@ -234,6 +235,7 @@ export function AdoptionNetworkSection({
 
   // Publish form
   const [formOpen, setFormOpen] = useState(false);
+  const [mobileStep, setMobileStep] = useState<1 | 2 | 3 | 4>(1);
   const [saving, setSaving] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [photoError, setPhotoError] = useState('');
@@ -305,19 +307,29 @@ export function AdoptionNetworkSection({
 
   // Live subscription to separated private contact document for the open detail modal
   useEffect(() => {
+    setPrivateContact(null);
+    setEditingContacts(false);
+    setDetailError('');
+    setContactDraft({
+      whatsappConsent: false,
+      whatsappPhone: '',
+      emailConsent: false,
+      contactEmail: '',
+    });
     if (!selectedListing) {
-      setPrivateContact(null);
-      setEditingContacts(false);
-      setDetailError('');
+      setContactLoading(false);
       return;
     }
+    const targetId = selectedListing.id;
+    let active = true;
     setContactLoading(true);
-    setDetailError('');
-    const contactRef = doc(db, 'adoptionPrivateContacts', selectedListing.id);
-    return onSnapshot(
+    const contactRef = doc(db, 'adoptionPrivateContacts', targetId);
+    const unsub = onSnapshot(
       contactRef,
       (snap) => {
+        if (!active) return;
         const mapped = mapPrivateContact(snap);
+        if (mapped && mapped.listingId !== targetId) return;
         setPrivateContact(mapped);
         setContactDraft({
           whatsappConsent: mapped?.whatsappConsent === true,
@@ -328,26 +340,43 @@ export function AdoptionNetworkSection({
         setContactLoading(false);
       },
       () => {
+        if (!active) return;
         setPrivateContact(null);
         setContactLoading(false);
       }
     );
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [selectedListing?.id]);
 
   // Keyboard Escape handling for modals
   useEffect(() => {
-    if (!selectedListing && !confirmAction) return;
+    if (!selectedListing && !confirmAction && !formOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (confirmAction) {
-        setConfirmAction(null);
-      } else {
+        if (!statusUpdating) setConfirmAction(null);
+      } else if (selectedListing) {
         setSelectedListingId('');
+      } else if (formOpen && !saving) {
+        setFormOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedListing, confirmAction]);
+  }, [selectedListing, confirmAction, formOpen, saving, statusUpdating]);
+
+  // Lock background scroll while publish dialog is open
+  useEffect(() => {
+    if (!formOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [formOpen]);
 
   const visibleListings = useMemo(
     () => filterAdoptionListings(listings, { query: queryText, species, size: sizeFilter, city: cityFilter }),
@@ -471,8 +500,10 @@ export function AdoptionNetworkSection({
       const targetClinicId = publisherType === 'clinic' ? clinicId : '';
       const targetClinicOwnerUid = publisherType === 'clinic' ? clinicOwnerUid : '';
 
-      // 1. Public adoption listing (NO personal contact fields stored here)
-      const listingRef = await addDoc(collection(db, 'adoptionListings'), {
+      // Atomic commit: public adoption listing (NO personal contact fields) + optional private contact doc
+      const batch = writeBatch(db);
+      const listingRef = doc(collection(db, 'adoptionListings'));
+      batch.set(listingRef, {
         publisherType,
         publisherUid: userUid,
         clinicId: targetClinicId,
@@ -496,9 +527,8 @@ export function AdoptionNetworkSection({
         updatedAt: serverTimestamp(),
       });
 
-      // 2. Separated private contact & consent document (only when optional channels are configured or for explicit revocation)
       if (prepared.whatsappConsent || prepared.emailConsent) {
-        await setDoc(doc(db, 'adoptionPrivateContacts', listingRef.id), {
+        batch.set(doc(db, 'adoptionPrivateContacts', listingRef.id), {
           listingId: listingRef.id,
           publisherUid: userUid,
           clinicId: targetClinicId,
@@ -513,6 +543,8 @@ export function AdoptionNetworkSection({
           updatedAt: serverTimestamp(),
         });
       }
+
+      await batch.commit();
 
       setDraft({ ...EMPTY_DRAFT, publisherType, publisherName });
       setPhotoError('');
@@ -665,7 +697,10 @@ export function AdoptionNetworkSection({
             className="za-btn-primary"
             aria-expanded={formOpen}
             onClick={() => {
-              setFormOpen((open) => !open);
+              setFormOpen((open) => {
+                if (!open) setMobileStep(1);
+                return !open;
+              });
               setError('');
               setFeedback('');
             }}
@@ -676,22 +711,20 @@ export function AdoptionNetworkSection({
         ) : null}
       </header>
 
-      {error ? (
+      {error && !formOpen ? (
         <div className="za-notice za-notice-error" role="alert">
           <span>{error}</span>
-          {!formOpen ? (
-            <button
-              type="button"
-              className="za-notice-action"
-              onClick={() => {
-                setError('');
-                setReloadNonce((n) => n + 1);
-              }}
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              Reintentar
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="za-notice-action"
+            onClick={() => {
+              setError('');
+              setReloadNonce((n) => n + 1);
+            }}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Reintentar
+          </button>
         </div>
       ) : null}
 
@@ -711,350 +744,474 @@ export function AdoptionNetworkSection({
       ) : null}
 
       {formOpen && canPublish ? (
-        <form className="za-form" onSubmit={handlePublish} noValidate aria-label="Formulario para publicar mascota en adopción">
-          <div className="za-form-intro">
-            <h2>Publicar mascota en adopción</h2>
-            <p>Comparte la información esencial y fotos reales. El chat interno de Zoovio PET queda activo por defecto sin exponer tus datos personales.</p>
-          </div>
-
-          <fieldset className="za-fieldset">
-            <legend className="za-legend">A. Información de la mascota</legend>
-            <div className="za-grid-2">
-              <label className="za-field">
-                <span>Nombre *</span>
-                <input
-                  type="text"
-                  required
-                  maxLength={80}
-                  value={draft.petName}
-                  onChange={(e) => updateDraft('petName', e.target.value)}
-                  placeholder="Ej. Luna"
-                />
-              </label>
-              <label className="za-field">
-                <span>Especie *</span>
-                <select
-                  value={draft.species}
-                  onChange={(e) => updateDraft('species', e.target.value as PetSpecies)}
-                >
-                  {SPECIES_OPTIONS.map((option) => (
-                    <option key={option} value={option}>{option}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="za-field">
-                <span>Raza</span>
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={draft.breed}
-                  onChange={(e) => updateDraft('breed', e.target.value)}
-                  placeholder="Ej. Criolla, Mestizo"
-                />
-              </label>
-              <label className="za-field">
-                <span>Edad aproximada</span>
-                <input
-                  type="text"
-                  maxLength={40}
-                  value={draft.ageText}
-                  onChange={(e) => updateDraft('ageText', e.target.value)}
-                  placeholder="Ej. 8 meses, 2 años"
-                />
-              </label>
-              <label className="za-field">
-                <span>Sexo</span>
-                <select
-                  value={draft.sex}
-                  onChange={(e) => updateDraft('sex', e.target.value as PetSex)}
-                >
-                  {SEX_OPTIONS.map((option) => (
-                    <option key={option} value={option}>{option}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="za-field">
-                <span>Tamaño</span>
-                <select
-                  value={draft.size}
-                  onChange={(e) => updateDraft('size', e.target.value as AdoptionListing['size'])}
-                >
-                  {SIZE_OPTIONS.map((option) => (
-                    <option key={option} value={option}>{option}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <label className="za-field">
-              <div className="za-field-label-row">
-                <span>Descripción *</span>
-                <span className="za-char-count">{draft.description.length} / 1200</span>
+        <div
+          className="za-modal-backdrop za-publish-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="zaPublishModalTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) setFormOpen(false);
+          }}
+        >
+          <form
+            className="za-publish-modal"
+            data-mobile-step={mobileStep}
+            onSubmit={handlePublish}
+            noValidate
+            aria-label="Formulario para publicar mascota en adopción"
+          >
+            <div className="za-publish-header">
+              <div className="za-publish-header-lead">
+                <span className="za-publish-emblem" aria-hidden="true">
+                  <PawPrint size={20} />
+                </span>
+                <div className="za-form-intro">
+                  <h2 id="zaPublishModalTitle">Publicar mascota en adopción</h2>
+                  <p>Comparte los datos esenciales y fotos reales. El chat interno queda activo sin exponer tus datos personales.</p>
+                </div>
               </div>
-              <textarea
-                rows={4}
-                required
-                minLength={20}
-                maxLength={1200}
-                value={draft.description}
-                onChange={(e) => updateDraft('description', e.target.value)}
-                placeholder="Cuenta su carácter, convivencia con personas u otras mascotas y qué tipo de hogar busca."
-              />
-            </label>
-            <label className="za-field">
-              <span>Información de salud conocida (opcional)</span>
-              <textarea
-                rows={2}
-                maxLength={500}
-                value={draft.healthSummary}
-                onChange={(e) => updateDraft('healthSummary', e.target.value)}
-                placeholder="Ej. Vacunas al día, esterilizada, desparasitada. No incluyas historia clínica privada."
-              />
-            </label>
-          </fieldset>
+              <button
+                type="button"
+                className="za-publish-close"
+                aria-label="Cerrar formulario"
+                disabled={saving}
+                onClick={() => setFormOpen(false)}
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </div>
 
-          <fieldset className="za-fieldset">
-            <legend className="za-legend">B. Fotografías ({draft.photoUrls.length} / {MAX_ADOPTION_PHOTOS})</legend>
-            <p className="za-fieldset-hint">
-              Carga hasta {MAX_ADOPTION_PHOTOS} imágenes desde tu dispositivo (JPEG, PNG o WebP, máximo {maxMbLabel} MB cada una). Se optimizan automáticamente. La primera foto será la principal.
-            </p>
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="za-sr-only"
-              aria-label="Cargar fotografías de la mascota"
-              onChange={(e) => void handleAddPhotos(e.target.files)}
-            />
-            <input
-              ref={replaceInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="za-sr-only"
-              aria-label="Reemplazar fotografía"
-              onChange={(e) => void handleReplacePhoto(e.target.files)}
-            />
+            <nav className="za-mobile-stepper" aria-label="Pasos para publicar mascota">
+              {([
+                { step: 1, label: 'Datos' },
+                { step: 2, label: 'Fotos' },
+                { step: 3, label: 'Lugar' },
+                { step: 4, label: 'Contacto' },
+              ] as const).map(({ step, label }) => (
+                <button
+                  key={step}
+                  type="button"
+                  className={`za-mobile-step-btn${mobileStep === step ? ' is-active' : mobileStep > step ? ' is-done' : ''}`}
+                  aria-current={mobileStep === step ? 'step' : undefined}
+                  onClick={() => setMobileStep(step)}
+                >
+                  <span>{step}. {label}</span>
+                </button>
+              ))}
+            </nav>
 
-            <div className="za-photo-grid">
-              {draft.photoUrls.map((url, idx) => (
-                <div key={`photo-${idx}`} className="za-photo-tile">
-                  <img
-                    src={url}
-                    alt={`Fotografía ${idx + 1} de ${draft.petName || 'la mascota'}`}
-                    referrerPolicy="no-referrer"
+            <div className="za-publish-body">
+              {error ? (
+                <div className="za-notice za-notice-error" role="alert">
+                  <span>{error}</span>
+                  <button
+                    type="button"
+                    className="za-icon-dismiss"
+                    aria-label="Cerrar error"
+                    onClick={() => setError('')}
+                  >
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : null}
+
+              <fieldset className="za-fieldset za-form-section" data-step="1">
+                <legend className="za-legend">
+                  <span className="za-legend-icon" aria-hidden="true"><PawPrint size={15} /></span>
+                  <span>A. Información de la mascota</span>
+                </legend>
+                <div className="za-grid-2">
+                  <label className="za-field">
+                    <span>Nombre *</span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={draft.petName}
+                      onChange={(e) => updateDraft('petName', e.target.value)}
+                      placeholder="Ej. Luna"
+                    />
+                  </label>
+                  <label className="za-field">
+                    <span>Especie *</span>
+                    <select
+                      value={draft.species}
+                      onChange={(e) => updateDraft('species', e.target.value as PetSpecies)}
+                    >
+                      {SPECIES_OPTIONS.map((option) => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="za-field">
+                    <span>Raza</span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={draft.breed}
+                      onChange={(e) => updateDraft('breed', e.target.value)}
+                      placeholder="Ej. Criolla, Mestizo"
+                    />
+                  </label>
+                  <label className="za-field">
+                    <span>Edad aproximada</span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={draft.ageText}
+                      onChange={(e) => updateDraft('ageText', e.target.value)}
+                      placeholder="Ej. 8 meses, 2 años"
+                    />
+                  </label>
+                  <label className="za-field">
+                    <span>Sexo</span>
+                    <select
+                      value={draft.sex}
+                      onChange={(e) => updateDraft('sex', e.target.value as PetSex)}
+                    >
+                      {SEX_OPTIONS.map((option) => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="za-field">
+                    <span>Tamaño</span>
+                    <select
+                      value={draft.size}
+                      onChange={(e) => updateDraft('size', e.target.value as AdoptionListing['size'])}
+                    >
+                      {SIZE_OPTIONS.map((option) => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="za-field">
+                  <div className="za-field-label-row">
+                    <span>Descripción *</span>
+                    <span className="za-char-count">{draft.description.length} / 1200</span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    required
+                    minLength={20}
+                    maxLength={1200}
+                    value={draft.description}
+                    onChange={(e) => updateDraft('description', e.target.value)}
+                    placeholder="Cuenta su carácter, convivencia con personas u otras mascotas y qué tipo de hogar busca."
                   />
-                  {idx === 0 ? (
-                    <span className="za-photo-primary-label">Principal</span>
+                </label>
+                <label className="za-field">
+                  <span>Información de salud conocida (opcional)</span>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={draft.healthSummary}
+                    onChange={(e) => updateDraft('healthSummary', e.target.value)}
+                    placeholder="Ej. Vacunas al día, esterilizada, desparasitada. No incluyas historia clínica privada."
+                  />
+                </label>
+              </fieldset>
+
+              <fieldset className="za-fieldset za-form-section" data-step="2">
+                <legend className="za-legend">
+                  <span className="za-legend-icon" aria-hidden="true"><Camera size={15} /></span>
+                  <span>B. Fotografías ({draft.photoUrls.length} / {MAX_ADOPTION_PHOTOS})</span>
+                </legend>
+                <p className="za-fieldset-hint">
+                  Carga hasta {MAX_ADOPTION_PHOTOS} imágenes desde tu dispositivo (JPEG, PNG o WebP, máximo {maxMbLabel} MB cada una). Se optimizan automáticamente. La primera foto será la principal.
+                </p>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="za-sr-only"
+                  aria-label="Cargar fotografías de la mascota"
+                  onChange={(e) => void handleAddPhotos(e.target.files)}
+                />
+                <input
+                  ref={replaceInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="za-sr-only"
+                  aria-label="Reemplazar fotografía"
+                  onChange={(e) => void handleReplacePhoto(e.target.files)}
+                />
+
+                <div className="za-photo-grid">
+                  {draft.photoUrls.map((url, idx) => (
+                    <div key={`photo-${idx}`} className="za-photo-tile">
+                      <img
+                        src={url}
+                        alt={`Fotografía ${idx + 1} de ${draft.petName || 'la mascota'}`}
+                        referrerPolicy="no-referrer"
+                      />
+                      {idx === 0 ? (
+                        <span className="za-photo-primary-label">Principal</span>
+                      ) : null}
+                      <div className="za-photo-actions">
+                        {idx > 0 ? (
+                          <button
+                            type="button"
+                            className="za-photo-action-btn"
+                            aria-label={`Definir fotografía ${idx + 1} como principal`}
+                            title="Definir como principal"
+                            onClick={() => handleMakePrimary(idx)}
+                          >
+                            <Star size={14} aria-hidden="true" />
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="za-photo-action-btn"
+                          aria-label={`Reemplazar fotografía ${idx + 1}`}
+                          title="Reemplazar"
+                          onClick={() => triggerReplace(idx)}
+                        >
+                          <ArrowLeftRight size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="za-photo-action-btn za-photo-action-danger"
+                          aria-label={`Eliminar fotografía ${idx + 1}`}
+                          title="Eliminar"
+                          onClick={() => handleRemovePhoto(idx)}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {draft.photoUrls.length < MAX_ADOPTION_PHOTOS ? (
+                    <button
+                      type="button"
+                      className={`za-photo-dropzone ${dragActive ? 'is-active' : ''}`}
+                      disabled={uploadingPhotos}
+                      onClick={() => photoInputRef.current?.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragActive(true);
+                      }}
+                      onDragLeave={() => setDragActive(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragActive(false);
+                        void handleAddPhotos(e.dataTransfer.files);
+                      }}
+                    >
+                      {uploadingPhotos ? (
+                        <>
+                          <Loader2 size={22} className="za-spin" aria-hidden="true" />
+                          <span>Optimizando...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="za-photo-dropzone-icon" aria-hidden="true">
+                            <ImagePlus size={20} />
+                          </span>
+                          <span>Agregar foto</span>
+                          <small>Arrastra o haz clic · Máx. {maxMbLabel} MB</small>
+                        </>
+                      )}
+                    </button>
                   ) : null}
-                  <div className="za-photo-actions">
-                    {idx > 0 ? (
-                      <button
-                        type="button"
-                        className="za-photo-action-btn"
-                        aria-label={`Definir fotografía ${idx + 1} como principal`}
-                        title="Definir como principal"
-                        onClick={() => handleMakePrimary(idx)}
-                      >
-                        <Star size={14} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="za-photo-action-btn"
-                      aria-label={`Reemplazar fotografía ${idx + 1}`}
-                      title="Reemplazar"
-                      onClick={() => triggerReplace(idx)}
-                    >
-                      <ArrowLeftRight size={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="za-photo-action-btn za-photo-action-danger"
-                      aria-label={`Eliminar fotografía ${idx + 1}`}
-                      title="Eliminar"
-                      onClick={() => handleRemovePhoto(idx)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
+                </div>
+
+                {photoError ? (
+                  <p className="za-inline-error" role="alert">{photoError}</p>
+                ) : null}
+              </fieldset>
+
+              <fieldset className="za-fieldset za-form-section" data-step="3">
+                <legend className="za-legend">
+                  <span className="za-legend-icon" aria-hidden="true"><MapPin size={15} /></span>
+                  <span>C. Ubicación</span>
+                </legend>
+                <p className="za-fieldset-hint">Solo indica el departamento y la ciudad. No incluyas direcciones residenciales particulares.</p>
+                <div className="za-grid-2">
+                  <label className="za-field">
+                    <span>Departamento</span>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={draft.department}
+                      onChange={(e) => updateDraft('department', e.target.value)}
+                      placeholder="Ej. Cundinamarca"
+                    />
+                  </label>
+                  <label className="za-field">
+                    <span>Ciudad *</span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={draft.city}
+                      onChange={(e) => updateDraft('city', e.target.value)}
+                      placeholder="Ej. Bogotá"
+                    />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset className="za-fieldset za-form-section" data-step="4">
+                <legend className="za-legend">
+                  <span className="za-legend-icon" aria-hidden="true"><MessageCircle size={15} /></span>
+                  <span>D. Opciones de contacto</span>
+                </legend>
+                <div className="za-contact-card is-default">
+                  <div className="za-contact-channel-head">
+                    <span className="za-contact-icon-box" aria-hidden="true">
+                      <MessageCircle size={18} />
+                    </span>
+                    <div>
+                      <strong>Chat interno de Zoovio PET</strong>
+                      <p>Canal principal activo por defecto. No requiere compartir tu teléfono ni tu correo y tus respuestas llegan a tu bandeja habitual.</p>
+                    </div>
                   </div>
                 </div>
-              ))}
 
-              {draft.photoUrls.length < MAX_ADOPTION_PHOTOS ? (
+                <div className={`za-contact-card ${draft.whatsappConsent ? 'is-enabled' : ''}`}>
+                  <label className="za-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={draft.whatsappConsent}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setDraft((current) => ({
+                          ...current,
+                          whatsappConsent: checked,
+                          whatsappPhone: checked ? current.whatsappPhone : '',
+                        }));
+                      }}
+                    />
+                    <span>Autorizo publicar mi teléfono para recibir consultas sobre esta adopción.</span>
+                  </label>
+                  {draft.whatsappConsent ? (
+                    <label className="za-field za-field-compact">
+                      <span>Teléfono / WhatsApp</span>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        maxLength={40}
+                        value={draft.whatsappPhone}
+                        onChange={(e) => updateDraft('whatsappPhone', e.target.value)}
+                        placeholder="Ej. +57 300 123 4567"
+                      />
+                    </label>
+                  ) : (
+                    <p className="za-contact-note">Tu teléfono no se mostrará. Podrás habilitarlo solo si decides compartirlo.</p>
+                  )}
+                </div>
+
+                <div className={`za-contact-card ${draft.emailConsent ? 'is-enabled' : ''}`}>
+                  <label className="za-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={draft.emailConsent}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setDraft((current) => ({
+                          ...current,
+                          emailConsent: checked,
+                          contactEmail: checked ? current.contactEmail : '',
+                        }));
+                      }}
+                    />
+                    <span>Autorizo publicar mi correo electrónico para recibir consultas sobre esta adopción.</span>
+                  </label>
+                  {draft.emailConsent ? (
+                    <label className="za-field za-field-compact">
+                      <span>Correo electrónico</span>
+                      <input
+                        type="email"
+                        inputMode="email"
+                        maxLength={160}
+                        value={draft.contactEmail}
+                        onChange={(e) => updateDraft('contactEmail', e.target.value)}
+                        placeholder="Ej. adopciones@correo.com"
+                      />
+                    </label>
+                  ) : (
+                    <p className="za-contact-note">Tu correo no se mostrará. Puedes compartirlo voluntariamente solo para esta publicación.</p>
+                  )}
+                </div>
+
+                <p className="za-privacy-note">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>Tus datos opcionales de WhatsApp y correo se almacenan por separado del catálogo público y puedes revocar su consentimiento en cualquier momento.</span>
+                </p>
+              </fieldset>
+            </div>
+
+            <div className="za-publish-footer">
+              <div className="za-mobile-step-nav">
                 <button
                   type="button"
-                  className={`za-photo-dropzone ${dragActive ? 'is-active' : ''}`}
-                  disabled={uploadingPhotos}
-                  onClick={() => photoInputRef.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragActive(true);
-                  }}
-                  onDragLeave={() => setDragActive(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragActive(false);
-                    void handleAddPhotos(e.dataTransfer.files);
+                  className="za-btn-ghost"
+                  disabled={saving}
+                  onClick={() => {
+                    if (mobileStep === 1) {
+                      setFormOpen(false);
+                    } else {
+                      setMobileStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
+                    }
                   }}
                 >
-                  {uploadingPhotos ? (
-                    <>
-                      <Loader2 size={22} className="za-spin" aria-hidden="true" />
-                      <span>Optimizando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ImagePlus size={22} aria-hidden="true" />
-                      <span>Agregar foto</span>
-                      <small>JPEG, PNG o WebP</small>
-                    </>
-                  )}
+                  {mobileStep === 1 ? 'Cancelar' : 'Anterior'}
                 </button>
-              ) : null}
-            </div>
-
-            {photoError ? (
-              <p className="za-inline-error" role="alert">{photoError}</p>
-            ) : null}
-          </fieldset>
-
-          <fieldset className="za-fieldset">
-            <legend className="za-legend">C. Ubicación</legend>
-            <p className="za-fieldset-hint">Solo indica el departamento y la ciudad. No incluyas direcciones residenciales particulares.</p>
-            <div className="za-grid-2">
-              <label className="za-field">
-                <span>Departamento</span>
-                <input
-                  type="text"
-                  maxLength={100}
-                  value={draft.department}
-                  onChange={(e) => updateDraft('department', e.target.value)}
-                  placeholder="Ej. Cundinamarca"
-                />
-              </label>
-              <label className="za-field">
-                <span>Ciudad *</span>
-                <input
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={draft.city}
-                  onChange={(e) => updateDraft('city', e.target.value)}
-                  placeholder="Ej. Bogotá"
-                />
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset className="za-fieldset">
-            <legend className="za-legend">D. Opciones de contacto</legend>
-            <div className="za-contact-channel">
-              <div className="za-contact-channel-head">
-                <MessageCircle size={18} aria-hidden="true" />
-                <div>
-                  <strong>Chat interno de Zoovio PET</strong>
-                  <p>Canal principal activo por defecto. No requiere compartir tu teléfono ni tu correo y tus respuestas llegan a tu bandeja habitual.</p>
-                </div>
+                {mobileStep < 4 ? (
+                  <button
+                    type="button"
+                    className="za-btn-primary"
+                    disabled={saving || uploadingPhotos}
+                    onClick={() => setMobileStep((prev) => (prev + 1) as 1 | 2 | 3 | 4)}
+                  >
+                    <span>Siguiente</span>
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="za-btn-primary"
+                    disabled={saving || uploadingPhotos}
+                  >
+                    {saving ? (
+                      <>
+                        <Loader2 size={16} className="za-spin" aria-hidden="true" />
+                        <span>Publicando...</span>
+                      </>
+                    ) : (
+                      <span>Publicar en Zoovio Adopta</span>
+                    )}
+                  </button>
+                )}
               </div>
+              <button
+                type="button"
+                className="za-btn-ghost za-desktop-only-action"
+                disabled={saving}
+                onClick={() => setFormOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="za-btn-primary za-desktop-only-action"
+                disabled={saving || uploadingPhotos}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 size={16} className="za-spin" aria-hidden="true" />
+                    <span>Publicando...</span>
+                  </>
+                ) : (
+                  <span>Publicar en Zoovio Adopta</span>
+                )}
+              </button>
             </div>
-
-            <div className="za-contact-channel">
-              <label className="za-checkbox">
-                <input
-                  type="checkbox"
-                  checked={draft.whatsappConsent}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setDraft((current) => ({
-                      ...current,
-                      whatsappConsent: checked,
-                      whatsappPhone: checked ? current.whatsappPhone : '',
-                    }));
-                  }}
-                />
-                <span>Autorizo publicar mi teléfono para recibir consultas sobre esta adopción.</span>
-              </label>
-              {draft.whatsappConsent ? (
-                <label className="za-field za-field-compact">
-                  <span>Teléfono / WhatsApp</span>
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    maxLength={40}
-                    value={draft.whatsappPhone}
-                    onChange={(e) => updateDraft('whatsappPhone', e.target.value)}
-                    placeholder="Ej. +57 300 123 4567"
-                  />
-                </label>
-              ) : (
-                <p className="za-contact-note">Tu teléfono no se mostrará. Podrás habilitarlo solo si decides compartirlo.</p>
-              )}
-            </div>
-
-            <div className="za-contact-channel">
-              <label className="za-checkbox">
-                <input
-                  type="checkbox"
-                  checked={draft.emailConsent}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setDraft((current) => ({
-                      ...current,
-                      emailConsent: checked,
-                      contactEmail: checked ? current.contactEmail : '',
-                    }));
-                  }}
-                />
-                <span>Autorizo publicar mi correo electrónico para recibir consultas sobre esta adopción.</span>
-              </label>
-              {draft.emailConsent ? (
-                <label className="za-field za-field-compact">
-                  <span>Correo electrónico</span>
-                  <input
-                    type="email"
-                    inputMode="email"
-                    maxLength={160}
-                    value={draft.contactEmail}
-                    onChange={(e) => updateDraft('contactEmail', e.target.value)}
-                    placeholder="Ej. adopciones@correo.com"
-                  />
-                </label>
-              ) : (
-                <p className="za-contact-note">Tu correo no se mostrará. Puedes compartirlo voluntariamente solo para esta publicación.</p>
-              )}
-            </div>
-
-            <p className="za-privacy-note">
-              <ShieldCheck size={15} aria-hidden="true" />
-              <span>Tus datos opcionales de WhatsApp y correo se almacenan por separado del catálogo público y puedes revocar su consentimiento en cualquier momento.</span>
-            </p>
-          </fieldset>
-
-          <div className="za-form-footer">
-            <button
-              type="button"
-              className="za-btn-ghost"
-              disabled={saving}
-              onClick={() => setFormOpen(false)}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="za-btn-primary"
-              disabled={saving || uploadingPhotos}
-            >
-              {saving ? (
-                <>
-                  <Loader2 size={16} className="za-spin" aria-hidden="true" />
-                  <span>Publicando...</span>
-                </>
-              ) : (
-                <span>Publicar en Zoovio Adopta</span>
-              )}
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       ) : null}
 
       <div className="za-toolbar" role="search" aria-label="Filtrar mascotas en adopción">
@@ -1175,6 +1332,7 @@ export function AdoptionNetworkSection({
                         src={cover}
                         alt={`Fotografía de ${item.petName}`}
                         loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                       />
                     ) : (

@@ -483,7 +483,7 @@ export function VetWorkspaceSection({
   const chatScope = JSON.stringify([userUid, activeClinicRaw?.ownerId]);
   useEffect(() => { setChatDrafts({}); }, [chatScope]);
   const unreadChatCount = countTotalUnreadForThreads({
-    threads: chatThreads, viewerRole: 'vet', messagesByThread, includeArchived: true,
+    threads: chatThreads, viewerRole: 'vet', currentUserUid: userUid, messagesByThread, includeArchived: true,
     readStateMap: demo ? {} : loadChatReadState(readStateStorageKey || 'vet'),
   });
   const [consultAppointmentSelection, setConsultAppointmentSelection] = useState<MasterySelection | null>(null);

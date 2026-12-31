@@ -2468,6 +2468,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/adoptionListings/$(lid))
         && l.status in ['disponible', 'en_proceso']
         && l.publisherUid != request.auth.uid
+        && (l.publisherType != 'clinic' || l.clinicOwnerUid != request.auth.uid)
         && inOwn()
         && d.lastSenderRole == 'owner'
         && d.petId == 'adoption_' + lid
@@ -3308,7 +3309,7 @@ service cloud.firestore {
         && isValidId(data.publisherUid)
         && isStrMax(data.clinicId, 128) && isStrMax(data.clinicOwnerUid, 128)
         && data.whatsappConsent is bool && isStrMax(data.whatsappPhone, 40)
-        && (data.whatsappConsent ? data.whatsappPhone.size() >= 7 : data.whatsappPhone == '')
+        && (data.whatsappConsent ? data.whatsappPhone.matches('^[0-9+()\\-\\s]{7,40}$') : data.whatsappPhone == '')
         && data.emailConsent is bool && isStrMax(data.contactEmail, 160)
         && (data.emailConsent ? data.contactEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') : data.contactEmail == '')
         && isIso(data.createdAtIso) && isIso(data.updatedAtIso)
@@ -3333,6 +3334,14 @@ service cloud.firestore {
         && (isAdoptionPublisher(existing()) || isAdmin())
         && keep('publisherUid') && keep('publisherType') && keep('clinicId')
         && keep('clinicOwnerUid') && keep('createdAtIso') && okUTs()
+        && (incoming().get('contactConsent', false) == existing().get('contactConsent', false)
+          || incoming().get('contactConsent', false) == false)
+        && (incoming().get('contactPhone', '') == existing().get('contactPhone', '')
+          || incoming().get('contactPhone', '') == '')
+        && (incoming().get('contactMethod', 'none') == existing().get('contactMethod', 'none')
+          || incoming().get('contactMethod', 'none') == 'none')
+        && (incoming().get('externalContact', '') == existing().get('externalContact', '')
+          || incoming().get('externalContact', '') == '')
         && diffOnly([
           'publisherName', 'petName', 'species', 'breed', 'ageText', 'sex',
           'size', 'city', 'department', 'description', 'healthSummary',
@@ -3344,9 +3353,12 @@ service cloud.firestore {
 
     match /adoptionPrivateContacts/{listingId} {
       allow get: if isValidId(listingId)
-        && (isAdoptionAudience() || isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin());
-      allow list: if isVerifiedUser()
-        && (isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin());
+        && ((isAdoptionAudience()
+            && exists(/databases/$(database)/documents/adoptionListings/$(listingId))
+            && get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.status in ['disponible', 'en_proceso'])
+          || isAdoptionPrivateContactPublisher(listingId, existing())
+          || isAdmin());
+      allow list: if isVerifiedUser() && isAdmin();
       allow create: if isValidId(listingId)
         && isAdoptionPrivateContactPublisher(listingId, incoming())
         && isValidAdoptionPrivateContact(incoming(), listingId)

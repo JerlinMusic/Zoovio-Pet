@@ -4,6 +4,7 @@ import './index.css';
 import './premium-ui.css';
 import './zoovio-visual-refinement.css';
 import './visual-polish-2026.css';
+import './mobile-experience-polish.css';
 import './mobile-owner.css';
 import { Capacitor } from '@capacitor/core';
 import { isMobileOwnerPreview, isMobileOwnerShell } from './lib/mobileOwnerShell';

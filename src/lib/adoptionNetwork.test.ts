@@ -8,8 +8,10 @@ import {
   canDisplayEmailContact,
   canDisplayWhatsappContact,
   classifyExternalContact,
+  estimateAdoptionPhotosBytes,
   filterAdoptionListings,
   MAX_ADOPTION_FILE_BYTES,
+  MAX_ADOPTION_TOTAL_PHOTOS_DATA_URL_LENGTH,
   promotePrimaryPhoto,
   resolveEffectiveAdoptionContacts,
   validateAdoptionDraft,
@@ -144,6 +146,14 @@ test('validates 1 to 3 photos, rejects 4th photo, invalid formats and >5 MB file
   assert.equal(validateAdoptionPhotoFile({ type: 'image/webp', size: MAX_ADOPTION_FILE_BYTES + 1 }).valid, false);
   assert.equal(validateAdoptionPhotoFile({ type: 'application/pdf', size: 1024 }).valid, false);
   assert.equal(validateAdoptionPhotoFile({ type: 'image/jpeg', size: 0 }).valid, false);
+});
+
+test('enforces combined photo payload cap and estimates photo bytes accurately', () => {
+  const bigChunk = `data:image/jpeg;base64,${'A'.repeat(170_000)}`;
+  assert.equal(estimateAdoptionPhotosBytes([bigChunk, bigChunk]), bigChunk.length * 2);
+  assert.equal(validateAdoptionDraft({ ...baseDraft, photoUrls: [bigChunk, bigChunk] }).valid, true);
+  assert.equal(estimateAdoptionPhotosBytes([bigChunk, bigChunk, bigChunk]) > MAX_ADOPTION_TOTAL_PHOTOS_DATA_URL_LENGTH, true);
+  assert.equal(validateAdoptionDraft({ ...baseDraft, photoUrls: [bigChunk, bigChunk, bigChunk] }).valid, false);
 });
 
 test('promotes selected photo to primary position without losing others', () => {

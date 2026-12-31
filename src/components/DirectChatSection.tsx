@@ -40,6 +40,7 @@ import {
   isMedicalDoctorConversation,
   isThreadArchivedForRole,
   loadChatReadState,
+  resolveEffectiveChatRole,
   saveChatReadState,
   searchMessagesInThread,
   threadMatchesKeywordQuery,
@@ -94,6 +95,7 @@ interface SharedChatComposer {
 interface DirectChatSectionProps {
   demo?: boolean;
   viewerRole: ChatRole;
+  currentUserUid?: string;
   isCloudMode: boolean;
   isOnline?: boolean;
   isSyncingOutbox?: boolean;
@@ -200,6 +202,7 @@ const QUICK_FILTER_LABELS: Record<ChatQuickFilter, string> = {
 
 export function DirectChatSection({
   viewerRole,
+  currentUserUid,
   demo = false,
   isCloudMode,
   isOnline = true,
@@ -234,7 +237,7 @@ export function DirectChatSection({
   const vetInbox = viewerRole === 'vet' && compactLayout;
   const clinicSplitCapable = vetInbox && !floating;
   const selectedArchived = vetInbox && threads.some(thread =>
-    thread.id === selectedThreadId && isThreadArchivedForRole(thread, 'vet'));
+    thread.id === selectedThreadId && isThreadArchivedForRole(thread, viewerRole, currentUserUid));
   const inboxLayout = compactLayout;
   const [showConversation, setShowConversation] = useState(Boolean(openRequestNonce));
   const [newConversationOpen, setNewConversationOpen] = useState(false);
@@ -357,13 +360,13 @@ export function DirectChatSection({
   }, [clinics, newClinicId]);
 
   const activeThreads = useMemo(
-    () => threads.filter((t) => !isThreadArchivedForRole(t, viewerRole)),
-    [threads, viewerRole]
+    () => threads.filter((t) => !isThreadArchivedForRole(t, viewerRole, currentUserUid)),
+    [threads, viewerRole, currentUserUid]
   );
 
   const archivedThreads = useMemo(
-    () => threads.filter((t) => isThreadArchivedForRole(t, viewerRole)),
-    [threads, viewerRole]
+    () => threads.filter((t) => isThreadArchivedForRole(t, viewerRole, currentUserUid)),
+    [threads, viewerRole, currentUserUid]
   );
 
   const scopedThreads = useMemo(
@@ -482,24 +485,26 @@ export function DirectChatSection({
         getThreadUnreadCount({
           thread: thr,
           viewerRole,
+          currentUserUid,
           threadMessages: thrMsgs,
           readStateMap,
         })
       );
     }
     return map;
-  }, [threads, getMessagesForThread, viewerRole, readStateMap]);
+  }, [threads, getMessagesForThread, viewerRole, currentUserUid, readStateMap]);
 
   const totalActiveUnread = useMemo(
     () =>
       countTotalUnreadForThreads({
         threads,
         viewerRole,
+        currentUserUid,
         messagesByThread,
         readStateMap,
         includeArchived: false,
       }),
-    [threads, viewerRole, messagesByThread, readStateMap]
+    [threads, viewerRole, currentUserUid, messagesByThread, readStateMap]
   );
 
   const handleToggleArchive = useCallback(
@@ -613,11 +618,14 @@ export function DirectChatSection({
     attachmentsByMessageId,
   ]);
 
+  const activeEffectiveRole: ChatRole = activeThread
+    ? resolveEffectiveChatRole(activeThread, viewerRole, currentUserUid)
+    : viewerRole;
   const unreadCountHere = activeThread ? (unreadByThread.get(activeThread.id) ?? 0) : 0;
   const baseDisplayedMessages = useMemo(() => {
     if (inboxLayout || quickFilter === 'todos' || showAllInActiveThread) return messages;
-    return filterMessagesByQuickFilter(messages, quickFilter, viewerRole);
-  }, [messages, quickFilter, showAllInActiveThread, viewerRole, inboxLayout]);
+    return filterMessagesByQuickFilter(messages, quickFilter, activeEffectiveRole);
+  }, [messages, quickFilter, showAllInActiveThread, activeEffectiveRole, inboxLayout]);
 
   const { tokens: searchTokens, matchedMessageIds } = useMemo(
     () => searchMessagesInThread(baseDisplayedMessages, attachmentsByMessageId, messageSearch),
@@ -1524,12 +1532,13 @@ export function DirectChatSection({
             ) : (
               filteredThreads.map((thr) => {
                 const selected = activeThread?.id === thr.id;
+                const effRole = resolveEffectiveChatRole(thr, viewerRole, currentUserUid);
                 const partyLabel =
-                  viewerRole === 'vet' ? `Tutor: ${thr.ownerName}` : thr.clinicName;
+                  effRole === 'vet' ? `Tutor: ${thr.ownerName}` : thr.clinicName;
                 const pendingCount = pendingCountByThread[thr.id] || 0;
                 const info = threadClassification.get(thr.id);
                 const unreadCount = info?.unreadCount || 0;
-                const isArchived = isThreadArchivedForRole(thr, viewerRole);
+                const isArchived = isThreadArchivedForRole(thr, viewerRole, currentUserUid);
                 const timestamp = inboxLayout ? chatThreadMillis(thr) : 0;
                 const lastMessageDate = timestamp > 0 ? new Date(timestamp) : null;
                 return (
@@ -1549,14 +1558,14 @@ export function DirectChatSection({
                         onSelectThread(thr.id);
                         setShowConversation(true);
                         setCompactSidebarOpen(false);
-                        if (viewerRole !== 'vet') markThreadAsRead(thr);
+                        if (effRole !== 'vet') markThreadAsRead(thr);
                       }}
                       className="direct-chat-thread-btn"
                       aria-current={vetInbox && selected ? 'true' : undefined}
                       ref={inboxLayout && thr.id === selectedThreadId ? activeInboxRowRef : undefined}
                     >
                       <span className="direct-chat-contact-icon" aria-hidden="true">
-                        {viewerRole === 'vet' ? <MessageSquare size={17} /> : <Stethoscope size={17} />}
+                        {effRole === 'vet' ? <MessageSquare size={17} /> : <Stethoscope size={17} />}
                       </span>
                       {inboxLayout ? (
                         <div className="direct-chat-inbox-copy">
@@ -1572,7 +1581,7 @@ export function DirectChatSection({
                           <div className="direct-chat-inbox-line">
                             <span className="direct-chat-thread-preview">
                               {thr.petName} · {isArchived && !(vetInbox && unreadCount) ? 'Historial archivado'
-                                : thr.lastMessage ? (thr.lastSenderRole === viewerRole ? 'Tú: ' : '') + thr.lastMessage
+                                : thr.lastMessage ? (thr.lastSenderRole === effRole ? 'Tú: ' : '') + thr.lastMessage
                                 : 'Aún no hay mensajes'}
                             </span>
                             {unreadCount > 0 ? (
@@ -1611,7 +1620,7 @@ export function DirectChatSection({
                         </div>
                       </div>
                       <p className="direct-chat-thread-preview">
-                        {thr.lastSenderRole === viewerRole ? 'Tú: ' : ''}
+                        {thr.lastSenderRole === effRole ? 'Tú: ' : ''}
                         {thr.lastMessage}
                       </p>
                       </>}
@@ -1671,20 +1680,20 @@ export function DirectChatSection({
                       </button>
                     ) : null}
                     <span className="direct-chat-contact-icon" aria-hidden="true">
-                      {viewerRole === 'vet' ? <MessageSquare size={20} /> : <Stethoscope size={20} />}
+                      {activeEffectiveRole === 'vet' ? <MessageSquare size={20} /> : <Stethoscope size={20} />}
                     </span>
                     <div className="direct-chat-contact-copy">
                       <strong ref={conversationHeadingRef} tabIndex={inboxLayout ? -1 : undefined}
-                        title={inboxLayout ? (vetInbox ? activeThread.ownerName : activeThread.clinicName) : undefined}>
-                        {inboxLayout ? (vetInbox ? activeThread.ownerName : activeThread.clinicName)
-                          : `${activeThread.petName} · ${viewerRole === 'vet' ? `Tutor: ${activeThread.ownerName}` : activeThread.clinicName}`}
+                        title={inboxLayout ? (activeEffectiveRole === 'vet' ? activeThread.ownerName : activeThread.clinicName) : undefined}>
+                        {inboxLayout ? (activeEffectiveRole === 'vet' ? activeThread.ownerName : activeThread.clinicName)
+                          : `${activeThread.petName} · ${activeEffectiveRole === 'vet' ? `Tutor: ${activeThread.ownerName}` : activeThread.clinicName}`}
                       </strong>
                       <small className="muted" title={inboxLayout ? activeThread.petName : undefined}>
                         {inboxLayout
                           ? (activeThread.threadContext === 'adoption' ? `Adopción · ${activeThread.petName}` : activeThread.petName)
                           : activeThread.threadContext === 'adoption'
                             ? `Adopción · ${activeThread.petName}`
-                            : isThreadArchivedForRole(activeThread, viewerRole)
+                            : isThreadArchivedForRole(activeThread, viewerRole, currentUserUid)
                             ? 'Hilo archivado · Historial clínico conservado sin eliminación'
                             : 'Chat activo · Los avisos y adjuntos quedan en el historial'}
                       </small>
@@ -1705,7 +1714,7 @@ export function DirectChatSection({
                         <Search size={16} aria-hidden="true" />
                       </button>
                     ) : null}
-                    {viewerRole !== 'vet' && unreadCountHere > 0 ? (
+                    {activeEffectiveRole !== 'vet' && unreadCountHere > 0 ? (
                       <button
                         type="button"
                         className="pp-btn alt chat-mark-read-btn"
@@ -1721,17 +1730,17 @@ export function DirectChatSection({
                       <button
                         type="button"
                         className="pp-btn alt chat-mark-read-btn"
-                        aria-label={isThreadArchivedForRole(activeThread, viewerRole) ? 'Desarchivar' : 'Archivar'}
-                        title={isThreadArchivedForRole(activeThread, viewerRole) ? 'Desarchivar' : 'Archivar'}
+                        aria-label={isThreadArchivedForRole(activeThread, viewerRole, currentUserUid) ? 'Desarchivar' : 'Archivar'}
+                        title={isThreadArchivedForRole(activeThread, viewerRole, currentUserUid) ? 'Desarchivar' : 'Archivar'}
                         disabled={archivingThreadId === activeThread.id}
                         onClick={() =>
                           void handleToggleArchive(
                             activeThread,
-                            !isThreadArchivedForRole(activeThread, viewerRole)
+                            !isThreadArchivedForRole(activeThread, viewerRole, currentUserUid)
                           )
                         }
                       >
-                        {isThreadArchivedForRole(activeThread, viewerRole) ? (
+                        {isThreadArchivedForRole(activeThread, viewerRole, currentUserUid) ? (
                           <>
                             <ArchiveRestore size={14} aria-hidden="true" />
                             <span className="direct-chat-header-detail">Desarchivar</span>
@@ -1892,7 +1901,7 @@ export function DirectChatSection({
                   </p>
                 ) : (
                   displayedMessages.map((msg) => {
-                    const isMine = msg.senderRole === viewerRole;
+                    const isMine = msg.senderRole === activeEffectiveRole;
                     const msgType: ChatMessageType = msg.messageType || 'texto';
                     const isPendingSync = Boolean(
                       (msg as ChatMessage & { pendingSync?: boolean }).pendingSync
@@ -2099,7 +2108,7 @@ export function DirectChatSection({
               <form className="direct-chat-composer" onSubmit={(e) => void handleComposerSubmit(e)}>
                 <div className="direct-chat-composer-options" data-composer-tool={composerTool}>
                   {!inboxLayout ? <p className="chat-composer-destination">
-                    <span>Para: <strong>{(viewerRole === 'vet' ? activeThread.ownerName : activeThread.clinicName) || 'Contacto de esta conversación'}</strong></span>
+                    <span>Para: <strong>{(activeEffectiveRole === 'vet' ? activeThread.ownerName : activeThread.clinicName) || 'Contacto de esta conversación'}</strong></span>
                     <span>Mascota: <strong>{activeThread.petName || 'No indicada'}</strong></span>
                   </p> : null}
                   <div className="direct-chat-mode-row" role="group" aria-label="Herramientas de mensaje">
@@ -2123,7 +2132,7 @@ export function DirectChatSection({
                     </button>
                   </div>
 
-                  {viewerRole !== 'vet' && composerMode === 'texto' ? (
+                  {activeEffectiveRole !== 'vet' && composerMode === 'texto' ? (
                     <div className="care-quick-chat-chips" role="group" aria-label="Mensajes rápidos">
                       {[
                         { label: 'Confirmar cita', value: 'Hola, quiero confirmar la cita programada.' },

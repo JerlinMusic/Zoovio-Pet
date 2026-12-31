@@ -9,6 +9,7 @@ import {
   isMedicalDoctorConversation,
   isThreadArchivedForRole,
   isThreadPendingRead,
+  resolveEffectiveChatRole,
   searchMessagesInThread,
   sameChatThreadReceiptHead,
   threadMatchesKeywordQuery,
@@ -412,3 +413,52 @@ test('a read receipt cannot clear a later message even if the text is identical'
   assert.equal(sameChatThreadReceiptHead(observed, { ...observed, lastSenderRole: 'vet' }), false);
   assert.equal(sameChatThreadReceiptHead(observed, { ...observed, lastMessage: 'Otro' }), false);
 });
+
+test('resolveEffectiveChatRole maps owner-publisher and vet-inquirer symmetrically on adoption threads without affecting clinical threads', () => {
+  const adoptionThread: ChatThread = {
+    ...threadVet,
+    id: 'adopt_lid1_inquirer1',
+    threadContext: 'adoption',
+    adoptionListingId: 'lid1',
+    ownerId: 'inquirer1',
+    clinicOwnerId: 'publisher1',
+    lastSenderRole: 'owner',
+    unreadOwnerCount: 0,
+    unreadVetCount: 2,
+    archivedByOwner: true,
+    archivedByVet: false,
+  };
+
+  // Owner-publisher viewing from owner portal resolves to 'vet'
+  assert.equal(resolveEffectiveChatRole(adoptionThread, 'owner', 'publisher1'), 'vet');
+  assert.equal(isThreadArchivedForRole(adoptionThread, 'owner', 'publisher1'), false);
+  assert.equal(
+    getThreadUnreadCount({ thread: adoptionThread, viewerRole: 'owner', currentUserUid: 'publisher1', readStateMap: {} }),
+    2
+  );
+  assert.equal(
+    countTotalUnreadForThreads({ threads: [adoptionThread], viewerRole: 'owner', currentUserUid: 'publisher1', readStateMap: {} }),
+    2
+  );
+
+  // Vet-inquirer viewing from vet portal resolves to 'owner'
+  const vetInquiryThread: ChatThread = {
+    ...adoptionThread,
+    lastSenderRole: 'vet',
+    unreadOwnerCount: 1,
+    unreadVetCount: 0,
+    archivedByOwner: false,
+    archivedByVet: true,
+  };
+  assert.equal(resolveEffectiveChatRole(vetInquiryThread, 'vet', 'inquirer1'), 'owner');
+  assert.equal(isThreadArchivedForRole(vetInquiryThread, 'vet', 'inquirer1'), false);
+  assert.equal(
+    getThreadUnreadCount({ thread: vetInquiryThread, viewerRole: 'vet', currentUserUid: 'inquirer1', readStateMap: {} }),
+    1
+  );
+
+  // Clinical threads keep viewerRole untouched even if UIDs match
+  assert.equal(resolveEffectiveChatRole(threadVet, 'owner', 'vet_1'), 'owner');
+  assert.equal(resolveEffectiveChatRole(threadVet, 'vet', 'owner_1'), 'vet');
+});
+
