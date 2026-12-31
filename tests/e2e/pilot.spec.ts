@@ -206,15 +206,17 @@ test('Navegación modular permanece en escritorio y se cierra en móvil', async 
 
 test('Navegación compacta conserva accesos y preferencia en escritorio', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1100, 'Modo compacto exclusivo de escritorio');
-  // Start from a known expanded baseline; this test separately verifies persistence after reload.
-  await page.addInitScript(() => window.localStorage.removeItem('zoovio.navigation.compact'));
-  await page.goto('/');
+  // Start from an explicit expanded baseline; this test separately verifies persistence after reload.
   await page.goto('/?demo=owner');
+  await page.evaluate(() => window.localStorage.setItem('zoovio.navigation.compact', 'false'));
+  await page.reload();
   const drawer = page.locator('#zoovioModuleDrawer');
   await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
   const toggle = page.locator('#toggleModuleDrawerBtn');
   await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.module-drawer-docked')).toHaveClass(/is-compact/);
   await expect(drawer.getByRole('button', { name: 'Inicio', exact: true })).toBeVisible();
   await assertNoHorizontalOverflow(page);

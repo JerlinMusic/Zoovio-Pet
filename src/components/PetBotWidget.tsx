@@ -504,8 +504,9 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const [vetTab, setVetTab] = useState<'tools' | 'general'>('tools');
   const vetToolsEnabled = portalMode === 'vet' && Boolean(onVetToolsHostChange);
   const showVetTools = vetToolsEnabled && (localToolsOnly || vetTab === 'tools');
-  // Clinical Q&A has no provider route that preserves the local-only boundary.
-  const generalUnavailable = Boolean(portalMode === 'vet' || localToolsOnly);
+  // Clinic general Q&A uses the authenticated /api/petbot/chat route; local-only
+  // test/embedded contexts remain restricted to on-device clinical tools.
+  const generalUnavailable = Boolean(localToolsOnly);
   const ownerUploadEnabled = portalMode === 'owner';
   const ocrEnabled = ownerUploadEnabled && canSaveClinicalOcr;
   const attachmentEnabled = ownerUploadEnabled || (portalMode === 'store' && Boolean(onCreateStoreProductDraft));
@@ -2052,6 +2053,16 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
             </div>
 
             <div className="petbot-header-controls">
+              {vetToolsEnabled && !localToolsOnly ? (
+                <button
+                  type="button"
+                  className="petbot-tool-btn"
+                  aria-pressed={vetTab === 'general'}
+                  onClick={() => setVetTab(current => current === 'tools' ? 'general' : 'tools')}
+                >
+                  {vetTab === 'tools' ? 'Preguntas generales' : 'Trabajo clínico'}
+                </button>
+              ) : null}
               <button type="button" className="petbot-icon-btn" aria-label={presentation==='side'?'Ventana flotante':'Acoplar panel lateral'} title={presentation==='side'?'Ventana flotante':'Acoplar panel lateral'} onClick={()=>setPresentation(p=>p==='side'?'floating':'side')}><PanelRight size={16}/></button>
               <button type="button" className="petbot-icon-btn" aria-label={presentation==='expanded'?'Reducir ventana':'Ampliar ventana'} title={presentation==='expanded'?'Reducir ventana':'Ampliar ventana'} onClick={()=>setPresentation(p=>p==='expanded'?'floating':'expanded')}>{presentation==='expanded'?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
               {voice.ttsSupported ? (

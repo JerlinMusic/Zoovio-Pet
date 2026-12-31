@@ -255,7 +255,10 @@ test('attachments support TSV/MD locally and honestly guide users on DOCX/XLSX',
 test('regression & privacy contracts stay intact in UI components', () => {
   const widgetSrc = fs.readFileSync(path.resolve('src/components/PetBotWidget.tsx'), 'utf8');
   assert.match(widgetSrc, /placeholderOwner:\s*'Preguntar a PetBot IA'/);
-  assert.match(widgetSrc, /const generalUnavailable = Boolean\(portalMode === 'vet' \|\| localToolsOnly\);/);
+  assert.match(widgetSrc, /const generalUnavailable = Boolean\(localToolsOnly\);/);
+  assert.match(widgetSrc, /vetToolsEnabled && !localToolsOnly/);
+  assert.match(widgetSrc, /Preguntas generales/);
+  assert.match(widgetSrc, /Trabajo clínico/);
   assert.match(widgetSrc, /allowRemoteTranscription:\s*portalMode !== 'vet'/);
 
   const vetToolsSrc = fs.readFileSync(path.resolve('src/components/zoovioVet/VetPetBotTools.tsx'), 'utf8');
