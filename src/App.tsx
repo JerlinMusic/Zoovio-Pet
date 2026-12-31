@@ -915,7 +915,7 @@ function ZoovioPetApp() {
   const sessionTrackedUidRef = useRef<string | null>(null);
   const lastTrackedModuleRef = useRef<string | null>(null);
   const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
-  const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
+  const { mobileOpen: moduleDrawerOpen, setMobileOpen: setModuleDrawerOpen, docked: moduleDrawerDocked, expanded: moduleDrawerExpanded } = useModuleDrawerOpen();
   const [moduleDrawerCompact, setModuleDrawerCompact] = useState(() => {
     try { return typeof window !== 'undefined' && window.localStorage.getItem('zoovio.navigation.compact') === 'true'; }
     catch { return false; }
@@ -14220,7 +14220,7 @@ function ZoovioPetApp() {
         activeModuleId={activeModuleId}
         onSelectModule={handleSelectModule}
         onToggleDrawer={() => {
-          if (window.matchMedia('(min-width: 1100px)').matches) {
+          if (moduleDrawerDocked) {
             const nextCompact = !moduleDrawerCompactRef.current;
             moduleDrawerCompactRef.current = nextCompact;
             try { window.localStorage.setItem('zoovio.navigation.compact', String(nextCompact)); }
@@ -14230,7 +14230,7 @@ function ZoovioPetApp() {
             setModuleDrawerOpen((prev) => !prev);
           }
         }}
-        drawerOpen={typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches ? !moduleDrawerCompact : moduleDrawerExpanded}
+        drawerOpen={moduleDrawerDocked ? !moduleDrawerCompact : moduleDrawerExpanded}
         onOpenContextualSearch={
           accessDecision.screen === 'owner_workspace' || accessDecision.screen === 'vet_workspace'
             ? handleContextualUniversalSearch

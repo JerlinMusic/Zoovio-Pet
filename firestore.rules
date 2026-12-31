@@ -437,14 +437,41 @@ service cloud.firestore {
         && (arr.size() <= start + 4 || isStrMax(arr[start + 4], 200));
     }
 
+    // QR summaries use a compact 20-item validator; other bounded lists use
+    // five-item chunks to avoid inflating unrelated authorization paths.
+    function isValidStringList20(arr) {
+      return (arr.size() <= 0 || isStrMax(arr[0], 200))
+        && (arr.size() <= 1 || isStrMax(arr[1], 200))
+        && (arr.size() <= 2 || isStrMax(arr[2], 200))
+        && (arr.size() <= 3 || isStrMax(arr[3], 200))
+        && (arr.size() <= 4 || isStrMax(arr[4], 200))
+        && (arr.size() <= 5 || isStrMax(arr[5], 200))
+        && (arr.size() <= 6 || isStrMax(arr[6], 200))
+        && (arr.size() <= 7 || isStrMax(arr[7], 200))
+        && (arr.size() <= 8 || isStrMax(arr[8], 200))
+        && (arr.size() <= 9 || isStrMax(arr[9], 200))
+        && (arr.size() <= 10 || isStrMax(arr[10], 200))
+        && (arr.size() <= 11 || isStrMax(arr[11], 200))
+        && (arr.size() <= 12 || isStrMax(arr[12], 200))
+        && (arr.size() <= 13 || isStrMax(arr[13], 200))
+        && (arr.size() <= 14 || isStrMax(arr[14], 200))
+        && (arr.size() <= 15 || isStrMax(arr[15], 200))
+        && (arr.size() <= 16 || isStrMax(arr[16], 200))
+        && (arr.size() <= 17 || isStrMax(arr[17], 200))
+        && (arr.size() <= 18 || isStrMax(arr[18], 200))
+        && (arr.size() <= 19 || isStrMax(arr[19], 200));
+    }
+
     function isValidStringList(arr, maxItems) {
       return arr is list && arr.size() <= maxItems
-        && (arr.size() == 0 || isValidStringListChunk(arr, 0))
-        && (arr.size() <= 5 || isValidStringListChunk(arr, 5))
-        && (arr.size() <= 10 || isValidStringListChunk(arr, 10))
-        && (arr.size() <= 15 || isValidStringListChunk(arr, 15))
-        && (arr.size() <= 20 || isValidStringListChunk(arr, 20))
-        && (arr.size() <= 25 || isValidStringListChunk(arr, 25));
+        && ((maxItems == 20 && isValidStringList20(arr))
+          || (maxItems != 20
+            && (arr.size() == 0 || isValidStringListChunk(arr, 0))
+            && (arr.size() <= 5 || isValidStringListChunk(arr, 5))
+            && (arr.size() <= 10 || isValidStringListChunk(arr, 10))
+            && (arr.size() <= 15 || isValidStringListChunk(arr, 15))
+            && (arr.size() <= 20 || isValidStringListChunk(arr, 20))
+            && (arr.size() <= 25 || isValidStringListChunk(arr, 25))));
     }
 
     function isSafeChatAttachmentMime(mime) {
@@ -1047,17 +1074,19 @@ service cloud.firestore {
     }
 
     function isValidQrPublicVisibility(vis) {
+      // Callers enforce the six-key shape; hasOnly plus six typed fields
+      // rejects unknown, missing, and non-boolean visibility flags.
       return vis is map
         && vis.keys().hasOnly([
           'showPhoto', 'showPhysicalTraits', 'showEmergencyContact',
           'showAllergies', 'showHabitualClinic', 'showLostBanner'
         ])
-        && (!('showPhoto' in vis) || vis.showPhoto is bool)
-        && (!('showPhysicalTraits' in vis) || vis.showPhysicalTraits is bool)
-        && (!('showEmergencyContact' in vis) || vis.showEmergencyContact is bool)
-        && (!('showAllergies' in vis) || vis.showAllergies is bool)
-        && (!('showHabitualClinic' in vis) || vis.showHabitualClinic is bool)
-        && (!('showLostBanner' in vis) || vis.showLostBanner is bool);
+        && vis.showPhoto is bool
+        && vis.showPhysicalTraits is bool
+        && vis.showEmergencyContact is bool
+        && vis.showAllergies is bool
+        && vis.showHabitualClinic is bool
+        && vis.showLostBanner is bool;
     }
 
     function isValidPetPassport(data) {
@@ -3204,6 +3233,17 @@ service cloud.firestore {
         );
     }
 
+    // Private contact documents do not contain publisherType; authorize against
+    // their corresponding public listing instead of treating the private DTO as a listing.
+    function isAdoptionPrivateContactPublisher(listingId, data) {
+      let listingPath = /databases/$(database)/documents/adoptionListings/$(listingId);
+      return exists(listingPath)
+        && isAdoptionPublisher(get(listingPath).data)
+        && data.publisherUid == get(listingPath).data.publisherUid
+        && data.clinicId == get(listingPath).data.clinicId
+        && data.clinicOwnerUid == get(listingPath).data.clinicOwnerUid;
+    }
+
     function isSafeAdoptionPhotoUrl(url) {
       return url is string
         && (
@@ -3304,18 +3344,15 @@ service cloud.firestore {
 
     match /adoptionPrivateContacts/{listingId} {
       allow get: if isValidId(listingId)
-        && (isAdoptionAudience() || isAdoptionPublisher(existing()) || isAdmin());
-      allow list: if isVerifiedUser() && (isAdoptionPublisher(existing()) || isAdmin());
+        && (isAdoptionAudience() || isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin());
+      allow list: if isVerifiedUser()
+        && (isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin());
       allow create: if isValidId(listingId)
-        && exists(/databases/$(database)/documents/adoptionListings/$(listingId))
-        && isAdoptionPublisher(incoming())
-        && incoming().publisherUid == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.publisherUid
-        && incoming().clinicId == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.clinicId
-        && incoming().clinicOwnerUid == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.clinicOwnerUid
+        && isAdoptionPrivateContactPublisher(listingId, incoming())
         && isValidAdoptionPrivateContact(incoming(), listingId)
         && okCTs() && incoming().createdAtIso == incoming().updatedAtIso;
       allow update: if isValidId(listingId)
-        && (isAdoptionPublisher(existing()) || isAdmin())
+        && (isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin())
         && isValidAdoptionPrivateContact(incoming(), listingId)
         && keep('listingId') && keep('publisherUid') && keep('clinicId')
         && keep('clinicOwnerUid') && keep('createdAtIso') && okUTs()

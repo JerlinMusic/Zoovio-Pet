@@ -13,5 +13,5 @@ export function useModuleDrawerOpen() {
   const docked = useSyncExternalStore(subscribe, isDocked, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
   useEffect(() => { if (docked) setMobileOpen(false); }, [docked]);
-  return { mobileOpen, setMobileOpen, expanded: docked || mobileOpen };
+  return { mobileOpen, setMobileOpen, docked, expanded: docked || mobileOpen };
 }

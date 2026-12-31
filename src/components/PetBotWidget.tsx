@@ -503,7 +503,7 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const [viewState, setViewState] = useState<WidgetViewState>('closed');
   const [vetTab, setVetTab] = useState<'tools' | 'general'>('tools');
   const vetToolsEnabled = portalMode === 'vet' && Boolean(onVetToolsHostChange);
-  const showVetTools = vetToolsEnabled && (localToolsOnly || vetTab === 'tools');
+  const showVetTools = vetToolsEnabled && vetTab === 'tools';
   // Clinical Q&A has no provider route that preserves the local-only boundary.
   const generalUnavailable = Boolean(portalMode === 'vet' || localToolsOnly);
   const ownerUploadEnabled = portalMode === 'owner';
@@ -2116,6 +2116,27 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
               </button>
             </div>
           </header>
+
+          {vetToolsEnabled ? (
+            <div className="petbot-vet-mode-switch" role="group" aria-label="Modo de PetBot para clínica">
+              <button
+                type="button"
+                className={`petbot-tool-btn${vetTab === 'tools' ? ' active' : ''}`}
+                aria-pressed={vetTab === 'tools'}
+                onClick={() => setVetTab('tools')}
+              >
+                Trabajo clínico
+              </button>
+              <button
+                type="button"
+                className={`petbot-tool-btn${vetTab === 'general' ? ' active' : ''}`}
+                aria-pressed={vetTab === 'general'}
+                onClick={() => setVetTab('general')}
+              >
+                Preguntas generales
+              </button>
+            </div>
+          ) : null}
 
           {showVetTools ? <div ref={onVetToolsHostChange} className="petbot-vet-tools-host" /> : generalUnavailable ? (
             <div className="petbot-thread">
