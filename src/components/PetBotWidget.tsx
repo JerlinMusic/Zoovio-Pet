@@ -503,9 +503,10 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
   const [viewState, setViewState] = useState<WidgetViewState>('closed');
   const [vetTab, setVetTab] = useState<'tools' | 'general'>('tools');
   const vetToolsEnabled = portalMode === 'vet' && Boolean(onVetToolsHostChange);
-  const showVetTools = vetToolsEnabled && vetTab === 'tools';
-  // Clinical Q&A has no provider route that preserves the local-only boundary.
-  const generalUnavailable = Boolean(portalMode === 'vet' || localToolsOnly);
+  const showVetTools = vetToolsEnabled && (localToolsOnly || vetTab === 'tools');
+  // Clinic general Q&A uses the authenticated /api/petbot/chat route;
+  // local-only contexts remain restricted to on-device clinical tools.
+  const generalUnavailable = Boolean(localToolsOnly);
   const ownerUploadEnabled = portalMode === 'owner';
   const ocrEnabled = ownerUploadEnabled && canSaveClinicalOcr;
   const attachmentEnabled = ownerUploadEnabled || (portalMode === 'store' && Boolean(onCreateStoreProductDraft));

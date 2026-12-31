@@ -56,6 +56,8 @@ test('server document analysis endpoint enforces ownership, vet review, prompt-i
 test('PetBotWidget preserves owner placeholder and vet local-only boundary', () => {
   const widgetSrc = fs.readFileSync('src/components/PetBotWidget.tsx', 'utf8');
   assert.match(widgetSrc, /placeholderOwner:\s*'Preguntar a PetBot IA'/);
-  assert.match(widgetSrc, /const generalUnavailable = Boolean\(portalMode === 'vet' \|\| localToolsOnly\);/);
+  assert.match(widgetSrc, /const generalUnavailable = Boolean\(localToolsOnly\);/);
+  assert.match(widgetSrc, /const showVetTools = vetToolsEnabled && \(localToolsOnly \|\| vetTab === 'tools'\);/);
+  assert.match(widgetSrc, /vetToolsEnabled \? \(/);
   assert.match(widgetSrc, /subPanel === 'catalog_import'/);
 });

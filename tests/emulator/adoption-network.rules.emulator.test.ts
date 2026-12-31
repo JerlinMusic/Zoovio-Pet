@@ -124,11 +124,23 @@ test('adoption removes listing from active directory and another user cannot cha
   await assertSucceeds(getDocs(query(collection(other, 'adoptionListings'), where('status', 'in', ['disponible', 'en_proceso']))));
 });
 
-test('phone is not allowed in the public listing without explicit consent', async () => {
+test('public listing rejects private contact fields without consent', async () => {
   const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
   await assertFails(setDoc(doc(owner, 'adoptionListings', 'adoption_private_001'), {
     ...listing,
     contactConsent: false,
+    contactPhone: '+573001234567',
+    contactMethod: 'whatsapp',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('public listing rejects private contact fields even when consent is present', async () => {
+  const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
+  await assertFails(setDoc(doc(owner, 'adoptionListings', 'adoption_private_with_consent'), {
+    ...listing,
+    contactConsent: true,
     contactPhone: '+573001234567',
     contactMethod: 'whatsapp',
     createdAt: serverTimestamp(),
