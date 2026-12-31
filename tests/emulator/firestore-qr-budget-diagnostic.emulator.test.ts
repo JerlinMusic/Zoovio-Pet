@@ -1,18 +1,17 @@
-import test from 'node:test';
-import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import fs from 'node:fs';
 import path from 'node:path';
+import test from 'node:test';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 
 const PROJECT_PREFIX = 'zoovio-qr-budget-diag';
 const baseRules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
 
 function replaceRuleFunction(source: string, name: string, body: string): string {
-  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`function ${escapedName}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`);
-  if (!pattern.test(source)) throw new Error(`Could not locate Firestore Rules function: ${name}`);
-  const signature = source.match(pattern)?.[0].split('{', 1)[0].trim();
-  if (!signature) throw new Error(`Could not read Firestore Rules function signature: ${name}`);
+  const pattern = new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`);
+  const match = source.match(pattern);
+  if (!match) throw new Error(`Could not locate Firestore Rules function: ${name}`);
+  const signature = match[0].split('{', 1)[0].trim();
   return source.replace(pattern, `${signature} {\n      ${body}\n    }`);
 }
 
@@ -20,58 +19,70 @@ const variants = [
   { name: 'baseline', rules: baseRules },
   { name: 'skip-qr-token-validator', rules: replaceRuleFunction(baseRules, 'qrCanCreatePublicToken', 'return true;') },
   { name: 'skip-audit-validator', rules: replaceRuleFunction(baseRules, 'isValidAuditLog', 'return true;') },
-  {
-    name: 'skip-both-validators',
-    rules: replaceRuleFunction(
-      replaceRuleFunction(baseRules, 'qrCanCreatePublicToken', 'return true;'),
-      'isValidAuditLog',
-      'return true;',
-    ),
-  },
+  { name: 'skip-both-validators', rules: replaceRuleFunction(replaceRuleFunction(baseRules, 'qrCanCreatePublicToken', 'return true;'), 'isValidAuditLog', 'return true;') },
 ];
 
-test('diagnostic: isolate QR token and audit-log rule evaluation contributors', async () => {
-  const results: Array<{ variant: string; outcome: string }> = [];
+test('diagnostic: reproduce all three emergency QR batches and subsequent owner operations', async () => {
+  const results: Array<{ variant: string; operations: string[] }> = [];
   for (const [index, variant] of variants.entries()) {
-    const env = await initializeTestEnvironment({
-      projectId: `${PROJECT_PREFIX}-${index}`,
-      firestore: { rules: variant.rules },
-    });
+    const env = await initializeTestEnvironment({ projectId: `${PROJECT_PREFIX}-${index}`, firestore: { rules: variant.rules } });
+    const operations: string[] = [];
     try {
-      await env.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(doc(ctx.firestore(), 'users', 'owner1'), { uid: 'owner1', accountType: 'owner' });
-        await setDoc(doc(ctx.firestore(), 'pets', 'pet-qr-diag'), { ownerId: 'owner1' });
+      await env.withSecurityRulesDisabled(async ctx => {
+        await setDoc(doc(ctx.firestore(), 'users', 'owner1'), { uid: 'owner1', displayName: 'Existing fixture' });
+        await setDoc(doc(ctx.firestore(), 'pets', 'pet-emergency-fixture'), { ownerId: 'owner1' });
       });
       const owner = env.authenticatedContext('owner1', { email_verified: true }).firestore();
+      const visitor = env.unauthenticatedContext().firestore();
       const expiry = new Date(Date.now() + 3_600_000);
-      const tokenId = 'qr-budget-diagnostic-token-001';
-      const batch = writeBatch(owner);
-      batch.set(doc(owner, 'qrAccessTokens', tokenId), {
-        tokenId, petId: 'pet-qr-diag', ownerId: 'owner1', passportCode: 'ZV-DIAG',
-        accessLevel: 'publico_limitado', recipientLabel: 'Acceso rápido de emergencia', revoked: false,
-        expiresAtIso: expiry.toISOString(), expiresAt: expiry,
-        petName: 'Mascota de prueba', petSpecies: 'Perro', petPhotoUrl: '', physicalTraits: '',
-        habitualClinic: '', emergencyContactLine: 'Contacto protegido por configuración de privacidad del propietario',
-        allergiesSummary: [],
-        publicVisibility: { showAllergies: false, showPhoto: false, showPhysicalTraits: false,
-          showEmergencyContact: false, showHabitualClinic: false, showLostBanner: false },
-        createdByName: 'Diagnóstico Zoovio', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-      });
-      batch.set(doc(owner, 'auditLogs', 'qr-budget-diagnostic-audit-001'), {
-        ownerId: 'owner1', petId: 'pet-qr-diag', actorUid: 'owner1', actorName: 'Tutor de prueba',
-        action: 'crear_enlace_qr', targetLabel: 'QR publico_limitado', details: 'Emisión sintética',
-        createdAt: serverTimestamp(),
-      });
-      try {
-        await batch.commit();
-        results.push({ variant: variant.name, outcome: 'ALLOWED' });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        results.push({ variant: variant.name, outcome: `DENIED: ${message.slice(0, 260)}` });
+      for (const count of [0, 5, 20]) {
+        const tokenId = 'emergency-fixture-token-' + count;
+        const token = doc(owner, 'qrAccessTokens', tokenId);
+        const publicToken = doc(visitor, 'qrAccessTokens', tokenId);
+        const audit = doc(owner, 'auditLogs', 'emergency-fixture-audit-' + count);
+        const allergiesSummary = Array.from({ length: count }, (_, i) => 'Alergia ficticia ' + i);
+        const batch = writeBatch(owner);
+        batch.set(token, {
+          tokenId, petId: 'pet-emergency-fixture', ownerId: 'owner1', passportCode: 'ZV-FICTICIO',
+          accessLevel: 'publico_limitado', recipientLabel: 'Acceso rápido de emergencia', revoked: false,
+          expiresAtIso: expiry.toISOString(), expiresAt: Timestamp.fromDate(expiry),
+          petName: 'Mascota ficticia', petSpecies: 'Perro', petPhotoUrl: '', physicalTraits: '', habitualClinic: '',
+          emergencyContactLine: 'Contacto protegido por configuración de privacidad del propietario',
+          allergiesSummary,
+          publicVisibility: { showAllergies: count > 0, showPhoto: false, showPhysicalTraits: false,
+            showEmergencyContact: false, showHabitualClinic: false, showLostBanner: false },
+          createdByName: 'Tutor Zoovio Pet', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+        batch.set(audit, {
+          ownerId: 'owner1', petId: 'pet-emergency-fixture', actorUid: 'owner1', actorName: 'Tutor ficticio',
+          action: 'crear_enlace_qr', targetLabel: 'QR publico_limitado', details: 'Emisión sintética',
+          createdAt: serverTimestamp(),
+        });
+        try {
+          await batch.commit();
+          operations.push(`batch-${count}:ALLOWED`);
+        } catch (error) {
+          operations.push(`batch-${count}:DENIED:${error instanceof Error ? error.message.slice(0,180) : String(error).slice(0,180)}`);
+          break;
+        }
+        try {
+          const ownerData = (await getDoc(token)).data();
+          operations.push(`read-owner-${count}:ALLOWED`);
+          const invalid = doc(owner, 'qrAccessTokens', tokenId + '-extra');
+          await setDoc(invalid, { ...ownerData, tokenId: tokenId + '-extra', medicationsSummary: ['Resumen clínico no permitido'] });
+          operations.push(`extra-field-${count}:UNEXPECTEDLY_ALLOWED`);
+        } catch (error) {
+          operations.push(`post-batch-check-${count}:${error instanceof Error ? error.message.slice(0,180) : String(error).slice(0,180)}`);
+        }
+        try { await getDoc(publicToken); operations.push(`public-read-${count}:UNEXPECTEDLY_ALLOWED`); }
+        catch { operations.push(`public-read-${count}:DENIED_AS_EXPECTED`); }
+        try { await getDoc(audit); operations.push(`audit-read-${count}:ALLOWED`); }
+        catch (error) { operations.push(`audit-read-${count}:DENIED:${error instanceof Error ? error.message.slice(0,120) : String(error).slice(0,120)}`); }
+        try { await updateDoc(token, { revoked: true, updatedAt: serverTimestamp() }); operations.push(`revoke-${count}:ALLOWED`); }
+        catch (error) { operations.push(`revoke-${count}:DENIED:${error instanceof Error ? error.message.slice(0,180) : String(error).slice(0,180)}`); }
       }
-    } finally {
-      await env.cleanup();
-    }
+      results.push({ variant: variant.name, operations });
+    } finally { await env.cleanup(); }
   }
   console.log('[FIRESTORE_QR_BUDGET_DIAGNOSTIC]', JSON.stringify(results));
 });
