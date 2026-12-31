@@ -94,6 +94,8 @@ test('desktop drawer animates without continuously resizing the workspace', asyn
   const drawer = dock.locator('#zoovioModuleDrawer');
   await expect(page.locator('#toggleModuleDrawerBtn')).toHaveAttribute('aria-expanded', 'true');
   const main = page.locator('.module-drawer-docked + .zoovio-main');
+  await expect(dock).toHaveCSS('transition-property', 'width');
+  await expect(main).toHaveCSS('transition-property', 'margin-left');
 
   for (const [width, animation] of [
     [72, 'zv-drawer-compact'],
