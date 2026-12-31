@@ -297,7 +297,7 @@ function firebaseAuthErrorMessage(error: unknown): string {
         return 'Esta vista previa integrada bloquea la ventana emergente de Google. Abre Zoovio Pet en una pestaña nueva (o copia el enlace en Safari/Chrome) para entrar con Google, o inicia sesión con correo electrónico y contraseña aquí.';
       }
       return isCrossSiteWebKitRedirectBlocked()
-        ? 'Tu navegador bloqueó la ventana emergente de Google (en iPhone/Safari: Ajustes → Safari → desactiva «Bloquear ventanas emergentes»). También puedes iniciar sesión con correo electrónico y contraseña.'
+        ? 'El acceso con Google debe completarse desde el dominio seguro de Zoovio Pet. Abre la aplicación independiente y vuelve a intentarlo; también puedes iniciar sesión con correo electrónico y contraseña.'
         : 'Tu navegador bloqueó la ventana emergente de acceso. Usa «Continuar sin ventana emergente» o permite las ventanas emergentes para este sitio e inténtalo de nuevo.';
     case 'auth/cancelled-popup-request':
       return 'Se canceló la solicitud anterior porque se abrió una nueva ventana.';
@@ -378,17 +378,10 @@ const CANONICAL_STANDALONE_AUTH_URL = 'https://zooviopetcolombia.vercel.app/';
 
 export function getSafeStandaloneAppUrl(): string | null {
   if (typeof window === 'undefined') return null;
-  try {
-    // The AI Studio/in-app preview is cross-origin and cannot complete Firebase
-    // popup auth. Send users to the canonical first-party Vercel origin, whose
-    // /__/auth endpoint is reverse-proxied to this Firebase project.
-    if (isEmbeddedFrame()) return CANONICAL_STANDALONE_AUTH_URL;
-    const parsed = new URL(window.location.href);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-    return `${parsed.origin}${parsed.pathname}`;
-  } catch {
-    return null;
-  }
+  // Firebase Auth is configured to use the Vercel origin as its authDomain.
+  // Always leave AI Studio (embedded or standalone) on this canonical origin
+  // so popup and redirect flows share the same first-party origin.
+  return CANONICAL_STANDALONE_AUTH_URL;
 }
 
 export function isCrossSiteAuthDomain(): boolean {

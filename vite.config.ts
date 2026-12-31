@@ -8,10 +8,12 @@ const PDF_RESOURCE_DIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs'] as const;
 const pdfPackagePath = path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist');
 
 export default defineConfig(() => {
-  const isVercelPreviewBuild = process.env.VERCEL_ENV === 'preview';
   return {
     define: {
-      'import.meta.env.VITE_ZOOVIO_PREVIEW_SAFE': JSON.stringify(isVercelPreviewBuild ? '1' : '0'),
+      // Vercel previews must use the configured Firebase project so OAuth can
+      // initialize with its authDomain. The emulator-only safety mode is
+      // reserved for explicitly opted-in local development.
+      'import.meta.env.VITE_ZOOVIO_PREVIEW_SAFE': JSON.stringify('0'),
     },
     plugins: [
       react(),
