@@ -17,6 +17,10 @@ test('Zoovio Adopta opens from the owner navigation and exposes the voluntary co
   await page.getByRole('button', { name: 'Publicar mascota' }).click();
   await expect(page.getByRole('heading', { name: 'Publicar mascota en adopción' })).toBeVisible();
 
+  // An incomplete draft must be rejected before any Firestore write.
+  await page.getByRole('button', { name: 'Publicar en Zoovio Adopta', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Escribe un nombre válido para la mascota');
+
   const consent = page.getByRole('checkbox', { name: /Autorizo publicar mi teléfono/ });
   await consent.check();
   await expect(page.getByLabel('Teléfono / WhatsApp')).toBeVisible();
