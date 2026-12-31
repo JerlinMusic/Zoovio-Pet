@@ -374,7 +374,7 @@ export function isEmbeddedFrame(): boolean {
   }
 }
 
-const CANONICAL_STANDALONE_AUTH_URL = 'https://zooviopetcolombia.vercel.app/';
+const CANONICAL_STANDALONE_AUTH_URL = 'https://zooviopetcolombia-jerlinmurillomoreno-7594.vercel.app/';
 
 export function getSafeStandaloneAppUrl(): string | null {
   if (typeof window === 'undefined') return null;
