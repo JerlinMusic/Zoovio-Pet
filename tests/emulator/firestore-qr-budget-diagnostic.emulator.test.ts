@@ -20,6 +20,11 @@ const variants = [
   { name: 'skip-qr-token-validator', rules: replaceRuleFunction(baseRules, 'qrCanCreatePublicToken', 'return true;') },
   { name: 'skip-audit-validator', rules: replaceRuleFunction(baseRules, 'isValidAuditLog', 'return true;') },
   { name: 'skip-both-validators', rules: replaceRuleFunction(replaceRuleFunction(baseRules, 'qrCanCreatePublicToken', 'return true;'), 'isValidAuditLog', 'return true;') },
+  // Diagnostic-only variants preserve the outer token rule and bypass one nested validator at a time.
+  { name: 'skip-string-list-item-validation', rules: replaceRuleFunction(baseRules, 'isValidStringList', 'return arr is list && arr.size() <= maxItems;') },
+  { name: 'skip-qr-visibility-validation', rules: replaceRuleFunction(baseRules, 'isValidQrPublicVisibility', 'return true;') },
+  { name: 'skip-id-format-validation', rules: replaceRuleFunction(baseRules, 'isValidId', 'return id is string && id.size() > 0;') },
+  { name: 'skip-bounded-string-validation', rules: replaceRuleFunction(baseRules, 'isBoundedString', 'return val is string;') },
 ];
 
 test('diagnostic: reproduce all three emergency QR batches and subsequent owner operations', async () => {
