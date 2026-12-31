@@ -8,7 +8,6 @@ import { AvatarInitial } from './components/AvatarInitial';
 import { Capacitor } from '@capacitor/core';
 import { canInitializeNonOwnerData, canInitializeOwnerData, isMobileOwnerShell, isMobileOwnerTabId, resolveMobileOwnerDecision, type MobileOwnerTabId } from './lib/mobileOwnerShell';
 import { MobileOwnerTabBar } from './components/MobileOwnerTabBar';
-import { MobileBottomNav, buildMobileBottomNavItems } from './components/shell/MobileBottomNav';
 import { PetProfileBadge } from './components/PetProfileBadge';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from './lib/intelligentContinuity';
 import { queueWorkspaceReveal } from './lib/workspaceViewport';
@@ -1466,23 +1465,7 @@ function ZoovioPetApp() {
     }
     getRedirectResult(auth)
       .then((result) => {
-        if (!result?.user) {
-          if (intent && !auth.currentUser && !lastAuthUidRef.current) {
-            updateAuthDiagnostic({
-              lastEvent: 'oauth-redirect-empty',
-              hasUser: false,
-              currentUser: false,
-              errorCode: 'auth/redirect-storage-blocked',
-            });
-            setAuthMessage(
-              mapFirebaseAuthError({
-                code: 'auth/redirect-storage-blocked',
-                message: 'No redirect result persisted',
-              })
-            );
-          }
-          return;
-        }
+        if (!result?.user) return;
         const providerLabel =
           intent?.providerName === 'microsoft'
             ? 'Microsoft'
@@ -17654,70 +17637,6 @@ function ZoovioPetApp() {
 
       {mobileOwnerShellActive && mobileOwnerDecision.screen === 'owner-workspace' && accessDecision.canAccessOwnerWorkspace ? (
         <MobileOwnerTabBar activeTab={mobileOwnerActiveTab} onSelect={handleMobileOwnerTabSelect} />
-      ) : null}
-
-      {!mobileOwnerShellActive && user && isEmailVerified && accessDecision.screen !== 'email_verification' ? (
-        <MobileBottomNav
-          items={buildMobileBottomNavItems({
-            portalMode,
-            tiendasOpen,
-            adminConsoleOpen,
-            activeOwnerSection: zoovioPetSection,
-            activeVetSection: zoovioVetSection,
-            drawerOpen: moduleDrawerOpen,
-            chatOpen: portalMode === 'vet' ? floatingVetChatOpen : floatingOwnerChatOpen,
-            petBotOpen: petBotModuleOpen,
-            showPetBot: Boolean(accessDecision.showPetBot),
-            showDirectChat:
-              (accessDecision.screen === 'owner_workspace' && !adminConsoleOpen && Boolean(currentPetSummary)) ||
-              (accessDecision.screen === 'vet_workspace' && portalMode === 'vet'),
-            unreadChatCount: portalMode === 'owner' ? ownerUnreadChatCount : 0,
-            onSelectOwnerSection: (sec) => {
-              if (petBotModuleOpen) setPetBotMinimizeNonce((prev) => prev + 1);
-              setFloatingOwnerChatScope(null);
-              handleSelectZoovioPetSection(sec);
-            },
-            onSelectVetSection: (sec) => {
-              if (petBotModuleOpen) setPetBotMinimizeNonce((prev) => prev + 1);
-              setFloatingVetChatOpen(false);
-              setAdminConsoleOpen(false);
-              setTiendasOpen(false);
-              setPortalMode('vet');
-              setZoovioVetSection(sec);
-              scrollElementIntoViewCleanly('vetOverviewTitle');
-            },
-            onOpenMarket: () => {
-              if (petBotModuleOpen) setPetBotMinimizeNonce((prev) => prev + 1);
-              setFloatingOwnerChatScope(null);
-              handleSelectModule('zoovio_tiendas');
-            },
-            onToggleChat: () => {
-              if (portalMode === 'vet') {
-                if (!floatingVetChatOpen && petBotModuleOpen) {
-                  setPetBotMinimizeNonce((prev) => prev + 1);
-                }
-                setFloatingVetChatOpen((prev) => !prev);
-              } else {
-                if (!floatingOwnerChatOpen && petBotModuleOpen) {
-                  setPetBotMinimizeNonce((prev) => prev + 1);
-                }
-                setFloatingOwnerChatScope((prev) =>
-                  prev === floatingOwnerChatAccount ? null : floatingOwnerChatAccount
-                );
-              }
-            },
-            onTogglePetBot: () => {
-              if (petBotModuleOpen) {
-                setPetBotMinimizeNonce((prev) => prev + 1);
-              } else {
-                setFloatingOwnerChatScope(null);
-                setFloatingVetChatOpen(false);
-                setPetBotTriggerNonce((prev) => prev + 1);
-              }
-            },
-            onToggleDrawer: () => setModuleDrawerOpen((prev) => !prev),
-          })}
-        />
       ) : null}
     </>
   );

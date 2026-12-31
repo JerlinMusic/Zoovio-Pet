@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
-  Copy,
   Eye,
   EyeOff,
   ExternalLink,
@@ -37,7 +36,6 @@ import {
   facebookProvider,
   getSafeStandaloneAppUrl,
   googleProvider,
-  isCrossSiteWebKitRedirectBlocked,
   isEmbeddedFrame,
   isPopupBlockedMessage,
   isVerifiedAuthUser,
@@ -50,7 +48,6 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
-  signInWithProviderRedirect,
   signInWithProviderSafe,
   updateProfile,
   validatePasswordStrength,
@@ -1120,63 +1117,16 @@ export function AuthRegistrationModal({
               aria-live="assertive"
             >
               <p>{errorMsg}</p>
-              {isPopupBlockedMessage(errorMsg) ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {isEmbeddedFrame() && getSafeStandaloneAppUrl() ? (
-                    <>
-                      <a
-                        href={getSafeStandaloneAppUrl() || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="pp-btn auth-login-btn inline-flex items-center justify-center gap-2"
-                      >
-                        <ExternalLink size={15} aria-hidden="true" />
-                        <span>Abrir en pestaña nueva</span>
-                      </a>
-                      <button
-                        type="button"
-                        className="pp-btn alt auth-login-btn inline-flex items-center justify-center gap-2"
-                        onClick={async () => {
-                          const url = getSafeStandaloneAppUrl();
-                          if (!url) return;
-                          try {
-                            await navigator.clipboard.writeText(url);
-                            setInfoMsg('Enlace copiado. Pégalo en Safari o Chrome para iniciar sesión con Google.');
-                          } catch {
-                            setInfoMsg(`Abre esta dirección en Safari o Chrome: ${url}`);
-                          }
-                        }}
-                      >
-                        <Copy size={15} aria-hidden="true" />
-                        <span>Copiar enlace</span>
-                      </button>
-                    </>
-                  ) : !isCrossSiteWebKitRedirectBlocked() ? (
-                    <button
-                      type="button"
-                      className="pp-btn auth-login-btn inline-flex items-center justify-center gap-2"
-                      disabled={isBusy}
-                      onClick={async () => {
-                        setErrorMsg('');
-                        setLoadingAction('oauth_google_redirect');
-                        try {
-                          setInfoMsg('Redirigiendo de forma segura a Google…');
-                          await signInWithProviderRedirect(googleProvider, {
-                            providerName: 'google',
-                            role: accountType,
-                          });
-                        } catch (err) {
-                          setInfoMsg('');
-                          setErrorMsg(mapFirebaseAuthError(err));
-                        } finally {
-                          setLoadingAction('');
-                        }
-                      }}
-                    >
-                      <span>Continuar sin ventana emergente</span>
-                    </button>
-                  ) : null}
-                </div>
+              {isEmbeddedFrame() && isPopupBlockedMessage(errorMsg) && getSafeStandaloneAppUrl() ? (
+                <a
+                  href={getSafeStandaloneAppUrl() || '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pp-btn auth-login-btn mt-2 inline-flex items-center justify-center gap-2"
+                >
+                  <ExternalLink size={15} aria-hidden="true" />
+                  <span>Abrir en pestaña nueva</span>
+                </a>
               ) : null}
             </div>
           ) : null}

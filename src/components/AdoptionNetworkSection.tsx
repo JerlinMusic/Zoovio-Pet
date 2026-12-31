@@ -235,7 +235,6 @@ export function AdoptionNetworkSection({
 
   // Publish form
   const [formOpen, setFormOpen] = useState(false);
-  const [mobileStep, setMobileStep] = useState<1 | 2 | 3 | 4>(1);
   const [saving, setSaving] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [photoError, setPhotoError] = useState('');
@@ -697,10 +696,7 @@ export function AdoptionNetworkSection({
             className="za-btn-primary"
             aria-expanded={formOpen}
             onClick={() => {
-              setFormOpen((open) => {
-                if (!open) setMobileStep(1);
-                return !open;
-              });
+              setFormOpen((open) => !open);
               setError('');
               setFeedback('');
             }}
@@ -755,7 +751,6 @@ export function AdoptionNetworkSection({
         >
           <form
             className="za-publish-modal"
-            data-mobile-step={mobileStep}
             onSubmit={handlePublish}
             noValidate
             aria-label="Formulario para publicar mascota en adopción"
@@ -781,25 +776,6 @@ export function AdoptionNetworkSection({
               </button>
             </div>
 
-            <nav className="za-mobile-stepper" aria-label="Pasos para publicar mascota">
-              {([
-                { step: 1, label: 'Datos' },
-                { step: 2, label: 'Fotos' },
-                { step: 3, label: 'Lugar' },
-                { step: 4, label: 'Contacto' },
-              ] as const).map(({ step, label }) => (
-                <button
-                  key={step}
-                  type="button"
-                  className={`za-mobile-step-btn${mobileStep === step ? ' is-active' : mobileStep > step ? ' is-done' : ''}`}
-                  aria-current={mobileStep === step ? 'step' : undefined}
-                  onClick={() => setMobileStep(step)}
-                >
-                  <span>{step}. {label}</span>
-                </button>
-              ))}
-            </nav>
-
             <div className="za-publish-body">
               {error ? (
                 <div className="za-notice za-notice-error" role="alert">
@@ -815,7 +791,7 @@ export function AdoptionNetworkSection({
                 </div>
               ) : null}
 
-              <fieldset className="za-fieldset za-form-section" data-step="1">
+              <fieldset className="za-fieldset za-form-section">
                 <legend className="za-legend">
                   <span className="za-legend-icon" aria-hidden="true"><PawPrint size={15} /></span>
                   <span>A. Información de la mascota</span>
@@ -913,7 +889,7 @@ export function AdoptionNetworkSection({
                 </label>
               </fieldset>
 
-              <fieldset className="za-fieldset za-form-section" data-step="2">
+              <fieldset className="za-fieldset za-form-section">
                 <legend className="za-legend">
                   <span className="za-legend-icon" aria-hidden="true"><Camera size={15} /></span>
                   <span>B. Fotografías ({draft.photoUrls.length} / {MAX_ADOPTION_PHOTOS})</span>
@@ -1024,7 +1000,7 @@ export function AdoptionNetworkSection({
                 ) : null}
               </fieldset>
 
-              <fieldset className="za-fieldset za-form-section" data-step="3">
+              <fieldset className="za-fieldset za-form-section">
                 <legend className="za-legend">
                   <span className="za-legend-icon" aria-hidden="true"><MapPin size={15} /></span>
                   <span>C. Ubicación</span>
@@ -1055,7 +1031,7 @@ export function AdoptionNetworkSection({
                 </div>
               </fieldset>
 
-              <fieldset className="za-fieldset za-form-section" data-step="4">
+              <fieldset className="za-fieldset za-form-section">
                 <legend className="za-legend">
                   <span className="za-legend-icon" aria-hidden="true"><MessageCircle size={15} /></span>
                   <span>D. Opciones de contacto</span>
@@ -1146,50 +1122,9 @@ export function AdoptionNetworkSection({
             </div>
 
             <div className="za-publish-footer">
-              <div className="za-mobile-step-nav">
-                <button
-                  type="button"
-                  className="za-btn-ghost"
-                  disabled={saving}
-                  onClick={() => {
-                    if (mobileStep === 1) {
-                      setFormOpen(false);
-                    } else {
-                      setMobileStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
-                    }
-                  }}
-                >
-                  {mobileStep === 1 ? 'Cancelar' : 'Anterior'}
-                </button>
-                {mobileStep < 4 ? (
-                  <button
-                    type="button"
-                    className="za-btn-primary"
-                    disabled={saving || uploadingPhotos}
-                    onClick={() => setMobileStep((prev) => (prev + 1) as 1 | 2 | 3 | 4)}
-                  >
-                    <span>Siguiente</span>
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    className="za-btn-primary"
-                    disabled={saving || uploadingPhotos}
-                  >
-                    {saving ? (
-                      <>
-                        <Loader2 size={16} className="za-spin" aria-hidden="true" />
-                        <span>Publicando...</span>
-                      </>
-                    ) : (
-                      <span>Publicar en Zoovio Adopta</span>
-                    )}
-                  </button>
-                )}
-              </div>
               <button
                 type="button"
-                className="za-btn-ghost za-desktop-only-action"
+                className="za-btn-ghost"
                 disabled={saving}
                 onClick={() => setFormOpen(false)}
               >
@@ -1197,7 +1132,7 @@ export function AdoptionNetworkSection({
               </button>
               <button
                 type="submit"
-                className="za-btn-primary za-desktop-only-action"
+                className="za-btn-primary"
                 disabled={saving || uploadingPhotos}
               >
                 {saving ? (

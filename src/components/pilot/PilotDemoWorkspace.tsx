@@ -52,7 +52,6 @@ import type { ZoovioPetSectionId, ZoovioVetSectionId, OwnerWorkspaceTab } from '
 import type { WeightChartPoint } from '../PetWeightChart';
 import { InstitutionalHeader } from '../shell/InstitutionalHeader';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
-import { MobileBottomNav, buildMobileBottomNavItems } from '../shell/MobileBottomNav';
 import { SecondarySectionTabs } from '../shell/SecondarySectionTabs';
 import { AppFooter } from '../shell/AppFooter';
 import { ZoovioPetDashboard } from '../zoovioPet/ZoovioPetDashboard';
@@ -1777,55 +1776,6 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
         recentFeedback={demoState.feedbackItems}
         onSubmitFeedback={handleSubmitDemoFeedback}
         onClose={() => setFeedbackOpen(false)}
-      />
-      <MobileBottomNav
-        items={buildMobileBottomNavItems({
-          portalMode: demoRole,
-          tiendasOpen,
-          adminConsoleOpen: false,
-          activeOwnerSection: ownerSection,
-          activeVetSection: vetSection,
-          drawerOpen,
-          chatOpen: demoRole === 'vet' ? demoVetChatOpen : demoChatWindowOpen,
-          petBotOpen: demoPetBotOpen,
-          showPetBot: demoRole === 'vet',
-          showDirectChat: true,
-          unreadChatCount: demoUnreadChatCount,
-          onSelectOwnerSection: (sec) => {
-            setDemoChatWindowOpen(false);
-            setTiendasOpen(false);
-            setOwnerSection(sec);
-            setOwnerTab(mapSectionToOwnerTab(sec));
-          },
-          onSelectVetSection: (sec) => {
-            if (demoPetBotOpen) setDemoPetBotMinimizeNonce((prev) => prev + 1);
-            setDemoVetChatOpen(false);
-            setTiendasOpen(false);
-            setVetSection(sec);
-          },
-          onOpenMarket: () => {
-            setDemoChatWindowOpen(false);
-            if (demoPetBotOpen) setDemoPetBotMinimizeNonce((prev) => prev + 1);
-            setTiendasOpen(true);
-          },
-          onToggleChat: () => {
-            if (demoRole === 'vet') {
-              if (!demoVetChatOpen && demoPetBotOpen) setDemoPetBotMinimizeNonce((prev) => prev + 1);
-              setDemoVetChatOpen((prev) => !prev);
-            } else {
-              setDemoChatWindowOpen((prev) => !prev);
-            }
-          },
-          onTogglePetBot: () => {
-            if (demoPetBotOpen) {
-              setDemoPetBotMinimizeNonce((prev) => prev + 1);
-            } else {
-              setDemoVetChatOpen(false);
-              setDemoPetBotTriggerNonce((prev) => prev + 1);
-            }
-          },
-          onToggleDrawer: () => setDrawerOpen((prev) => !prev),
-        })}
       />
     </>
   );
