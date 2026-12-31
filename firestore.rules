@@ -2625,8 +2625,15 @@ service cloud.firestore {
         && isStrMax(data.habitualClinic, 140)
         && isStrMax(data.emergencyContactLine, 140)
         && isValidStringList(data.allergiesSummary, 20)
-        && isValidQrPublicVisibility(data.publicVisibility)
+        // hasOnly + exact size guarantees all six allowlisted visibility keys exist.
+        // Direct type checks avoid re-running optional-key membership checks.
         && data.publicVisibility.keys().size() == 6
+        && data.publicVisibility.showPhoto is bool
+        && data.publicVisibility.showPhysicalTraits is bool
+        && data.publicVisibility.showEmergencyContact is bool
+        && data.publicVisibility.showAllergies is bool
+        && data.publicVisibility.showHabitualClinic is bool
+        && data.publicVisibility.showLostBanner is bool
         && (data.publicVisibility.showPhoto || data.petPhotoUrl == '')
         && (data.publicVisibility.showPhysicalTraits || data.physicalTraits == '')
         && (data.publicVisibility.showHabitualClinic || data.habitualClinic == '')
@@ -3192,15 +3199,19 @@ service cloud.firestore {
     }
 
     function isAdoptionPublisher(data) {
-      return isVerifiedUser()
-        && (
-          (data.publisherType == 'owner'
-            && data.publisherUid == request.auth.uid
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountType', '') == 'owner'
-            && data.clinicId == ''
-            && data.clinicOwnerUid == '')
-          || (data.publisherType == 'clinic'
-            && hasClinicMemberRole(data.clinicId, data.clinicOwnerUid, rOps()))
+      return (
+          data.publisherType == 'owner'
+          && request.auth != null
+          && request.auth.token.get('email_verified', false) == true
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountType', '') == 'owner'
+          && data.publisherUid == request.auth.uid
+          && data.clinicId == ''
+          && data.clinicOwnerUid == ''
+        )
+        || (
+          data.publisherType == 'clinic'
+          && hasClinicMemberRole(data.clinicId, data.clinicOwnerUid, rOps())
         );
     }
 
@@ -3227,8 +3238,10 @@ service cloud.firestore {
         'size', 'city', 'department', 'description', 'healthSummary',
         'photoUrls', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
       ];
-      return data.keys().hasAll(req)
-        && data.keys().hasOnly(req.concat(['contactConsent', 'contactPhone', 'contactMethod', 'externalContact']))
+      // Required fields are all read and type-checked below. hasOnly is sufficient
+      // here; avoiding a second quadratic keys().hasAll() pass stays under the
+      // Firestore rules expression budget without broadening the accepted schema.
+      return data.keys().hasOnly(req.concat(['contactConsent', 'contactPhone', 'contactMethod', 'externalContact']))
         && data.publisherType in ['owner', 'clinic']
         && isValidId(data.publisherUid)
         && isStrMax(data.clinicId, 128)
