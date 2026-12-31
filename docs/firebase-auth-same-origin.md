@@ -1,33 +1,53 @@
-# Firebase Authentication: same-origin OAuth for mobile Safari
+# Firebase Authentication: Google OAuth configuration
 
-Zoovio PET uses `zooviopetcolombia.vercel.app` as its canonical standalone web origin.
-Firebase Authentication is configured to use that same origin as `authDomain`, and
-Vercel forwards the Firebase helper endpoints through the `/__/auth/*` rewrite.
+Zoovio PET currently initializes Firebase Auth with the Firebase-hosted auth domain
+from `firebase-applet-config.json`:
 
-This avoids relying on third-party storage for the OAuth redirect flow in iOS Safari
-and other WebKit-based browsers. The embedded AI Studio preview should open the
-canonical Vercel URL before starting Google sign-in.
+`quantum-house-43rp2.firebaseapp.com`
 
-## Required one-time Firebase / Google Console configuration
+The app is served from Vercel, but it does **not** currently proxy Firebase's
+`/__/auth/*` helper endpoints through Vercel. Do not configure the Vercel hostname
+as Firebase's `authDomain` or as Google's OAuth redirect URI unless a matching
+Firebase helper proxy is implemented and verified.
 
-The repository change cannot update external console settings:
+## Required Google OAuth client settings
 
-1. In Firebase Console → Authentication → Settings → Authorized domains, add
-   `zooviopetcolombia.vercel.app`.
-2. In Google Cloud Console → APIs & Services → Credentials → the OAuth 2.0 Web
-   client used by Firebase Authentication, add this authorized redirect URI:
-   `https://zooviopetcolombia.vercel.app/__/auth/handler`.
-3. Confirm Google is enabled under Firebase Console → Authentication → Sign-in method.
-4. Deploy the Vercel change, then test Google sign-in from a normal Safari tab on iPhone,
-   not only from the embedded AI Studio preview.
+In Google Cloud Console → APIs & Services → Credentials, open the **Web application
+OAuth 2.0 client used by Firebase Authentication** for project `quantum-house-43rp2`.
 
-## Expected behavior
+Add this exact authorized redirect URI:
 
-- Embedded preview: “Abrir en pestaña nueva” opens the canonical Vercel app, not the
-  embedded preview origin.
-- Standalone Vercel app: Firebase Auth helper requests stay on the app's first-party
-  origin and the popup-blocked fallback can use a full-page redirect.
-- Email/password login remains unchanged.
+`https://quantum-house-43rp2.firebaseapp.com/__/auth/handler`
 
-Do not remove the `/__/auth/*` rewrite or restore the Firebase-hosted `authDomain`
-without revisiting the iOS Safari redirect behavior.
+The authorized JavaScript origin for the production web app is:
+
+`https://zooviopetcolombia.vercel.app`
+
+If the app is also used directly from the AI Studio host, add its exact HTTPS origin
+as an additional authorized JavaScript origin:
+
+`https://zooviopetcolombia.ai.studio`
+
+Do not substitute the Vercel origin in the redirect URI field. The redirect URI must
+match the Firebase `authDomain` configured in the deployed client.
+
+## Firebase Console checks
+
+- Authentication → Sign-in method: Google is enabled.
+- Authentication → Settings → Authorized domains: `zooviopetcolombia.vercel.app`
+  is present for the hosted application.
+- The Google provider's Web SDK configuration corresponds to the same Firebase
+  project and OAuth web client.
+
+## Deployment
+
+Vercel uses the npm lockfile because the checked-in `bun.lock` is lockfile version 2,
+which the current Vercel Bun installer rejects as an unknown lockfile version.
+Use `npm install --no-audit --no-fund` and `npm run build`.
+
+## Verification limits
+
+A successful frontend build cannot validate Google's external OAuth client settings.
+After updating the OAuth client, test the complete popup flow in Safari and Chrome:
+Google account selection → popup callback → Firebase currentUser → authenticated Zoovio
+workspace. Keep email/password login available as an independent method.
