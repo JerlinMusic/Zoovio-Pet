@@ -7,6 +7,7 @@ import { Timestamp } from 'firebase/firestore';
 import { buildClinicalFollowUps, type ClinicalFollowUp } from '../../lib/intelligentContinuity';
 import { queueWorkspaceReveal } from '../../lib/workspaceViewport';
 import { useModuleDrawerOpen } from '../../hooks/useModuleDrawerOpen';
+import { useCompactNavigation } from '../../hooks/useCompactNavigation';
 import { WorkspaceMotion } from '../shell/WorkspaceMotion';
 const DemoZoovioTiendasWorkspace = React.lazy(() =>
   import('../zoovioTiendas/ZoovioTiendasWorkspace').then((m) => ({ default: m.ZoovioTiendasWorkspace }))
@@ -251,6 +252,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
     body: item.petName + ' · ' + formatVaccineCountdownEs(item.daysRemaining), revision: item.nextDueDate,
   })));
   const { mobileOpen: drawerOpen, setMobileOpen: setDrawerOpen, expanded: drawerExpanded } = useModuleDrawerOpen();
+  const [compactPreference, setCompactPreference] = useCompactNavigation();
 
   useEffect(() => {
     if (ownerCareTarget && (demoRole !== 'owner' || ownerSection !== 'expediente' ||
@@ -813,8 +815,14 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         onSelectModule={handleSelectModule}
-        onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
-        drawerOpen={drawerExpanded}
+        onToggleDrawer={() => {
+          if (window.matchMedia('(min-width: 1100px)').matches) {
+            setCompactPreference((prev) => !prev);
+          } else {
+            setDrawerOpen((prev) => !prev);
+          }
+        }}
+        drawerOpen={typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches ? !compactPreference : drawerExpanded}
         onOpenContextualSearch={()=>demoRole==='vet'?window.dispatchEvent(new Event('zoovio-vet-search')):setDemoSearchOpen(true)}
         contextualSearchLabel="Buscar en Zoovio PET"
         isOnline={true}
@@ -857,6 +865,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
       ]}/>
       <ModuleDrawer
         open={drawerOpen}
+        compactPreference={compactPreference}
         onClose={() => setDrawerOpen(false)}
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
