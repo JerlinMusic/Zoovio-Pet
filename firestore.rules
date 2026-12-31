@@ -429,40 +429,24 @@ service cloud.firestore {
       return isStrMax(data.get(key, ''), maxLen);
     }
 
-    // Keep list validation bounded while avoiding nested chunk-helper evaluation.
-    // Every supplied item is still required to be a string of at most 200 characters.
+    function isValidStringListChunk(arr, start) {
+      return (arr.size() <= start || isStrMax(arr[start], 200))
+        && (arr.size() <= start + 1 || isStrMax(arr[start + 1], 200))
+        && (arr.size() <= start + 2 || isStrMax(arr[start + 2], 200))
+        && (arr.size() <= start + 3 || isStrMax(arr[start + 3], 200))
+        && (arr.size() <= start + 4 || isStrMax(arr[start + 4], 200));
+    }
+
+    // Validate bounded lists in small chunks to keep complex authorization paths
+    // below Firestore's expression budget without relaxing item validation.
     function isValidStringList(arr, maxItems) {
       return arr is list && arr.size() <= maxItems
-        && (arr.size() <= 0 || (arr[0] is string && arr[0].size() <= 200))
-        && (arr.size() <= 1 || (arr[1] is string && arr[1].size() <= 200))
-        && (arr.size() <= 2 || (arr[2] is string && arr[2].size() <= 200))
-        && (arr.size() <= 3 || (arr[3] is string && arr[3].size() <= 200))
-        && (arr.size() <= 4 || (arr[4] is string && arr[4].size() <= 200))
-        && (arr.size() <= 5 || (arr[5] is string && arr[5].size() <= 200))
-        && (arr.size() <= 6 || (arr[6] is string && arr[6].size() <= 200))
-        && (arr.size() <= 7 || (arr[7] is string && arr[7].size() <= 200))
-        && (arr.size() <= 8 || (arr[8] is string && arr[8].size() <= 200))
-        && (arr.size() <= 9 || (arr[9] is string && arr[9].size() <= 200))
-        && (arr.size() <= 10 || (arr[10] is string && arr[10].size() <= 200))
-        && (arr.size() <= 11 || (arr[11] is string && arr[11].size() <= 200))
-        && (arr.size() <= 12 || (arr[12] is string && arr[12].size() <= 200))
-        && (arr.size() <= 13 || (arr[13] is string && arr[13].size() <= 200))
-        && (arr.size() <= 14 || (arr[14] is string && arr[14].size() <= 200))
-        && (arr.size() <= 15 || (arr[15] is string && arr[15].size() <= 200))
-        && (arr.size() <= 16 || (arr[16] is string && arr[16].size() <= 200))
-        && (arr.size() <= 17 || (arr[17] is string && arr[17].size() <= 200))
-        && (arr.size() <= 18 || (arr[18] is string && arr[18].size() <= 200))
-        && (arr.size() <= 19 || (arr[19] is string && arr[19].size() <= 200))
-        && (arr.size() <= 20 || (arr[20] is string && arr[20].size() <= 200))
-        && (arr.size() <= 21 || (arr[21] is string && arr[21].size() <= 200))
-        && (arr.size() <= 22 || (arr[22] is string && arr[22].size() <= 200))
-        && (arr.size() <= 23 || (arr[23] is string && arr[23].size() <= 200))
-        && (arr.size() <= 24 || (arr[24] is string && arr[24].size() <= 200))
-        && (arr.size() <= 25 || (arr[25] is string && arr[25].size() <= 200))
-        && (arr.size() <= 26 || (arr[26] is string && arr[26].size() <= 200))
-        && (arr.size() <= 27 || (arr[27] is string && arr[27].size() <= 200))
-        && (arr.size() <= 28 || (arr[28] is string && arr[28].size() <= 200))
-        && (arr.size() <= 29 || (arr[29] is string && arr[29].size() <= 200));
+        && (arr.size() == 0 || isValidStringListChunk(arr, 0))
+        && (arr.size() <= 5 || isValidStringListChunk(arr, 5))
+        && (arr.size() <= 10 || isValidStringListChunk(arr, 10))
+        && (arr.size() <= 15 || isValidStringListChunk(arr, 15))
+        && (arr.size() <= 20 || isValidStringListChunk(arr, 20))
+        && (arr.size() <= 25 || isValidStringListChunk(arr, 25));
     }
 
     function isSafeChatAttachmentMime(mime) {
