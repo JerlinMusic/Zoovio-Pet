@@ -3204,6 +3204,17 @@ service cloud.firestore {
         );
     }
 
+    // Private contact documents do not contain publisherType; authorize against
+    // their corresponding public listing instead of treating the private DTO as a listing.
+    function isAdoptionPrivateContactPublisher(listingId, data) {
+      let listingPath = /databases/$(database)/documents/adoptionListings/$(listingId);
+      return exists(listingPath)
+        && isAdoptionPublisher(get(listingPath).data)
+        && data.publisherUid == get(listingPath).data.publisherUid
+        && data.clinicId == get(listingPath).data.clinicId
+        && data.clinicOwnerUid == get(listingPath).data.clinicOwnerUid;
+    }
+
     function isSafeAdoptionPhotoUrl(url) {
       return url is string
         && (
@@ -3304,18 +3315,15 @@ service cloud.firestore {
 
     match /adoptionPrivateContacts/{listingId} {
       allow get: if isValidId(listingId)
-        && (isAdoptionAudience() || isAdoptionPublisher(existing()) || isAdmin());
-      allow list: if isVerifiedUser() && (isAdoptionPublisher(existing()) || isAdmin());
+        && (isAdoptionAudience() || isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin());
+      allow list: if isVerifiedUser()
+        && (isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin());
       allow create: if isValidId(listingId)
-        && exists(/databases/$(database)/documents/adoptionListings/$(listingId))
-        && isAdoptionPublisher(incoming())
-        && incoming().publisherUid == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.publisherUid
-        && incoming().clinicId == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.clinicId
-        && incoming().clinicOwnerUid == get(/databases/$(database)/documents/adoptionListings/$(listingId)).data.clinicOwnerUid
+        && isAdoptionPrivateContactPublisher(listingId, incoming())
         && isValidAdoptionPrivateContact(incoming(), listingId)
         && okCTs() && incoming().createdAtIso == incoming().updatedAtIso;
       allow update: if isValidId(listingId)
-        && (isAdoptionPublisher(existing()) || isAdmin())
+        && (isAdoptionPrivateContactPublisher(listingId, existing()) || isAdmin())
         && isValidAdoptionPrivateContact(incoming(), listingId)
         && keep('listingId') && keep('publisherUid') && keep('clinicId')
         && keep('clinicOwnerUid') && keep('createdAtIso') && okUTs()
