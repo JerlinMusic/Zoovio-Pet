@@ -256,7 +256,7 @@ test('regression & privacy contracts stay intact in UI components', () => {
   const widgetSrc = fs.readFileSync(path.resolve('src/components/PetBotWidget.tsx'), 'utf8');
   assert.match(widgetSrc, /placeholderOwner:\s*'Preguntar a PetBot IA'/);
   assert.match(widgetSrc, /const generalUnavailable = Boolean\(localToolsOnly\);/);
-  assert.match(widgetSrc, /vetToolsEnabled && !localToolsOnly/);
+  assert.match(widgetSrc, /const showVetTools = vetToolsEnabled && \(localToolsOnly \|\| vetTab === 'tools'\);/);
   assert.match(widgetSrc, /allowRemoteTranscription:\s*portalMode !== 'vet'/);
 
   const vetToolsSrc = fs.readFileSync(path.resolve('src/components/zoovioVet/VetPetBotTools.tsx'), 'utf8');
