@@ -374,9 +374,15 @@ export function isEmbeddedFrame(): boolean {
   }
 }
 
+const CANONICAL_STANDALONE_AUTH_URL = 'https://zooviopetcolombia-jerlinmurillomoreno-7594.vercel.app/';
+
 export function getSafeStandaloneAppUrl(): string | null {
   if (typeof window === 'undefined') return null;
   try {
+    // The AI Studio/in-app preview is cross-origin and cannot complete Firebase
+    // popup auth. Send users to the canonical first-party Vercel origin, whose
+    // /__/auth endpoint is reverse-proxied to this Firebase project.
+    if (isEmbeddedFrame()) return CANONICAL_STANDALONE_AUTH_URL;
     const parsed = new URL(window.location.href);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
     return `${parsed.origin}${parsed.pathname}`;
