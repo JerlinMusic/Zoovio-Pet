@@ -155,6 +155,12 @@ export function AuthLanding({
   }, [smsConfirmation]);
 
   const displayError = localError || authError;
+  const standaloneAuthUrl = getSafeStandaloneAppUrl();
+  const shouldOpenStandaloneAuth = Boolean(
+    standaloneAuthUrl &&
+    typeof window !== 'undefined' &&
+    (isEmbeddedFrame() || window.location.origin !== new URL(standaloneAuthUrl).origin)
+  );
   const emailPending = pendingMethod === 'email' || (signingIn && !pendingMethod);
   const googlePending = pendingMethod === 'google';
   const microsoftPending = pendingMethod === 'microsoft';
@@ -596,10 +602,10 @@ export function AuthLanding({
                 <p>{displayError}</p>
                 {isPopupBlockedMessage(displayError) ? (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {isEmbeddedFrame() && getSafeStandaloneAppUrl() ? (
+                    {shouldOpenStandaloneAuth ? (
                       <>
                         <a
-                          href={getSafeStandaloneAppUrl() || '#'}
+                          href={standaloneAuthUrl || '#'}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="pp-btn auth-login-btn inline-flex items-center justify-center gap-2"
@@ -626,14 +632,16 @@ export function AuthLanding({
                         <span>Continuar sin ventana emergente</span>
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      className="pp-btn alt auth-login-btn inline-flex items-center justify-center gap-2"
-                      disabled={isBusy}
-                      onClick={() => void handleGoogleProviderClick()}
-                    >
-                      <span>Reintentar con Google</span>
-                    </button>
+                    {!shouldOpenStandaloneAuth ? (
+                      <button
+                        type="button"
+                        className="pp-btn alt auth-login-btn inline-flex items-center justify-center gap-2"
+                        disabled={isBusy}
+                        onClick={() => void handleGoogleProviderClick()}
+                      >
+                        <span>Reintentar con Google</span>
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
