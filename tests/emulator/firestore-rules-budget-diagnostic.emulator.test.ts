@@ -10,7 +10,7 @@ const baseRules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules')
 function replaceRuleFunction(source: string, name: string, body: string): string {
   const pattern = new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`);
   if (!pattern.test(source)) throw new Error(`Could not locate Firestore Rules function: ${name}`);
-  return source.replace(pattern, `function ${name}(data) {\\n      ${body}\\n    }`);
+  return source.replace(pattern, `function ${name}(data) {\n      ${body}\n    }`);
 }
 
 const variants = [
