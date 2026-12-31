@@ -98,9 +98,6 @@ test('clinic owner can publish for an active approved clinic', async () => {
     clinicId: 'clinic1',
     clinicOwnerUid: 'vet1',
     publisherName: 'Clínica Central',
-    contactConsent: false,
-    contactPhone: '',
-    contactMethod: 'none',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }));
