@@ -29,9 +29,6 @@ const listing = {
   description: 'Es una perrita tranquila y sociable que busca un hogar responsable.',
   healthSummary: 'Vacunación reportada al día.',
   photoUrls: ['https://images.example.org/luna.webp'],
-  contactConsent: true,
-  contactPhone: '+573001234567',
-  contactMethod: 'whatsapp',
   status: 'disponible',
   createdAtIso: '2026-12-30T10:00:00.000Z',
   updatedAtIso: '2026-12-30T10:00:00.000Z',
@@ -68,6 +65,22 @@ test('owners publish and verified owners/approved clinics can browse; stores and
 
   await assertSucceeds(setDoc(doc(owner, 'adoptionListings', 'adoption_luna_001'), {
     ...listing, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+
+  // Contact details belong in the private companion document, never in the public listing.
+  await assertSucceeds(setDoc(doc(owner, 'adoptionPrivateContacts', 'adoption_luna_001'), {
+    listingId: 'adoption_luna_001',
+    publisherUid: 'owner1',
+    clinicId: '',
+    clinicOwnerUid: '',
+    whatsappConsent: true,
+    whatsappPhone: '+573001234567',
+    emailConsent: false,
+    contactEmail: '',
+    createdAtIso: '2026-12-30T10:00:00.000Z',
+    updatedAtIso: '2026-12-30T10:00:00.000Z',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   }));
   const active = query(collection(otherOwner, 'adoptionListings'), where('status', 'in', ['disponible', 'en_proceso']));
   await assertSucceeds(getDocs(active));
