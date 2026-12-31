@@ -1,6 +1,6 @@
 # Firebase Authentication: same-origin OAuth for mobile Safari
 
-Zoovio PET uses `zooviopetcolombia-jerlinmurillomoreno-7594.vercel.app` as its canonical standalone web origin.
+Zoovio PET uses `zooviopetcolombia.vercel.app` as its canonical standalone web origin.
 Firebase Authentication is configured to use that same origin as `authDomain`, and
 Vercel forwards the Firebase helper endpoints through the `/__/auth/*` rewrite.
 
@@ -13,10 +13,10 @@ canonical Vercel URL before starting Google sign-in.
 The repository change cannot update external console settings:
 
 1. In Firebase Console → Authentication → Settings → Authorized domains, add
-   `zooviopetcolombia-jerlinmurillomoreno-7594.vercel.app`.
+   `zooviopetcolombia.vercel.app`.
 2. In Google Cloud Console → APIs & Services → Credentials → the OAuth 2.0 Web
    client used by Firebase Authentication, add this authorized redirect URI:
-   `https://zooviopetcolombia-jerlinmurillomoreno-7594.vercel.app/__/auth/handler`.
+   `https://zooviopetcolombia.vercel.app/__/auth/handler`.
 3. Confirm Google is enabled under Firebase Console → Authentication → Sign-in method.
 4. Deploy the Vercel change, then test Google sign-in from a normal Safari tab on iPhone,
    not only from the embedded AI Studio preview.
