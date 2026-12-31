@@ -29,9 +29,6 @@ const listing = {
   description: 'Es una perrita tranquila y sociable que busca un hogar responsable.',
   healthSummary: 'Vacunación reportada al día.',
   photoUrls: ['https://images.example.org/luna.webp'],
-  contactConsent: true,
-  contactPhone: '+573001234567',
-  contactMethod: 'whatsapp',
   status: 'disponible',
   createdAtIso: '2026-12-30T10:00:00.000Z',
   updatedAtIso: '2026-12-30T10:00:00.000Z',
@@ -85,9 +82,6 @@ test('clinic owner can publish for an active approved clinic', async () => {
     clinicId: 'clinic1',
     clinicOwnerUid: 'vet1',
     publisherName: 'Clínica Central',
-    contactConsent: false,
-    contactPhone: '',
-    contactMethod: 'none',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }));
@@ -109,11 +103,11 @@ test('adoption removes listing from active directory and another user cannot cha
   await assertSucceeds(getDocs(query(collection(other, 'adoptionListings'), where('status', 'in', ['disponible', 'en_proceso']))));
 });
 
-test('phone is not allowed in the public listing without explicit consent', async () => {
+test('public listing rejects private contact fields even when consent is present', async () => {
   const owner = testEnv.authenticatedContext('owner1', { email_verified: true }).firestore();
   await assertFails(setDoc(doc(owner, 'adoptionListings', 'adoption_private_001'), {
     ...listing,
-    contactConsent: false,
+    contactConsent: true,
     contactPhone: '+573001234567',
     contactMethod: 'whatsapp',
     createdAt: serverTimestamp(),
