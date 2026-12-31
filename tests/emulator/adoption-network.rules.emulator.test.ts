@@ -82,6 +82,11 @@ test('owners publish and verified owners/approved clinics can browse; stores and
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }));
+  await assertSucceeds(updateDoc(doc(owner, 'adoptionPrivateContacts', 'adoption_luna_001'), {
+    whatsappPhone: '+573009876543',
+    updatedAtIso: '2026-12-30T11:00:00.000Z',
+    updatedAt: serverTimestamp(),
+  }));
   const active = query(collection(otherOwner, 'adoptionListings'), where('status', 'in', ['disponible', 'en_proceso']));
   await assertSucceeds(getDocs(active));
   await assertSucceeds(getDocs(query(collection(vet, 'adoptionListings'), where('status', 'in', ['disponible', 'en_proceso']))));
