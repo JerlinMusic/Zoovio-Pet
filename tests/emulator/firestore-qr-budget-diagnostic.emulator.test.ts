@@ -11,7 +11,9 @@ function replaceRuleFunction(source: string, name: string, body: string): string
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp(`function ${escapedName}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`);
   if (!pattern.test(source)) throw new Error(`Could not locate Firestore Rules function: ${name}`);
-  return source.replace(pattern, `function ${name}(tokenId, data) {\n      ${body}\n    }`);
+  const signature = source.match(pattern)?.[0].split('{', 1)[0].trim();
+  if (!signature) throw new Error(`Could not read Firestore Rules function signature: ${name}`);
+  return source.replace(pattern, `${signature} {\n      ${body}\n    }`);
 }
 
 const variants = [
