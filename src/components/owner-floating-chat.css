@@ -81,3 +81,30 @@
     backdrop-filter: none;
   }
 }
+
+@media (max-width: 540px) {
+  .owner-floating-chat {
+    inline-size: min(480px, calc(100vw - max(12px, env(safe-area-inset-left, 0px)) - max(12px, env(safe-area-inset-right, 0px))));
+    border-radius: 16px;
+  }
+  .owner-floating-chat-header {
+    gap: 8px;
+    padding: 6px 8px 6px 14px;
+  }
+  .owner-floating-chat-header h2 {
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .owner-floating-chat {
+    inline-size: calc(100vw - max(8px, env(safe-area-inset-left, 0px)) - max(8px, env(safe-area-inset-right, 0px)));
+    border-radius: 14px;
+  }
+  .owner-floating-chat-header {
+    padding: 4px 6px 4px 12px;
+  }
+  .owner-floating-chat .direct-chat-shell.is-compact {
+    padding: 8px;
+  }
+}

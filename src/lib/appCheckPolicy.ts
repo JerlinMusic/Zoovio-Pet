@@ -21,6 +21,11 @@ export function resolveAppCheckMode(raw: string | undefined): AppCheckMode {
   return 'off';
 }
 
+export function isValidRecaptchaV3SiteKey(raw: string | undefined): boolean {
+  const clean = typeof raw === 'string' ? raw.trim() : '';
+  return /^6L[0-9A-Za-z_-]{30,}$/.test(clean);
+}
+
 export function isAppCheckExemptPath(pathname: string): boolean {
   const clean = pathname.split('?')[0] || '';
   if (clean === '/api/health' || clean === '/api/ready') return true;

@@ -4345,8 +4345,8 @@ dialog.pp-dialog::backdrop {
 
 @media (max-width: 540px) {
   .petbot-root {
-    right: 12px;
-    bottom: 12px;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 
   .petbot-launcher-btn {
@@ -4354,9 +4354,23 @@ dialog.pp-dialog::backdrop {
   }
 
   .petbot-window {
-    width: calc(100vw - 24px);
-    height: min(78vh, 610px);
+    width: calc(100vw - max(12px, env(safe-area-inset-left, 0px)) - max(12px, env(safe-area-inset-right, 0px)));
+    height: min(78dvh, 620px);
     border-radius: 18px;
+  }
+
+  .petbot-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .petbot-header-controls {
+    gap: 4px;
+  }
+
+  .petbot-composer {
+    padding: 10px;
+    gap: 8px;
   }
 
   .petbot-ocr-grid {
@@ -6192,6 +6206,245 @@ dialog.pp-dialog::backdrop {
 
 .weight-timeline-empty p {
   margin: 0 !important;
+}
+
+/* Detailed Monthly Weight Evolution & Percentage Distribution */
+.weight-monthly-panel {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-row);
+  display: grid;
+  gap: 14px;
+}
+
+.weight-monthly-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.weight-monthly-title {
+  margin: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+}
+
+.weight-monthly-sub {
+  margin: 3px 0 0 !important;
+  font-size: 0.84rem;
+  max-width: 56ch;
+}
+
+.weight-monthly-modes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weight-monthly-mode-btn {
+  padding: 6px 11px !important;
+  font-size: 0.8rem !important;
+  min-height: 36px;
+}
+
+.weight-monthly-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.weight-monthly-stat {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.weight-monthly-stat-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.weight-monthly-stat > strong {
+  font-size: 1.02rem;
+  color: var(--text-primary);
+}
+
+.weight-monthly-trend-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.weight-monthly-stat-sub {
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+.weight-monthly-chart-wrap {
+  width: 100%;
+  min-height: 248px;
+  padding: 8px 6px 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  box-sizing: border-box;
+}
+
+.weight-monthly-tooltip {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-card);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+  font-size: 0.8rem;
+  display: grid;
+  gap: 5px;
+  min-width: 196px;
+}
+
+.weight-monthly-tooltip-title {
+  font-size: 0.86rem;
+  margin-bottom: 2px;
+}
+
+.weight-monthly-tooltip-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.weight-monthly-breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.weight-monthly-row {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: grid;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.weight-monthly-row:hover {
+  border-color: var(--accent-text);
+  transform: translateY(-1px);
+}
+
+.weight-monthly-row.is-selected {
+  border-color: var(--accent-bg);
+  background: color-mix(in srgb, var(--accent-bg) 10%, var(--bg-card));
+}
+
+.weight-monthly-row:focus-visible {
+  outline: 3px solid var(--focus-ring, #00b8a1);
+  outline-offset: 2px;
+}
+
+.weight-monthly-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.weight-monthly-row-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.weight-monthly-row-delta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.weight-monthly-row-delta.is-up {
+  color: #166534;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.weight-monthly-row-delta.is-down {
+  color: #9a3412;
+  background: rgba(234, 88, 12, 0.14);
+}
+
+.weight-monthly-row-delta.is-neutral {
+  color: var(--text-muted);
+  background: var(--bg-card);
+}
+
+.dark .weight-monthly-row-delta.is-up {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.18);
+}
+
+.dark .weight-monthly-row-delta.is-down {
+  color: #fdba74;
+  background: rgba(234, 88, 12, 0.22);
+}
+
+.weight-monthly-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-card) 75%, transparent);
+  overflow: hidden;
+}
+
+.weight-monthly-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1f7a68 0%, #36a88f 100%);
+  transition: width 0.22s ease;
+}
+
+.dark .weight-monthly-progress-fill {
+  background: linear-gradient(90deg, #36a88f 0%, #5ab890 100%);
+}
+
+.weight-monthly-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.weight-monthly-row-meta strong {
+  color: var(--text-primary);
+}
+
+@media (max-width: 560px) {
+  .weight-monthly-mode-btn {
+    min-height: 44px;
+    padding: 8px 12px !important;
+  }
+
+  .weight-monthly-breakdown {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Vaccine Next-Dose Clinical Suggestion Panel */
@@ -10016,6 +10269,7 @@ dialog.pp-dialog::backdrop {
     padding-inline: 8px;
     gap: 5px;
     font-size: .75rem;
+    line-height: 1.12;
     white-space: normal;
   }
   .zoovio-floating-actions:has(.direct-chat-launcher):has(.petbot-launcher-btn)

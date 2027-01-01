@@ -52,6 +52,7 @@ import {
   sendVerificationWithFallback,
 } from './authEmailClient';
 import { firestoreErrorDiagnostic, safeFirestoreOperationError, type OperationType } from './firestoreDiagnostics';
+import { isValidRecaptchaV3SiteKey } from './appCheckPolicy';
 export { OperationType, type FirestoreErrorInfo } from './firestoreDiagnostics';
 
 const useLocalEmulators = Boolean(
@@ -168,6 +169,12 @@ export function initializeFirebaseAppCheck(): Promise<void> {
         return;
       }
       if (appCheckSiteKey) {
+        if (!isValidRecaptchaV3SiteKey(appCheckSiteKey)) {
+          console.warn(
+            'App Check web omitido: VITE_FIREBASE_APPCHECK_SITE_KEY no tiene formato válido de clave de sitio reCAPTCHA v3.'
+          );
+          return;
+        }
         initializeAppCheck(app, {
           provider: new ReCaptchaV3Provider(appCheckSiteKey),
           isTokenAutoRefreshEnabled: true,
@@ -501,11 +508,24 @@ export async function signInWithProviderSafe(
     const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     clearOAuthRedirectIntent();
     if (!credential.user) throw Object.assign(new Error('La sesión no quedó activa tras el acceso con el proveedor.'), { code: 'auth/session-not-persisted' });
+    if (typeof auth.authStateReady === 'function') {
+      await auth.authStateReady().catch(() => {});
+    }
     for (let attempt = 0; attempt < 20 && auth.currentUser?.uid !== credential.user.uid; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+    if (auth.currentUser?.uid !== credential.user.uid && typeof auth.updateCurrentUser === 'function') {
+      await auth.updateCurrentUser(credential.user).catch(() => {});
+    }
     if (auth.currentUser?.uid !== credential.user.uid) throw Object.assign(new Error('La sesión no quedó activa tras el acceso con el proveedor.'), { code: 'auth/session-not-persisted' });
-    await credential.user.getIdToken(true);
+    try {
+      await credential.user.getIdToken(false);
+    } catch (tokenErr) {
+      const tokenCode = typeof tokenErr === 'object' && tokenErr !== null ? (tokenErr as { code?: string }).code || '' : '';
+      if (INVALIDATED_SESSION_CODES.has(tokenCode)) {
+        throw tokenErr;
+      }
+    }
     return { credential, redirected: false };
   } catch (err) {
     const code = typeof err === 'object' && err !== null ? (err as { code?: string }).code || '' : '';

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   evaluateAppCheckRequest,
   isAppCheckExemptPath,
+  isValidRecaptchaV3SiteKey,
   resolveAppCheckMode,
 } from './appCheckPolicy.ts';
 
@@ -69,3 +70,12 @@ test('enforce mode rejects missing or invalid tokens and accepts valid tokens', 
   assert.equal(valid.action, 'allow');
   assert.equal(valid.diagnostic, undefined);
 });
+
+test('isValidRecaptchaV3SiteKey rejects placeholders and accepts standard reCAPTCHA keys', () => {
+  assert.equal(isValidRecaptchaV3SiteKey(undefined), false);
+  assert.equal(isValidRecaptchaV3SiteKey(''), false);
+  assert.equal(isValidRecaptchaV3SiteKey('PetPass'), false);
+  assert.equal(isValidRecaptchaV3SiteKey('replace-with-site-key'), false);
+  assert.equal(isValidRecaptchaV3SiteKey('6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'), true);
+});
+

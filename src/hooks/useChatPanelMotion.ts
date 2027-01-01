@@ -42,20 +42,21 @@ export function useChatPanelPlacement(
       const right = Math.min(left + width, layoutWidth);
       // Compact screens need almost the full usable width for the chat controls;
       // the panel may extend past its button's right edge but never the viewport.
-      const horizontalMargin = width <= 360 ? 4 : PANEL_MARGIN;
-      const compactGutterOffset = width <= 360 ? PANEL_MARGIN - horizontalMargin : 0;
+      const horizontalMargin = width <= 360 ? 4 : width <= 420 ? 8 : PANEL_MARGIN;
+      const topMargin = width <= 420 ? 8 : PANEL_MARGIN;
+      const compactGutterOffset = width <= 420 ? PANEL_MARGIN - horizontalMargin : 0;
       const panelRight = Math.min(right - horizontalMargin, Math.max(left + horizontalMargin, rect.right + compactGutterOffset));
       // During typing, the launcher can be behind the on-screen keyboard. Pin to
       // the visible bottom instead, keeping the input and send action reachable.
       const dockBox = dock?.getBoundingClientRect();
       const dockTop = dockBox && dockBox.height > 0 ? dockBox.top : rect.top;
-      const panelBottom = Math.max(top, Math.min(dockTop - 10, rect.top - 10, bottom - PANEL_MARGIN));
+      const panelBottom = Math.max(top, Math.min(dockTop - (width <= 420 ? 8 : 10), rect.top - (width <= 420 ? 8 : 10), bottom - topMargin));
       const anchorX = Math.min(right - PANEL_MARGIN, Math.max(left + PANEL_MARGIN, rect.left + rect.width / 2));
       const anchorY = Math.min(bottom, Math.max(top, rect.top + rect.height / 2));
       panel.style.setProperty('--zv-floating-right', `${layoutWidth - panelRight}px`);
       panel.style.setProperty('--zv-floating-bottom', `${layoutHeight - panelBottom}px`);
       panel.style.setProperty('--zv-floating-max-width', `${Math.max(0, panelRight - left - horizontalMargin)}px`);
-      panel.style.setProperty('--zv-floating-max-height', `${Math.max(0, panelBottom - top - PANEL_MARGIN)}px`);
+      panel.style.setProperty('--zv-floating-max-height', `${Math.max(0, panelBottom - top - topMargin)}px`);
       panel.style.setProperty('--zv-floating-anchor-x', `${anchorX - panelRight}px`);
       panel.style.setProperty('--zv-floating-anchor-y', `${anchorY - panelBottom}px`);
     }

@@ -272,9 +272,9 @@ test('la app nativa no procesa intenciones OAuth de navegador', () => {
 const vercelSource = readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8');
 const viteConfigSource = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
 
-test('Vercel previews never proxy APIs to Render production and use isolated Firebase emulators', () => {
+test('Vercel previews never proxy APIs to Render production and keep Firebase OAuth enabled', () => {
   assert.ok(!vercelSource.includes('petpass-uj54.onrender.com'));
-  assert.match(viteConfigSource, /process\.env\.VERCEL_ENV === 'preview'/);
+  assert.match(viteConfigSource, /'import\.meta\.env\.VITE_ZOOVIO_PREVIEW_SAFE':\s*JSON\.stringify\('0'\)/);
   assert.match(firebaseSource, /VITE_ZOOVIO_PREVIEW_SAFE/);
   assert.match(firebaseSource, /emulatorProject = 'demo-zoovio-mobile'/);
 });

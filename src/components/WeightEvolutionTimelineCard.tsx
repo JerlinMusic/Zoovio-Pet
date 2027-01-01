@@ -2,17 +2,39 @@ import React, { useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
+  Bar,
   CartesianGrid,
+  Cell,
+  ComposedChart,
+  LabelList,
+  Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, CalendarDays, Pencil, Plus, Scale, X } from 'lucide-react';
+import {
+  Activity,
+  BarChart3,
+  CalendarDays,
+  Pencil,
+  Plus,
+  Scale,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { ClinicalPermissionAlert } from './ClinicalPermissionAlert';
 import type { WeightChartPoint } from './PetWeightChart';
+import {
+  computeMonthlyWeightStats,
+  computeWeightDistributionSummary,
+  type MonthlyWeightStat,
+} from '../lib/weightEvolutionStats';
 
 type RangeFilter = 'all' | '6m' | '12m';
+type MonthlyChartView = 'distribution' | 'average' | 'variation';
 
 interface WeightEvolutionTimelineCardProps {
   petName: string;
@@ -51,6 +73,61 @@ function subtractMonthsIso(months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
+function formatSignedPercent(value: number | null): string {
+  if (value === null) return 'Mes base';
+  const sign = value > 0 ? '+' : '';
+  return `${sign}${value.toFixed(1)}%`;
+}
+
+function MonthlyWeightTooltip({
+  active,
+  payload,
+  palette,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: MonthlyWeightStat }>;
+  palette: {
+    tooltipBg: string;
+    tooltipBorder: string;
+    tooltipText: string;
+    tick: string;
+  };
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const stat = payload[0]?.payload;
+  if (!stat) return null;
+
+  return (
+    <div
+      className="weight-monthly-tooltip"
+      role="status"
+      style={{
+        backgroundColor: palette.tooltipBg,
+        borderColor: palette.tooltipBorder,
+        color: palette.tooltipText,
+      }}
+    >
+      <strong className="weight-monthly-tooltip-title">{stat.fullLabel}</strong>
+      <div className="weight-monthly-tooltip-row tabular-nums">
+        <span>Distribución mensual</span>
+        <strong>{stat.sharePercent.toFixed(1)}% ({stat.count} reg.)</strong>
+      </div>
+      <div className="weight-monthly-tooltip-row tabular-nums">
+        <span>Peso promedio</span>
+        <strong>{formatWeightKg(stat.avgWeightKg)}</strong>
+      </div>
+      <div className="weight-monthly-tooltip-row tabular-nums">
+        <span>Rango (mín – máx)</span>
+        <span>{formatWeightKg(stat.minWeightKg)} – {formatWeightKg(stat.maxWeightKg)}</span>
+      </div>
+      <div className="weight-monthly-tooltip-row tabular-nums">
+        <span>Variación vs mes anterior</span>
+        <strong>{formatSignedPercent(stat.changeFromPrevPercent)}</strong>
+      </div>
+    </div>
+  );
+}
+
 export function WeightEvolutionTimelineCard({
   petName,
   points,
@@ -66,6 +143,7 @@ export function WeightEvolutionTimelineCard({
   savingManualWeight = false,
 }: WeightEvolutionTimelineCardProps) {
   const [range, setRange] = useState<RangeFilter>('all');
+  const [monthlyView, setMonthlyView] = useState<MonthlyChartView>('distribution');
   const [internalSelectedKey, setInternalSelectedKey] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualDate, setManualDate] = useState(() => getTodayLocalDateIso());
@@ -148,6 +226,15 @@ export function WeightEvolutionTimelineCard({
     };
   }, [filteredPoints]);
 
+  const monthlyStats = useMemo(
+    () => computeMonthlyWeightStats(filteredPoints),
+    [filteredPoints],
+  );
+  const monthlySummary = useMemo(
+    () => computeWeightDistributionSummary(monthlyStats),
+    [monthlyStats],
+  );
+
   const selectedIndex = useMemo(() => {
     if (!activeKey) return -1;
     return filteredPoints.findIndex((p) => p.key === activeKey);
@@ -176,6 +263,11 @@ export function WeightEvolutionTimelineCard({
         tooltipBg: '#13211b',
         tooltipBorder: '#273e34',
         tooltipText: '#e8f1ec',
+        barPrimary: '#36a88f',
+        barHighlight: '#f4c868',
+        barPositive: '#4bc493',
+        barNegative: '#e08b55',
+        barNeutral: '#5c7c6f',
       }
     : {
         grid: '#e4ebe4',
@@ -191,6 +283,11 @@ export function WeightEvolutionTimelineCard({
         tooltipBg: '#ffffff',
         tooltipBorder: '#dce4da',
         tooltipText: '#20392f',
+        barPrimary: '#1f7a68',
+        barHighlight: '#b8760d',
+        barPositive: '#1e7b5a',
+        barNegative: '#c25e2a',
+        barNeutral: '#8ea39a',
       };
 
   const gradientId = `weightAreaGrad-${isDark ? 'dark' : 'light'}`;
@@ -644,6 +741,334 @@ export function WeightEvolutionTimelineCard({
               Selecciona cualquier punto de la gráfica o de la barra cronológica para ver clínica, notas y seguimiento de la consulta.
             </p>
           )}
+
+          {monthlyStats.length > 0 ? (
+            <div
+              className="weight-monthly-panel"
+              role="region"
+              aria-labelledby="weightMonthlyTitle"
+            >
+              <div className="weight-monthly-head">
+                <div>
+                  <h4 id="weightMonthlyTitle" className="weight-monthly-title">
+                    <BarChart3 size={16} aria-hidden="true" />
+                    Distribución porcentual mensual
+                  </h4>
+                  <p className="muted weight-monthly-sub">
+                    Concentración de registros por mes junto con el promedio de peso y variación porcentual respecto al mes anterior.
+                  </p>
+                </div>
+                <div
+                  className="weight-monthly-modes"
+                  role="group"
+                  aria-label="Modo de visualización mensual del peso"
+                >
+                  {(
+                    [
+                      { id: 'distribution', label: 'Distribución %' },
+                      { id: 'average', label: 'Promedio kg' },
+                      { id: 'variation', label: 'Variación %' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={`pp-btn weight-monthly-mode-btn ${monthlyView === mode.id ? '' : 'alt'}`}
+                      aria-pressed={monthlyView === mode.id}
+                      onClick={() => setMonthlyView(mode.id)}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="weight-monthly-summary-grid">
+                <div className="weight-monthly-stat">
+                  <span className="weight-monthly-stat-label">Meses cubiertos</span>
+                  <strong className="tabular-nums">{monthlySummary.monthsCount}</strong>
+                  <span className="muted weight-monthly-stat-sub tabular-nums">
+                    {monthlySummary.totalRecords}{' '}
+                    {monthlySummary.totalRecords === 1 ? 'pesaje' : 'pesajes'} en el período
+                  </span>
+                </div>
+                <div className="weight-monthly-stat">
+                  <span className="weight-monthly-stat-label">Mayor participación</span>
+                  <strong className="tabular-nums">
+                    {monthlySummary.peakMonth
+                      ? `${monthlySummary.peakMonth.label} · ${monthlySummary.peakMonth.sharePercent.toFixed(1)}%`
+                      : '—'}
+                  </strong>
+                  <span className="muted weight-monthly-stat-sub tabular-nums">
+                    {monthlySummary.peakMonth
+                      ? `${monthlySummary.peakMonth.count} ${monthlySummary.peakMonth.count === 1 ? 'registro' : 'registros'}`
+                      : 'Sin datos'}
+                  </span>
+                </div>
+                <div className="weight-monthly-stat">
+                  <span className="weight-monthly-stat-label">Variación acumulada</span>
+                  <strong className="tabular-nums weight-monthly-trend-val">
+                    {monthlySummary.overallChangePercent !== null ? (
+                      <>
+                        {monthlySummary.overallChangePercent > 0 ? (
+                          <TrendingUp size={15} aria-hidden="true" />
+                        ) : monthlySummary.overallChangePercent < 0 ? (
+                          <TrendingDown size={15} aria-hidden="true" />
+                        ) : null}
+                        {formatSignedPercent(monthlySummary.overallChangePercent)}
+                      </>
+                    ) : (
+                      'Mes base'
+                    )}
+                  </strong>
+                  <span className="muted weight-monthly-stat-sub tabular-nums">
+                    {monthlySummary.minMonthlyAvgKg !== null && monthlySummary.maxMonthlyAvgKg !== null
+                      ? `Promedio entre ${formatWeightKg(monthlySummary.minMonthlyAvgKg)} y ${formatWeightKg(monthlySummary.maxMonthlyAvgKg)}`
+                      : 'Un mes registrado'}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className="weight-monthly-chart-wrap"
+                aria-label={`Gráfico de distribución porcentual mensual del peso de ${petName}`}
+              >
+                <ResponsiveContainer width="100%" height={248}>
+                  <ComposedChart
+                    data={monthlyStats}
+                    margin={{ top: 20, right: monthlyView === 'distribution' ? 14 : 16, left: -8, bottom: 4 }}
+                  >
+                    <CartesianGrid stroke={palette.grid} strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: palette.tick, fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={{ stroke: palette.axis }}
+                    />
+                    {monthlyView === 'distribution' ? (
+                      <>
+                        <YAxis
+                          yAxisId="pct"
+                          tick={{ fill: palette.tick, fontSize: 12 }}
+                          tickLine={false}
+                          axisLine={false}
+                          unit="%"
+                          domain={[0, 100]}
+                          width={46}
+                        />
+                        <YAxis
+                          yAxisId="kg"
+                          orientation="right"
+                          tick={{ fill: palette.tick, fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={false}
+                          unit=" kg"
+                          width={48}
+                          domain={[
+                            (dataMin: number) => Math.max(0, Math.floor((dataMin - 1) * 10) / 10),
+                            (dataMax: number) => Math.ceil((dataMax + 1) * 10) / 10,
+                          ]}
+                        />
+                      </>
+                    ) : monthlyView === 'average' ? (
+                      <YAxis
+                        yAxisId="kg"
+                        tick={{ fill: palette.tick, fontSize: 12 }}
+                        tickLine={false}
+                        axisLine={false}
+                        unit=" kg"
+                        width={52}
+                        domain={[
+                          (dataMin: number) => Math.max(0, Math.floor((dataMin - 1) * 10) / 10),
+                          (dataMax: number) => Math.ceil((dataMax + 1) * 10) / 10,
+                        ]}
+                      />
+                    ) : (
+                      <YAxis
+                        yAxisId="var"
+                        tick={{ fill: palette.tick, fontSize: 12 }}
+                        tickLine={false}
+                        axisLine={false}
+                        unit="%"
+                        width={48}
+                      />
+                    )}
+                    <Tooltip
+                      content={<MonthlyWeightTooltip palette={palette} />}
+                      cursor={{ fill: isDark ? 'rgba(90, 184, 144, 0.08)' : 'rgba(31, 122, 104, 0.06)' }}
+                    />
+                    {monthlyView === 'distribution' ? (
+                      <>
+                        <Bar
+                          yAxisId="pct"
+                          dataKey="sharePercent"
+                          name="Distribución mensual (%)"
+                          radius={[8, 8, 0, 0]}
+                          maxBarSize={48}
+                          isAnimationActive={false}
+                          onClick={(entry) => {
+                            const payload = (entry as unknown as MonthlyWeightStat | undefined);
+                            if (payload?.latestPointKey) {
+                              setActiveKey(activeKey === payload.latestPointKey ? null : payload.latestPointKey);
+                            }
+                          }}
+                        >
+                          {monthlyStats.map((entry) => (
+                            <Cell
+                              key={entry.monthKey}
+                              cursor="pointer"
+                              fill={
+                                activeKey === entry.latestPointKey
+                                  ? palette.barHighlight
+                                  : palette.barPrimary
+                              }
+                            />
+                          ))}
+                          <LabelList
+                            dataKey="sharePercent"
+                            position="top"
+                            formatter={(val: unknown) =>
+                              typeof val === 'number' ? `${val.toFixed(1)}%` : String(val ?? '')
+                            }
+                            style={{ fill: palette.tick, fontSize: 11, fontWeight: 700 }}
+                          />
+                        </Bar>
+                        <Line
+                          yAxisId="kg"
+                          type="monotone"
+                          dataKey="avgWeightKg"
+                          name="Peso promedio (kg)"
+                          stroke={palette.selectedFill}
+                          strokeWidth={2.4}
+                          isAnimationActive={false}
+                          dot={{ r: 4, fill: palette.selectedFill, stroke: palette.dotStroke, strokeWidth: 1.5 }}
+                        />
+                      </>
+                    ) : monthlyView === 'average' ? (
+                      <Bar
+                        yAxisId="kg"
+                        dataKey="avgWeightKg"
+                        name="Peso promedio (kg)"
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={48}
+                        isAnimationActive={false}
+                        onClick={(entry) => {
+                          const payload = (entry as unknown as MonthlyWeightStat | undefined);
+                          if (payload?.latestPointKey) {
+                            setActiveKey(activeKey === payload.latestPointKey ? null : payload.latestPointKey);
+                          }
+                        }}
+                      >
+                        {monthlyStats.map((entry) => (
+                          <Cell
+                            key={entry.monthKey}
+                            cursor="pointer"
+                            fill={
+                              activeKey === entry.latestPointKey
+                                ? palette.barHighlight
+                                : palette.barPrimary
+                            }
+                          />
+                        ))}
+                        <LabelList
+                          dataKey="avgWeightKg"
+                          position="top"
+                          formatter={(val: unknown) =>
+                            typeof val === 'number' ? `${Number(val.toFixed(1))} kg` : String(val ?? '')
+                          }
+                          style={{ fill: palette.tick, fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
+                    ) : (
+                      <>
+                        <ReferenceLine yAxisId="var" y={0} stroke={palette.axis} strokeWidth={1.5} />
+                        <Bar
+                          yAxisId="var"
+                          dataKey={(row: MonthlyWeightStat) => row.changeFromPrevPercent ?? 0}
+                          name="Variación mensual (%)"
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={48}
+                          isAnimationActive={false}
+                        >
+                          {monthlyStats.map((entry) => (
+                            <Cell
+                              key={entry.monthKey}
+                              fill={
+                                entry.changeFromPrevPercent === null || entry.changeFromPrevPercent === 0
+                                  ? palette.barNeutral
+                                  : entry.changeFromPrevPercent > 0
+                                  ? palette.barPositive
+                                  : palette.barNegative
+                              }
+                            />
+                          ))}
+                          <LabelList
+                            dataKey={(row: MonthlyWeightStat) =>
+                              row.changeFromPrevPercent === null
+                                ? 'Base'
+                                : `${row.changeFromPrevPercent > 0 ? '+' : ''}${row.changeFromPrevPercent.toFixed(1)}%`
+                            }
+                            position="top"
+                            style={{ fill: palette.tick, fontSize: 11, fontWeight: 700 }}
+                          />
+                        </Bar>
+                      </>
+                    )}
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div
+                className="weight-monthly-breakdown"
+                role="list"
+                aria-label="Resumen porcentual por mes"
+              >
+                {monthlyStats.map((stat) => {
+                  const isSelected = activeKey === stat.latestPointKey;
+                  const deltaClass =
+                    stat.changeFromPrevPercent === null || stat.changeFromPrevPercent === 0
+                      ? 'is-neutral'
+                      : stat.changeFromPrevPercent > 0
+                      ? 'is-up'
+                      : 'is-down';
+                  return (
+                    <button
+                      key={stat.monthKey}
+                      type="button"
+                      className={`weight-monthly-row${isSelected ? ' is-selected' : ''}`}
+                      aria-pressed={isSelected}
+                      onClick={() => setActiveKey(isSelected ? null : stat.latestPointKey)}
+                    >
+                      <div className="weight-monthly-row-top">
+                        <span className="weight-monthly-row-label">{stat.fullLabel}</span>
+                        <span className={`weight-monthly-row-delta tabular-nums ${deltaClass}`}>
+                          {formatSignedPercent(stat.changeFromPrevPercent)}
+                        </span>
+                      </div>
+                      <div className="weight-monthly-progress-track" aria-hidden="true">
+                        <div
+                          className="weight-monthly-progress-fill"
+                          style={{ width: `${Math.min(100, Math.max(2, stat.sharePercent))}%` }}
+                        />
+                      </div>
+                      <div className="weight-monthly-row-meta tabular-nums">
+                        <span>
+                          <strong>{stat.sharePercent.toFixed(1)}%</strong> · {stat.count}{' '}
+                          {stat.count === 1 ? 'registro' : 'registros'}
+                        </span>
+                        <span>
+                          Prom. <strong>{formatWeightKg(stat.avgWeightKg)}</strong>
+                          {stat.minWeightKg !== stat.maxWeightKg
+                            ? ` (${formatWeightKg(stat.minWeightKg)}–${formatWeightKg(stat.maxWeightKg)})`
+                            : ''}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </WrapperTag>

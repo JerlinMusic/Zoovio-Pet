@@ -1003,11 +1003,17 @@ html:has(.institutional-header) { scroll-behavior: auto; }
   border-radius: 14px;
   border: 1px solid var(--border-card);
   background: var(--bg-subtle);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 .zinv-field {
   display: grid;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .zinv-field-search {
   flex: 1 1 260px;
@@ -1024,21 +1030,35 @@ html:has(.institutional-header) { scroll-behavior: auto; }
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 .zinv-search-icon {
   position: absolute;
   inset-inline-start: 12px;
   color: var(--text-muted);
   pointer-events: none;
+  z-index: 1;
 }
 .zinv-search-wrap .zinv-search-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 44px;
-  padding-inline-start: 38px;
+  box-sizing: border-box;
+  padding-inline-start: 40px;
 }
 .zinv-month-input {
+  display: block;
   width: 100%;
+  inline-size: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 44px;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .zinv-clear-month {
   min-height: 44px;
@@ -1077,8 +1097,11 @@ html:has(.institutional-header) { scroll-behavior: auto; }
   line-height: 1.45;
 }
 @media (max-width: 560px) {
+  .zinv-field-search,
   .zinv-field-month {
     flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
   }
 }
 
@@ -2263,6 +2286,21 @@ dialog.pp-dialog :is(.pp-input, .pp-select, .pp-textarea):focus-visible {
 .zoovio-main .pp-btn > svg { flex-shrink: 0; }
 .zoovio-main :is(.pp-input,.pp-select,.pp-textarea), :is(dialog.pp-dialog,.pp-modal-panel,.zh-modal-panel) :is(.pp-input,.pp-select,.pp-textarea) {
   font-size: .9rem; line-height: 1.45; padding: 9px 11px;
+}
+.zoovio-main .zinv-search-wrap .pp-input.zinv-search-input,
+.zinv-card .zinv-search-wrap .pp-input.zinv-search-input {
+  padding-inline-start: 40px;
+}
+.zoovio-main .zinv-month-input,
+.zinv-card .zinv-month-input {
+  display: block;
+  width: 100%;
+  inline-size: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .zoovio-main .pp-label { gap: 6px; font-size: .87rem; }
 .zoovio-main :is(.zp-kpi-grid,.zv-vet-kpi-grid,.zds-health-grid,.zp-quick-hub) {

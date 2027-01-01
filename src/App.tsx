@@ -181,7 +181,7 @@ import { collectContextAlerts, readContextAlertsEnabled, writeContextAlertsEnabl
 import { validateClinicalWritePermission } from './lib/clinicalPermissions';
 import { clinicSlotMatches, releaseRetiredClinicSlot, type ClinicSlotIdentity } from './lib/clinicSlotLifecycle';
 import { isFutureBookingSlot } from './lib/bookingClock';
-import { createCriticalWriteGate, isCurrentAccount, isCurrentAuthEventAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
+import { createCriticalWriteGate, isCurrentAuthEventAccount, shouldProtectPendingWrites } from './lib/prePilotAssurance';
 import { isAuthDiagnosticEnabled, readAuthDiagnostic, writeAuthDiagnostic, type AuthDiagnosticState } from './lib/authDiagnostic';
 import { presentWorkspaceError } from './lib/excellenceExperience';
 import {
@@ -798,9 +798,7 @@ function ZoovioPetApp() {
   // The Auth event UID is authoritative while auth.currentUser catches up.
   // A null event UID (logout) or a different UID (account switch) always rejects stale work.
   const isCurrentAccountSession = (expectedUid: string | null | undefined) =>
-    MOBILE_OWNER_SHELL_ENABLED
-      ? isCurrentAuthEventAccount(expectedUid, lastAuthUidRef.current, auth.currentUser?.uid)
-      : isCurrentAccount(expectedUid, auth.currentUser?.uid);
+    isCurrentAuthEventAccount(expectedUid, lastAuthUidRef.current, auth.currentUser?.uid);
   const pendingSmsDisplayNameRef = useRef<string>('');
   const routedUidRef = useRef<string | null>(null);
   const [verificationCheckVersion, setVerificationCheckVersion] = useState(0);
@@ -17397,7 +17395,7 @@ function ZoovioPetApp() {
           portalMode={portalMode === 'vet' ? 'vet' : 'owner'}
           shoppingMode={tiendasOpen || portalMode === 'store'}
           shoppingContext={portalMode === 'vet' ? null : marketShoppingContext}
-          userDisplayName={user?.displayName || undefined}
+          userDisplayName={cloudUserProfile?.displayName || user?.displayName || undefined}
           onVetToolsHostChange={portalMode === 'vet' ? setPetBotToolsHost : undefined}
           petPassContext={petBotContext}
           petContextsById={ownerPetContextsById}

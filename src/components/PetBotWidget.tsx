@@ -1976,6 +1976,39 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
       />
 
       <div ref={slotRef} className="petbot-launcher-slot">
+        {(portalMode === 'owner' || portalMode === 'store') &&
+          viewState !== 'open' && (() => {
+            const rawProfileName = (
+              portalMode === 'store'
+                ? petPassContext.storeContext?.commercialName || userDisplayName || ''
+                : userDisplayName || ''
+            )
+              .replace(/\s+/g, ' ')
+              .trim();
+            const greetingName =
+              portalMode === 'store'
+                ? rawProfileName
+                : rawProfileName.split(' ')[0] || '';
+            const greetingText = greetingName
+              ? `Hola, ${greetingName}. ¿Necesitas ayuda?`
+              : 'Hola. ¿Necesitas ayuda?';
+            return (
+              <div
+                className="petbot-greeting-bubble"
+                role="region"
+                aria-label="Saludo de PetBot"
+              >
+                <button
+                  type="button"
+                  className="petbot-greeting-cta"
+                  title={greetingText}
+                  onClick={() => setViewState('open')}
+                >
+                  <span>{greetingText}</span>
+                </button>
+              </div>
+            );
+          })()}
         <button
           ref={launcherBtnRef}
           type="button"
