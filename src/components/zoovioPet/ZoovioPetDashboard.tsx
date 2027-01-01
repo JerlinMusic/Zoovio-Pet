@@ -2,6 +2,7 @@ import './workspace-experience.css';
 import './owner-dashboard-polish.css';
 import './owner-dashboard-layout.css';
 import { QuickLogModal, type QuickLogMode } from './QuickLogModal';
+import { DeletePetConfirmModal, type PetToDelete } from './DeletePetConfirmModal';
 import { PetDigitalTwinPanel } from './PetDigitalTwinPanel';
 import { EcosystemPillarsPanel } from '../EcosystemPillarsPanel';
 import {
@@ -45,6 +46,7 @@ import {
   ShieldAlert,
   Stethoscope,
   Syringe,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { ZoovioPetSectionId } from '../../lib/workspaceNavigation';
@@ -136,6 +138,7 @@ interface ZoovioPetDashboardProps {
     ownerNotes: string;
     packetId?: string;
   }) => Promise<void>;
+  onDeletePet?: (petId: string) => Promise<void>;
 }
 
 type FloatingQuickAction = {
@@ -273,6 +276,7 @@ const ZoovioPetDashboardBase = ({
   onLogOwnerWeight,
   onLogWellnessEntry,
   onCreateAppointment,
+  onDeletePet,
 }: ZoovioPetDashboardProps) => {
   const viewAppointment = (appointmentId: string) => {
     if (onOpenAppointment) onOpenAppointment(appointmentId);
@@ -286,6 +290,7 @@ const ZoovioPetDashboardBase = ({
   const draft = editor?.scope === preferenceScope ? editor.value : null;
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [quickLogMode, setQuickLogMode] = useState<QuickLogMode | null>(null);
+  const [pendingDeletePet, setPendingDeletePet] = useState<PetToDelete | null>(null);
   const quickDockRef = useRef<HTMLDivElement>(null);
   const quickTriggerRef = useRef<HTMLButtonElement>(null);
   const quickItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -1259,14 +1264,35 @@ const ZoovioPetDashboardBase = ({
                                     </p>
                                   </div>
                                 </div>
-                                {!isSelected && (
-                                  <button
-                                    type="button"
-                                    className="pp-btn alt zv-qr-secondary"
-                                    onClick={() => onSelectPet(pet.id)}
-                                  >
-                                    Cambiar
-                                  </button>
+                                {(!isSelected || onDeletePet) && (
+                                  <div className="zp-pet-row-actions">
+                                    {!isSelected && (
+                                      <button
+                                        type="button"
+                                        className="pp-btn alt zv-qr-secondary"
+                                        onClick={() => onSelectPet(pet.id)}
+                                      >
+                                        Cambiar
+                                      </button>
+                                    )}
+                                    {onDeletePet && (
+                                      <button
+                                        type="button"
+                                        className="pp-btn alt zp-danger-btn-outline"
+                                        aria-label={`Eliminar perfil de ${pet.name}`}
+                                        onClick={() =>
+                                          setPendingDeletePet({
+                                            id: pet.id,
+                                            name: pet.name,
+                                            species: pet.species,
+                                          })
+                                        }
+                                      >
+                                        <Trash2 size={15} aria-hidden="true" />
+                                        Eliminar
+                                      </button>
+                                    )}
+                                  </div>
                                 )}
                               </article>
                             );
@@ -1580,6 +1606,17 @@ const ZoovioPetDashboardBase = ({
           onLogWellnessEntry={onLogWellnessEntry}
           onCreateAppointment={onCreateAppointment}
           onOpenFullSection={onNavigateSection}
+        />
+      )}
+
+      {onDeletePet && (
+        <DeletePetConfirmModal
+          pet={pendingDeletePet}
+          onCancel={() => setPendingDeletePet(null)}
+          onConfirm={async (petId) => {
+            await onDeletePet(petId);
+            setPendingDeletePet(null);
+          }}
         />
       )}
     </div>

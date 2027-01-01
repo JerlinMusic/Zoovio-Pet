@@ -6447,6 +6447,112 @@ dialog.pp-dialog::backdrop {
   }
 }
 
+/* Pet profile deletion actions & confirmation dialog */
+.zp-pet-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-btn.zp-danger-btn-outline {
+  color: #b42318;
+  border-color: rgba(180, 35, 24, 0.35);
+  background: transparent;
+}
+
+.pp-btn.zp-danger-btn-outline:hover:not(:disabled) {
+  background: rgba(180, 35, 24, 0.08);
+  border-color: rgba(180, 35, 24, 0.6);
+}
+
+.dark .pp-btn.zp-danger-btn-outline {
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.38);
+}
+
+.dark .pp-btn.zp-danger-btn-outline:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.14);
+}
+
+.pp-btn.zp-danger-btn {
+  background: #b42318;
+  border-color: #b42318;
+  color: #ffffff;
+}
+
+.pp-btn.zp-danger-btn:hover:not(:disabled) {
+  background: #912018;
+  border-color: #912018;
+}
+
+.zp-delete-pet-modal {
+  width: min(94vw, 460px);
+}
+
+.zp-delete-pet-modal-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.zp-delete-pet-modal-head h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.zp-delete-pet-icon {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background: rgba(180, 35, 24, 0.12);
+  color: #b42318;
+}
+
+.dark .zp-delete-pet-icon {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fca5a5;
+}
+
+.zp-delete-pet-body {
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+}
+
+.zp-delete-pet-body p {
+  margin: 0;
+}
+
+.zp-delete-pet-note {
+  font-size: 0.88rem;
+}
+
+.zp-delete-pet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .zp-delete-pet-footer .pp-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .zp-pet-row-actions .pp-btn {
+    min-height: 40px;
+  }
+}
+
 /* Vaccine Next-Dose Clinical Suggestion Panel */
 .vaccine-suggestion-box {
   margin: 10px 0 12px;

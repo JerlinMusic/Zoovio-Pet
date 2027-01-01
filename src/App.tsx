@@ -12300,6 +12300,36 @@ function ZoovioPetApp() {
     setStatusMessage('Ficha de mascota actualizada correctamente.');
   };
 
+  const handleDeletePetProfile = async (petId: string) => {
+    if (!petId) return;
+    const petName = petNamesById[petId] || 'la mascota';
+    if (isCloudMode && user) {
+      try {
+        await deleteDoc(doc(db, 'pets', petId));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `pets/${petId}`);
+      }
+      const remaining = cloudPets.filter((p) => p.id !== petId);
+      setCloudPets(remaining);
+      if (activeCloudPetId === petId) {
+        setActiveCloudPetId(remaining[0]?.id || '');
+      }
+      setStatusMessage(`Perfil de ${petName} eliminado.`);
+      return;
+    }
+
+    if (localPets.length <= 1) {
+      throw new Error('Debes conservar al menos un perfil en modo local.');
+    }
+    const nextPets = localPets.filter((p) => p.id !== petId);
+    setLocalPets(nextPets);
+    saveLocalPets(nextPets);
+    if (activeLocalPetId === petId) {
+      setActiveLocalPetId(nextPets[0]?.id || '');
+    }
+    setStatusMessage(`Perfil de ${petName} eliminado.`);
+  };
+
   const handleSubmitIdCorrectionRequest = async (
     petId: string,
     payload: IdCorrectionRequestPayload
@@ -15207,6 +15237,7 @@ function ZoovioPetApp() {
                         });
                       }}
                       onCreateAppointment={handleCreateAppointment}
+                      onDeletePet={handleDeletePetProfile}
                     />
                   ) : null}
 
@@ -15273,6 +15304,7 @@ function ZoovioPetApp() {
                       onRevokeCollaborator={handleRevokeCollaborator}
                       onRespondCollaboratorInvite={handleRespondCollaboratorInvite}
                       onOpenMarket={() => setTiendasOpen(true)}
+                      onDeletePet={handleDeletePetProfile}
                     />
                   ) : null}
 

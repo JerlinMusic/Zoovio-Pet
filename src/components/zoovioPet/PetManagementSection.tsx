@@ -8,10 +8,12 @@ import {
   IdCard,
   Plus,
   ShieldCheck,
+  Trash2,
   UserCheck,
   UserPlus,
   X,
 } from 'lucide-react';
+import { DeletePetConfirmModal, type PetToDelete } from './DeletePetConfirmModal';
 import {
   COLLABORATOR_ROLE_DEFAULTS,
   PET_PROFILE_STATUS_META,
@@ -86,6 +88,7 @@ interface PetManagementSectionProps {
     decision: 'activo' | 'rechazado'
   ) => Promise<void>;
   onOpenMarket?: () => void;
+  onDeletePet?: (petId: string) => Promise<void>;
 }
 
 const SIZE_LABELS: Record<PetSizeCategory, string> = {
@@ -114,6 +117,7 @@ export function PetManagementSection({
   onRevokeCollaborator,
   onRespondCollaboratorInvite,
   onOpenMarket,
+  onDeletePet,
 }: PetManagementSectionProps) {
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaSize, setMetaSize] = useState<PetSizeCategory>(activePet?.size || 'mediano');
@@ -143,6 +147,7 @@ export function PetManagementSection({
   const [invitingCollab, setInvitingCollab] = useState(false);
 
   const [feedback, setFeedback] = useState('');
+  const [pendingDeletePet, setPendingDeletePet] = useState<PetToDelete | null>(null);
 
   React.useEffect(() => {
     if (!activePet) return;
@@ -260,6 +265,19 @@ export function PetManagementSection({
         </p>
       ) : null}
 
+      {onDeletePet ? (
+        <DeletePetConfirmModal
+          pet={pendingDeletePet}
+          onCancel={() => setPendingDeletePet(null)}
+          onConfirm={async (petId) => {
+            const targetName = pendingDeletePet?.name || 'la mascota';
+            await onDeletePet(petId);
+            setPendingDeletePet(null);
+            setFeedback(`Perfil de ${targetName} eliminado.`);
+          }}
+        />
+      ) : null}
+
       {activePet ? (
         <section className="card" aria-labelledby="zpMarketCompatTitle">
           <div className="bar">
@@ -344,6 +362,23 @@ export function PetManagementSection({
                       Seleccionar
                     </button>
                   )}
+                  {onDeletePet && !demo ? (
+                    <button
+                      type="button"
+                      className="pp-btn alt zp-danger-btn-outline"
+                      aria-label={`Eliminar perfil de ${pet.name}`}
+                      onClick={() =>
+                        setPendingDeletePet({
+                          id: pet.id,
+                          name: pet.name,
+                          species: pet.species,
+                        })
+                      }
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Eliminar
+                    </button>
+                  ) : null}
                 </div>
               </article>
             );

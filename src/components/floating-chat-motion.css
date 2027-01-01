@@ -90,6 +90,20 @@
     max-inline-size: min(272px, calc(100vw - max(12px, env(safe-area-inset-left, 0px)) - max(12px, env(safe-area-inset-right, 0px))));
   }
 }
+@media (min-width: 541px) {
+  .zoovio-floating-actions:has(.direct-chat-launcher) .petbot-launcher-slot > .petbot-greeting-bubble {
+    top: 0;
+    bottom: 0;
+    right: calc(100% + 10px);
+    margin-block: auto;
+    block-size: max-content;
+    max-inline-size: min(320px, calc(100vw - 170px));
+    animation-name: petbotGreetingInSide;
+  }
+  .zoovio-floating-actions:has(.direct-chat-launcher) .petbot-launcher-slot .petbot-greeting-cta {
+    max-inline-size: 100%;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .petbot-greeting-cta:hover {
     background: #303030;
@@ -102,6 +116,10 @@
 }
 @keyframes petbotGreetingIn {
   from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes petbotGreetingInSide {
+  from { opacity: 0; transform: translate3d(6px, 0, 0) scale(0.96); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
