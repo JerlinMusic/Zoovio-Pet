@@ -27,7 +27,7 @@ test('PetBot clínico filtra solo pacientes autorizados y abre la acción del pa
   await expect(tools.getByRole('heading', { name: /Luna Demo/ })).toBeVisible();
   await expect(tools.getByRole('heading', { name: /Milo Demo/ })).toBeVisible();
 
-  const miloCard = tools.locator('article').filter({ has: tools.getByRole('heading', { name: /Milo Demo/ }) });
+  const miloCard = tools.locator('article').filter({ hasText: 'Milo Demo' });
   await miloCard.getByRole('button', { name: 'Cargar informe' }).click();
   await expect(page.locator('[aria-label="Destino local"]')).toHaveText('laboratorio:demo_pet_milo');
 
