@@ -10,7 +10,8 @@
  * 4. Información visualmente comprensible — semantic status tints paired with text/icons.
  * 5. Microinteracciones — compositor-only transform/opacity/filter, <= 200ms, reduced-motion safe.
  *
- * Loaded last in src/main.tsx. Preserves all routes, permissions, Firestore rules & logic.
+ * Loaded after premium-ui.css and before visual-polish-2026.css in src/main.tsx.
+ * Preserves routes, permissions, Firestore rules & application logic.
  */
 
 /* ==========================================================================
