@@ -88,3 +88,10 @@ Estado de CI e infraestructura al último corte:
 - Smoke tests posteriores a despliegue y rollback comprobado.
 
 **Estado:** auditoría estática y de configuración realizada; validación funcional y despliegue de esta intervención pendientes. No se autoriza producción hasta superar los criterios críticos.
+
+
+### 5.3 Suite offline de regresión de salvaguardas
+
+Se incorpora `src/lib/petbotEvaluation.test.ts` al comando de pruebas unitarias existente. Cubre marcadores de triaje (orientación, señal de alarma y atención inmediata), detección de lenguaje de atención inmediata, marcador de borrador en rol veterinario, eliminación de markup activo, detección de prompt injection y límite de longitud de entrada.
+
+La suite es determinista, no consume cuota Gemini y no simula resultados clínicos del modelo. **No es un benchmark de factualidad ni una validación clínica**: para ello sigue siendo necesario un corpus sintético revisado por profesionales veterinarios, con criterios de aceptación por caso y evaluación humana documentada.
