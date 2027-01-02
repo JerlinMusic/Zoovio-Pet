@@ -1,9 +1,9 @@
 # Zoovio PET — Visual Excellence & UX Audit
 
-**Fecha de revisión:** 2027-01-01  
+**Fecha de revisión:** 2027-01-02  
 **Repositorio:** `JerlinMusic/Zoovio-Pet`  
 **Línea base:** `main` (SHA `d5987570eba06f723565a2b65730bcb33aae770a`)  
-**Intervención:** `feat/visual-excellence-ux-refinement`
+**Intervención:** `feat/visual-excellence-stability-ux`
 
 ## Alcance y método
 
@@ -36,7 +36,7 @@ La aplicación ya contiene capas de diseño y experiencia acumuladas: `src/index
 | 19 | Cross-Device Quality Assurance | C | Proyectos Playwright desktop Chromium y mobile Chromium; suite de emulador móvil separada | P1: ejecución completa en mismo SHA |
 | 20 | User Experience Consistency | B | Shells y vistas diferenciadas por perfil | P1: comparar propietario, veterinario, auxiliar y administrador |
 
-**Interpretación:** A/B/C son clasificaciones de inspección preliminar, no certificados de funcionamiento. Las áreas C requieren pruebas funcionales adicionales antes de considerarse validadas.
+**Interpretación:** A = implementada y validada; B = implementada con refinamiento pendiente; C = parcial; D = no implementada; E = innecesaria o redundante. La clasificación es una inspección preliminar, no un certificado de funcionamiento. Ninguna dimensión completa se marca D/E porque todas tienen alguna base existente; E aplica a propuestas duplicadas que se descartan (por ejemplo, crear otro design system). Las áreas C requieren pruebas funcionales adicionales.
 
 ## Hallazgos concretos
 
@@ -51,7 +51,9 @@ La aplicación ya contiene capas de diseño y experiencia acumuladas: `src/index
 - **Recorrido guiado:** reutiliza `workspaceScrollBehavior()` para respetar `prefers-reduced-motion` y mantener el desplazamiento suave solo cuando el dispositivo lo permite.
 - **Navegación móvil:** los anuncios accesibles ahora dicen “1 mensaje sin leer” o “N mensajes sin leer”.
 - No se añadieron dependencias, servicios, módulos, permisos ni cambios de esquema.
-- No se modificaron reglas Firebase, autenticación, persistencia clínica ni datos.
+- `firestore.rules`: se consolidó la evaluación de autorización al crear mensajes para reutilizar la lectura del hilo y evitar comprobaciones repetidas. La intención es preservar exactamente los mismos participantes y roles permitidos; la suite de emuladores debe confirmarlo antes de desplegar reglas.
+- La prueba de contactos privados ahora usa `getDocFromServer` para comprobar el estado actualizado en servidor y evitar falsos resultados por caché local.
+- No se modificaron autenticación, persistencia clínica ni datos.
 
 ## Validación pendiente
 
