@@ -132,7 +132,7 @@ import type { PetBotShoppingContextPayload } from './lib/zoovioMarketAi';
 const SmartExamAnalysisPanel = React.lazy(() => import('./components/zoovioVet/SmartExamAnalysisPanel').then(m=>({default:m.SmartExamAnalysisPanel})));
 const ZoovioIntelligenceEnginePanel = React.lazy(() => import('./components/zoovioVet/ZoovioIntelligenceEnginePanel').then(m=>({default:m.ZoovioIntelligenceEnginePanel})));
 const PredictiveAlertsPanel = React.lazy(() => import('./components/zoovioPet/PredictiveAlertsPanel').then(m=>({default:m.PredictiveAlertsPanel})));
-import { QuickClinicalActions } from './components/QuickClinicalActions';
+const QuickClinicalActions = deferWorkspace<React.ComponentProps<typeof import('./components/QuickClinicalActions')['QuickClinicalActions']>>(async () => ({ default: (await import('./components/QuickClinicalActions')).QuickClinicalActions }));
 const PredictiveHistorySearch = deferWorkspace<React.ComponentProps<typeof import('./components/PredictiveHistorySearch')['PredictiveHistorySearch']>>(async () => ({ default: (await import('./components/PredictiveHistorySearch')).PredictiveHistorySearch }));
 import { DocumentPreviewAction } from './components/DocumentPreviewAction';
 const DocumentPreviewModal = deferOpenModal<Omit<React.ComponentProps<typeof import('./components/DocumentPreviewModal')['DocumentPreviewModal']>, 'isOpen'> & { open: boolean; isOpen?: boolean }>(async () => {
@@ -163,10 +163,10 @@ import type { AddendumTargetRecord } from './components/ClinicalAddendumModal';
 const ClinicalAddendumModal = deferOpenModal<React.ComponentProps<typeof import('./components/ClinicalAddendumModal')['ClinicalAddendumModal']>>(async () => ({ default: (await import('./components/ClinicalAddendumModal')).ClinicalAddendumModal }));
 import type { HealthModalInitialMode } from './components/HealthTransferShareModal';
 const HealthTransferShareModal = deferOpenModal<React.ComponentProps<typeof import('./components/HealthTransferShareModal')['HealthTransferShareModal']>>(async () => ({ default: (await import('./components/HealthTransferShareModal')).HealthTransferShareModal }));
-import { UpcomingHealthCard } from './components/UpcomingHealthCard';
+const UpcomingHealthCard = deferWorkspace<React.ComponentProps<typeof import('./components/UpcomingHealthCard')['UpcomingHealthCard']>>(async () => ({ default: (await import('./components/UpcomingHealthCard')).UpcomingHealthCard }));
 
 const WeightEvolutionTimelineCard = deferWorkspace<React.ComponentProps<typeof import('./components/WeightEvolutionTimelineCard')['WeightEvolutionTimelineCard']>>(async () => ({ default: (await import('./components/WeightEvolutionTimelineCard')).WeightEvolutionTimelineCard }));
-import { VaccineSuggestionPanel } from './components/VaccineSuggestionPanel';
+const VaccineSuggestionPanel = deferWorkspace<React.ComponentProps<typeof import('./components/VaccineSuggestionPanel')['VaccineSuggestionPanel']>>(async () => ({ default: (await import('./components/VaccineSuggestionPanel')).VaccineSuggestionPanel }));
 const PetPhotoUploadModal = deferOpenModal<React.ComponentProps<typeof import('./components/PetPhotoUploadModal')['PetPhotoUploadModal']>>(async () => ({ default: (await import('./components/PetPhotoUploadModal')).PetPhotoUploadModal }));
 import type { PassportCodeResolveResult } from './components/QuickEmergencyQrModal';
 const QuickEmergencyQrModal = deferOpenModal<React.ComponentProps<typeof import('./components/QuickEmergencyQrModal')['QuickEmergencyQrModal']>>(async () => ({ default: (await import('./components/QuickEmergencyQrModal')).QuickEmergencyQrModal }));
@@ -2539,21 +2539,39 @@ function ZoovioPetApp() {
   );
 
   // Red de extraviadas: sincroniza la tarjeta segura de las alertas propias
-  // activas (incluye alertas anteriores a la red) y retira las cerradas.
+  // activas y retira las cerradas solo cuando su estado proyectado cambia.
+  const lastSyncedLostCardsRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!authReady || !user || !isEmailVerified || !mobileOwnerDataAccessAllowed) return;
+    const synced = lastSyncedLostCardsRef.current;
+    const currentIds = new Set<string>();
     for (const report of cloudLostReports) {
+      currentIds.add(report.id);
       const card = toLostNetworkCard(report);
       if (card) {
         const { id: _cardId, ...cardPayload } = card;
+        const signature = JSON.stringify(cardPayload);
+        if (synced.get(report.id) === signature) continue;
+        synced.set(report.id, signature);
         void setDoc(doc(db, 'lostPetNetworkCards', report.id), {
           ...cardPayload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        }).catch(() => {});
+        }).catch((err) => {
+          synced.delete(report.id);
+          console.warn('No se pudo sincronizar tarjeta de mascota extraviada:', report.id, err);
+        });
       } else {
-        void deleteDoc(doc(db, 'lostPetNetworkCards', report.id)).catch(() => {});
+        if (synced.get(report.id) === '__deleted__') continue;
+        synced.set(report.id, '__deleted__');
+        void deleteDoc(doc(db, 'lostPetNetworkCards', report.id)).catch((err) => {
+          synced.delete(report.id);
+          console.warn('No se pudo retirar tarjeta cerrada de red de extraviadas:', report.id, err);
+        });
       }
+    }
+    for (const id of Array.from(synced.keys())) {
+      if (!currentIds.has(id)) synced.delete(id);
     }
   }, [authReady, user, isEmailVerified, cloudLostReports, mobileOwnerDataAccessAllowed]);
 
@@ -2708,12 +2726,19 @@ function ZoovioPetApp() {
   );
 
   // Sync /clinicBindings/{uid} for Firestore rule enforcement when operating as bound staff
+  const lastSyncedClinicBindingRef = useRef<string | null>(null);
   useEffect(() => {
     if (mobileOwnerShellActive || !authReady || !user || !isEmailVerified || !isOnline) return;
     const m = activeUserStaffMembership;
-    if (!m || m.clinicOwnerId === user.uid) return;
+    if (!m || m.clinicOwnerId === user.uid) {
+      lastSyncedClinicBindingRef.current = null;
+      return;
+    }
     if (linkedVetClinic && linkedVetClinic.isActive === false) return;
     if (linkedVetRegistration && linkedVetRegistration.approvalStatus !== 'aprobado') return;
+    const bindingKey = `${user.uid}:${m.clinicId}:${m.clinicOwnerId}`;
+    if (lastSyncedClinicBindingRef.current === bindingKey) return;
+    lastSyncedClinicBindingRef.current = bindingKey;
     const nowIso = new Date().toISOString();
     void setDoc(
       doc(db, 'clinicBindings', user.uid),
@@ -2726,10 +2751,11 @@ function ZoovioPetApp() {
         updatedAt: serverTimestamp(),
       },
       { merge: true }
-    ).catch(() => {
-      // Ignore if clinic not yet approved or temporarily offline
+    ).catch((err) => {
+      lastSyncedClinicBindingRef.current = null;
+      console.warn('No se pudo sincronizar clinicBindings:', err);
     });
-  }, [authReady, user, isEmailVerified, isOnline, activeUserStaffMembership, linkedVetClinic, linkedVetRegistration]);
+  }, [mobileOwnerShellActive, authReady, user, isEmailVerified, isOnline, activeUserStaffMembership, linkedVetClinic, linkedVetRegistration]);
 
   const isClinicCurrentlyActive = activeVetClinic ? activeVetClinic.isActive !== false : true;
   const effectiveVetApprovalStatusForGate: VetApprovalStatus =
@@ -17479,6 +17505,7 @@ function ZoovioPetApp() {
               setPilotTourOpen(false);
               const nowIso = new Date().toISOString();
               const roleCtx = portalMode === 'vet' ? 'vet' : 'owner';
+              let tourSaved = true;
               await setDoc(
                 doc(db, 'users', user.uid, 'onboarding', 'pilot'),
                 {
@@ -17496,7 +17523,10 @@ function ZoovioPetApp() {
                   updatedAt: serverTimestamp(),
                 },
                 { merge: true }
-              ).catch(() => {});
+              ).catch((err) => {
+                tourSaved = false;
+                console.warn('No se pudo guardar el progreso del recorrido guiado:', err);
+              });
               if (canTrackPilotUsage(analyticsConsentRef.current, user.uid, auth.currentUser?.uid, navigator.onLine, false)) await setDoc(doc(db, 'pilotAnalyticsEvents', sanitizeDocId('paev')), {
                 uid: user.uid,
                 roleContext: roleCtx,
@@ -17507,7 +17537,11 @@ function ZoovioPetApp() {
                 createdAtIso: nowIso,
                 createdAt: serverTimestamp(),
               }).catch(() => {});
-              setStatusMessage('Recorrido guiado completado.');
+              setStatusMessage(
+                tourSaved
+                  ? 'Recorrido guiado completado.'
+                  : 'Recorrido finalizado; no pudimos guardar el progreso en la nube.'
+              );
             }}
             onClose={() => setPilotTourOpen(false)}
           />

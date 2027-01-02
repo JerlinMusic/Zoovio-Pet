@@ -994,3 +994,9 @@
   color: #fca5a5;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .zi-progress-fill {
+    transition: none;
+  }
+}
+

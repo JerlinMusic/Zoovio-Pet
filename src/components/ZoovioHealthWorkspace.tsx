@@ -473,7 +473,7 @@ export const ZoovioHealthWorkspace: React.FC<ZoovioHealthWorkspaceProps> = ({
         <div className="zh-patient-identity-block">
           <div className="zh-patient-avatar-wrap">
             {pet.photoUrl ? (
-              <img src={pet.photoUrl} alt={pet.name} className="zh-patient-avatar" />
+              <img src={pet.photoUrl} alt={pet.name} className="zh-patient-avatar" decoding="async" />
             ) : (
               <div className="zh-patient-avatar zh-avatar-fallback">
                 <AvatarInitial name={pet.name} />

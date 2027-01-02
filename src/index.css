@@ -4431,8 +4431,9 @@ dialog.pp-dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pp-modal-panel {
@@ -6550,6 +6551,19 @@ dialog.pp-dialog::backdrop {
 
   .zp-pet-row-actions .pp-btn {
     min-height: 40px;
+  }
+}
+
+:is(.zp-danger-btn, .zp-danger-btn-outline):focus-visible {
+  outline: 3px solid var(--focus-ring, #00b8a1);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weight-monthly-row,
+  .weight-monthly-progress-fill,
+  .weight-checkpoint-btn {
+    transition: none !important;
   }
 }
 
@@ -14174,19 +14188,13 @@ dialog.pp-dialog::backdrop {
   }
 }
 
-@keyframes zv-drawer-compact {
-  from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0.96; transform: translate3d(-2px, 0, 0); }
-}
-
-@keyframes zv-drawer-expand {
-  from { opacity: 0.96; transform: translate3d(-2px, 0, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .module-drawer-docked .module-drawer {
     animation: none !important;
     transition: none !important;
+  }
+  .completeness-fill,
+  .pilot-tour-progress::-webkit-progress-value {
+    transition: none;
   }
 }

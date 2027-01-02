@@ -328,7 +328,7 @@ export function PetManagementSection({
               >
                 <div className="zp-pet-card-top">
                   {pet.photoUrl ? (
-                    <img src={pet.photoUrl} alt={pet.name} className="zp-pet-card-avatar" />
+                    <img src={pet.photoUrl} alt={pet.name} className="zp-pet-card-avatar" loading="lazy" decoding="async" />
                   ) : (
                     <span className="zp-pet-card-fallback" aria-hidden="true">
                       <AvatarInitial name={pet.name} />

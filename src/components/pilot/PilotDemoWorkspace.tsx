@@ -253,7 +253,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
     petId: item.petId, target: 'prevencion', priority: item.daysRemaining <= 1 ? 'alta' as const : 'media' as const,
     body: item.petName + ' · ' + formatVaccineCountdownEs(item.daysRemaining), revision: item.nextDueDate,
   })));
-  const { mobileOpen: drawerOpen, setMobileOpen: setDrawerOpen, expanded: drawerExpanded } = useModuleDrawerOpen();
+  const { mobileOpen: drawerOpen, setMobileOpen: setDrawerOpen, docked: drawerDocked, expanded: drawerExpanded, compact: drawerCompact, toggleDrawer } = useModuleDrawerOpen();
 
   useEffect(() => {
     if (ownerCareTarget && (demoRole !== 'owner' || ownerSection !== 'expediente' ||
@@ -816,8 +816,8 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}
         onSelectModule={handleSelectModule}
-        onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
-        drawerOpen={drawerExpanded}
+        onToggleDrawer={toggleDrawer}
+        drawerOpen={drawerDocked ? !drawerCompact : drawerExpanded}
         onOpenContextualSearch={()=>demoRole==='vet'?window.dispatchEvent(new Event('zoovio-vet-search')):setDemoSearchOpen(true)}
         contextualSearchLabel="Buscar en Zoovio PET"
         isOnline={true}
@@ -860,6 +860,7 @@ export const PilotDemoWorkspace: React.FC<PilotDemoWorkspaceProps> = ({
       ]}/>
       <ModuleDrawer
         open={drawerOpen}
+        compactPreference={drawerCompact}
         onClose={() => setDrawerOpen(false)}
         authorizedModules={authorizedModules}
         activeModuleId={activeModuleId}

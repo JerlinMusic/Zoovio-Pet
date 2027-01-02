@@ -738,14 +738,8 @@ body:has(.institutional-header) { background-image: var(--zds-paw-pattern); }
 @media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
   /* Apply the final layout once. Animate the sidebar only, not the workspace width. */
   .module-drawer-docked { overflow: clip; }
-  .module-drawer-docked[data-drawer-motion="true"] > .module-drawer {
-    animation: zv-drawer-expand var(--zv-motion-panel) var(--zv-motion-ease);
-  }
-  .module-drawer-docked.is-compact[data-drawer-motion="true"] > .module-drawer {
-    animation-name: zv-drawer-compact;
-  }
-  @keyframes zv-drawer-expand { from { transform: translate3d(-18px, 0, 0); opacity: .72; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
-  @keyframes zv-drawer-compact { from { transform: translate3d(10px, 0, 0); opacity: .72; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+  @keyframes zv-drawer-expand { from { transform: translate3d(-4px, 0, 0); opacity: .92; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+  @keyframes zv-drawer-compact { from { transform: translate3d(4px, 0, 0); opacity: .92; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
 }
 @media (prefers-reduced-motion: no-preference) {
   .module-drawer-link, .module-drawer-mode-btn, .header-icon-btn,

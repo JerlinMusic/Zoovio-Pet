@@ -61,6 +61,7 @@ import { InstitutionalHeader } from '../shell/InstitutionalHeader';
 import { InvoicesPanel } from '../invoices/InvoicesPanel';
 import { LostPetNetworkSection } from '../zoovioPet/LostPetNetworkSection';
 import { ModuleDrawer } from '../shell/ModuleDrawer';
+import { useModuleDrawerOpen } from '../../hooks/useModuleDrawerOpen';
 import { UniversalSearchModal, type ZoovioSearchResult } from '../shell/UniversalSearchModal';
 import { MarketLivePublicStore } from './MarketLivePublicStore';
 import { StoreInventoryPanel } from './StoreInventoryPanel';
@@ -145,7 +146,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
   onOpenFeedbackModal,
 }) => {
   const [section, setSection] = useState<ZoovioStoreSectionId>('resumen');
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { mobileOpen: drawerOpen, setMobileOpen: setDrawerOpen, docked: drawerDocked, expanded: drawerExpanded, compact: drawerCompact, toggleDrawer } = useModuleDrawerOpen();
   const [searchOpen, setSearchOpen] = useState(false);
   const [localTheme, setLocalTheme] = useState<'light' | 'dark'>(readInitialTheme);
   const activeTheme = controlledTheme ?? localTheme;
@@ -1009,8 +1010,8 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
         authorizedModules={drawerModules}
         activeModuleId="zoovio_tiendas"
         onSelectModule={handleModuleSelect}
-        onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
-        drawerOpen={drawerOpen}
+        onToggleDrawer={toggleDrawer}
+        drawerOpen={drawerDocked ? !drawerCompact : drawerExpanded}
         onOpenContextualSearch={() => setSearchOpen(true)}
         contextualSearchLabel="Buscar en tu tienda"
         isOnline={true}
@@ -1050,6 +1051,7 @@ export const StoreWorkspace: React.FC<StoreWorkspaceProps> = ({
 
       <ModuleDrawer
         open={drawerOpen}
+        compactPreference={drawerCompact}
         onClose={() => setDrawerOpen(false)}
         authorizedModules={drawerModules}
         activeModuleId="zoovio_tiendas"

@@ -720,7 +720,7 @@ const ZoovioPetDashboardBase = ({
               <>
                 <div className="zpw-active-pet zp-ref-hero-identity">
                   {activePet.photoUrl ? (
-                    <img className="zp-pet-mini-avatar" src={activePet.photoUrl} alt={activePet.name} />
+                    <img className="zp-pet-mini-avatar" src={activePet.photoUrl} alt={activePet.name} decoding="async" />
                   ) : (
                     <span className="zp-pet-mini-fallback" aria-hidden="true">
                       <AvatarInitial name={activePet.name} />
@@ -1238,7 +1238,7 @@ const ZoovioPetDashboardBase = ({
                               >
                                 <div className="zp-pet-mini">
                                   {pet.photoUrl ? (
-                                    <img src={pet.photoUrl} alt={pet.name} className="zp-pet-mini-avatar" />
+                                    <img src={pet.photoUrl} alt={pet.name} className="zp-pet-mini-avatar" loading="lazy" decoding="async" />
                                   ) : (
                                     <span className="zp-pet-mini-fallback" aria-hidden="true">
                                       <AvatarInitial name={pet.name} />

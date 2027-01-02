@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Eye } from 'lucide-react';
-import { DocumentPreviewModal } from './DocumentPreviewModal';
+
+const DocumentPreviewModal = lazy(() =>
+  import('./DocumentPreviewModal').then((mod) => ({ default: mod.DocumentPreviewModal }))
+);
 
 type PreviewSource =
   | { file: File }
@@ -93,10 +96,20 @@ export function DocumentPreviewAction({ source, title, label = 'Ver documento', 
         <Eye size={15} aria-hidden="true" /> {label}
       </button>
       {error ? <span role="alert">{error}</span> : null}
-      {activePreview ? <DocumentPreviewModal
-        isOpen title={title || fileName} fileName={activePreview.name} mimeType={mimeType}
-        fileDataUrl={activePreview.data} preparing={activePreview.preparing} preparationError={activePreview.error}
-        onClose={() => { stopReader(); setPreview(null); }} /> : null}
+      {activePreview ? (
+        <Suspense fallback={null}>
+          <DocumentPreviewModal
+            isOpen
+            title={title || fileName}
+            fileName={activePreview.name}
+            mimeType={mimeType}
+            fileDataUrl={activePreview.data}
+            preparing={activePreview.preparing}
+            preparationError={activePreview.error}
+            onClose={() => { stopReader(); setPreview(null); }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

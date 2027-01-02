@@ -120,6 +120,6 @@ test('desktop drawer animates without continuously resizing the workspace', asyn
     await expect(main).toHaveCSS('margin-left', `${width}px`);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await dock.getByRole('button', { name: 'Compactar menú lateral' }).click();
+  await page.locator('#toggleModuleDrawerBtn').click();
   await expect(drawer).toHaveCSS('animation-name', 'none');
 });
