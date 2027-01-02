@@ -2459,10 +2459,21 @@ service cloud.firestore {
     function ctAdoptPub(d) {
       return d.get('threadContext', 'clinical') == 'adoption' && d.clinicOwnerId == request.auth.uid;
     }
+    // Only an authenticated, verified owner may initiate an adoption thread.
+    // Clinic staff and publishers can reply after the owner creates the thread.
+    // Keeping this predicate owner-specific avoids evaluating the full clinic
+    // membership/approval graph on every adoption-thread creation.
+    function isVerifiedAdoptionOwner() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isVerifiedIdentity()
+        && exists(userPath)
+        && get(userPath).data.get('accountType', '') == 'owner';
+    }
+
     function ctAdoptValid(threadId, d) {
       let lid = d.get('adoptionListingId', '');
       let l = get(/databases/$(database)/documents/adoptionListings/$(lid)).data;
-      return isAdoptionAudience()
+      return isVerifiedAdoptionOwner()
         && isValidId(lid)
         && threadId == 'adopt_' + lid + '_' + request.auth.uid
         && exists(/databases/$(database)/documents/adoptionListings/$(lid))
