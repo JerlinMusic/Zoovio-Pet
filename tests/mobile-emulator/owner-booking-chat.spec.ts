@@ -359,8 +359,16 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await clinicPage.locator('#gatePasswordInput').fill(password);
     await clinicPage.locator('#gateSubmitLoginBtn').click();
     console.info('[owner-booking] booking, chat and owner appointment verified; start clinic confirmation');
-    await clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' })
-      .getByRole('button', { name: 'Atención', exact: true }).click();
+    const clinicNavigation = clinicPage.getByRole('navigation', { name: 'Grupos clínicos de Zoovio Vet' });
+    // "Atención" opens consultations, not the appointment calendar. Always
+    // navigate through Hoy → Agenda, including after returning from HCE.
+    const openClinicAgenda = async () => {
+      await clinicNavigation.getByRole('button', { name: 'Hoy', exact: true }).click();
+      const todayNavigation = clinicPage.getByRole('navigation', { name: 'Secciones de Hoy' });
+      await todayNavigation.getByRole('button', { name: 'Agenda', exact: true }).click();
+      await expect(clinicPage.getByLabel('Fecha referencia')).toBeVisible();
+    };
+    await openClinicAgenda();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
     const clinicBooking = clinicPage.getByRole('article').filter({ hasText: petName }).filter({ hasText: reason });
     await clinicBooking.getByRole('button', { name: 'Confirmar', exact: true }).click();
@@ -479,7 +487,7 @@ test('mobile clinic confirms the owner booking and the owner sees the signed vis
     await clinicGrant.getByRole('button', { name: 'Revocar acceso ahora' }).click();
     await expect(clinicGrant).toHaveCount(0);
     await expect(clinicalEntry).toHaveCount(0);
-    await clinicPage.getByRole('button', { name: 'Agenda', exact: true }).click();
+    await openClinicAgenda();
     await clinicPage.getByLabel('Fecha referencia').fill(requestedDate);
     await clinicBooking.getByRole('button', { name: 'Consulta', exact: true }).click();
     await expect(consultation.getByRole('button', { name: 'Guardar en historial' })).toBeDisabled();
