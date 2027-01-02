@@ -306,8 +306,6 @@ test('computePilotMetricsSummary devuelve ceros exactos sin datos y calcula KPIs
     summary.moduleUtilization.find((m) => m.moduleId === 'zoovio_pet')?.eventCount,
     1
   );
-  assert.equal(
-    summary.moduleUtilization.find((m) => m.moduleId === 'zoovio_health')?.eventCount,
-    1
-  );
+  // Health remains an internal capability, not a sixth/seventh official module.
+  assert.equal(summary.moduleUtilization.some((m) => m.moduleId === 'zoovio_health'), false);
 });
