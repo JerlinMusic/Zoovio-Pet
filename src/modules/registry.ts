@@ -2,6 +2,7 @@ import type { AccessDecision } from '../lib/accessControl';
 import type { ExpedienteViewMode, OwnerWorkspaceTab, ZoovioVetSectionId } from '../lib/workspaceNavigation';
 import type { Clinic, MedicationPlan, PortalMode } from '../types/zoovioPet';
 
+/** Official module IDs plus internal workspace route IDs for consolidated capabilities. */
 export type ZoovioModuleId =
   | 'zoovio_pet'
   | 'zoovio_health'
@@ -19,6 +20,7 @@ export interface ZoovioModuleDefinition {
   audience: 'owner' | 'shared' | 'vet' | 'admin';
 }
 
+/** Exactly five official modules. Health and communication remain capabilities within Pet/Vet. */
 export const ZOOVIO_MODULES: ReadonlyArray<ZoovioModuleDefinition> = [
   {
     id: 'zoovio_pet',
@@ -26,20 +28,6 @@ export const ZOOVIO_MODULES: ReadonlyArray<ZoovioModuleDefinition> = [
     shortLabel: 'Pet',
     tagline: 'Gestión de mascotas, perfil activo e identificación QR',
     audience: 'owner',
-  },
-  {
-    id: 'zoovio_health',
-    name: 'Zoovio Health',
-    shortLabel: 'Health',
-    tagline: 'Expediente sanitario, vacunas, completitud e historial de peso',
-    audience: 'shared',
-  },
-  {
-    id: 'zoovio_connect',
-    name: 'Zoovio Connect',
-    shortLabel: 'Connect',
-    tagline: 'Reservas, mapa de clínicas, tratamientos y chat directo',
-    audience: 'shared',
   },
   {
     id: 'zoovio_tiendas',
