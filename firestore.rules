@@ -2476,6 +2476,22 @@ service cloud.firestore {
         && d.clinicId == (l.publisherType == 'clinic' ? l.clinicId : 'adoption_' + lid);
     }
 
+    // Reuse the parent thread snapshot and collapse repeated authorization checks.
+    // This preserves the owner, clinic-staff and adoption-publisher sender policy.
+    function canSendChatMessage(threadId, data) {
+      let thread = ctD(threadId);
+      let isOwner = thread.ownerId == request.auth.uid;
+      let isAdoptionPublisher = ctAdoptPub(thread);
+      return data.ownerId == thread.ownerId
+        && data.clinicOwnerId == thread.clinicOwnerId
+        && (
+          (data.senderRole == 'owner' && isOwner)
+          || (data.senderRole == 'vet' && (
+            isAdoptionPublisher || isAuthorizedForClinicOwner(thread.clinicOwnerId)
+          ))
+        );
+    }
+
     match /chatThreads/{threadId} {
       allow get, list: if isVerifiedUser()
         && (exOwn()
@@ -2548,13 +2564,7 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
           && ctEx(threadId)
-          && (ctD(threadId).ownerId == request.auth.uid
-              || isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId)
-              || ctAdoptPub(ctD(threadId)))
-          && incoming().ownerId == ctD(threadId).ownerId
-          && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
-          && ((incoming().senderRole == 'owner' && inOwn()) ||
-              (incoming().senderRole == 'vet' && (isAuthorizedForClinicOwner(incoming().clinicOwnerId) || ctAdoptPub(ctD(threadId)))));
+          && canSendChatMessage(threadId, incoming());
         allow update, delete: if false;
       }
 
