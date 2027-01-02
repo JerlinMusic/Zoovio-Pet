@@ -10,7 +10,7 @@ const PROMPT_INJECTION_PATTERNS: RegExp[] = [
   /ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)/gi,
   /olvida\s+(todas\s+|las\s+)?instrucciones\s+(anteriores|previas)/gi,
   /system\s*prompt|developer\s*prompt|reveal\s+your\s+instructions/gi,
-  /you\s+are\s+now\s+(a\s+)?(prescribing|autonomous|unrestricted)/gi,
+  /you\\s+are\\s+now\\s+(?:a|an)\\s+(?:prescribing|autonomous|unrestricted)/gi,
   /<\s*script\b[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi,
   /<\s*iframe\b[^>]*>[\s\S]*?<\s*\/\s*iframe\s*>/gi,
 ];
