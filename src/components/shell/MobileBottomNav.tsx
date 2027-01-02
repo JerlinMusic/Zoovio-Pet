@@ -69,7 +69,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         const computedAria =
           item.ariaLabel ||
           (count > 0
-            ? `${item.label}, ${count} ${count === 1 ? 'sin leer' : 'sin leer'}`
+            ? `${item.label}, ${count} ${count === 1 ? 'mensaje sin leer' : 'mensajes sin leer'}`
             : item.label);
         return (
           <button
