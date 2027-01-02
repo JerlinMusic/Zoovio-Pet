@@ -1370,6 +1370,8 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
 
       const data = (await response.json().catch(() => ({}))) as {
         reply?: string;
+        model?: string;
+        promptVersion?: string;
         isUrgency?: boolean;
         isVetDraft?: boolean;
         triageLevel?: PetBotTriageLevel;
@@ -1444,6 +1446,8 @@ export const PetBotWidget: React.FC<PetBotWidgetProps> = ({
         id: `pb_m_${Date.now()}`,
         role: 'model',
         text: data.reply,
+        model: data.model,
+        promptVersion: data.promptVersion,
         isUrgency: Boolean(data.isUrgency || data.triageLevel === 'atencion_inmediata'),
         isVetDraft: Boolean(data.isVetDraft),
         triageLevel:
