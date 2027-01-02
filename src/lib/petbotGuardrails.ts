@@ -29,7 +29,7 @@ export function sanitizeUserPromptInput(raw: string, maxLen: number = 3000): {
 } {
   const flaggedInjection = detectPromptInjectionAttempt(raw);
   let cleaned = String(raw || '')
-    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim();
 
   if (flaggedInjection) {
@@ -42,7 +42,7 @@ export function sanitizeUserPromptInput(raw: string, maxLen: number = 3000): {
     }
   }
 
-  cleaned = cleaned.replace(/<\\s*\\/?\\s*(script|iframe|svg|object|embed)\\b[^>]*>/gi, '');
+  cleaned = cleaned.replace(/<\s*\/?\s*(script|iframe|svg|object|embed)\b[^>]*>/gi, '');
 
   return {
     sanitized: cleaned.slice(0, maxLen),
