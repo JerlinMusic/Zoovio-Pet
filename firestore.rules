@@ -3309,7 +3309,8 @@ service cloud.firestore {
         && isValidId(data.publisherUid)
         && isStrMax(data.clinicId, 128) && isStrMax(data.clinicOwnerUid, 128)
         && data.whatsappConsent is bool && isStrMax(data.whatsappPhone, 40)
-        && (data.whatsappConsent ? data.whatsappPhone.matches('^[0-9+()\\-\\s]{7,40}
+        && (data.whatsappConsent ? data.whatsappPhone.matches('^[0-9+()\\-\\s]{7,40}$') : data.whatsappPhone == '')
+        && (!data.whatsappConsent || data.whatsappPhone.matches('.*[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*'))
         && data.emailConsent is bool && isStrMax(data.contactEmail, 160)
         && (data.emailConsent ? data.contactEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') : data.contactEmail == '')
         && isIso(data.createdAtIso) && isIso(data.updatedAtIso)
