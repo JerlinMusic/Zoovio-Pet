@@ -2487,6 +2487,33 @@ service cloud.firestore {
         && d.clinicId == (l.publisherType == 'clinic' ? l.clinicId : 'adoption_' + lid);
     }
 
+    // Adoption threads have a narrower, explicit schema than clinical threads.
+    // Keep the same persisted fields and constraints while avoiding the full
+    // clinical validator's redundant ID checks on values derived from the listing.
+    function isValidAdoptionChatThread(data) {
+      let req = ['ownerId', 'ownerName', 'petId', 'petName', 'clinicId', 'clinicName', 'clinicOwnerId', 'lastMessage', 'lastSenderRole', 'lastMessageAt', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(req)
+        && data.keys().hasOnly(req.concat(['threadContext', 'adoptionListingId', 'archivedByOwner', 'archivedByVet', 'unreadOwnerCount', 'unreadVetCount']))
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.ownerName, 1, 80)
+        && data.petId is string && data.petId.size() <= 128
+        && isBoundedString(data.petName, 1, 60)
+        && data.clinicId is string && data.clinicId.size() <= 128
+        && isBoundedString(data.clinicName, 1, 100)
+        && isBoundedString(data.clinicOwnerId, 1, 128)
+        && isStrMax(data.lastMessage, 300)
+        && data.lastSenderRole == 'owner'
+        && (!('threadContext' in data) || data.threadContext == 'adoption')
+        && isOptStr(data, 'adoptionListingId', 128)
+        && (!('archivedByOwner' in data) || data.archivedByOwner is bool)
+        && (!('archivedByVet' in data) || data.archivedByVet is bool)
+        && (!('unreadOwnerCount' in data) || (data.unreadOwnerCount is int && data.unreadOwnerCount >= 0 && data.unreadOwnerCount <= 999))
+        && (!('unreadVetCount' in data) || (data.unreadVetCount is int && data.unreadVetCount >= 0 && data.unreadVetCount <= 999))
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /chatThreads/{threadId} {
       allow get, list: if isVerifiedUser()
         && (exOwn()
@@ -2494,13 +2521,15 @@ service cloud.firestore {
           || ctAdoptPub(existing()));
       allow create: if isVerifiedUser()
         && isValidId(threadId)
-        && isValidChatThread(incoming())
         && okCTs()
         && incoming().lastMessageAt == request.time
         && (
-          (incoming().get('threadContext', 'clinical') == 'adoption' && ctAdoptValid(threadId, incoming()))
+          (incoming().get('threadContext', 'clinical') == 'adoption'
+            && isValidAdoptionChatThread(incoming())
+            && ctAdoptValid(threadId, incoming()))
           || (
             incoming().get('threadContext', 'clinical') == 'clinical'
+            && isValidChatThread(incoming())
             && ((incoming().lastSenderRole == 'owner' && inOwn()) ||
                 (incoming().lastSenderRole == 'vet' && isAuthorizedForClinicOwner(incoming().clinicOwnerId)))
             && incPetExists()
