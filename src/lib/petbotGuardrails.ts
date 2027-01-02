@@ -34,10 +34,13 @@ export function sanitizeUserPromptInput(raw: string, maxLen: number = 3000): {
     .trim();
 
   if (flaggedInjection) {
-    cleaned = cleaned.replace(
-      /ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)/gi,
-      '[solicitud filtrada]'
-    );
+    // Apply the same complete pattern set used by detection. A flagged phrase
+    // must not remain in the text forwarded to the model merely because it
+    // matched a detector other than the legacy "ignore previous" pattern.
+    for (const pattern of PROMPT_INJECTION_PATTERNS) {
+      pattern.lastIndex = 0;
+      cleaned = cleaned.replace(pattern, '[solicitud filtrada]');
+    }
   }
 
   return {
