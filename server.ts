@@ -23,6 +23,7 @@ import {
   sanitizePetBotOutput,
   sanitizeUserPromptInput,
 } from './src/lib/petbotGuardrails.ts';
+import { buildPetBotGovernanceMetadata } from './src/lib/petbotGovernance.ts';
 import { createFirestoreRestDeps, isValidFirestoreDocId, verifyVetEndpointAccess } from './src/lib/serverVetAuth.ts';
 import { createVetApiRouter } from './src/lib/vetApiRouter.ts';
 import { createMarketApiRouter } from './src/market/router.ts';
@@ -1424,7 +1425,7 @@ async function startServer() {
       });
       res.json({
         reply: safeOutput.reply,
-        model: usedModel,
+        ...buildPetBotGovernanceMetadata(usedModel),
         isUrgency: safeOutput.isUrgency,
         isVetDraft: safeOutput.isVetDraft,
         triageLevel: safeOutput.triageLevel,
