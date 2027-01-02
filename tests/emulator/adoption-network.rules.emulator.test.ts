@@ -202,8 +202,8 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAt: serverTimestamp(),
   }));
 
-  const { getDoc } = await import('firebase/firestore');
-  await assertSucceeds(getDoc(doc(other, 'adoptionPrivateContacts', id)));
+  const { getDocFromServer } = await import('firebase/firestore');
+  await assertSucceeds(getDocFromServer(doc(other, 'adoptionPrivateContacts', id)));
 
   // Mark listing adoptada -> other owner can no longer read private contact; publisher & admin still can.
   await assertSucceeds(updateDoc(doc(owner, 'adoptionListings', id), {
@@ -211,9 +211,9 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAtIso: '2026-12-30T11:00:00.000Z',
     updatedAt: serverTimestamp(),
   }));
-  await assertFails(getDoc(doc(other, 'adoptionPrivateContacts', id)));
-  await assertSucceeds(getDoc(doc(owner, 'adoptionPrivateContacts', id)));
-  await assertSucceeds(getDoc(doc(admin, 'adoptionPrivateContacts', id)));
+  await assertFails(getDocFromServer(doc(other, 'adoptionPrivateContacts', id)));
+  await assertSucceeds(getDocFromServer(doc(owner, 'adoptionPrivateContacts', id)));
+  await assertSucceeds(getDocFromServer(doc(admin, 'adoptionPrivateContacts', id)));
 });
 
 test('public listing update cannot re-introduce legacy personal contact fields', async () => {
