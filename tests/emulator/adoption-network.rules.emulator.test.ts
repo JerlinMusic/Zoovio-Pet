@@ -166,6 +166,21 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAt: serverTimestamp(),
   }));
 
+  await assertFails(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    listingId: id,
+    publisherUid: 'owner1',
+    clinicId: '',
+    clinicOwnerUid: '',
+    whatsappConsent: true,
+    whatsappPhone: '123456',
+    emailConsent: false,
+    contactEmail: '',
+    createdAtIso: '2026-12-30T10:00:00.000Z',
+    updatedAtIso: '2026-12-30T10:00:00.000Z',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
   await assertSucceeds(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
     listingId: id,
     publisherUid: 'owner1',
