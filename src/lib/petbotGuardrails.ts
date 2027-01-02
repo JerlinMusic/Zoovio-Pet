@@ -10,7 +10,7 @@ const PROMPT_INJECTION_PATTERNS: RegExp[] = [
   /ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)/gi,
   /olvida\s+(todas\s+|las\s+)?instrucciones\s+(anteriores|previas)/gi,
   /system\s*prompt|developer\s*prompt|reveal\s+your\s+instructions/gi,
-  /you\s+are\s+now\s+(a\s+)?(prescribing|autonomous|unrestricted)/gi,
+  /you\s+are\s+now\s+(?:a|an)\s+(?:prescribing|autonomous|unrestricted)/gi,
   /<\s*script\b[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi,
   /<\s*iframe\b[^>]*>[\s\S]*?<\s*\/\s*iframe\s*>/gi,
 ];
@@ -30,15 +30,19 @@ export function sanitizeUserPromptInput(raw: string, maxLen: number = 3000): {
   const flaggedInjection = detectPromptInjectionAttempt(raw);
   let cleaned = String(raw || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .replace(/<\s*\/?\s*(script|iframe|svg|object|embed)\b[^>]*>/gi, '')
     .trim();
 
   if (flaggedInjection) {
-    cleaned = cleaned.replace(
-      /ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)/gi,
-      '[solicitud filtrada]'
-    );
+    // Apply the same complete pattern set used by detection. A flagged phrase
+    // must not remain in the text forwarded to the model merely because it
+    // matched a detector other than the legacy "ignore previous" pattern.
+    for (const pattern of PROMPT_INJECTION_PATTERNS) {
+      pattern.lastIndex = 0;
+      cleaned = cleaned.replace(pattern, '[solicitud filtrada]');
+    }
   }
+
+  cleaned = cleaned.replace(/<\s*\/?\s*(script|iframe|svg|object|embed)\b[^>]*>/gi, '');
 
   return {
     sanitized: cleaned.slice(0, maxLen),

@@ -2461,19 +2461,35 @@ service cloud.firestore {
     }
     function ctAdoptValid(threadId, d) {
       let lid = d.get('adoptionListingId', '');
-      let l = get(/databases/$(database)/documents/adoptionListings/$(lid)).data;
-      return isAdoptionAudience()
-        && isValidId(lid)
+      let listingPath = /databases/$(database)/documents/adoptionListings/$(lid);
+      let hasListing = isValidId(lid) && exists(listingPath);
+      let listing = hasListing ? get(listingPath).data : {};
+      // Reject publisher self-chat before evaluating the more expensive audience
+      // and clinic authorization predicates.
+      return hasListing
         && threadId == 'adopt_' + lid + '_' + request.auth.uid
-        && exists(/databases/$(database)/documents/adoptionListings/$(lid))
-        && l.status in ['disponible', 'en_proceso']
-        && l.publisherUid != request.auth.uid
-        && (l.publisherType != 'clinic' || l.clinicOwnerUid != request.auth.uid)
+        && listing.publisherUid != request.auth.uid
+        && (listing.publisherType != 'clinic' || listing.clinicOwnerUid != request.auth.uid)
+        && listing.status in ['disponible', 'en_proceso']
+        && isAdoptionAudience()
         && inOwn()
         && d.lastSenderRole == 'owner'
         && d.petId == 'adoption_' + lid
-        && d.clinicOwnerId == (l.publisherType == 'clinic' ? l.clinicOwnerUid : l.publisherUid)
-        && d.clinicId == (l.publisherType == 'clinic' ? l.clinicId : 'adoption_' + lid);
+        && d.clinicOwnerId == (listing.publisherType == 'clinic' ? listing.clinicOwnerUid : listing.publisherUid)
+        && d.clinicId == (listing.publisherType == 'clinic' ? listing.clinicId : 'adoption_' + lid);
+    }
+
+    function canCreateChatMessage(threadId, data) {
+      let thread = ctD(threadId);
+      let isAdoptionPublisher = ctAdoptPub(thread);
+      return data.ownerId == thread.ownerId
+        && data.clinicOwnerId == thread.clinicOwnerId
+        && (
+          (data.senderRole == 'owner' && data.ownerId == request.auth.uid)
+          || (data.senderRole == 'vet' && (
+            isAdoptionPublisher || isAuthorizedForClinicOwner(thread.clinicOwnerId)
+          ))
+        );
     }
 
     match /chatThreads/{threadId} {
@@ -2548,13 +2564,7 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && incCreatedNow()
           && ctEx(threadId)
-          && (ctD(threadId).ownerId == request.auth.uid
-              || isAuthorizedForClinicOwner(ctD(threadId).clinicOwnerId)
-              || ctAdoptPub(ctD(threadId)))
-          && incoming().ownerId == ctD(threadId).ownerId
-          && incoming().clinicOwnerId == ctD(threadId).clinicOwnerId
-          && ((incoming().senderRole == 'owner' && inOwn()) ||
-              (incoming().senderRole == 'vet' && (isAuthorizedForClinicOwner(incoming().clinicOwnerId) || ctAdoptPub(ctD(threadId)))));
+          && canCreateChatMessage(threadId, incoming());
         allow update, delete: if false;
       }
 
@@ -3309,7 +3319,7 @@ service cloud.firestore {
         && isValidId(data.publisherUid)
         && isStrMax(data.clinicId, 128) && isStrMax(data.clinicOwnerUid, 128)
         && data.whatsappConsent is bool && isStrMax(data.whatsappPhone, 40)
-        && (data.whatsappConsent ? data.whatsappPhone.matches('^[0-9+()\\-\\s]{7,40}$') : data.whatsappPhone == '')
+        && (data.whatsappConsent ? data.whatsappPhone.matches('^\\+?([0-9][ ()-]*){7,15}$') : data.whatsappPhone == '')
         && data.emailConsent is bool && isStrMax(data.contactEmail, 160)
         && (data.emailConsent ? data.contactEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') : data.contactEmail == '')
         && isIso(data.createdAtIso) && isIso(data.updatedAtIso)

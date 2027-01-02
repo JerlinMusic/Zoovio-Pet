@@ -16,6 +16,9 @@ export interface PetBotChatMessage {
   id: string;
   role: 'user' | 'model';
   text: string;
+  /** Runtime model and primary system-prompt revision returned by the API. */
+  model?: string;
+  promptVersion?: string;
   isUrgency?: boolean;
   isVetDraft?: boolean;
   triageLevel?: PetBotTriageLevel;
