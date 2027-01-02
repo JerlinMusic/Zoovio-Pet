@@ -140,3 +140,70 @@ Una prueba omitida, fallida o sin evidencia se clasifica como pendiente; no cuen
 - Reparación de reglas y CI: pendiente.
 - Prueba funcional autenticada en producción: no realizada.
 - No se modificaron datos, reglas Firebase, secretos ni configuración de facturación.
+
+
+## 10. Auditoría de las veinte dimensiones de Product Maturity, Governance & Intelligent Operations
+
+**Corte de evidencia:** rama `main`, SHA `d5987570eba06f723565a2b65730bcb33aae770a`; comprobación de repositorio e integraciones realizada el 2027-01-01 (hora Colombia). La clasificación es conservadora: los componentes y pruebas demuestran una base de implementación, no necesariamente una capacidad operativa validada en producción.
+
+**Leyenda:** A = implementada y validada funcionalmente; B = implementada, mejorable; C = parcial o con validación insuficiente; D = no se encontró implementación demostrable; E = propuesta redundante/innecesaria. Ninguna dimensión recibe A porque las verificaciones end-to-end, de permisos reales y de configuración productiva no están completas. E se usa para descartar duplicaciones propuestas, no para afirmar que no exista una capacidad subyacente.
+
+| # | Dimensión | Estado | Evidencia técnica existente | Brecha / riesgo | Prioridad |
+|---:|---|:---:|---|---|:---:|
+| 41 | Tenant Governance | C | `clinicAgendaDirectory.ts`, membresías, sedes, roles, reglas Firestore y rutas Vet | Falta prueba exhaustiva multi-tenant con dos clínicas y usuarios de roles distintos en lectura/escritura, sedes, chat, archivos y API. | P0 |
+| 42 | Clinic Verification | C | `adminTeam.ts`, permisos de aprobaciones Admin, `vetRegistrations`, validaciones de clínica y estado activo | No se demostró expediente probatorio de identidad, revisión periódica, revalidación ni validación uniforme de profesionales individuales. | P1 |
+| 43 | Account Lifecycle | C | Estados administrativos pendiente/activo/suspendido, membresías institucionales, controles de sesión y revocación | Falta validar suspensión, reactivación, cambio de rol, desvinculación, revocación de sesiones y cierre sin pérdida ni exposición del expediente. | P0 |
+| 44 | Consent Management | C | `LegalConsentPromptModal.tsx`, tipos de versiones legales, consentimientos Vet y pantallas de privacidad | La aceptación por documento/versionado no prueba consentimiento granular por finalidad, evidencia íntegra, actualización, retiro y efectos por tratamiento. | P0 |
+| 45 | Operational Workspace | B | Zoovio Admin, `AdminConsoleView`, permisos administrativos por área e historial | Falta verificar segregación de funciones, auditoría de acciones sensibles y recorridos por rol. Un panel paralelo sería redundante (E). | P1 |
+| 46 | Notification Orchestration | B | `usePushNotifications.ts`, FCM, preferencias, claves de deduplicación y recordatorios | Dedupe local no demuestra idempotencia global ni consistencia entre push, bandeja y reintentos. Falta prueba de frecuencia y entrega. | P1 |
+| 47 | Search Intelligence | B | `UniversalSearchModal`, `workspaceSearchSections.ts`, `predictiveSearch.ts`, búsqueda Market y pruebas | Falta evaluación de precisión/recall con errores tipográficos, contexto por rol y resultados sin permiso. Otro motor sería redundante (E). | P1 |
+| 48 | Content Governance | C | FAQ/ayuda en `pilotResources.ts`, documentos legales versionados y mensajes de interfaz | No se encontró catálogo gobernado único con responsable, vigencia, aprobación y localización. Un CMS separado no se justifica (E). | P2 |
+| 49 | Localization Readiness | C | Español colombiano dominante y utilidades regionales | No se encontró capa integral de recursos i18n ni pruebas de idioma alternativo. No traducir automáticamente información clínica. | P2 |
+| 50 | Regional Standards | B | `clinicAgendaDate.ts`, `America/Bogota`, COP en Market y validaciones de contacto | Falta verificar contratos de fecha/hora entre frontend, API, Firestore y SQL, zona horaria y formatos de teléfono/dirección. | P1 |
+| 51 | AI Evaluation | C | `petbotSecurity.test.ts`, `petbotAgent.test.ts`, pruebas de adjuntos, guardrails y disponibilidad | Unit tests no constituyen benchmark. Falta set versionado de casos clínicos sintéticos, ambigüedad, factualidad, urgencias y regresión. | P0 |
+| 52 | AI Version Governance | D | Configuración Gemini y fallback; no se encontró registro integral de versiones de modelo/prompt/configuración con promoción y rollback | Falta catálogo versionado, hash de prompt, parámetros, evaluación vinculada a versión y rollback verificable. | P1 |
+| 53 | AI Safety Assurance | B | `petbotGuardrails.ts`, sanitización, detección de prompt injection, triage, borrador Vet y fallbacks | Regex y reglas no garantizan seguridad clínica completa. Faltan pruebas sistemáticas de dosis, contraindicaciones, alarmas, incertidumbre y fuga de datos. | P0 |
+| 54 | Human Review | C | Marcador de borrador veterinario, tareas PetBot por fases, formularios clínicos y controles Vet | Falta demostrar que cada salida se mantiene como borrador hasta confirmación profesional explícita, con autor, hora, versión y trazabilidad de edición. | P0 |
+| 55 | Feedback Quality Loop | C | `PilotFeedbackModal.tsx`, categorías/severidad/estados y paneles Admin | Captura y estados no prueban ciclo cerrado con responsable, causa, cambio, métrica antes/después y comunicación de cierre. | P2 |
+| 56 | Abuse Prevention | C | Sanitización de entradas, autenticación, controles de formularios y diagnósticos | Falta evidencia de límites consistentes por IP/UID/ruta, detección de automatización, backoff y revisión de falsos positivos. | P0 |
+| 57 | API Protection | C | `requireAuth`, sesión Firebase verificada, App Check configurable, validación de IDs y reglas Firestore | No se demostró rate limiting integral, cuotas, replay y autorización por recurso. Blueprint Render inspeccionado declara App Check `off`; no activarlo sin probar compatibilidad. | P0 |
+| 58 | Environment Isolation | C | Firebase Emulator Suite con proyecto sintético en CI, `firebase.json`, `.env.example`, variables de Render y configuración Vercel/Cloudflare | Falta inventario de variables por entorno y prueba de que datos/credenciales productivos no se usan en suites. | P0 |
+| 59 | Change Impact Governance | C | GitHub Actions, TypeScript, lint, unitarias, emuladores, Playwright, bundle budgets y `checksPass` en Render | Numerosas ramas/PR abiertas; CI no está verde y reglas deben evaluarse en el mismo SHA. Falta consolidación y gate efectivo. | P0 |
+| 60 | Product Intelligence | C | `ZoovioAnalyticsPanel.tsx`, `src/market/analytics.ts`, métricas de feedback y diagnósticos | Falta validar catálogo de eventos, minimización, agregación, retención, exclusión de datos clínicos y calidad por rol. | P1 |
+
+### 10.1 Duplicaciones y decisiones de consolidación
+
+- **Zoovio Admin** es el espacio operativo y de gobernanza existente. No se crea un segundo panel para clínicas, usuarios, aprobaciones, consentimientos o incidencias.
+- **MultiClinic, membresías y sedes** son la base de tenant governance. No se crea otro modelo de organización ni se duplican vínculos.
+- **Universal Search y búsquedas de dominio** se conservan; se mejora relevancia y autorización. No se crea un segundo motor.
+- **Notificaciones FCM, recordatorios y bandeja** se consolidan con idempotencia, frecuencia y preferencias; no se crea un centro paralelo.
+- **PetBot IA** permanece dentro del módulo oficial. Evaluación, versionado, seguridad y revisión humana son controles transversales.
+- **FAQ, documentos legales y feedback** se gobiernan desde mecanismos existentes; no se justifica CMS, encuestas ni gestor de tickets externo.
+- No se agregan servicios, proveedores, bases de datos, buckets, dependencias ni facturación.
+
+### 10.2 Dependencias y secuencia
+
+1. **P0 — aislamiento, acceso y seguridad:** 41, 43, 44, 53, 54, 56, 57 y 58. Dependen de reglas Firestore, autenticación/sesiones, membresías, archivos clínicos y emuladores estables.
+2. **P0 — gate de cambios:** 59. No promover mientras fallen pruebas de autorización, emuladores o E2E obligatorios.
+3. **P0 — evaluación de IA:** 51. Crear corpus sintético y resultados reproducibles antes de cambiar prompts/modelos o automatizar acciones.
+4. **P1 — gobernanza y operación:** 42, 45, 46, 47, 50, 52 y 60. Dependen de identidad, permisos, auditoría y medición con minimización.
+5. **P2 — contenidos, idioma y mejora continua:** 48, 49 y 55. Dependen de responsables, catálogo de contenido y telemetría privada.
+6. **Respaldo y restauración** es una puerta transversal de seguridad e integridad; no se considera resuelta por el sello SHA-256 de exportaciones.
+
+### 10.3 Línea base y aceptación
+
+La ejecución de GitHub Actions `53244296225` para PR #75, SHA `a29451207121fc0617ecc986c0c8f9fab577465a`, estaba **en curso** al corte. Ya habían finalizado correctamente auditoría de dependencias, TypeScript, lint de reglas, unitarias/RBAC/ABAC, build web y sincronización Capacitor. Gradle/Android, emuladores Firebase y Playwright seguían pendientes; no se declara CI verde.
+
+El SHA de `main` `d5987570eba06f723565a2b65730bcb33aae770a` está desplegado en el servicio Render `Zoovio-Pet` (plan Free, una instancia, región Ohio) y aparece como READY en despliegues de producción de Vercel. Esto acredita alineación de SHA y estado del proveedor, no prueba funcional de cada flujo.
+
+Criterios obligatorios antes de producción:
+- Pruebas de dos clínicas aisladas, propietarios, profesionales, auxiliares y administradores, incluyendo lecturas y escrituras cruzadas denegadas.
+- Ciclo de suspensión/reactivación/desvinculación y revocación de sesión, sin alterar historias clínicas.
+- Consentimientos por finalidad/versiones, evidencia y revocación donde proceda, con revisión jurídica colombiana.
+- PetBot evaluado con casos sintéticos reproducibles y salidas clínicas revisables por profesional.
+- Límites de API y abuso probados sin bloquear operaciones legítimas.
+- Variables/credenciales y datos de prueba aislados de producción.
+- TypeScript, lint, unitarias, emuladores, E2E y pruebas posteriores al despliegue aprobadas en el mismo SHA.
+- Health/readiness, rutas críticas por módulo y rollback comprobados.
+
+**Estado de esta auditoría:** inspección de código/configuración e integraciones realizada; pruebas funcionales completas pendientes. No se hicieron escrituras de datos, cambios de reglas de producción, cambios de secretos ni despliegues nuevos.
