@@ -57,7 +57,7 @@ Antes de promover cualquier cambio a Staging o Producción, ejecutar:
 
 ## 4. Procedimiento de Rollback
 
-1. **Rollback de código / servidor:** Promover la imagen de contenedor o deploy anterior en Cloud Run / Render Render está configurado con despliegue automático condicionado a checks; para rollback, seleccionar y promover el deploy anterior verificado desde el historial del servicio. No asumir que `autoDeploy` está desactivado.
+1. **Rollback de código / servidor:** Promover el deploy anterior verificado en Cloud Run / Render. Render está configurado con despliegue automático condicionado a checks; para rollback, seleccionar y promover el deploy anterior verificado desde el historial del servicio. No asumir que `autoDeploy` está desactivado.
 2. **Rollback de reglas (`firestore.rules` / `storage.rules`):**
    - Restaurar la versión previa etiquetada de `firestore.rules` y `storage.rules`.
    - Ejecutar `npm run lint:rules` y la suite de emuladores antes de re-desplegar: `firebase deploy --only firestore:rules,storage`.
