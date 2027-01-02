@@ -3231,6 +3231,29 @@ service cloud.firestore {
         );
     }
 
+    // Adoption publishing uses the same active-clinic and staff-role policy as
+    // hasClinicMemberRole, but reads each required document once. This keeps the
+    // Firestore rules expression budget bounded without relaxing authorization.
+    function isActiveClinicAdoptionPublisher(data) {
+      let validIds = isValidId(data.clinicId) && isValidId(data.clinicOwnerUid);
+      let clinicPath = /databases/$(database)/documents/clinics/$(data.clinicId);
+      let registrationPath = /databases/$(database)/documents/vetRegistrations/$(data.clinicOwnerUid);
+      let membershipPath = /databases/$(database)/documents/clinicMemberships/$(data.clinicId + '_' + request.auth.uid);
+      let hasClinic = validIds && exists(clinicPath);
+      let clinic = hasClinic ? get(clinicPath).data : {};
+      let hasRegistration = validIds && exists(registrationPath);
+      let registration = hasRegistration ? get(registrationPath).data : {};
+      let isClinicOwner = request.auth.uid == data.clinicOwnerUid;
+      let hasMembership = isClinicOwner || (validIds && exists(membershipPath));
+      let membership = hasMembership && !isClinicOwner ? get(membershipPath).data : {};
+      return hasClinic
+        && clinic.ownerId == data.clinicOwnerUid
+        && clinic.isActive == true
+        && hasRegistration
+        && registration.approvalStatus == 'aprobado'
+        && (isClinicOwner || isStaffMembershipDataValid(membership, data.clinicOwnerUid, true, rOps()));
+    }
+
     function isAdoptionPublisher(data) {
       return isVerifiedUser()
         && (
@@ -3240,7 +3263,7 @@ service cloud.firestore {
             && data.clinicId == ''
             && data.clinicOwnerUid == '')
           || (data.publisherType == 'clinic'
-            && hasClinicMemberRole(data.clinicId, data.clinicOwnerUid, rOps()))
+            && isActiveClinicAdoptionPublisher(data))
         );
     }
 
