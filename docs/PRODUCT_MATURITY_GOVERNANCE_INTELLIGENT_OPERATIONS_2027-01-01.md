@@ -25,8 +25,8 @@ No se realizaron consultas ni escrituras sobre datos clínicos reales. No se ley
 | 48 | Content Governance | C | `pilotResources.ts`, documentos legales versionados, FAQ y textos en componentes | Hay contenidos y versionado legal; no se acredita inventario único de propietario, revisión, vigencia y publicación de textos institucionales/ayuda. | P2. Catálogo liviano y responsables dentro de Admin; E: no añadir CMS. |
 | 49 | Localization Readiness | C | Idioma español predominante; `PetBotLanguage` y directivas multilingües parciales | Hay soporte parcial de idioma en PetBot; no existe evidencia de recursos i18n completos ni pruebas de interfaz traducida. | P2. Mantener español colombiano; no traducir automáticamente registros clínicos. |
 | 50 | Regional Standards | C | `clinicAgendaDate.ts`, zona `America/Bogota`, COP en Market, validaciones de fecha/teléfono | Existen utilidades regionales; falta contrato común y pruebas de round-trip frontend/API/Firestore/SQL, DST, teléfono y formatos de dirección. | P1. Centralizar validaciones/formatos sin cambiar datos almacenados. |
-| 51 | AI Evaluation | C | `petbotSecurity.test.ts`, `petbotAgent.test.ts`, `petbotGuardrails.ts`, pruebas de disponibilidad del proveedor | Tests unitarios verifican guardrails, no precisión clínica ni conducta de modelos. Falta corpus sintético versionado y evaluación reproducible por versión. | P0. Añadir corpus offline antes de modificar prompts/modelos. |
-| 52 | AI Version Governance | C/D | `server.ts` construye el prompt principal y devuelve el modelo usado; no había versión explícita del prompt | No se identificaba qué revisión de prompt produjo una respuesta ni un historial de promoción/rollback. | P1. Añadir versión explícita al contrato de respuesta; cambio inicial de esta rama. |
+| 51 | AI Evaluation | C | `petbotSecurity.test.ts`, `petbotAgent.test.ts`, `petbotEvaluation.test.ts` y `petbotGuardrails.ts` | Se añade un corpus sintético determinista para regresiones de triaje, inyección, sanitización y borrador Vet; no mide factualidad del modelo ni equivale a benchmark clínico validado. | P0. Ampliar con casos sintéticos revisados por veterinarios antes de modificar prompts/modelos. |
+| 52 | AI Version Governance | C | `server.ts`, `src/lib/petbotGovernance.ts` y `petbotGovernance.test.ts`; la respuesta informa modelo y versión del prompt principal | La versión del prompt principal ya queda trazable; falta versionar prompts auxiliares, mantener historial de cambios y demostrar rollback de modelo/configuración. | P1. Extender el mismo patrón a prompts auxiliares solo cuando se definan sus ciclos de release. |
 | 53 | AI Safety Assurance | C | `petbotGuardrails.ts`, sanitización, detección de prompt injection, marcadores de urgencia y borrador Vet | Guardrails presentes, pero regex y tests sintéticos no prueban seguridad clínica integral ni factualidad del modelo. | P0. Ampliar evaluación; no sustituye criterio veterinario. |
 | 54 | Human Review | C | `PetBotTaskRisk`, `requiresClinicalReview`, fases validar/confirmar y borrador Vet obligatorio | El flujo contempla revisión/confirmación; falta prueba de extremo a extremo de que ningún texto generado se convierta en registro definitivo sin autorización profesional. | P0. Verificar cada ruta de escritura y auditoría del autor. |
 | 55 | Feedback Quality Loop | C | `PilotFeedbackModal.tsx`, categorías/severidad/estados y paneles Admin | Captura feedback, pero no se acredita ciclo cerrado de causa, responsable, cambio, medición antes/después y cierre al usuario. | P2. Reutilizar feedback existente con seguimiento de resolución. |
@@ -64,17 +64,17 @@ Este cambio **no** versiona aún todos los prompts auxiliares (OCR, análisis cl
 
 ### 5.2 Evaluación reproducible
 
-Los tests existentes de PetBot son offline y no consumen cuota Gemini. Verifican sanitización, inyección, marcadores de urgencia, borrador Vet, acceso por rol y confirmación de tareas. No prueban la exactitud de respuestas generadas por el modelo. La siguiente fase debe incorporar un corpus sintético con salidas esperadas revisadas por veterinarios, puntajes de factualidad, triaje y abstención; no ejecutar prompts clínicos contra datos reales.
+Esta rama incorpora `src/lib/petbotEvaluation.test.ts`, una evaluación offline y determinista que no consume cuota Gemini: casos sintéticos de triaje inmediato/alarma/orientación, lenguaje de urgencia, eliminación de HTML activo, marcador de borrador Vet, detección de inyección y límites de entrada. También conserva las pruebas de seguridad, acceso por rol y confirmación de tareas. Este corpus comprueba guardrails y regresiones del parser; no evalúa la factualidad de respuestas generadas por el modelo ni sustituye un benchmark clínico revisado por veterinarios. La siguiente fase debe añadir criterios de exactitud, abstención, citas/grounding y consistencia por versión, siempre con datos sintéticos.
 
 ## 6. Línea base y puerta de publicación
 
-En el corte de esta auditoría:
-- PR #74 (`feat/operational-maturity-assurance`) y PR #75 (`feat/visual-excellence-stability-ux`) están abiertos, con CI en curso.
-- Los pasos de TypeScript, lint de reglas, unitarias, build y compilación Android ya habían pasado en ambos; emuladores Firebase seguían ejecutándose. Playwright no había comenzado.
-- El CI de PR #75 es la rama que corrige las fallas conocidas de reglas y fixtures; no se declara aprobado hasta que finalice.
+Estado de CI e infraestructura al último corte:
+- PR #74 (`feat/operational-maturity-assurance`) run `53244460395`: **fallido**, 43/45 pruebas emulator aprobadas; fallaron la autorización de contactos privados y el límite de 1.000 expresiones en chat de adopción.
+- PR #75 (`feat/visual-excellence-stability-ux`) run `53244296225`: **fallido**, 44/45 pruebas emulator aprobadas; la prueba de contactos privados quedó corregida, pero persiste el límite de expresiones en la prueba de chat/adopción. No se relajaron reglas.
+- PR #77 (`feat/product-maturity-governance-intelligent-ops`) incorpora el inventario y la primera trazabilidad/evaluación offline de PetBot; su CI debe validarse en el SHA más reciente antes de integrar.
 - Render producción permanece en `main`, SHA `d5987570eba06f723565a2a65730bcb33aae770a`, plan Free y autoDeploy condicionado a `checksPass`.
-- Cloudflare Worker `zoovio-pet` conserva la versión de producción previa; los despliegues automáticos de PR son previews, no producción.
-- La API de Vercel devolvió 403 al consultar proyecto/despliegues desde esta conexión; el comentario automático de GitHub sí acredita un preview READY para PR #75. No se cambia ni se afirma acceso administrativo a Vercel.
+- Cloudflare Worker `zoovio-pet` conserva la versión de producción anterior; los despliegues automáticos de PR son previews, no producción.
+- La API de Vercel devolvió 403 al consultar proyecto/despliegues desde esta conexión. El comentario automático de GitHub acredita un preview READY para PR #75, no para este PR ni una publicación de producción.
 
 ### Criterios obligatorios
 
