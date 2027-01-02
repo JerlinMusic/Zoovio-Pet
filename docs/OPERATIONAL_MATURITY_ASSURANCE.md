@@ -55,8 +55,8 @@ No habilitar facturación, nuevos proyectos Firebase, bases de datos, buckets, p
 
 - Render está asociado al repositorio oficial, rama `main`, plan Free y despliegue automático condicionado a checks.
 - Vercel muestra despliegues de producción vinculados a SHA de GitHub.
-- El workflow inspeccionado aprobó auditoría de dependencias, TypeScript, lint de reglas, unitarias, build y Android; falló una prueba de Firebase Emulator Suite y omitió E2E posteriores.
-- El fallo de la ejecución 53241755744 fue `adoption chat enforces participant integrity and blocks clinic-owner self-chat`, con límite de 1.000 expresiones de evaluación de reglas Firestore en creación. Corregir la eficiencia de reglas y conservar las pruebas negativas; no relajar autorización.
+- El workflow de `main` (ejecución 53181609475, SHA `d5987570`) aprobó auditoría de dependencias, TypeScript, lint de reglas, unitarias, build y Android; fallaron dos pruebas de Firebase Emulator Suite y se omitieron los E2E posteriores.
+- Los fallos observados fueron `private contacts deny bulk listing, restrict non-publishers after adoptada/retirada, and validate phone format` (una solicitud que el test esperaba denegar fue permitida) y `adoption chat enforces participant integrity and blocks clinic-owner self-chat` (límite de 1.000 expresiones de evaluación de reglas Firestore). Una ejecución posterior de rama volvió a mostrar el límite de expresiones. Corregir las reglas y conservar las pruebas negativas; no relajar autorización.
 - No promover hasta que el mismo SHA pase la suite exigida.
 
 ### 3.5 Onboarding y privacidad
