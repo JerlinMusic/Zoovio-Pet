@@ -11,14 +11,12 @@ import {
 import type { Clinic } from '../types/zoovioPet.ts';
 import { Timestamp } from 'firebase/firestore';
 
-describe('Zoovio 7-module registry & access matrix', () => {
-  it('defines exactly 7 canonical platform modules including Zoovio Market', () => {
+describe('Zoovio official five-module registry & access matrix', () => {
+  it('defines exactly the five official platform modules', () => {
     assert.deepEqual(
       ZOOVIO_MODULES.map((m) => m.id),
       [
         'zoovio_pet',
-        'zoovio_health',
-        'zoovio_connect',
         'zoovio_tiendas',
         'petbot_ia',
         'zoovio_vet',
@@ -27,7 +25,7 @@ describe('Zoovio 7-module registry & access matrix', () => {
     );
   });
 
-  it('grants owners Zoovio Pet, Health, Connect, Market & PetBot IA — never Vet or Admin', () => {
+  it('grants owners Zoovio Pet, Market & PetBot IA — never Vet or Admin', () => {
     const decision = resolveAccessDecision({
       authReady: true,
       hasUser: true,
@@ -42,7 +40,9 @@ describe('Zoovio 7-module registry & access matrix', () => {
     });
 
     const ids = getAuthorizedModules(decision, false).map((m) => m.id);
-    assert.deepEqual(ids, ['zoovio_pet', 'zoovio_health', 'zoovio_connect', 'zoovio_tiendas', 'petbot_ia']);
+    assert.deepEqual(ids, ['zoovio_pet', 'zoovio_tiendas', 'petbot_ia']);
+    assert.equal(canAccessModule('zoovio_health', decision, false), true);
+    assert.equal(canAccessModule('zoovio_connect', decision, false), true);
     assert.equal(canAccessModule('zoovio_vet', decision, false), false);
     assert.equal(canAccessModule('zoovio_admin', decision, false), false);
   });
@@ -86,7 +86,7 @@ describe('Zoovio 7-module registry & access matrix', () => {
     assert.equal(canAccessModule('zoovio_pet', decision, false), false);
   });
 
-  it('grants approved veterinary clinic access to Zoovio Vet, Health, Connect, Market & PetBot IA', () => {
+  it('grants approved veterinary clinic access to Zoovio Vet, Market & PetBot IA while retaining internal Health/Connect capabilities', () => {
     const decision = resolveAccessDecision({
       authReady: true,
       hasUser: true,
@@ -102,14 +102,16 @@ describe('Zoovio 7-module registry & access matrix', () => {
 
     const ids = getAuthorizedModules(decision, false).map((m) => m.id);
     assert.ok(ids.includes('zoovio_vet'));
-    assert.ok(ids.includes('zoovio_health'));
-    assert.ok(ids.includes('zoovio_connect'));
+    assert.equal(ids.includes('zoovio_health'), false);
+    assert.equal(ids.includes('zoovio_connect'), false);
+    assert.equal(canAccessModule('zoovio_health', decision, false), true);
+    assert.equal(canAccessModule('zoovio_connect', decision, false), true);
     assert.ok(ids.includes('zoovio_tiendas'));
     assert.ok(ids.includes('petbot_ia'));
     assert.equal(ids.includes('zoovio_admin'), false);
   });
 
-  it('grants verified admin access to all 7 modules including Zoovio Admin', () => {
+  it('grants verified admin access only through official module definitions', () => {
     const decision = resolveAccessDecision({
       authReady: true,
       hasUser: true,
@@ -124,7 +126,10 @@ describe('Zoovio 7-module registry & access matrix', () => {
     });
 
     const ids = getAuthorizedModules(decision, true).map((m) => m.id);
-    assert.equal(ids.length, 7);
+    assert.ok(ids.includes('zoovio_admin'));
+    assert.ok(ids.every((id) => ZOOVIO_MODULES.some((module) => module.id === id)));
+    assert.equal(ids.includes('zoovio_health'), false);
+    assert.equal(ids.includes('zoovio_connect'), false);
     assert.equal(canAccessModule('zoovio_admin', decision, true), true);
   });
 
@@ -230,7 +235,7 @@ describe('resolveClinicForMedicationPlan', () => {
 
 describe('active navigation reflects the destination', () => {
   const base = { adminConsoleOpen: false, isAdminUser: true, ownerTab: 'inicio' as const };
-  it('highlights Health and Connect inside the clinical portal, then Vet on dashboard', () => {
+  it('keeps Health and Connect as internal workspace routes, then Vet on dashboard', () => {
     assert.equal(resolveActiveModuleId({...base, portalMode:'vet', vetSection:'historia'}), 'zoovio_health');
     for (const vetSection of ['seguimientos', 'mensajes'] as const) {
       assert.equal(resolveActiveModuleId({...base, portalMode:'vet', vetSection}), 'zoovio_connect');

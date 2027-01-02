@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Compass, X } from 'lucide-react';
 import { useAccessibleModal } from '../../hooks/useAccessibleModal';
+import { workspaceScrollBehavior } from '../../lib/workspaceViewport';
 import type { PilotTourStep } from '../../lib/pilotResources';
 
 interface PilotGuidedTourProps {
@@ -32,7 +33,7 @@ export const PilotGuidedTour: React.FC<PilotGuidedTourProps> = ({
     if (!open || !currentStep?.targetSelector) return;
     const el = document.querySelector(currentStep.targetSelector);
     if (el instanceof HTMLElement) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.scrollIntoView({ behavior: workspaceScrollBehavior(), block: 'center' });
     }
   }, [open, currentStep]);
 

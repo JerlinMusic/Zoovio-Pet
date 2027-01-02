@@ -1,4 +1,4 @@
-/* Zoovio PET visual system — shared by all six modules.
+/* Zoovio PET visual system — shared across the five official modules.
    Institutional brand teal and purple; neutral airy rounded surfaces; semantic clinical states.
    Loaded after legacy styles, without changing data, permissions or routes. */
 :root {
