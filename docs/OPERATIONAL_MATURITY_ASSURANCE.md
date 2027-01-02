@@ -207,3 +207,40 @@ Criterios obligatorios antes de producción:
 - Health/readiness, rutas críticas por módulo y rollback comprobados.
 
 **Estado de esta auditoría:** inspección de código/configuración e integraciones realizada; pruebas funcionales completas pendientes. No se hicieron escrituras de datos, cambios de reglas de producción, cambios de secretos ni despliegues nuevos.
+
+## 11. Revalidación posterior — 2027-01-02
+
+Se actualiza el estado con evidencia nueva de los workflows de PR #74 y PR #75 y con logs recientes del servicio Render. Esta sección reemplaza cualquier estado anterior que describiera esas ejecuciones como “en curso”.
+
+### 11.1 GitHub Actions — bloqueos reproducibles
+
+- **PR #74**, rama `feat/operational-maturity-assurance`, SHA `7931f4c28c7044fbae985d66068088f5566b4be3`: el job `security-and-quality` terminó en **failure**. La suite de emuladores registró dos fallos: (a) la prueba de contactos privados esperaba denegar una solicitud y esta tuvo éxito; (b) el chat de adopción agotó el máximo de 1.000 expresiones de evaluación de reglas Firestore.
+- **PR #75**, rama `feat/visual-excellence-stability-ux`, SHA `d5d8e3fc4b34f880e9b2e98962b43bb7f9d3eb9a`: el job `security-and-quality` terminó en **failure**. La suite de emuladores registró un fallo en chat de adopción por el mismo límite de 1.000 expresiones.
+- Los logs también contienen rechazos esperados de operaciones no autorizadas. No deben interpretarse como defectos sin correlacionarlos con el resultado de la prueba.
+- La optimización de reglas incluida en PR #75 no ha demostrado aún equivalencia de autorización y reducción suficiente de coste: su propio CI mantiene un fallo de límite de expresiones. No promover ni desplegar reglas con esta evidencia.
+
+### 11.2 Render — dependencia de persistencia
+
+En el despliegue más reciente consultado, Render informa que el proceso inicia y queda live en `https://petpass-uj54.onrender.com`, pero registra repetidamente:
+
+`scope=market/store; mode=unavailable; reason=Admin Firestore credentials are not configured in production`
+
+Por tanto, la disponibilidad HTTP del servicio no demuestra disponibilidad de persistencia de Zoovio Market. No se añadió ni modificó ningún secreto. La corrección requiere confirmar primero el proyecto Firebase de destino, la identidad de servicio autorizada y el mecanismo de credenciales ya aprobado; nunca copiar claves al repositorio, al cliente o a logs. Si el entorno no puede recibir una credencial segura sin activar facturación o ampliar infraestructura, mantener la función degradada y comunicarlo explícitamente.
+
+### 11.3 Intervención segura y orden de cierre
+
+1. **Firestore Rules:** reducir lecturas/evaluaciones repetidas en las rutas de chat de adopción y revisar la regla de contactos privados que permitió una operación que la prueba esperaba denegar. Mantener las pruebas negativas; no cambiar `assertFails` por `assertSucceeds`, no ampliar roles y no eliminar el default-deny.
+2. **Prueba aislada:** ejecutar solo los tests afectados en Firebase Emulator, después la suite completa de Auth/Firestore/Storage y finalmente E2E. Adjuntar el mismo SHA en todos los resultados.
+3. **Market persistence:** comprobar el identificador del proyecto y credenciales por nombre/presencia, sin revelar valores. Validar readiness y una operación sintética de lectura/escritura autorizada antes de habilitar persistencia.
+4. **Release gate:** mantener PR #74 y #75 sin integrar mientras los checks obligatorios estén rojos. No activar despliegues de producción ni reglas Firebase a partir de un preview READY.
+5. **Cierre operativo:** tras CI verde, confirmar el SHA exacto en Render y Vercel, realizar smoke tests de las cinco áreas oficiales y verificar rollback. Cloudflare y restauración de backups siguen sin evidencia suficiente para declararlos validados.
+
+### 11.4 Estado de esta revalidación
+
+- Evidencia de fallos de emuladores: **confirmada** en ambos PR.
+- Reglas de Firestore corregidas y aprobadas: **no confirmado**.
+- Persistencia de Zoovio Market en Render: **no disponible**, por falta de credenciales Firebase Admin.
+- Despliegue de la intervención: **no realizado**.
+- Cambios de datos, reglas de producción, secretos, facturación o infraestructura: **ninguno**.
+
+La prioridad es cerrar estos defectos en la rama de trabajo, no convertir la disponibilidad del proveedor en una aprobación funcional.
