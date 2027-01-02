@@ -86,6 +86,6 @@ test('PetBot offline evaluation: every detected injection family is also removed
     const result = sanitizeUserPromptInput(raw);
     assert.equal(result.flaggedInjection, true, raw);
     assert.ok(result.sanitized.includes('[solicitud filtrada]'), raw);
-    assert.doesNotMatch(result.sanitized, /system\\s*prompt|previous\\s+rules|instrucciones\\s+anteriores|unrestricted|<\\/?(?:script|iframe)/i, raw);
+    assert.doesNotMatch(result.sanitized, /system\s*prompt|previous\s+rules|instrucciones\s+anteriores|unrestricted|<\/?(?:script|iframe)/i, raw);
   }
 });
