@@ -24,7 +24,7 @@ La aplicación ya contiene capas de diseño y experiencia acumuladas: `src/index
 | 7 | Microinteraction Excellence | B | `WorkspaceMotion`, `floating-chat-motion.css`, transiciones con reduced-motion | P1: corregir desplazamiento del tour |
 | 8 | Notification Visual Language | B | `SmartAlertInbox`, estilos de alertas y estados semánticos | P2: comprobar consistencia visual y persistencia |
 | 9 | Loading & Empty State Design | B | `WorkspaceLoading`, skeletons y fallbacks de módulos diferidos | P1: comprobar cargas parciales y error |
-| 10 | Brand Experience Refinement | A/B | Login, bienvenida, activos institucionales y paleta existente | Conservar; no rediseñar la marca |
+| 10 | Brand Experience Refinement | B | Login, bienvenida, activos institucionales y paleta existente | Conservar; no rediseñar la marca |
 | 11 | Interface Stability | B | `ErrorBoundary`, límite de arranque y carga diferida recuperable | P0/P1: ejecutar pruebas de navegación y fallos |
 | 12 | Performance Optimization | B | `deferWorkspace`, `deferOpenModal`, bundle budget y diagnósticos locales de interacción | P1: medir build y transferencia |
 | 13 | Smart Form Experience | B | Componentes de formularios, validación y estados de envío existentes | P1: comprobar duplicados y preservación de borradores |
