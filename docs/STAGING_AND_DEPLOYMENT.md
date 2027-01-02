@@ -50,14 +50,14 @@ Antes de promover cualquier cambio a Staging o Producción, ejecutar:
   - `firebase deploy --only firestore:rules,storage`
 
 ### 3.3. Despliegue de la aplicación Node/Express + SPA (Render / Cloud Run)
-- **Blueprint `render.yaml`:** Compila con `npm ci && npm run build`, inicia con `npm start` (`node server.ts` escuchando en `PORT=3000`) y valida `healthCheckPath: /api/health`.
+- **Blueprint `render.yaml`:** utiliza `bun install --frozen-lockfile && bun run build`, inicia con `node --import tsx server.ts` y valida `healthCheckPath: /api/health`.
 - Configurar todas las variables marcadas `sync: false` directamente en el panel cifrado de Render o Secret Manager de Cloud Run.
 
 ---
 
 ## 4. Procedimiento de Rollback
 
-1. **Rollback de código / servidor:** Promover la imagen de contenedor o deploy anterior en Cloud Run / Render (`autoDeploy: false` permite reversión inmediata de un clic al release previo estable).
+1. **Rollback de código / servidor:** Promover el deploy anterior verificado en Cloud Run / Render. Render está configurado con despliegue automático condicionado a checks; para rollback, seleccionar y promover el deploy anterior verificado desde el historial del servicio. No asumir que `autoDeploy` está desactivado.
 2. **Rollback de reglas (`firestore.rules` / `storage.rules`):**
    - Restaurar la versión previa etiquetada de `firestore.rules` y `storage.rules`.
    - Ejecutar `npm run lint:rules` y la suite de emuladores antes de re-desplegar: `firebase deploy --only firestore:rules,storage`.
@@ -69,25 +69,23 @@ Antes de promover cualquier cambio a Staging o Producción, ejecutar:
 
 ## 5. Respaldo y Recuperación (Backup & Recovery)
 
-1. **Firestore (base nominal):**
-   - Programar exportaciones administradas diarias hacia un bucket GCS dedicado con retención mínima de 30 días y cifrado CMEK/Google-managed:
-     - `gcloud firestore export gs://<backup-bucket>/firestore/$(date +%Y-%m-%d) --database="ai-studio-d9fde5aa-286d-4c98-a54a-01c4bbbef94d"`
-   - Verificar periódicamente restauración sobre un proyecto/base de staging (nunca sobre producción en vivo).
-2. **Firebase Storage (`/clinicalFiles/**` y `/quarantine/**`):**
-   - Habilitar **Object Versioning** en el bucket de Cloud Storage (`quantum-house-43rp2.firebasestorage.app` o equivalente de ambiente) y reglas de ciclo de vida para versiones no actuales (p. ej. 90 días).
-   - Mantener los registros en `clinicalFileAudit` e inventarios `checksum` SHA-256 para verificar integridad binaria en restauraciones.
-3. **PostgreSQL auxiliar (si se utiliza en el entorno):**
-   - Activar snapshots automáticos diarios del proveedor (PITR / backups gestionados) antes del piloto.
+1. **Firestore:** verificar primero en la consola del proyecto qué exportaciones administradas están realmente programadas y qué retención/destino tienen. El comando siguiente es una referencia operativa, no evidencia de que exista un backup activo:
+   - `gcloud firestore export gs://<backup-bucket>/firestore/$(date +%Y-%m-%d) --database="<database-id-confirmado>"`
+   - No crear buckets, habilitar facturación ni programar exportaciones sin revisar permisos, coste, retención y aprobación. Restaurar únicamente en un proyecto/base aislado.
+2. **Firebase Storage:** no asumir que Object Versioning está habilitado. Verificar la política real del bucket, retención y coste antes de activarlo. Los registros de auditoría y hashes de exportación JSON no demuestran por sí solos integridad binaria ni recuperación de todos los objetos.
+3. **PostgreSQL auxiliar:** confirmar si el servicio está realmente configurado y qué backups incluye su plan. No activar PITR ni snapshots de pago sin autorización.
+4. **Prueba de restauración:** documentar origen de la copia, destino aislado, fecha, conteos, relaciones, archivos, hashes, duración y resultado. Hasta completar una restauración real, la capacidad de recuperación se considera no demostrada.
+
+**Límite de evidencia:** `src/lib/backupIntegrity.ts` sella y verifica contenido JSON con SHA-256; no crea, programa ni restaura copias de seguridad.
 
 ---
 
 ## 6. Monitoreo, Cuotas y Alertas
 
-- **Disponibilidad:** Monitorizar `GET /api/health` (espera `HTTP 200`, `{ ok: true }`) cada 60 s.
+- **Disponibilidad:** `GET /api/health` informa disponibilidad básica del proceso. `GET /api/ready` expone señales de dependencias; verificar sus campos individualmente y no asumir que HTTP 200 equivale a que todas las dependencias críticas estén listas.
 - **Errores HTTP y Seguridad:**
   - Alertar ante picos de `HTTP 5xx` en `/api/files/*`, `/api/vet/*` y `/api/petbot/chat`.
   - Revisar periódicamente `clinicalQuarantine` y `clinicalFileAudit` (`outcome: 'quarantined' | 'denied'`) para detectar intentos de carga de archivos maliciosos o abuso de permisos.
   - Monitorizar errores `429` (rate limiting / cuota de Gemini API) en PetBot IA.
-- **Costos y Cuotas Firebase / GCP:**
-  - Configurar presupuestos y alertas en Google Cloud Billing (50%, 80%, 100%) para lecturas/escrituras de Firestore, almacenamiento y egress de Storage, y consumo de Gemini API.
-  - Verificar que las reglas optimizadas de Firestore no generen lecturas innecesarias (`get()`/`exists()`) por petición.
+- **Costos y cuotas:** revisar el consumo disponible en los paneles de los proveedores y los límites del plan actual. No crear presupuestos de facturación, alertas de billing, servicios ni recursos de pago sin autorización. Verificar que las reglas Firestore no provoquen lecturas adicionales evitables (`get()`/`exists()`).
+- **Privacidad de logs:** mantener rutas y códigos allowlisted; nunca registrar cuerpos, tokens, parámetros privados, identificadores clínicos o mensajes libres.

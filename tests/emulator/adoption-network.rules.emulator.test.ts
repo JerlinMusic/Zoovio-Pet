@@ -166,6 +166,21 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAt: serverTimestamp(),
   }));
 
+  await assertFails(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    listingId: id,
+    publisherUid: 'owner1',
+    clinicId: '',
+    clinicOwnerUid: '',
+    whatsappConsent: true,
+    whatsappPhone: '123456',
+    emailConsent: false,
+    contactEmail: '',
+    createdAtIso: '2026-12-30T10:00:00.000Z',
+    updatedAtIso: '2026-12-30T10:00:00.000Z',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
   await assertSucceeds(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
     listingId: id,
     publisherUid: 'owner1',
@@ -243,10 +258,17 @@ test('adoption chat enforces participant integrity and blocks clinic-owner self-
     await setDoc(doc(db, 'vetRegistrations', 'vet2'), { approvalStatus: 'aprobado' });
     await setDoc(doc(db, 'clinicMemberships', 'clinic1_vet2'), {
       clinicId: 'clinic1',
-      clinicOwnerUid: 'vet1',
-      userId: 'vet2',
-      role: 'vet',
-      status: 'active',
+      clinicOwnerId: 'vet1',
+      memberUid: 'vet2',
+      memberEmail: 'vet2@example.org',
+      fullName: 'Profesional Veterinario de Prueba',
+      role: 'medico_veterinario',
+      branchIds: [],
+      status: 'activo',
+      createdAtIso: '2026-12-30T10:00:00.000Z',
+      updatedAtIso: '2026-12-30T10:00:00.000Z',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
   });
 
