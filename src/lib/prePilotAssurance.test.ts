@@ -34,8 +34,8 @@ test('late account work is rejected after logout or account switch',()=>{
  assert.equal(isCurrentAccount(undefined,undefined),false);
 });
 const base:AccessDecisionInput={authReady:true,hasUser:true,isEmailVerified:true,profileResolved:true,portalMode:'owner',userAccountType:'owner',vetApprovalStatus:'none',hasVetRegistration:false,hasClinicsOwned:false,isAdminUser:false};
-test('seven-module role matrix denies unverified, unresolved, unapproved and non-admin access',()=>{
- assert.equal(ZOOVIO_MODULES.length,7);
+test('five-module role matrix denies unverified, unresolved, unapproved and non-admin access',()=>{
+ assert.equal(ZOOVIO_MODULES.length,5);
  for(const changes of [{hasUser:false},{isEmailVerified:false},{profileResolved:false}]){
   const decision=resolveAccessDecision({...base,...changes});
   assert.equal(decision.canAccessOwnerWorkspace,false);
