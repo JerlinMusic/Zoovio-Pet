@@ -59,7 +59,7 @@ test('createIsolatedPilotDemoState genera exclusivamente datos sintéticos sin P
   assert.ok(state.publishedLegalDocs.length >= 2);
 });
 
-test('recorrido guiado, checklist inicial y FAQ cubren roles owner/vet y los 6 módulos', () => {
+test('recorrido guiado, checklist inicial y FAQ cubren roles owner/vet y los cinco módulos oficiales', () => {
   const ownerTour = getPilotTourSteps('owner');
   const vetTour = getPilotTourSteps('vet');
   assert.equal(ownerTour.length, 4);
