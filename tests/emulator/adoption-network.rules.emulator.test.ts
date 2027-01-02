@@ -292,6 +292,7 @@ test('adoption chat enforces participant integrity and blocks clinic-owner self-
   // Unrelated user cannot read or send messages in adoption thread.
   await assertFails(getDocs(query(collection(vet1, 'chatThreads', validThreadId, 'messages'), where('ownerId', '==', 'owner2'))));
   await assertFails(setDoc(doc(owner2, 'chatThreads', validThreadId, 'messages', 'msg_bad_001'), {
+    threadId: validThreadId,
     ownerId: 'owner2',
     clinicOwnerId: 'owner1',
     senderId: 'owner2',
@@ -308,6 +309,7 @@ test('adoption chat enforces participant integrity and blocks clinic-owner self-
   // Authorized owner-publisher (clinicOwnerId == owner1) can query and reply as 'vet'.
   await assertSucceeds(getDocs(query(collection(owner1, 'chatThreads', validThreadId, 'messages'), where('clinicOwnerId', '==', 'owner1'))));
   await assertSucceeds(setDoc(doc(owner1, 'chatThreads', validThreadId, 'messages', 'msg_pub_001'), {
+    threadId: validThreadId,
     ownerId: 'owner2',
     clinicOwnerId: 'owner1',
     senderId: 'owner1',
