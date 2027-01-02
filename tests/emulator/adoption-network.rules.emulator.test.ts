@@ -166,6 +166,21 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAt: serverTimestamp(),
   }));
 
+  await assertFails(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
+    listingId: id,
+    publisherUid: 'owner1',
+    clinicId: '',
+    clinicOwnerUid: '',
+    whatsappConsent: true,
+    whatsappPhone: '123456',
+    emailConsent: false,
+    contactEmail: '',
+    createdAtIso: '2026-12-30T10:00:00.000Z',
+    updatedAtIso: '2026-12-30T10:00:00.000Z',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
   await assertSucceeds(setDoc(doc(owner, 'adoptionPrivateContacts', id), {
     listingId: id,
     publisherUid: 'owner1',
@@ -202,8 +217,8 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAt: serverTimestamp(),
   }));
 
-  const { getDocFromServer } = await import('firebase/firestore');
-  await assertSucceeds(getDocFromServer(doc(other, 'adoptionPrivateContacts', id)));
+  const { getDoc } = await import('firebase/firestore');
+  await assertSucceeds(getDoc(doc(other, 'adoptionPrivateContacts', id)));
 
   // Mark listing adoptada -> other owner can no longer read private contact; publisher & admin still can.
   await assertSucceeds(updateDoc(doc(owner, 'adoptionListings', id), {
@@ -211,9 +226,9 @@ test('private contacts deny bulk listing, restrict non-publishers after adoptada
     updatedAtIso: '2026-12-30T11:00:00.000Z',
     updatedAt: serverTimestamp(),
   }));
-  await assertFails(getDocFromServer(doc(other, 'adoptionPrivateContacts', id)));
-  await assertSucceeds(getDocFromServer(doc(owner, 'adoptionPrivateContacts', id)));
-  await assertSucceeds(getDocFromServer(doc(admin, 'adoptionPrivateContacts', id)));
+  await assertFails(getDoc(doc(other, 'adoptionPrivateContacts', id)));
+  await assertSucceeds(getDoc(doc(owner, 'adoptionPrivateContacts', id)));
+  await assertSucceeds(getDoc(doc(admin, 'adoptionPrivateContacts', id)));
 });
 
 test('public listing update cannot re-introduce legacy personal contact fields', async () => {
@@ -292,7 +307,6 @@ test('adoption chat enforces participant integrity and blocks clinic-owner self-
   // Unrelated user cannot read or send messages in adoption thread.
   await assertFails(getDocs(query(collection(vet1, 'chatThreads', validThreadId, 'messages'), where('ownerId', '==', 'owner2'))));
   await assertFails(setDoc(doc(owner2, 'chatThreads', validThreadId, 'messages', 'msg_bad_001'), {
-    threadId: validThreadId,
     ownerId: 'owner2',
     clinicOwnerId: 'owner1',
     senderId: 'owner2',
@@ -309,7 +323,6 @@ test('adoption chat enforces participant integrity and blocks clinic-owner self-
   // Authorized owner-publisher (clinicOwnerId == owner1) can query and reply as 'vet'.
   await assertSucceeds(getDocs(query(collection(owner1, 'chatThreads', validThreadId, 'messages'), where('clinicOwnerId', '==', 'owner1'))));
   await assertSucceeds(setDoc(doc(owner1, 'chatThreads', validThreadId, 'messages', 'msg_pub_001'), {
-    threadId: validThreadId,
     ownerId: 'owner2',
     clinicOwnerId: 'owner1',
     senderId: 'owner1',
